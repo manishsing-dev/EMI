@@ -30,6 +30,49 @@ internal class PortalRepository {
         }
     }
 
+    suspend fun claimAccess() = rpc("claim_customer_access", JSONObject())
+
+    suspend fun signUp(email: String, password: String) = withContext(Dispatchers.IO) {
+        request("/auth/v1/signup", JSONObject().put("email", email).put("password", password))
+        Unit
+    }
+
+    suspend fun verifyRetailer(code: String) = withContext(Dispatchers.IO) {
+        val token = session?.access ?: throw SessionExpired()
+        val factors = JSONObject(request("/auth/v1/user", null, token)).optJSONArray("factors") ?: JSONArray()
+        val factor = (0 until factors.length()).map { factors.getJSONObject(it) }
+            .firstOrNull { it.optString("factor_type") == "totp" && it.optString("status") == "verified" }
+            ?: error("TOTP unavailable")
+        val path = "/auth/v1/factors/" + java.util.UUID.fromString(factor.getString("id"))
+        val challenge = JSONObject(request(path + "/challenge", JSONObject(), token))
+        session = sessionFrom(request(path + "/verify",
+            JSONObject().put("challenge_id", challenge.getString("id")).put("code", code), token))
+    }
+
+    suspend fun retailShops(): JSONArray = withContext(Dispatchers.IO) {
+        val token = session?.access ?: throw SessionExpired()
+        JSONArray(request("/rest/v1/members?select=shop,role,shops(name,branches)&role=eq.owner", null, token))
+    }
+
+    suspend fun rpc(function: String, body: JSONObject): String = withContext(Dispatchers.IO) {
+        request("/rest/v1/rpc/" + function, body, session?.access ?: throw SessionExpired())
+    }
+
+    suspend fun document(agreement: String, reference: String?): JSONObject = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("p_agreement", agreement).put("p_reference", reference ?: JSONObject.NULL)
+        val current = session ?: throw SessionExpired()
+        val result = try {
+            request("/rest/v1/rpc/customer_document", body, current.access)
+        } catch (_: SessionExpired) {
+            session = null
+            val renewed = sessionFrom(request("/auth/v1/token?grant_type=refresh_token",
+                JSONObject().put("refresh_token", current.refresh)))
+            session = renewed
+            request("/rest/v1/rpc/customer_document", body, renewed.access)
+        }
+        JSONObject(result)
+    }
+
     suspend fun signOut() = withContext(Dispatchers.IO) {
         val current = session
         session = null
@@ -43,21 +86,21 @@ internal class PortalRepository {
         return Session(json.getString("access_token"), json.getString("refresh_token"))
     }
 
-    private fun request(path: String, body: JSONObject, token: String? = null): String {
+    private fun request(path: String, body: JSONObject?, token: String? = null): String {
         val connection = URL(BuildConfig.BACKEND_URL + path).openConnection() as HttpsURLConnection
         return try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 10000
             connection.readTimeout = 15000
-            connection.requestMethod = "POST"
-            connection.doOutput = true
+            connection.requestMethod = if (body == null) "GET" else "POST"
+            connection.doOutput = body != null
             connection.setRequestProperty("apikey", BuildConfig.PUBLISHABLE_KEY)
             connection.setRequestProperty("Content-Type", "application/json")
             if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             if (status == 401 || (status == 400 && path.contains("grant_type="))) throw SessionExpired()
-            check(status in 200..299)
+            if (status !in 200..299) throw PortalRequestFailed(status)
             connection.inputStream.bufferedReader().use { reader ->
                 val buffer = CharArray(4096)
                 val result = StringBuilder()
@@ -76,3 +119,4 @@ internal class PortalRepository {
 }
 
 internal class SessionExpired : Exception()
+internal class PortalRequestFailed(val status: Int) : Exception()

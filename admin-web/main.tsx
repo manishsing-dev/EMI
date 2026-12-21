@@ -318,7 +318,7 @@ export function App({
       if (modal === "Remove customer access" && workspace.unlinkCustomer)
         await workspace.unlinkCustomer(id);
       if (modal === "Link customer account" && workspace.linkCustomer)
-        await workspace.linkCustomer(id, f.email.trim(), f.account.trim());
+        await workspace.linkCustomer(id, f.email.trim());
       if (modal === "Add device")
         await execute("device", [
           shop,
@@ -926,16 +926,12 @@ export function App({
           {modal === "Link customer account" && workspace.linkCustomer && (
             <>
               <p>
-                Link a verified account for{" "}
-                {customers.find((customer) => customer.id === id)?.name}.
+                Enable access for {customers.find((customer) => customer.id === id)?.name}.
+                The customer must verify this email and sign in within 24 hours.
               </p>
               {field("Verified email", "email", "", "email")}
-              {field("Supabase user ID", "account", "", "text", {
-                pattern:
-                  "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}",
-              })}
               {confirm("I verified that this account belongs to this customer")}
-              {button("Link account")}
+              {button("Save invitation")}
             </>
           )}
           {modal === "Private documents" && owner && workspace.documents && (

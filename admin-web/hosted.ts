@@ -131,12 +131,11 @@ export function hosted(
         : undefined,
     linkCustomer:
       m.role === "owner"
-        ? async (customer, email, account) => {
-            const { error } = await client.rpc("link_customer", {
+        ? async (customer, email) => {
+            const { error } = await client.rpc("invite_customer", {
               p_shop: shop,
               p_customer: customer,
               p_email: email,
-              p_account: account,
             });
             if (error) throw error;
           }

@@ -31,7 +31,6 @@ export type Workspace = {
   linkCustomer?: (
     customer: string,
     email: string,
-    account: string,
   ) => Promise<void>;
   documents?: {
     list: (customer: string) => Promise<string[]>;

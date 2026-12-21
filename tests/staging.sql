@@ -8,6 +8,8 @@ declare
  customer_login uuid:=gen_random_uuid();
  other_login uuid:=gen_random_uuid();
  other_customer uuid;
+ registration jsonb;
+ request_id uuid:=gen_random_uuid();
 begin
  begin
   insert into auth.users(id,email,email_confirmed_at) values(account,account::text||'@example.invalid',now());
@@ -31,12 +33,19 @@ begin
     perform public.post_cash(other_shop,gen_random_uuid(),1,'OTHER-SHOP');
     raise exception 'Cross-shop session reached cash posting';
   exception when insufficient_privilege then null; end;
-  insert into public.customers(shop,name,phone) values(store_id,'Test owner','9000000000') returning id into cust;
+  registration:=public.enroll_device(store_id,'Main',request_id,'Test owner','9000000000','DEMO-12345','Sample','{}',true);
+  if public.enroll_device(store_id,'Main',request_id,'Test owner','9000000000','DEMO-12345','Sample','{}',true)
+    is distinct from registration then raise exception 'Enrollment retry failed'; end if;
+  begin
+    perform public.enroll_device(store_id,'Missing',gen_random_uuid(),'Test owner','9000000000','DEMO-12345','Sample','{}',true);
+    raise exception 'Invalid branch accepted';
+  exception when insufficient_privilege then null; end;
+  cust:=(registration->>'customer')::uuid;
+  device_id:=(registration->>'device')::uuid;
   if not public.can_access_kyc(store_id||'/'||cust||'/'||gen_random_uuid()||'.pdf')
     or public.can_access_kyc(other_shop||'/'||cust||'/'||gen_random_uuid()||'.pdf') then
     raise exception 'KYC policy scope mismatch';
   end if;
-  insert into public.devices(shop,branch,model,serial) values(store_id,'Main','Sample','DEMO-12345') returning id into device_id;
   insert into public.agreements(shop,customer,device,price,deposit,fee,bps,months,method,first_due,signer)
   values(store_id,cust,device_id,2000000,500000,0,1200,6,'Flat',current_date+30,'Test owner') returning id into loan_id;
   if not exists(select 1 from public.financial_documents
@@ -97,22 +106,33 @@ begin
    (customer_login,customer_login::text||'@example.invalid',now()),
    (other_login,other_login::text||'@example.invalid',now());
   set local role authenticated;
-  perform public.link_customer(store_id,cust,customer_login::text||'@example.invalid',customer_login);
+  perform public.invite_customer(store_id,cust,customer_login::text||'@example.invalid');
   insert into public.customers(shop,name,phone) values(store_id,'Other customer','9000000001') returning id into other_customer;
   perform public.link_customer(store_id,other_customer,other_login::text||'@example.invalid',other_login);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',customer_login,'role','authenticated','aal','aal1')::text,true);
+  perform public.claim_customer_access();
+  perform public.claim_customer_access();
   data:=public.customer_statement();
   if jsonb_array_length(data)<>1 or data->0->>'id'<>loan_id::text
    or jsonb_array_length(data->0->'schedule')<>6
    or (select sum((x->>'amount')::bigint) from jsonb_array_elements(data->0->'entries') x)<>1590000
   then raise exception 'Customer statement does not reconcile'; end if;
   if exists(select from public.agreements) then raise exception 'Customer received staff access'; end if;
+  data:=public.customer_document(loan_id);
+  if data is null or data->>'kind'<>'agreement' or (data->'record'->'agreement') ? 'actor' then
+   raise exception 'Customer agreement download incorrect'; end if;
+  data:=public.customer_document(loan_id,'PAY-001');
+  if data is null or data->>'kind'<>'receipt' or data->'record'->'entry'->>'amount'<>'10000' then
+   raise exception 'Customer receipt download incorrect'; end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',other_login,'role','authenticated','aal','aal1')::text,true);
   if public.customer_statement()<>'[]'::jsonb then raise exception 'Other customer received another statement'; end if;
+  if public.customer_document(loan_id) is not null or public.customer_document(loan_id,'PAY-001') is not null then
+   raise exception 'Other customer received a financial document'; end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',account,'role','authenticated','aal','aal2')::text,true);
   perform public.unlink_customer(store_id,cust);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',customer_login,'role','authenticated','aal','aal1')::text,true);
   if public.customer_statement()<>'[]'::jsonb then raise exception 'Revoked customer retained access'; end if;
+  if public.customer_document(loan_id) is not null then raise exception 'Revoked customer retained downloads'; end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',account,'role','authenticated','aal','aal2')::text,true);
   raise exception 'Discard test changes' using errcode='ZX001';
  exception when sqlstate 'ZX001' then null;

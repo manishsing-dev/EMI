@@ -3,22 +3,29 @@ package `in`.emiguard.portal
 import android.os.Bundle
 import android.os.Build
 import android.content.pm.PackageManager
+import android.util.Patterns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -26,6 +33,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
+import android.content.ContentResolver
+import android.net.Uri
 
 internal data class PortalState(
     val signedIn: Boolean = false,
@@ -33,6 +42,7 @@ internal data class PortalState(
     val agreements: JSONArray = JSONArray(),
     val error: Int? = null,
     val lastSync: Long? = null,
+    val notice: Int? = null,
 )
 
 internal class CustomerViewModel : ViewModel() {
@@ -42,11 +52,26 @@ internal class CustomerViewModel : ViewModel() {
 
     fun signIn(email: String, password: String) = launch(R.string.login_failed) {
         repository.signIn(email.trim(), password)
+        try { repository.claimAccess() }
+        catch (failure: PortalRequestFailed) { if (failure.status != 404) throw failure }
         mutable.value = mutable.value.copy(signedIn = true)
         sync()
     }
 
     fun refresh() = launch(R.string.sync_failed) { sync() }
+    fun download(agreement: String, reference: String?, destination: Uri, resolver: ContentResolver) =
+        launch(R.string.document_failed) {
+            val record = repository.document(agreement, reference)
+            withContext(Dispatchers.IO) {
+                val output = checkNotNull(resolver.openOutputStream(destination, "wt"))
+                output.use { it.write(record.toString(2).toByteArray(Charsets.UTF_8)) }
+            }
+            mutable.value = mutable.value.copy(notice = R.string.document_saved)
+        }
+    fun signUp(email: String, password: String) = launch(R.string.signup_failed) {
+        repository.signUp(email.trim(), password)
+        mutable.value = mutable.value.copy(notice = R.string.check_customer_email)
+    }
     fun signOut() = launch(R.string.sync_failed) {
         mutable.value = PortalState(busy = true)
         repository.signOut()
@@ -59,7 +84,7 @@ internal class CustomerViewModel : ViewModel() {
 
     private fun launch(fallback: Int, action: suspend () -> Unit) {
         if (mutable.value.busy) return
-        mutable.value = mutable.value.copy(busy = true, error = null)
+        mutable.value = mutable.value.copy(busy = true, error = null, notice = null)
         viewModelScope.launch {
             try {
                 action()
@@ -88,9 +113,29 @@ class CustomerActivity : ComponentActivity() {
 @Composable
 private fun Portal(model: CustomerViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
+    val resolver = LocalContext.current.contentResolver
+    var requestedDocument by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    val saveDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val request = requestedDocument
+        requestedDocument = null
+        if (uri != null && request != null && model.state.value.signedIn) {
+            model.download(request.first, request.second, uri, resolver)
+        }
+    }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var repeatPassword by remember { mutableStateOf("") }
+    var creatingAccount by remember { mutableStateOf(false) }
+    var formError by remember { mutableStateOf<Int?>(null) }
     var diagnostics by remember { mutableStateOf(false) }
+    var setup by remember { mutableStateOf(false) }
+    LaunchedEffect(state.notice) {
+        if (state.notice == R.string.check_customer_email) creatingAccount = false
+    }
+    if (setup) {
+        RetailSetup(onExit = { setup = false })
+        return
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -104,15 +149,52 @@ private fun Portal(model: CustomerViewModel) {
         }
         if (state.busy) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
         state.error?.let { error -> item { Text(stringResource(error), color = MaterialTheme.colorScheme.error) } }
+        state.notice?.let { notice -> item { Text(stringResource(notice)) } }
         if (!state.signedIn) {
             item {
-                Text(stringResource(R.string.account_help))
-                OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.email)) }, singleLine = true)
-                OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.password)) },
-                    visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                Button(enabled = !state.busy && email.isNotBlank() && password.isNotEmpty(),
-                    onClick = { model.signIn(email, password); password = "" }) {
-                    Text(stringResource(R.string.sign_in))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(if (creatingAccount) R.string.create_customer_account else R.string.customer_sign_in),
+                        style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(if (creatingAccount) R.string.signup_help else R.string.account_help))
+                    OutlinedTextField(email, { email = it; formError = null }, Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.email)) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                    OutlinedTextField(password, { password = it; formError = null }, Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.password)) },
+                        supportingText = if (creatingAccount) {{ Text(stringResource(R.string.signup_password_length)) }} else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    if (creatingAccount) {
+                        OutlinedTextField(repeatPassword, { repeatPassword = it; formError = null }, Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.signup_confirm_password)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    }
+                    formError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                    Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                        formError = when {
+                            !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> R.string.signup_email_invalid
+                            creatingAccount && password.length < 12 -> R.string.signup_password_length
+                            creatingAccount && password != repeatPassword -> R.string.signup_password_mismatch
+                            password.isEmpty() -> R.string.password_required
+                            else -> null
+                        }
+                        if (formError == null) {
+                            if (creatingAccount) model.signUp(email, password) else model.signIn(email, password)
+                            password = ""
+                            repeatPassword = ""
+                        }
+                    }) { Text(stringResource(if (creatingAccount) R.string.signup_verify_email else R.string.sign_in)) }
+                    OutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                        creatingAccount = !creatingAccount
+                        password = ""; repeatPassword = ""; formError = null
+                    }) { Text(stringResource(if (creatingAccount) R.string.signup_back else R.string.create_customer_account)) }
+                    if (!creatingAccount) {
+                        HorizontalDivider()
+                        TextButton(enabled = !state.busy, onClick = { email = ""; password = ""; setup = true }) {
+                            Text(stringResource(R.string.retail_setup))
+                        }
+                    }
                 }
             }
         } else {
@@ -128,7 +210,15 @@ private fun Portal(model: CustomerViewModel) {
             if (state.agreements.length() == 0 && !state.busy && state.error == null) {
                 item { Text(stringResource(R.string.no_agreements)) }
             }
-            items(state.agreements.length()) { index -> Agreement(state.agreements.getJSONObject(index)) }
+            items(state.agreements.length()) { index ->
+                val agreement = state.agreements.getJSONObject(index)
+                Agreement(agreement, !state.busy && requestedDocument == null) { reference ->
+                    val id = agreement.getString("id")
+                    requestedDocument = id to reference
+                    val kind = if (reference == null) "agreement" else "receipt"
+                    saveDocument.launch("emiguard-$kind-${id.take(8)}.json")
+                }
+            }
         }
     }
 }
@@ -159,7 +249,7 @@ private fun currency(paise: Long): String = NumberFormat.getCurrencyInstance(Loc
     .format(paise.toBigDecimal().movePointLeft(2))
 
 @Composable
-private fun Agreement(record: JSONObject) {
+private fun Agreement(record: JSONObject, downloadEnabled: Boolean, download: (String?) -> Unit) {
     val schedule = record.getJSONArray("schedule")
     val entries = record.getJSONArray("entries")
     val total = (0 until schedule.length()).sumOf { schedule.getJSONObject(it).getLong("amount") }
@@ -173,6 +263,9 @@ private fun Agreement(record: JSONObject) {
             Text(stringResource(R.string.outstanding, currency(total - paid)), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.repayment_summary, currency(paid), currency(total)))
             Text(stringResource(R.string.statement_date, record.getString("as_of")))
+            TextButton(enabled = downloadEnabled, onClick = { download(null) }) {
+                Text(stringResource(R.string.download_agreement))
+            }
             if (record.getBoolean("on_hold")) Text(stringResource(R.string.on_hold))
             Text(stringResource(R.string.installments), style = MaterialTheme.typography.titleMedium)
             for (index in 0 until schedule.length()) {
@@ -187,6 +280,9 @@ private fun Agreement(record: JSONObject) {
             for (index in 0 until entries.length()) {
                 val entry = entries.getJSONObject(index)
                 Text(stringResource(R.string.payment_line, entry.getString("day"), entry.getString("reference"), currency(entry.getLong("amount"))))
+                TextButton(enabled = downloadEnabled, onClick = { download(entry.getString("reference")) }) {
+                    Text(stringResource(R.string.download_receipt))
+                }
             }
         }
     }
