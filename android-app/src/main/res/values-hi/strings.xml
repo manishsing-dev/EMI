@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">EMIGuard</string>
+    <string name="email">ईमेल</string>
+    <string name="password">पासवर्ड</string>
+    <string name="sign_in">साइन इन करें</string>
+    <string name="sign_out">साइन आउट करें</string>
+    <string name="refresh">रीफ़्रेश करें</string>
+    <string name="account_help">दुकानदार से जुड़े सत्यापित खाते का उपयोग करें। खाता सेटअप के लिए दुकानदार से संपर्क करें।</string>
+    <string name="login_failed">साइन इन नहीं हुआ या सत्र समाप्त हो गया। अपने विवरण जाँचें और दोबारा कोशिश करें।</string>
+    <string name="sync_failed">जानकारी अपडेट नहीं हुई। इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।</string>
+    <string name="no_agreements">आपके खाते से कोई समझौता जुड़ा नहीं है।</string>
+    <string name="agreement_number">समझौता %1$s</string>
+    <string name="outstanding">बकाया %1$s</string>
+    <string name="repayment_summary">किस्तों में %2$s में से %1$s का भुगतान हुआ</string>
+    <string name="statement_date">विवरण की तारीख %1$s</string>
+    <string name="on_hold">विवाद खुला होने तक वसूली रुकी हुई है।</string>
+    <string name="installments">किस्तें</string>
+    <string name="installment_line">%1$s · %2$s बाकी</string>
+    <string name="payments">भुगतान इतिहास</string>
+    <string name="no_payments">कोई भुगतान दर्ज नहीं है।</string>
+    <string name="payment_line">%1$s · %2$s · %3$s</string>
+    <string name="device_diagnostics">डिवाइस की जाँच</string>
+    <string name="last_sync">पिछला सफल अपडेट %1$s</string>
+    <string name="detected_model">डिवाइस %1$s %2$s</string>
+    <string name="detected_android">Android %1$s · SDK %2$d · पैच %3$s</string>
+    <string name="device_lock_unavailable">Android Device Lock उपलब्ध नहीं मिला। निर्माता की सहायता की अलग से पुष्टि करें।</string>
+    <string name="device_lock_permission_missing">Android Device Lock मिला। इस ऐप को नियंत्रण की अनुमति नहीं है।</string>
+    <string name="device_lock_enrollment_unknown">Device Lock की अनुमति मिली। प्रदाता में पंजीकरण की पुष्टि नहीं हुई है।</string>
+    <string name="device_diagnostics_privacy">केवल जाँच। कोई पहचान संख्या एकत्र नहीं होती और कोई सेटिंग नहीं बदलती।</string>
+</resources>

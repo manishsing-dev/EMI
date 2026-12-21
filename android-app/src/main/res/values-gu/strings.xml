@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">EMIGuard</string>
+    <string name="email">ઈમેઇલ</string>
+    <string name="password">પાસવર્ડ</string>
+    <string name="sign_in">સાઇન ઇન કરો</string>
+    <string name="sign_out">સાઇન આઉટ કરો</string>
+    <string name="refresh">રીફ્રેશ કરો</string>
+    <string name="account_help">દુકાનદારે જોડેલું ચકાસાયેલું ખાતું વાપરો. ખાતું શરૂ કરવા દુકાનદારનો સંપર્ક કરો.</string>
+    <string name="login_failed">સાઇન ઇન થયું નથી અથવા સત્ર પૂરું થયું છે. તમારી વિગતો તપાસો અને ફરી પ્રયાસ કરો.</string>
+    <string name="sync_failed">માહિતી અપડેટ થઈ નથી. ઇન્ટરનેટ કનેક્શન તપાસો અને ફરી પ્રયાસ કરો.</string>
+    <string name="no_agreements">તમારા ખાતા સાથે કોઈ કરાર જોડાયેલો નથી.</string>
+    <string name="agreement_number">કરાર %1$s</string>
+    <string name="outstanding">બાકી રકમ %1$s</string>
+    <string name="repayment_summary">હપ્તામાં %2$s માંથી %1$s ચૂકવ્યા</string>
+    <string name="statement_date">સ્ટેટમેન્ટની તારીખ %1$s</string>
+    <string name="on_hold">વિવાદ ખુલ્લો છે ત્યાં સુધી વસૂલાત રોકેલી છે.</string>
+    <string name="installments">હપ્તા</string>
+    <string name="installment_line">%1$s · %2$s બાકી</string>
+    <string name="payments">ચુકવણીનો ઇતિહાસ</string>
+    <string name="no_payments">કોઈ ચુકવણી નોંધાઈ નથી.</string>
+    <string name="payment_line">%1$s · %2$s · %3$s</string>
+    <string name="device_diagnostics">ઉપકરણ તપાસ</string>
+    <string name="last_sync">છેલ્લું સફળ અપડેટ %1$s</string>
+    <string name="detected_model">ઉપકરણ %1$s %2$s</string>
+    <string name="detected_android">Android %1$s · SDK %2$d · પેચ %3$s</string>
+    <string name="device_lock_unavailable">Android Device Lock મળ્યું નથી. ઉત્પાદકનો સપોર્ટ અલગથી તપાસો.</string>
+    <string name="device_lock_permission_missing">Android Device Lock મળ્યું. આ એપને નિયંત્રણની પરવાનગી નથી.</string>
+    <string name="device_lock_enrollment_unknown">Device Lock પરવાનગી મળી. પ્રદાતા નોંધણીની પુષ્ટિ થઈ નથી.</string>
+    <string name="device_diagnostics_privacy">ફક્ત તપાસ. ઓળખ નંબરો એકત્ર થતા નથી અને સેટિંગ બદલાતાં નથી.</string>
+</resources>

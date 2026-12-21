@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">EMIGuard</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_out">Sign out</string>
+    <string name="refresh">Refresh</string>
+    <string name="account_help">Use the verified account linked by your retailer. Ask your retailer for account setup.</string>
+    <string name="login_failed">Sign-in failed or the session expired. Check your credentials and try again.</string>
+    <string name="sync_failed">Unable to refresh. Check the connection and try again.</string>
+    <string name="no_agreements">No agreements are linked to your account.</string>
+    <string name="agreement_number">Agreement %1$s</string>
+    <string name="outstanding">Outstanding %1$s</string>
+    <string name="repayment_summary">Paid %1$s of %2$s in installments</string>
+    <string name="statement_date">Statement date %1$s</string>
+    <string name="on_hold">Collection is paused while a dispute is open.</string>
+    <string name="installments">Installments</string>
+    <string name="installment_line">%1$s · %2$s remaining</string>
+    <string name="payments">Payment history</string>
+    <string name="no_payments">No payments recorded.</string>
+    <string name="payment_line">%1$s · %2$s · %3$s</string>
+    <string name="device_diagnostics">Device diagnostics</string>
+    <string name="last_sync">Last successful sync %1$s</string>
+    <string name="detected_model">Device %1$s %2$s</string>
+    <string name="detected_android">Android %1$s · SDK %2$d · Patch %3$s</string>
+    <string name="device_lock_unavailable">Android Device Lock was not detected. Manufacturer financing support needs separate confirmation.</string>
+    <string name="device_lock_permission_missing">Android Device Lock detected. This app has no authorized control permission.</string>
+    <string name="device_lock_enrollment_unknown">Android Device Lock permission detected. Provider enrollment is unverified.</string>
+    <string name="device_diagnostics_privacy">Read-only check. No identifiers are collected and no settings are changed.</string>
+</resources>

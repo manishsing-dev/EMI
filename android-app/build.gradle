@@ -1,0 +1,36 @@
+plugins {
+ id 'com.android.application' version '8.13.1'
+ id 'org.jetbrains.kotlin.android' version '2.1.20'
+ id 'org.jetbrains.kotlin.plugin.compose' version '2.1.20'
+}
+android {
+ namespace 'in.emiguard.portal'
+ compileSdk 36
+ defaultConfig {
+  applicationId 'in.emiguard.portal'
+  minSdk 26
+  targetSdk 36
+  versionCode 3
+  versionName '0.3-staging'
+  def configFile = file('../.env.local')
+  def config = new Properties()
+  if (configFile.exists()) configFile.withReader('UTF-8') { config.load(it) }
+  def backend = providers.environmentVariable('EMIGUARD_BACKEND_URL').orElse(config.getProperty('VITE_SUPABASE_URL', '')).get()
+  def publicKey = providers.environmentVariable('EMIGUARD_PUBLISHABLE_KEY').orElse(config.getProperty('VITE_SUPABASE_PUBLISHABLE_KEY', '')).get()
+  if (!backend.matches('https://[A-Za-z0-9.-]+(:[0-9]+)?/?') || !publicKey.matches('sb_publishable_[A-Za-z0-9_-]+')) {
+    throw new GradleException('Configure an HTTPS backend origin and publishable key for Android.')
+  }
+  buildConfigField 'String', 'BACKEND_URL', '"' + backend.replaceAll('/$', '') + '"'
+  buildConfigField 'String', 'PUBLISHABLE_KEY', '"' + publicKey + '"'
+ }
+ buildFeatures { compose true; buildConfig true }
+ compileOptions {
+  sourceCompatibility JavaVersion.VERSION_17
+  targetCompatibility JavaVersion.VERSION_17
+ }
+}
+dependencies {
+ implementation 'androidx.activity:activity-compose:1.11.0'
+ implementation 'androidx.compose.material3:material3:1.3.2'
+ implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.3'
+}

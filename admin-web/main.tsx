@@ -1,0 +1,1303 @@
+import { useState, useEffect, useRef, type FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import { Staff } from "./staff";
+import { FinancialCopy, KycFiles } from "./documents";
+import { parseHundredths } from "./money-input";
+import {
+  ShieldCheck,
+  LayoutDashboard,
+  Users,
+  Smartphone,
+  Files,
+  Wallet,
+  ChartNoAxesCombined,
+  Settings,
+  Search,
+  Plus,
+  Bell,
+  MapPin,
+  Menu,
+  X,
+  ArrowRight,
+  CalendarDays,
+  HandCoins,
+  Clock3,
+  TriangleAlert,
+  IndianRupee,
+  MessagesSquare,
+  Store,
+  ChevronRight,
+  Download,
+  Printer,
+  FlaskConical,
+  ChevronDown,
+  ReceiptText,
+} from "lucide-react";
+import "@fontsource-variable/inter";
+import "./style.css";
+import { sum, type Row, type Workspace, derive } from "./model";
+import { money, date, Trend, Breakdown, statuses } from "./charts";
+type Data = ReturnType<typeof derive>;
+const pages = [
+  "Dashboard",
+  "Customers",
+  "Inventory",
+  "Agreements",
+  "Collections",
+  "Disputes",
+  "Reports",
+  "Settings",
+];
+const icons = [
+  LayoutDashboard,
+  Users,
+  Smartphone,
+  Files,
+  Wallet,
+  MessagesSquare,
+  ChartNoAxesCombined,
+  Settings,
+];
+
+const mask = (s: string) => "•••• " + s.slice(-4);
+const initials = (s: string) =>
+  s
+    .split(" ")
+    .map((x) => x[0])
+    .join("")
+    .slice(0, 2);
+export function App({
+  initial,
+  workspace,
+}: {
+  initial: Data;
+  workspace: Workspace;
+}) {
+  const { shop, execute, snapshot, branches, role, signOut } = workspace;
+  const owner = role === "owner",
+    clerk = role === "clerk";
+  const [stale, setStale] = useState(false);
+
+  const [data, refresh] = useState(initial),
+    [page, setPage] = useState(clerk ? 2 : 0),
+    [branch, setBranch] = useState(""),
+    [search, find] = useState(""),
+    [filter, select] = useState(""),
+    [currentMonthOnly, setCurrentMonthOnly] = useState(false),
+    [modal, show] = useState(""),
+    [id, pick] = useState(""),
+    [receipt, setReceipt] = useState(""),
+    [menu, toggle] = useState(false),
+    [error, fail] = useState(""),
+    [busy, setBusy] = useState(false),
+    [quote, setQuote] = useState<Row>(),
+    [count, limit] = useState(12),
+    [dark, theme] = useState(localStorage.theme === "dark");
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (modal) {
+      dialog.current?.showModal();
+      dialog.current?.scrollTo(0, 0);
+    } else dialog.current?.close();
+    fail("");
+  }, [modal]);
+  const { loans, customers, devices, payments, cases, today } = data;
+  const list = loans.filter((l) => !branch || l.branch === branch);
+  const ledger = payments.filter((p) => list.some((l) => l.id === p.loan));
+  const recent = ledger.filter((p) => p.day.slice(0, 7) === today.slice(0, 7));
+  const stock = devices.filter(
+    (d) =>
+      !d.sold &&
+      (!branch || d.branch === branch) &&
+      !loans.some((l) => l.device === d.id),
+  );
+  const current = loans.find((x) => x.id === id);
+  const entry = payments.find((x) => x.id === receipt);
+  const go = (i: number, f = "", monthly = false) => {
+    setPage(i);
+    find("");
+    select(f);
+    setCurrentMonthOnly(monthly);
+    toggle(false);
+    show("");
+    limit(12);
+    window.scrollTo(0, 0);
+  };
+  const open = (l: Row, m = "Agreement details") => {
+    pick(l.id);
+    show(m);
+  };
+  const match = (...values: string[]) =>
+    values.join(" ").toLowerCase().includes(search.trim().toLowerCase());
+  const rows = list
+    .filter(
+      (l) =>
+        match(l.name, l.model, l.phone.slice(-4), l.id.slice(0, 8)) &&
+        (!filter ||
+          (filter === "Due today" ? l.due > 0 : l.status === filter) ||
+          (filter === "Active" && l.balance) ||
+          (filter === "Review hold" && l.onHold)),
+    )
+    .sort((a, b) => (a.next?.day || "z").localeCompare(b.next?.day || "z"));
+  const visibleLedger = (currentMonthOnly ? recent : ledger).filter(
+    (entry) =>
+      rows.some((loan) => loan.id === entry.loan) ||
+      Boolean(search && !filter && match(entry.ref)),
+  );
+  const metrics = [
+    [
+      "Collected this month",
+      sum(recent),
+      HandCoins,
+      "green",
+      recent.filter((e) => !e.undo).length + " receipts",
+      4,
+      "",
+    ],
+    [
+      "Due today",
+      sum(list, "due"),
+      Clock3,
+      "orange",
+      list.filter((l) => l.due).length + " installments",
+      4,
+      "Due today",
+    ],
+    [
+      "Overdue",
+      sum(list, "late"),
+      TriangleAlert,
+      "red",
+      list.filter((l) => l.late).length + " agreements",
+      4,
+      "Overdue",
+    ],
+    [
+      "Outstanding",
+      sum(list, "balance"),
+      IndianRupee,
+      "blue",
+      list.filter((l) => l.balance).length + " active agreements",
+      3,
+      "Active",
+    ],
+  ] as const;
+  function table(heads: string[], body: React.ReactNode[]) {
+    return (
+      <div className="scroll">
+        <table className={heads[3] === "EMI amount" ? "accounts" : ""}>
+          <thead>
+            <tr>
+              {heads.map((h) => (
+                <th key={h}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>{body}</tbody>
+        </table>
+        {!body.length && <p className="empty">No matching records</p>}
+      </div>
+    );
+  }
+  const person = (l: Row) => (
+    <button className="person" onClick={() => open(l)}>
+      <span aria-hidden="true" className={"avatar a" + (l.phone.slice(-2) % 5)}>
+        {initials(l.name)}
+      </span>
+      {l.name}
+    </button>
+  );
+  function accounts(items: Row[]) {
+    return table(
+      ["Customer", "Device", "Due date", "EMI amount", "Status", "Action"],
+      items.map((l) => (
+        <tr key={l.id}>
+          <td>{person(l)}</td>
+          <td>{l.model}</td>
+          <td>
+            {filter === "Due today"
+              ? date(today, true)
+              : l.next
+                ? date(l.next.day, true)
+                : "—"}
+          </td>
+          <td>
+            <b>
+              {money(filter === "Due today" ? l.due : l.next?.remaining || 0)}
+            </b>
+          </td>
+          <td>
+            <span className={"badge s" + statuses.indexOf(l.status)}>
+              {l.status}
+            </span>
+            {l.onHold && " · Hold"}
+          </td>
+          <td>
+            <button
+              className="link"
+              onClick={() =>
+                open(
+                  l,
+                  l.balance && !l.onHold
+                    ? "Record payment"
+                    : "Agreement details",
+                )
+              }
+            >
+              {l.balance && !l.onHold ? "Collect" : "View"}{" "}
+              <ChevronRight size={14} />
+            </button>
+          </td>
+        </tr>
+      )),
+    );
+  }
+  function history(items: Row[]) {
+    return table(
+      ["Reference", "Date", "Net cash", "Receipt"],
+      items.map((e) => (
+        <tr key={e.id}>
+          <td>{e.ref}</td>
+          <td>{date(e.day, true)}</td>
+          <td>{money(e.amount)}</td>
+          <td>
+            <button
+              className="link"
+              onClick={() => {
+                pick(e.loan);
+                setReceipt(e.id);
+                show("Cash receipt");
+              }}
+            >
+              View receipt
+            </button>
+          </td>
+        </tr>
+      )),
+    );
+  }
+  function plan(items: Row[]) {
+    return table(
+      ["EMI", "Due date", "Amount", "Paid"],
+      items.map((x) => (
+        <tr key={x.seq}>
+          <td>{x.seq}</td>
+          <td>{date(x.day, true)}</td>
+          <td>{money(x.amount)}</td>
+          <td>{money(x.paid || 0)}</td>
+        </tr>
+      )),
+    );
+  }
+  const action =
+    page === 1
+      ? "Add customer"
+      : page === 2
+        ? "Add device"
+        : page === 4
+          ? "Record payment"
+          : "New sale";
+  const launch = () => {
+    pick("");
+    setQuote(undefined);
+    show(action);
+  };
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<
+      string,
+      string
+    >;
+    setBusy(true);
+    fail("");
+    try {
+      let next = "";
+      if (modal === "Add customer")
+        await execute("customer", [shop, f.name.trim(), f.phone]);
+      if (modal === "Remove customer access" && workspace.unlinkCustomer)
+        await workspace.unlinkCustomer(id);
+      if (modal === "Link customer account" && workspace.linkCustomer)
+        await workspace.linkCustomer(id, f.email.trim(), f.account.trim());
+      if (modal === "Add device")
+        await execute("device", [
+          shop,
+          f.model.trim(),
+          f.serial.trim().toUpperCase(),
+          f.branch,
+        ]);
+      if (modal === "New sale") {
+        const args = [
+          parseHundredths(f.price),
+          parseHundredths(f.deposit),
+          parseHundredths(f.fee),
+          parseHundredths(f.rate),
+          Number(f.months),
+          f.method,
+          f.start,
+        ];
+        const schedule = await execute("quote", args);
+        setQuote({ ...f, args, schedule });
+        next = "Review agreement";
+      }
+      if (modal === "Review agreement" && quote) {
+        const name = customers.find((c) => c.id === quote.customer)!.name;
+        if (f.signer.trim() !== name)
+          throw Error("Enter the customer’s full name exactly as shown.");
+        const [sale] = await execute("sale", [
+          shop,
+          quote.customer,
+          quote.device,
+          ...quote.args,
+          name,
+        ]);
+        pick(sale.id);
+        next = "Agreement details";
+      }
+      if (modal === "Record payment") {
+        if (!current || current.onHold) {
+          fail("Collection is paused while a dispute is open.");
+          return;
+        }
+        const [r] = await execute("payment", [
+          shop,
+          id,
+          parseHundredths(f.amount),
+          f.ref.trim().toUpperCase(),
+        ]);
+        setReceipt(r.id);
+        next = "Cash receipt";
+      }
+      if (modal === "Reverse payment" && entry) {
+        await execute("reverse", [
+          shop,
+          id,
+          -entry.amount,
+          "REV-" + entry.id,
+          entry.id,
+          f.reason,
+        ]);
+        next = "Agreement details";
+      }
+      if (modal === "Open dispute") {
+        await execute("dispute", [shop, id, f.reason]);
+        next = "Agreement details";
+      }
+      if (modal === "Resolve dispute") {
+        await execute("resolve", [f.reason, receipt]);
+        next = "Agreement details";
+      }
+      try {
+        refresh(await snapshot());
+      } catch {
+        setStale(true);
+        return;
+      }
+      show(next);
+    } catch (err: any) {
+      fail(
+        err.code === "EM001"
+          ? "Collection is paused while a dispute is open. Refresh to see the current agreement status."
+          : err.code === "23505"
+            ? "Duplicate phone, serial, assignment or payment reference."
+            : err.message?.startsWith("Enter the")
+              ? err.message
+              : "Check the amounts, terms and required fields. The request could not be completed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  const field = (
+    label: string,
+    name: string,
+    value = "",
+    type = "text",
+    props: Row = {},
+  ) => (
+    <label>
+      {label}
+      <input required name={name} type={type} defaultValue={value} {...props} />
+    </label>
+  );
+  const cash = (
+    label: string,
+    name: string,
+    value: string,
+    min = 0,
+    max = 10000000,
+  ) => field(label + " (₹)", name, value, "number", { min, max, step: 0.01 });
+  const confirm = (s: string) => (
+    <label className="check">
+      <input type="checkbox" required />
+      {s}
+    </label>
+  );
+  const button = (s: string) => (
+    <button disabled={busy} className="primary">
+      {s}
+    </button>
+  );
+  const print = (
+    <button type="button" className="outline" onClick={() => window.print()}>
+      <Printer />
+      Print / Save PDF
+    </button>
+  );
+  const saleCustomer = customers.find((c) => c.id === quote?.customer);
+  const saleDevice = devices.find((d) => d.id === quote?.device);
+  const alerts = list.filter((l) => l.late || l.due);
+
+  if (stale)
+    return (
+      <div className="loading">
+        The change may have been saved. Reload to verify before retrying.{" "}
+        <button onClick={() => location.reload()}>Reload</button>
+      </div>
+    );
+  return (
+    <div className={dark ? "app dark" : "app"}>
+      {menu && (
+        <button
+          className="shade"
+          aria-label="Close navigation"
+          onClick={() => toggle(false)}
+        />
+      )}
+      <aside className={menu ? "visible" : ""}>
+        <div className="brand">
+          <ShieldCheck />
+          EMI<span>Guard</span>
+        </div>
+        <div className="shop">
+          <Store />
+          <div>
+            {workspace.name}
+            <small>{signOut ? "Staff workspace" : "Ahmedabad, IN"}</small>
+          </div>
+        </div>
+        <nav>
+          {pages.map((p, i) => {
+            if (clerk && i !== 2 && i !== 7) return null;
+            const Icon = icons[i];
+            return (
+              <div key={p}>
+                {[0, 3, 6].includes(i) && (
+                  <small>
+                    {i === 0 ? "Workspace" : i === 3 ? "Finance" : "Management"}
+                  </small>
+                )}
+                <button
+                  className={page === i ? "active" : ""}
+                  onClick={() => go(i)}
+                >
+                  <Icon />
+                  {p}
+                </button>
+              </div>
+            );
+          })}
+        </nav>
+        <div className="simulation">
+          <FlaskConical /> {signOut ? "Provider simulation" : "Simulation mode"}
+        </div>
+        <button className="profile" onClick={() => go(7)}>
+          <span className="avatar">{initials(workspace.user)}</span>
+          <div>
+            {workspace.user}
+            <small>{role}</small>
+          </div>
+          <ChevronRight />
+        </button>
+        {signOut && (
+          <button
+            className="outline"
+            style={{ marginBottom: 14 }}
+            onClick={signOut}
+          >
+            Sign out
+          </button>
+        )}
+      </aside>
+      <main>
+        <header>
+          <button
+            className="mobile"
+            aria-label="Navigation"
+            onClick={() => toggle(true)}
+          >
+            <Menu />
+          </button>
+          <div className="search">
+            <Search />
+            <input
+              aria-label="Search records"
+              placeholder={
+                window.innerWidth < 760
+                  ? "Search…"
+                  : "Search customers, devices, agreements..."
+              }
+              value={search}
+              onChange={(e) => {
+                find(e.target.value);
+                limit(12);
+                if (![1, 2, 3, 4].includes(page)) {
+                  setPage(clerk ? 2 : 3);
+                  select("");
+                }
+              }}
+            />
+            {search && (
+              <button aria-label="Clear search" onClick={() => find("")}>
+                <X />
+              </button>
+            )}
+          </div>
+          <label className="branch">
+            <MapPin />
+            <select
+              value={branch}
+              aria-label="Branch"
+              onChange={(e) => setBranch(e.target.value)}
+            >
+              <option value="">All branches</option>
+              {branches.map((b) => (
+                <option key={b}>{b}</option>
+              ))}
+            </select>
+            <ChevronDown />
+          </label>
+          <button
+            className="bell"
+            aria-label="Collection alerts"
+            onClick={() => show("Collection alerts")}
+          >
+            <Bell />
+            {!!alerts.length && <i />}
+          </button>
+        </header>
+        <article>
+          <div className="row title">
+            <div>
+              <h1>{pages[page]}</h1>
+              <small>
+                <CalendarDays />
+                {new Date(today + "T12:00:00").toLocaleDateString("en-IN", {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                })}
+              </small>
+            </div>
+            {page < 5 && (owner || page === 4 || (clerk && page === 2)) && (
+              <button className="primary" onClick={launch}>
+                <Plus />
+                {action}
+              </button>
+            )}
+          </div>
+          {page === 0 && (
+            <>
+              <div className="metrics">
+                {metrics.map(([label, value, Icon, color, sub, i, f]) => (
+                  <button
+                    key={label}
+                    onClick={() => go(i, f, label === "Collected this month")}
+                  >
+                    <div className="row">
+                      <span>{label}</span>
+                      <em className={color}>
+                        <Icon />
+                      </em>
+                    </div>
+                    <strong>{money(value)}</strong>
+                    <small>{sub}</small>
+                  </button>
+                ))}
+              </div>
+              <div className="charts">
+                <Trend entries={ledger} today={today} />
+                <Breakdown loans={list} open={(s) => go(3, s)} />
+              </div>
+              <section>
+                <div className="row pad">
+                  <h2>Upcoming collections</h2>
+                  <button className="link" onClick={() => go(4)}>
+                    View all <ArrowRight />
+                  </button>
+                </div>
+                {accounts(
+                  rows.filter((l) => l.next && l.next.day >= today).slice(0, 6),
+                )}
+              </section>
+            </>
+          )}
+          {page === 1 && (
+            <section>
+              {table(
+                [
+                  "Customer",
+                  "Phone",
+                  "Agreements",
+                  "Contact consent",
+                  ...(owner && workspace.documents ? ["Documents"] : []),
+                ],
+                customers
+                  .filter((c) => match(c.name, c.phone.slice(-4)))
+                  .map((c) => (
+                    <tr key={c.id}>
+                      <td>
+                        <button
+                          className="link"
+                          onClick={() => {
+                            go(3);
+                            find(c.name);
+                          }}
+                        >
+                          {c.name}
+                        </button>
+                      </td>
+                      <td>{mask(c.phone)}</td>
+                      <td>{list.filter((l) => l.customer === c.id).length}</td>
+                      <td>Recorded</td>
+                      {owner && workspace.documents && (
+                        <td>
+                          <button
+                            className="link"
+                            onClick={() => {
+                              pick(c.id);
+                              show("Private documents");
+                            }}
+                          >
+                            Private documents
+                          </button>
+                          {workspace.linkCustomer && (
+                            <button
+                              type="button"
+                              className="link"
+                              onClick={() => {
+                                pick(c.id);
+                                show("Link customer account");
+                              }}
+                            >
+                              Link account
+                            </button>
+                          )}
+                          {workspace.unlinkCustomer && (
+                            <button
+                              type="button"
+                              className="link"
+                              onClick={() => {
+                                pick(c.id);
+                                show("Remove customer access");
+                              }}
+                            >
+                              Remove access
+                            </button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  )),
+              )}
+            </section>
+          )}
+          {page === 2 && (
+            <section>
+              {table(
+                ["Model", "Serial", "Branch", "Status"],
+                devices
+                  .filter(
+                    (d) =>
+                      (!branch || branch === d.branch) &&
+                      match(d.model, d.serial.slice(-4)),
+                  )
+                  .sort(
+                    (a, b) =>
+                      Number(stock.includes(b)) - Number(stock.includes(a)),
+                  )
+                  .map((d) => (
+                    <tr key={d.id}>
+                      <td>{d.model}</td>
+                      <td>{mask(d.serial)}</td>
+                      <td>{d.branch}</td>
+                      <td>{stock.includes(d) ? "Available" : "Sold"}</td>
+                    </tr>
+                  )),
+              )}
+            </section>
+          )}
+          {[3, 4].includes(page) && (
+            <section>
+              <div className="row pad">
+                <h2>
+                  {page === 3 ? "Agreements" : "EMI schedule"} ({rows.length})
+                </h2>
+                <select
+                  aria-label="Status"
+                  value={filter}
+                  onChange={(e) => {
+                    select(e.target.value);
+                    limit(12);
+                  }}
+                >
+                  <option value="">All statuses</option>
+                  {[...statuses, "Active", "Review hold"].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </div>
+              {accounts(rows.slice(0, count))}
+              {count < rows.length && (
+                <button
+                  className="outline more"
+                  onClick={() => limit(count + 20)}
+                >
+                  Show more
+                </button>
+              )}
+            </section>
+          )}
+          {page === 4 && (
+            <section>
+              <div className="pad">
+                <h2>
+                  {currentMonthOnly
+                    ? "Cash ledger · This month"
+                    : "Cash ledger"}
+                </h2>
+                {currentMonthOnly && (
+                  <button
+                    className="outline"
+                    onClick={() => {
+                      setCurrentMonthOnly(false);
+                      limit(12);
+                    }}
+                  >
+                    Show all dates
+                  </button>
+                )}
+              </div>
+              {history(visibleLedger.slice(0, count))}
+              {visibleLedger.length > count && (
+                <button
+                  className="outline more"
+                  onClick={() => limit(count + 20)}
+                >
+                  Show more
+                </button>
+              )}
+            </section>
+          )}
+          {page === 5 && (
+            <section>
+              {table(
+                ["Customer", "Reason", "Status"],
+                cases
+                  .filter((c) => list.some((l) => l.id === c.loan))
+                  .map((c) => (
+                    <tr key={c.id}>
+                      <td>{person(list.find((l) => l.id === c.loan)!)}</td>
+                      <td>{c.reason}</td>
+                      <td>{c.resolution || "Review hold"}</td>
+                    </tr>
+                  )),
+              )}
+              <div className="pad">
+                Open an agreement to submit or resolve a dispute.
+              </div>
+            </section>
+          )}
+          {page === 6 && (
+            <section className="panel">
+              <h2>Portfolio summary · {branch || "All branches"}</h2>
+              {[
+                ["Sale value", sum(list, "price")],
+                ["Down payments", sum(list, "deposit")],
+                [
+                  "Financed principal",
+                  sum(list, "price") - sum(list, "deposit"),
+                ],
+                [
+                  "Interest",
+                  sum(list, "total") -
+                    sum(list, "price") +
+                    sum(list, "deposit") -
+                    sum(list, "fee"),
+                ],
+                ["Fees", sum(list, "fee")],
+                ["Net EMI collections", sum(ledger)],
+                ["Outstanding", sum(list, "balance")],
+                ["Overdue", sum(list, "late")],
+              ].map(([k, v]) => (
+                <p key={k} className="row">
+                  {k}
+                  <b>{money(+v)}</b>
+                </p>
+              ))}
+              <button
+                className="outline"
+                onClick={() => {
+                  const a = document.createElement("a");
+                  a.href = URL.createObjectURL(
+                    new Blob(
+                      [
+                        [
+                          "Date,Entry ID,Amount (paise)",
+                          ...ledger.map((e) =>
+                            [e.day, e.id, e.amount].join(","),
+                          ),
+                        ].join("\n"),
+                      ],
+                      { type: "text/csv" },
+                    ),
+                  );
+                  a.download = "cash-ledger.csv";
+                  a.click();
+                  URL.revokeObjectURL(a.href);
+                }}
+              >
+                <Download />
+                Export ledger
+              </button>
+            </section>
+          )}
+          {page === 7 && workspace.staff && <Staff workspace={workspace} />}
+          {page === 7 && (
+            <section className="panel">
+              <h2>{workspace.name}</h2>
+              <p>
+                {workspace.user} · {role}
+              </p>
+              {signOut ? (
+                <p>
+                  Connected to Supabase. Financing provider actions are
+                  simulated.
+                </p>
+              ) : (
+                <p>
+                  Local simulation only. Use fictional information. Records stay
+                  in this browser.
+                </p>
+              )}
+              {workspace.changeShop && (
+                <button className="outline" onClick={workspace.changeShop}>
+                  Switch shop
+                </button>
+              )}
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={dark}
+                  onChange={() => {
+                    theme(!dark);
+                    localStorage.theme = String(!dark);
+                  }}
+                />
+                Dark theme
+              </label>
+            </section>
+          )}
+        </article>
+      </main>
+      <dialog ref={dialog} aria-labelledby="heading" onCancel={() => show("")}>
+        <div className="row">
+          <h2 id="heading">{modal}</h2>
+          <button aria-label="Close" onClick={() => show("")}>
+            <X />
+          </button>
+        </div>
+        <small>
+          {workspace.name} · {signOut ? "Supabase staging" : "Local simulation"}{" "}
+          · Fictional data only
+        </small>
+        <form key={modal} onSubmit={submit}>
+          {modal === "Remove customer access" && workspace.unlinkCustomer && (
+            <>
+              <p>
+                Remove online statement access for{" "}
+                {customers.find((customer) => customer.id === id)?.name}.
+              </p>
+              {confirm("I confirm removal of this customer's online access")}
+              {button("Remove access")}
+            </>
+          )}
+          {modal === "Link customer account" && workspace.linkCustomer && (
+            <>
+              <p>
+                Link a verified account for{" "}
+                {customers.find((customer) => customer.id === id)?.name}.
+              </p>
+              {field("Verified email", "email", "", "email")}
+              {field("Supabase user ID", "account", "", "text", {
+                pattern:
+                  "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}",
+              })}
+              {confirm("I verified that this account belongs to this customer")}
+              {button("Link account")}
+            </>
+          )}
+          {modal === "Private documents" && owner && workspace.documents && (
+            <KycFiles key={id} customer={id} api={workspace.documents} />
+          )}
+          {modal === "Add customer" && (
+            <>
+              {field("Full name", "name")}
+              {field("Mobile number", "phone", "", "tel", {
+                pattern: "[0-9]{10}",
+                maxLength: 10,
+              })}
+              {confirm("Customer consented to contact data storage")}
+              {button("Save customer")}
+            </>
+          )}
+          {modal === "Add device" && (
+            <>
+              {field("Model", "model")}
+              {field("Serial number", "serial", "", "text", { minLength: 5 })}
+              <label>
+                Branch
+                <select name="branch" defaultValue={branch || branches[0]}>
+                  {branches.map((b) => (
+                    <option key={b}>{b}</option>
+                  ))}
+                </select>
+              </label>
+              {button("Add to inventory")}
+            </>
+          )}
+          {modal === "New sale" && (
+            <>
+              <label>
+                Customer
+                <select name="customer" defaultValue={quote?.customer} required>
+                  {customers.map((c) => (
+                    <option value={c.id} key={c.id}>
+                      {c.name} · {mask(c.phone)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Available device
+                <select required name="device" defaultValue={quote?.device}>
+                  {stock.map((d) => (
+                    <option value={d.id} key={d.id}>
+                      {d.model} · {mask(d.serial)} · {d.branch}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="fields">
+                {cash("Sale price", "price", quote?.price || "20000", 1)}
+                {cash("Down payment", "deposit", quote?.deposit || "5000")}
+                {cash("Financed fees", "fee", quote?.fee || "0", 0, 1000000)}
+                {field(
+                  "Annual rate (%)",
+                  "rate",
+                  quote?.rate || "12",
+                  "number",
+                  { min: 0, max: 100, step: 0.01 },
+                )}
+                <label>
+                  Interest method
+                  <select name="method" defaultValue={quote?.method}>
+                    <option>Flat</option>
+                    <option>Reducing</option>
+                  </select>
+                </label>
+                {field("Months", "months", quote?.months || "6", "number", {
+                  min: 1,
+                  max: 120,
+                })}
+              </div>
+              {field(
+                "First due date",
+                "start",
+                quote?.start ||
+                  new Date(Date.parse(today) + 30 * 86400000)
+                    .toISOString()
+                    .slice(0, 10),
+                "date",
+                { min: today },
+              )}
+              {button("Review agreement")}
+            </>
+          )}
+          {modal === "Review agreement" && quote && (
+            <>
+              <b>
+                {saleCustomer?.name} · {saleDevice?.model}{" "}
+                {mask(saleDevice?.serial)}
+              </b>
+              <div>
+                Price {money(quote.args[0])} · Down {money(quote.args[1])} ·
+                Fees {money(quote.args[2])}
+              </div>
+              <div>
+                {quote.method} · {quote.rate}% annually · Interest{" "}
+                {money(
+                  sum(quote.schedule) -
+                    quote.args[0] +
+                    quote.args[1] -
+                    quote.args[2],
+                )}
+              </div>
+              <b>
+                Installments {money(sum(quote.schedule))} · Total payable{" "}
+                {money(sum(quote.schedule) + quote.args[1])}
+              </b>
+              {plan(quote.schedule)}
+              <small>
+                Cash applies to the oldest installment first. No late fees.
+              </small>
+              {field(
+                "Type the customer's full name to record acceptance",
+                "signer",
+              )}
+              {confirm("Customer accepts this schedule and terms")}
+              {confirm("Down payment confirmed and handover approved")}
+              {button("Activate agreement")}
+              <button type="button" onClick={() => show("New sale")}>
+                Edit quote
+              </button>
+            </>
+          )}
+
+          {modal === "Collection alerts" &&
+            alerts.map((l) => (
+              <button
+                type="button"
+                className="row"
+                key={l.id}
+                onClick={() => open(l)}
+              >
+                {l.name}
+                <b>
+                  {l.status} · {money(l.late + l.due)}
+                </b>
+              </button>
+            ))}
+          {modal === "Record payment" && (
+            <>
+              <label>
+                Agreement
+                <select
+                  required
+                  value={id}
+                  onChange={(e) => pick(e.target.value)}
+                >
+                  <option value="">Select customer</option>
+                  {list
+                    .filter((l) => l.balance && !l.onHold)
+                    .map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name} · {l.model} · {money(l.balance)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {current && (
+                <div key={id}>
+                  {cash(
+                    "Cash received",
+                    "amount",
+                    String(current.next.remaining / 100),
+                    0.01,
+                    current.balance / 100,
+                  )}
+                </div>
+              )}
+              {field("Unique cash reference", "ref")}
+              {confirm("I confirm receipt of this cash payment")}
+              {button("Post payment")}
+            </>
+          )}
+          {modal === "Cash receipt" && entry && current && (
+            <>
+              <b>
+                {current.name} · {current.model}
+              </b>
+              <div>
+                {entry.ref} · {date(entry.day, true)}
+              </div>
+              <strong>{money(entry.amount)}</strong>
+              {entry.reason}
+              {print}
+              {workspace.documents && (
+                <FinancialCopy
+                  api={workspace.documents}
+                  kind={entry.undo ? "reversal" : "receipt"}
+                  source={entry.id}
+                />
+              )}
+              {owner &&
+                !entry.undo &&
+                (payments.some((e) => e.undo === receipt) ? (
+                  "Reversed"
+                ) : (
+                  <button type="button" onClick={() => show("Reverse payment")}>
+                    Reverse payment
+                  </button>
+                ))}
+            </>
+          )}
+          {["Reverse payment", "Open dispute", "Resolve dispute"].includes(
+            modal,
+          ) && (
+            <>
+              {modal === "Reverse payment" && entry && (
+                <b>
+                  {entry.ref} · {money(entry.amount)}
+                </b>
+              )}
+              {field(
+                modal === "Resolve dispute" ? "Resolution" : "Reason",
+                "reason",
+              )}
+              {confirm("Confirm this action")}
+              {button(modal)}
+            </>
+          )}
+          {modal === "Agreement details" && current && (
+            <>
+              <b>
+                {current.name} · {mask(current.phone)} · {current.branch}
+              </b>
+              <div>
+                {current.model} {mask(current.serial)} ·{" "}
+                {current.id.slice(0, 8)}
+              </div>
+              <div>
+                {current.method} {current.bps / 100}% annually · Down{" "}
+                {money(current.deposit)} · Fees {money(current.fee)}
+              </div>
+              <div>
+                Price {money(current.price)} · Total with down payment{" "}
+                {money(current.total + current.deposit)}
+              </div>
+              <small>
+                Signed by {current.signer} ·{" "}
+                {new Date(current.accepted_at).toLocaleDateString("en-IN")} ·
+                Oldest due first
+              </small>
+              <b>
+                Outstanding {money(current.balance)} · {current.status}
+              </b>
+              <small>
+                Provider simulation ·{" "}
+                {current.balance ? "Not enrolled" : "Release review required"}
+              </small>
+              {plan(current.plan)}
+              {print}
+              {workspace.documents && (
+                <FinancialCopy
+                  api={workspace.documents}
+                  kind="agreement"
+                  source={current.id}
+                />
+              )}
+              {!signOut && (
+                <button
+                  type="button"
+                  className="outline"
+                  onClick={() => {
+                    const statement = {
+                      format: "EMIGuard-demo-1",
+                      asOf: today,
+                      model: current.model,
+                      agreement: current.id.slice(0, 8),
+                      price: current.price,
+                      deposit: current.deposit,
+                      fee: current.fee,
+                      rate: current.bps / 100 + "% " + current.method,
+                      schedule: current.plan.map(
+                        ({ day, amount, paid }: Row) => ({ day, amount, paid }),
+                      ),
+                      receipts: current.entries.map(
+                        ({ day, amount, id }: Row) => ({
+                          day,
+                          amount,
+                          number: id.slice(0, 8),
+                        }),
+                      ),
+                    };
+                    const link = document.createElement("a");
+                    link.href = URL.createObjectURL(
+                      new Blob([JSON.stringify(statement)], {
+                        type: "application/json",
+                      }),
+                    );
+                    link.download = "EMIGuard-" + statement.agreement + ".json";
+                    link.click();
+                    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                  }}
+                >
+                  <Download />
+                  Export Android demo statement
+                </button>
+              )}
+              {history(current.entries)}
+              {current.cases.map((c: Row) => (
+                <div key={c.id}>
+                  {c.reason} ·{" "}
+                  {c.resolution ||
+                    (!owner ? (
+                      "Review hold"
+                    ) : (
+                      <button
+                        className="link"
+                        type="button"
+                        onClick={() => {
+                          setReceipt(c.id);
+                          show("Resolve dispute");
+                        }}
+                      >
+                        Review hold · Resolve
+                      </button>
+                    ))}
+                </div>
+              ))}
+              {owner && (
+                <button
+                  type="button"
+                  className="outline"
+                  onClick={() => show("Open dispute")}
+                >
+                  Open dispute
+                </button>
+              )}
+            </>
+          )}
+          {error && <div role="alert">{error}</div>}
+        </form>
+      </dialog>
+    </div>
+  );
+}
+const root = createRoot(document.getElementById("root")!);
+root.render(
+  <div className="loading">
+    <ShieldCheck />
+    Opening EMIGuard…
+  </div>,
+);
+if (import.meta.env.MODE === "demo") {
+  import("./db")
+    .then(async ({ demoWorkspace }) => {
+      const workspace = await demoWorkspace();
+      root.render(
+        <App initial={await workspace.snapshot()} workspace={workspace} />,
+      );
+    })
+    .catch(() =>
+      root.render(
+        <p>Unable to open demo storage. Close other demo tabs and reload.</p>,
+      ),
+    );
+} else {
+  import("./auth")
+    .then(({ Auth }) => root.render(<Auth Dashboard={App} />))
+    .catch(() => root.render(<p>Unable to load sign-in. Reload the page.</p>));
+}

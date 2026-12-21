@@ -1,0 +1,424 @@
+import { createServer } from "vite";
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync, readdirSync } from "node:fs";
+import { bootstrap } from "../admin-web/demo.ts";
+const server = await createServer({
+  mode: "auth-test",
+  server: { host: "127.0.0.1", port: 5201 },
+  define: {
+    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(
+      "https://fixture.invalid",
+    ),
+    "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
+      "sb_publishable_fixture",
+    ),
+  },
+});
+await server.listen();
+const browser = await chromium.launch(
+  process.env.TEST_BROWSER_PATH
+    ? { executablePath: process.env.TEST_BROWSER_PATH }
+    : { channel: "msedge" },
+);
+const db = new PGlite();
+try {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(15000);
+  const user = {
+    id: "00000000-0000-4000-8000-000000000111",
+    email: "owner@example.invalid",
+    aud: "authenticated",
+    role: "authenticated",
+    app_metadata: {},
+    user_metadata: {},
+    factors: [],
+  };
+  const factor = {
+    id: "00000000-0000-4000-8000-000000000222",
+    factor_type: "totp",
+    status: "verified",
+  };
+  // Apply the same files used on a new project, without the demo shop or seed.
+  const sql = (path) => readFileSync("supabase/" + path, "utf8");
+  await db.exec(
+    bootstrap +
+      `
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+    create schema storage;
+    create table storage.buckets(id text,name text,public boolean,file_size_limit integer,allowed_mime_types text[]);
+    create table storage.objects(bucket_id text,name text);
+    alter table storage.objects enable row level security;
+    create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('aal',current_setting('test.aal')) $$;
+    set test.aal='aal1';
+    set demo.uid='${user.id}';
+    insert into auth.users values ('${user.id}','owner@example.invalid',now()),('${factor.id}','cashier@example.invalid',now());
+  `,
+  );
+  for (const name of readdirSync("supabase/migrations")
+    .filter((n) => n.endsWith(".sql"))
+    .sort()) {
+    await db.transaction((tx) => tx.exec(sql("migrations/" + name)));
+  }
+  await db.exec(`insert into shops(name) values('Fixture shop');
+    insert into emilock_private.pending_owners(shop,email) select id,'owner@example.invalid' from shops;`);
+  const rows = async (query, params = []) =>
+    (await db.query(query, params)).rows;
+  const [{ id: shop }] = await rows("select id from shops");
+  await db.exec("set role authenticated");
+  const encode = (data) =>
+    Buffer.from(JSON.stringify(data)).toString("base64url");
+  function session(aal) {
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    return {
+      access_token: [
+        encode({ typ: "JWT", alg: "HS256" }),
+        encode({ sub: user.id, aal, exp }),
+        encode("fixture"),
+      ].join("."),
+      expires_in: 3600,
+      refresh_token: "fixture-only",
+      token_type: "bearer",
+      user,
+    };
+  }
+  let access = false,
+    reads = 0,
+    role = "owner";
+  let changedPassword = false;
+  page.on("pageerror", (e) => console.error(e.message));
+  await page.route("https://fixture.invalid/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const send = (json) => route.fulfill({ json });
+    if (path.endsWith("/signup")) {
+      assert.equal(request.postDataJSON().email, user.email);
+      assert.ok(request.postDataJSON().code_challenge);
+      return send(user);
+    }
+    if (path.endsWith("/token")) {
+      const body = request.postDataJSON();
+      if (body.password === "wrong-password")
+        return route.fulfill({
+          status: 400,
+          json: { code: "invalid_credentials", msg: "Incorrect password" },
+        });
+      if (body.auth_code) {
+        assert.ok(["test-recovery", "test-signup"].includes(body.auth_code));
+        assert.ok(body.code_verifier);
+      }
+      await db.exec("set test.aal='aal1'");
+      assert.equal((await rows("select * from members")).length, 0);
+      return send(session("aal1"));
+    }
+    if (path.endsWith("/user")) {
+      if (request.method() === "PUT") {
+        assert.equal(request.postDataJSON().password, "new-fictional-password");
+        changedPassword = true;
+      }
+      return send(user);
+    }
+    if (path.endsWith("/recover") || path.endsWith("/logout")) return send({});
+    if (path.endsWith("/factors"))
+      return send({
+        ...factor,
+        status: "unverified",
+        totp: {
+          qr_code: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+          secret: "fixture",
+        },
+      });
+    if (path.endsWith("/challenge")) return send({ id: "fixture-challenge" });
+    if (path.endsWith("/verify")) {
+      if (request.postDataJSON().code !== "123456")
+        return route.fulfill({ status: 422, json: { msg: "Invalid code" } });
+      await db.exec("set test.aal='aal2'");
+      access = true;
+      user.factors = [factor];
+      return send(session("aal2"));
+    }
+    if (!access) throw Error("Data requested before MFA");
+    if (path.endsWith("/claim_owner"))
+      return send((await rows("select claim_owner() as ok"))[0].ok);
+    if (path.endsWith("/staff_list"))
+      return send(await rows("select * from staff_list($1)", [shop]));
+    if (path.endsWith("/set_staff")) {
+      assert.deepEqual(request.postDataJSON(), {
+        p_shop: shop,
+        p_account: factor.id,
+        p_role: "cashier",
+      });
+      await rows("select set_staff($1,$2,$3)", [shop, factor.id, "cashier"]);
+      return send(null);
+    }
+    if (path.endsWith("/members"))
+      return send(
+        await rows(
+          "select shop,role,jsonb_build_object('name',name,'branches',branches) shops from members join shops on shop=id",
+        ),
+      );
+    if (path.endsWith("/retail_snapshot")) {
+      assert.equal(request.postDataJSON().p_shop, shop);
+      reads++;
+      return send(
+        (await rows("select retail_snapshot($1) workspace", [shop]))[0]
+          .workspace,
+      );
+    }
+    if (path.endsWith("/customers")) {
+      const data = request.postDataJSON();
+      assert.deepEqual(data, { shop, name: "Test User", phone: "9000000000" });
+      return send(
+        (
+          await rows(
+            "insert into customers(shop,name,phone) values($1,$2,$3) returning id",
+            [data.shop, data.name, data.phone],
+          )
+        )[0],
+      );
+    }
+    if (path.endsWith("/devices")) {
+      const d = request.postDataJSON();
+      return send(
+        (
+          await rows(
+            "insert into devices(shop,model,serial,branch) values($1,$2,$3,$4) returning id",
+            [d.shop, d.model, d.serial, d.branch],
+          )
+        )[0],
+      );
+    }
+    if (path.endsWith("/schedule") || path.endsWith("/agreements")) {
+      const d = request.postDataJSON();
+      const terms = [
+        d.price,
+        d.deposit,
+        d.fee,
+        d.bps,
+        d.months,
+        d.method,
+        d.first_due,
+      ];
+      if (path.endsWith("/schedule"))
+        return send(
+          await rows(
+            "select seq,due::text,amount from schedule($1,$2,$3,$4,$5,$6,$7)",
+            terms,
+          ),
+        );
+      return send(
+        (
+          await rows(
+            "insert into agreements(shop,customer,device,price,deposit,fee,bps,months,method,first_due,signer) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id",
+            [d.shop, d.customer, d.device, ...terms, d.signer],
+          )
+        )[0],
+      );
+    }
+    if (path.endsWith("/post_cash")) {
+      const payment = request.postDataJSON();
+      const [result] = await rows("select post_cash($1,$2,$3,$4) as id", [
+        payment.p_shop,
+        payment.p_loan,
+        payment.p_amount,
+        payment.p_ref,
+      ]);
+      return send(result.id);
+    }
+    if (path.endsWith("/entries")) {
+      const e = request.postDataJSON();
+      return send(
+        (
+          await rows(
+            "insert into entries(shop,loan,ref,amount,undo,reason) values($1,$2,$3,$4,$5,$6) returning id",
+            [e.shop, e.loan, e.ref, e.amount, e.undo ?? null, e.reason ?? null],
+          )
+        )[0],
+      );
+    }
+    throw Error(path);
+  });
+  await page.goto(server.resolvedUrls.local[0]);
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.getByText("Staff sign in").waitFor();
+  await page.screenshot({ path: "docs/staff-login.png" });
+  await click("Create staff account");
+  await page.getByLabel("Work email").fill(user.email);
+  await page.getByLabel("Password", { exact: true }).fill("fictional-password");
+  await page.getByLabel("Confirm password").fill("fictional-password");
+  await click("Send verification email");
+  await page.getByRole("status").waitFor();
+  await page.goto(server.resolvedUrls.local[0] + "?code=test-signup");
+  await click("Show QR code");
+  await page.getByLabel("Authenticator code").fill("123456");
+  await click("Verify code");
+  await page.getByText("Collection trends").waitFor();
+  assert.equal((await rows("select role from members"))[0].role, "owner");
+  await click("Sign out");
+  await page.getByText("Staff sign in").waitFor();
+  access = false;
+  reads = 0;
+  await page.getByLabel("Work email").fill(user.email);
+  await page.getByLabel("Password", { exact: true }).fill("wrong-password");
+  await click("Sign in");
+  await page.getByRole("alert").waitFor();
+  assert.equal(reads, 0);
+  await click("Forgot password?");
+  await page.getByLabel("Work email").fill(user.email);
+  await click("Send reset link");
+  await page.getByRole("status").waitFor();
+  await page.goto(
+    server.resolvedUrls.local[0] + "?recovery=1&code=test-recovery",
+  );
+  await page.getByLabel("Authenticator code").fill("123456");
+  await click("Verify code");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("new-fictional-password");
+  await page.getByLabel("Confirm password").fill("new-fictional-password");
+  await click("Save password");
+  await page.getByText("Staff sign in").waitFor();
+  assert.ok(changedPassword);
+  assert.equal(reads, 0);
+  for (role of ["owner", "clerk", "revoked"]) {
+    if (role === "revoked")
+      await db.exec(
+        `reset role; delete from members where actor='${user.id}';set role authenticated`,
+      );
+    if (role === "clerk")
+      await db.exec(
+        `reset role; update members set role='clerk' where actor='${user.id}';set role authenticated`,
+      );
+    access = false;
+    await page.getByLabel("Work email").fill(user.email);
+    await page
+      .getByLabel("Password", { exact: true })
+      .fill("fictional-password");
+    await click("Sign in");
+    await page.getByLabel("Authenticator code").fill("000000");
+    await click("Verify code");
+    await page.getByRole("alert").waitFor();
+    assert.equal(access, false);
+    await page.getByLabel("Authenticator code").fill("123456");
+    assert.equal(access, false);
+    await click("Verify code");
+    if (role === "revoked") {
+      await page.getByText("Shop access required").waitFor();
+      assert.equal(await page.locator(".shop").count(), 0);
+      await click("Sign out");
+      await page.reload();
+      await page.getByText("Staff sign in").waitFor();
+      continue;
+    }
+    await page
+      .locator(".shop")
+      .filter({ hasText: "Fixture shop" })
+      .waitFor()
+      .catch(async (err) => {
+        console.log(await page.locator("body").innerText(), reads);
+        throw err;
+      });
+    if (role === "owner") {
+      await click("Customers");
+      await click("Add customer");
+      await page.getByLabel("Full name").fill("Test User");
+      await page.getByLabel("Mobile number").fill("9000000000");
+      await page.getByRole("checkbox").check();
+      await click("Save customer");
+      await page.getByText("Test User").waitFor();
+      assert.equal(reads, 2);
+      await click("Inventory");
+      await click("Add device");
+      const form = page.locator("dialog");
+      await form.getByLabel("Model").fill("Test handset");
+      await form.getByLabel("Serial number").fill("STAGING-12345");
+      await click("Add to inventory");
+      await page.getByText("Test handset", { exact: true }).waitFor();
+      await click("Agreements");
+      await click("New sale");
+      await click("Review agreement");
+      await form.getByText(/₹20,900/).waitFor();
+      await form.locator("[name=signer]").fill("Test User");
+      for (const box of await form.getByRole("checkbox").all())
+        await box.check();
+      await click("Activate agreement");
+      await form.getByText(/Outstanding ₹15,900/).waitFor();
+      const [agreement] = await rows(
+        "select payload from financial_documents where kind='agreement'",
+      );
+      assert.equal(agreement.payload.agreement.signer, "Test User");
+      assert.equal(agreement.payload.schedule.length, 6);
+      assert.equal(
+        agreement.payload.schedule.reduce((sum, item) => sum + item.paise, 0),
+        1590000,
+      );
+      const [{ id: customer }] = await rows("select id from customers");
+      const key = shop + "/" + customer + "/" + crypto.randomUUID() + ".pdf";
+      assert.equal(
+        (await rows("select can_access_kyc($1) as allowed", [key]))[0].allowed,
+        true,
+      );
+      assert.equal(
+        (
+          await rows("select can_access_kyc($1) as allowed", [
+            key.replace(shop, crypto.randomUUID()),
+          ])
+        )[0].allowed,
+        false,
+      );
+      await assert.rejects(rows("delete from financial_documents"), {
+        code: "42501",
+      });
+      await click("Close");
+      await click("Collect");
+      await form.locator("[name=amount]").fill("100");
+      await form.locator("[name=ref]").fill("STAGING-CASH");
+      await form.getByRole("checkbox").check();
+      await click("Post payment");
+      await form.getByText(/STAGING-CASH/).waitFor();
+      const [receipt] = await rows(
+        "select payload from financial_documents where kind='receipt'",
+      );
+      assert.equal(receipt.payload.entry.ref, "STAGING-CASH");
+      assert.equal(receipt.payload.entry.amount, 10000);
+      await click("Close");
+      await click("Test User");
+      await form.getByText(/Outstanding ₹15,800/).waitFor();
+      await click("Close");
+      await page.reload();
+      await page.getByText("Collection trends").waitFor();
+      await click("Settings");
+      await page.getByLabel("Verified staff account ID").fill(factor.id);
+      await page.getByLabel(/I verified the account/).check();
+      await click("Update access");
+      await page.getByText(/cashier@example.invalid/).waitFor();
+    } else {
+      await page.getByRole("button", { name: "Add device" }).waitFor();
+      assert.equal(
+        await page.getByRole("button", { name: "Customers" }).count(),
+        0,
+      );
+    }
+    await click("Sign out");
+    await page.getByText("Staff sign in").waitFor();
+  }
+  await db.exec(`
+    reset role;
+    create or replace function auth.jwt() returns jsonb language sql stable as $$
+      select nullif(current_setting('request.jwt.claims', true), '')::jsonb
+    $$;
+    create or replace function auth.uid() returns uuid language sql stable as $$
+      select (auth.jwt()->>'sub')::uuid
+    $$;
+  `);
+  await db.exec(readFileSync("tests/staging.sql", "utf8"));
+  console.log(
+    "Browser, fresh migrations and PostgreSQL passed with simulated Auth and HTTP transport",
+  );
+} finally {
+  await db.close();
+  await browser.close();
+  await server.close();
+}

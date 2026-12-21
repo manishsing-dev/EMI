@@ -1,0 +1,124 @@
+import { createServer } from "vite";
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync } from "node:fs";
+mkdirSync("docs", { recursive: true });
+const server = await createServer({
+  mode: "demo",
+  server: { host: "127.0.0.1", port: 5199 },
+});
+await server.listen();
+const browser = await chromium.launch({ channel: "msedge" });
+try {
+  const page = await browser.newPage();
+  page.on("pageerror", (e) => console.log(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") console.log(m.text().slice(0, 400));
+  });
+  page.setDefaultTimeout(45000);
+  await page.goto(server.resolvedUrls.local[0]);
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).first().click();
+  await page.getByText("Collection trends").waitFor();
+  await page.getByRole("button", { name: /Collected this month/ }).click();
+  await page
+    .getByRole("heading", { name: "Cash ledger · This month" })
+    .waitFor();
+  await click("Show all dates");
+  await page
+    .getByRole("heading", { name: "Cash ledger", exact: true })
+    .waitFor();
+  await click("Dashboard");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 940 });
+    await page.screenshot({
+      path: "docs/dashboard-" + width + ".png",
+      fullPage: true,
+    });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+  }
+  await click("New sale");
+  await click("Review agreement");
+  await page.getByText(/₹20,900/).waitFor();
+  const form = page.locator("dialog");
+  await form
+    .locator("[name=signer]")
+    .fill((await form.locator("b").first().innerText()).split(" · ")[0]);
+  for (const x of await form.getByRole("checkbox").all()) await x.check();
+  await click("Activate agreement");
+  await form.getByText(/Outstanding ₹15,900/).waitFor();
+  const download = page.waitForEvent("download");
+  await click("Export Android demo statement");
+  const statement = JSON.parse(
+    readFileSync(await (await download).path(), "utf8"),
+  );
+  assert.equal(
+    statement.schedule.reduce((s, x) => s + x.amount, 0),
+    1590000,
+  );
+  assert.equal(statement.phone, undefined);
+  assert.equal(statement.serial, undefined);
+  const portal = await browser.newPage();
+  await portal.goto(server.resolvedUrls.local[0] + "customer-web/");
+  await portal.locator("input").setInputFiles({
+    name: "demo.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(statement)),
+  });
+  await portal.getByText("₹15,900", { exact: true }).waitFor({ timeout: 8000 });
+  await portal.close();
+  await click("Close");
+  await page
+    .getByRole("textbox", { name: "Search records" })
+    .fill(statement.agreement);
+  await click("Collect");
+  await form.locator("[name=amount]").fill("100");
+  await form.locator("[name=ref]").fill("test-123");
+  await form.getByRole("checkbox").check();
+  await click("Post payment");
+  await click("Reverse payment");
+  await form.locator("[name=reason]").fill("Test reversal");
+  await form.getByRole("checkbox").check();
+  await click("Reverse payment");
+  await form.getByText("REV-", { exact: false }).first().waitFor();
+  await click("Open dispute");
+  await form.locator("[name=reason]").fill("Test case");
+  await form.getByRole("checkbox").check();
+  await form.getByRole("button", { name: "Open dispute" }).click();
+  await form.getByText(/Review hold/).waitFor();
+  await page.reload();
+  await page.getByText("Collection trends").waitFor();
+  await click("Disputes");
+  await page.getByText("Test case").waitFor();
+  // Keep an older balance unpaid and place the next installment on today.
+  await page.evaluate(async () => {
+    const { db } = await import("/admin-web/db.ts");
+    await db.exec(`
+      reset role;
+      update installments
+      set due = current_date - (2 - seq)
+      where seq in (1, 2) and loan = (
+        select loan from cases where reason = 'Test case'
+      );
+      set role authenticated;
+    `);
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /^Due today ₹/ }).click();
+  const dueRow = page.getByRole("row").filter({ hasText: /Overdue.*Hold/ });
+  await dueRow.getByText("₹2,650", { exact: true }).waitFor();
+  assert.equal(
+    await dueRow.getByRole("button", { name: "Collect" }).count(),
+    0,
+  );
+  await dueRow.getByRole("button", { name: "View" }).click();
+  await form.getByText(/Test case/).waitFor();
+  console.log("Browser scenarios passed");
+} finally {
+  await browser.close();
+  await server.close();
+}

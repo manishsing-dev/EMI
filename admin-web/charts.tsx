@@ -1,0 +1,189 @@
+import { useState } from "react";
+import { type Row, sum } from "./model";
+export const money = (n: number) =>
+  "₹" +
+  (n / 100).toLocaleString("en-IN", { minimumFractionDigits: n % 100 ? 2 : 0 });
+export const date = (day: string, year = false) =>
+  new Date(day + "T12:00:00").toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: year ? "numeric" : undefined,
+  });
+export const statuses = ["On track", "Due today", "Overdue", "Completed"];
+const colors = ["#fa641f", "#ffb942", "#ef5360", "#19aa86"];
+export function Breakdown({
+  loans,
+  open,
+}: {
+  loans: Row[];
+  open: (s: string) => void;
+}) {
+  let offset = 0;
+  const counts = statuses.map(
+    (s) => loans.filter((l) => l.status === s).length,
+  );
+  return (
+    <section className="panel">
+      <h2>Agreement status</h2>
+      <div className="breakdown">
+        <div className="ring">
+          <svg viewBox="0 0 120 120">
+            {counts.map((n, i) => {
+              const width = (n * 100) / (loans.length || 1);
+              const start = offset;
+              offset += width;
+              return (
+                <circle
+                  key={i}
+                  cx="60"
+                  cy="60"
+                  r="51"
+                  fill="none"
+                  strokeWidth="14"
+                  stroke={colors[i]}
+                  pathLength="100"
+                  strokeDasharray={Math.max(0, width - 0.65) + " 100"}
+                  strokeDashoffset={-start}
+                  transform="rotate(-90 60 60)"
+                />
+              );
+            })}
+          </svg>
+          <div>
+            <strong>{loans.length}</strong>
+            <small>Agreements</small>
+          </div>
+        </div>
+        <div className="legend">
+          {statuses.map((s, i) => (
+            <button key={s} onClick={() => open(s)}>
+              <i style={{ background: colors[i] }} />
+              {s}
+              <b>{counts[i]}</b>
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+export function Trend({ entries, today }: { entries: Row[]; today: string }) {
+  const [days, setDays] = useState(30),
+    [hover, setHover] = useState<number>();
+  const n = days === 30 ? 15 : days === 90 ? 18 : 7;
+  const step = days / n;
+  const data = Array.from({ length: n }, (_, i) => {
+    const key = (offset: number) =>
+      new Date(Date.parse(today) - offset * 86400000)
+        .toISOString()
+        .slice(0, 10);
+    const end = key((n - i - 1) * step),
+      start = key((n - i) * step - 1);
+    return {
+      day: end,
+      start,
+      amount: sum(entries.filter((e) => e.day >= start && e.day <= end)),
+    };
+  });
+  const max = Math.max(
+    40000,
+    Math.ceil(Math.max(...data.map((x) => x.amount)) / 40000) * 40000,
+  );
+  const X = (i: number) => (i * 600) / (n - 1),
+    Y = (i: number) => 160 - (160 * data[i].amount) / max;
+  const path = data.reduce(
+    (s, _, i) =>
+      i
+        ? s +
+          " C" +
+          (X(i) - X(1) / 2) +
+          " " +
+          Y(i - 1) +
+          " " +
+          (X(i) - X(1) / 2) +
+          " " +
+          Y(i) +
+          " " +
+          X(i) +
+          " " +
+          Y(i)
+        : "M0 " + Y(0),
+    "",
+  );
+  return (
+    <section className="panel trend">
+      <div className="row">
+        <h2>Collection trends</h2>
+        <select
+          aria-label="Chart period"
+          value={days}
+          onChange={(e) => {
+            setHover(undefined);
+            setDays(+e.target.value);
+          }}
+        >
+          {[7, 30, 90].map((d) => (
+            <option key={d} value={d}>
+              Last {d} days
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="plot" onPointerLeave={() => setHover(undefined)}>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} className="gridline" style={{ top: i * 25 + "%" }}>
+            <span>{i === 4 ? "₹0" : "₹" + (max * (4 - i)) / 400000 + "k"}</span>
+          </div>
+        ))}
+        <svg
+          aria-label={"Collections " + money(sum(data))}
+          viewBox="0 0 600 160"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <linearGradient id="fill" x2="0" y2="1">
+              <stop stopColor="#ff762d" stopOpacity=".29" />
+              <stop offset="1" stopColor="#ff762d" stopOpacity=".02" />
+            </linearGradient>
+          </defs>
+          <path d={path + " L600 160 H0 Z"} fill="url(#fill)" />
+          <path
+            d={path}
+            stroke="#f56318"
+            fill="none"
+            strokeWidth="3"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+        {data.map((x, i) => (
+          <button
+            key={i}
+            className="point"
+            style={{ left: X(i) / 6 + "%", width: 100 / (n - 1) + "%" }}
+            aria-label={date(x.day) + " " + money(x.amount)}
+            onFocus={() => setHover(i)}
+            onBlur={() => setHover(undefined)}
+            onPointerEnter={() => setHover(i)}
+          >
+            {(i % Math.ceil(n / 6) === 0 || (i === n - 1 && n === 15)) && (
+              <span>{date(x.day)}</span>
+            )}
+          </button>
+        ))}
+        {hover !== undefined && (
+          <div
+            className="tip"
+            style={{
+              left: Math.min(80, Math.max(20, X(hover) / 6)) + "%",
+              top: Y(hover) - 10,
+            }}
+          >
+            {date(data[hover].start)}
+            {step > 1 ? " – " + date(data[hover].day) : ""} ·{" "}
+            {money(data[hover].amount)}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

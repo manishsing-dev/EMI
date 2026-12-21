@@ -1,0 +1,58 @@
+.auth {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background:
+    radial-gradient(ellipse at 50% 0, #fff1e6, transparent 65%), #f6f7f9;
+}
+.auth section {
+  width: min(100%, 420px);
+  padding: 30px;
+  display: grid;
+  gap: 20px;
+  box-shadow: 0 12px 48px #18273b0c;
+}
+.auth .brand {
+  padding: 0;
+  min-height: 36px;
+}
+.auth h1 {
+  font-size: 24px;
+}
+.auth form {
+  display: grid;
+  gap: 18px;
+}
+.auth p {
+  color: #586578;
+  line-height: 1.55;
+}
+.auth [role="alert"] {
+  color: #b32932;
+}
+.auth img {
+  justify-self: center;
+}
+.auth input {
+  padding: 13px;
+}
+.auth .primary {
+  background: #cc4707;
+}
+.auth .link {
+  color: #b53d04;
+}
+.profile div,
+.shop div {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.profile .avatar {
+  flex-shrink: 0;
+}
+.staff {
+  display: grid;
+  max-width: 500px;
+  gap: 16px;
+}

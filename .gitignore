@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-demo/
+supabase/.temp/
+supabase/.branches/
+.env*
+!.env.example
+*.log
