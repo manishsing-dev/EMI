@@ -1555,6 +1555,11 @@ export function App({
                         </div>
                       </div>
                       <div className="qr-instructions">
+                        {!provPayload && (
+                          <div className="wizard-info-banner" role="alert">
+                            <b>Do not scan this QR on a factory-reset Welcome screen.</b> It is an internal reference only. To generate a valid Android Enterprise provisioning QR, configure a public direct HTTPS APK URL &amp; 43-char SHA-256 checksum in <b>Settings</b> and issue a provisioning token.
+                          </div>
+                        )}
                         <small>
                           Persisted ref: <code>{persistedRef}</code>
                           {current.has_active_token && current.enrollment_token_expires_at

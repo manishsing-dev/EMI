@@ -22,6 +22,7 @@ import type {
 import { date, money } from "./charts";
 import { buildPdfBlob, downloadBlob } from "./pdf";
 import { QrCodeSvg } from "./qr-code";
+import { isValidApiBaseUrl, isValidHttpsUrl } from "./sale-utils";
 
 const NOTICE_LABELS: Record<DeviceNoticeType, string> = {
   reminder: "Payment reminder (0–29 DPD)",
@@ -500,9 +501,9 @@ export function DeviceFinancing({
         ? "Requires ₹0.00 remaining balance."
         : "";
 
-  const validApkUrl = /^https:\/\/[A-Za-z0-9.-]+(:\d+)?\/.+\.apk$/i.test(apkUrl.trim());
-  const validChecksum = /^[A-Za-z0-9_-]{43,44}$/.test(checksum.trim());
-  const validApiBase = /^https:\/\/[A-Za-z0-9.-]+(:\d+)?\/?$/.test(apiBaseUrl.trim());
+  const validApkUrl = isValidHttpsUrl(apkUrl);
+  const validChecksum = /^[A-Za-z0-9_-]{43}$/.test(checksum.trim());
+  const validApiBase = isValidApiBaseUrl(apiBaseUrl);
   const provisioningPayload =
     validApkUrl && validChecksum
       ? {
@@ -587,11 +588,11 @@ export function DeviceFinancing({
             <code>adb shell dpm set-device-owner in.emiguard.portal/.EmiguardDeviceAdminReceiver</code>
           </p>
           <p>
-            Compute APK signature checksum with <code>node scripts/compute-apk-checksum.mjs path/to/signed.apk</code>.
+            Compute APK file SHA-256 checksum with <code>node scripts/compute-apk-checksum.mjs path/to/EMIGuard.apk</code>.
           </p>
           <div className="fields">
             <label>
-              Signed APK HTTPS URL
+              Direct HTTPS APK Download URL (public, no login)
               <input
                 type="url"
                 placeholder="https://downloads.example.com/EMIGuard.apk"
@@ -649,7 +650,7 @@ export function DeviceFinancing({
                   size={216}
                   label="Android Enterprise provisioning QR code"
                 />
-                <small>Tap factory-reset Welcome screen 6× to scan</small>
+                <small>Connect phone to Wi-Fi, then tap factory-reset Welcome screen 6× to scan</small>
               </div>
               <div className="qr-instructions">
                 <pre className="financing-code">{provisioningJson}</pre>
@@ -670,7 +671,7 @@ export function DeviceFinancing({
               </div>
             </div>
           ) : (
-            <small>Enter a valid HTTPS .apk URL and 43-character URL-safe Base64 SHA-256 checksum.</small>
+            <small>Enter a valid public direct HTTPS APK download URL (no login/HTML redirect) and 43-character URL-safe Base64 SHA-256 checksum.</small>
           )}
         </section>
       )}
