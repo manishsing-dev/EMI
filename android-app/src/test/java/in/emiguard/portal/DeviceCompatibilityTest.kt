@@ -96,4 +96,20 @@ class DeviceCompatibilityTest {
         assertEquals(CompatibilityVerdict.UNSUPPORTED, old.verdict)
         assertEquals(FinancingProviderKind.UNSUPPORTED, old.recommendedProvider)
     }
+
+    @Test
+    fun globetekAndTrustonicPartnerContractsStayUnauthorizedByDefault() {
+        val globetek = OfficialDeviceLockManagerProvider(
+            programAuthorized = false,
+            partner = OfficialDlcPartner.GLOBETEK,
+        )
+        val trustonic = OfficialDeviceLockManagerProvider(
+            programAuthorized = false,
+            partner = OfficialDlcPartner.TRUSTONIC,
+        )
+        assertEquals(OfficialDlcPartner.GLOBETEK, globetek.partner)
+        assertEquals(OfficialDlcPartner.TRUSTONIC, trustonic.partner)
+        assertFalse(globetek.isAuthorizedForConsumerFinancing)
+        assertFalse(trustonic.isAuthorizedForConsumerFinancing)
+    }
 }

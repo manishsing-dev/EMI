@@ -12,6 +12,8 @@ import {
   type DeviceCheckResult,
   type CompleteNewSaleResult,
   type CompatibilityRow,
+  type RegisteredDeviceOverviewRow,
+  type QrKind,
 } from "./model";
 
 export function connect() {
@@ -656,6 +658,58 @@ export function hosted(
               if (error) throw error;
               return data as CompatibilityRow;
             },
+          }
+        : undefined,
+    deviceRegistry:
+      m.role === "owner" || m.role === "cashier"
+        ? {
+            async listOverview(params) {
+              const { data, error } = await client.rpc("list_registered_devices_overview", {
+                p_shop: shop,
+                p_search: params.search || "",
+                p_status: params.status || "",
+                p_limit: params.limit ?? 12,
+                p_offset: params.offset ?? 0,
+              });
+              if (error) throw error;
+              return data as { total: number; items: RegisteredDeviceOverviewRow[] };
+            },
+            issueQrSession:
+              m.role === "owner"
+                ? async (loan, qrKind, ttlMinutes = 1440) => {
+                    const { data, error } = await client.rpc("issue_qr_session", {
+                      p_shop: shop,
+                      p_loan: loan,
+                      p_qr_kind: qrKind,
+                      p_ttl_minutes: ttlMinutes,
+                    });
+                    if (error) throw error;
+                    return data as {
+                      session_id: string;
+                      qr_kind: QrKind;
+                      code: string;
+                      expires_at: string;
+                      note: string;
+                    };
+                  }
+                : undefined,
+            consumeQrSession:
+              m.role === "owner"
+                ? async (qrKind, code) => {
+                    const { data, error } = await client.rpc("validate_and_consume_qr_session", {
+                      p_shop: shop,
+                      p_qr_kind: qrKind,
+                      p_code: code,
+                    });
+                    if (error) throw error;
+                    return data as {
+                      session_id: string;
+                      loan_id: string;
+                      device_id: string;
+                      note: string;
+                    };
+                  }
+                : undefined,
           }
         : undefined,
     async snapshot() {

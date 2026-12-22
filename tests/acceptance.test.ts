@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { bootstrap } from "../admin-web/demo.ts";
 
-test("Clean blank DB applies all 17 migrations with zero 42725 overloads and passes full §11 acceptance scenario", async (t) => {
+test("Clean blank DB applies all 19 migrations with zero 42725 overloads and passes full §11 acceptance scenario", async (t) => {
   const db = new PGlite();
   const ownerId = "10000000-0000-4000-8000-000000000001";
   const otherOwnerId = "10000000-0000-4000-8000-000000000002";
@@ -29,7 +29,7 @@ set demo.uid='${ownerId}';`,
     const migrationFiles = readdirSync("supabase/migrations")
       .filter((f) => f.endsWith(".sql"))
       .sort();
-    assert.equal(migrationFiles.length, 18, "Expected exactly 18 SQL migrations");
+    assert.equal(migrationFiles.length, 19, "Expected exactly 19 SQL migrations");
 
     for (const file of migrationFiles) {
       await db.transaction((tx) =>
