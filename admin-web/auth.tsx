@@ -350,8 +350,9 @@ export function Auth({
         <h1>{client ? titles[step] : "Supabase setup required"}</h1>
         {!client ? (
           <p>
-            Set the project URL and publishable key in .env.local, then restart
-            the app. Staff data is unavailable until setup is complete.
+            Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local
+            (for local runs) or GitHub Actions Variables/Secrets (for GitHub Pages),
+            then rebuild. No demo data is loaded.
           </p>
         ) : (
           <>

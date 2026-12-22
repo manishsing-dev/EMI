@@ -1,4 +1,4 @@
-# Build and deploy the compiled Vite app (dist/) to GitHub Pages.
+# Build and deploy the real EMIGuard web app (zero demo/fake data) to GitHub Pages.
 name: Deploy EMIGuard to Pages
 
 on:
@@ -31,19 +31,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build for GitHub Pages (/EMI/)
+      - name: Build production app for GitHub Pages (/EMI/)
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          if [ -n "$VITE_SUPABASE_URL" ] && [ -n "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
-            echo "Building connected Supabase staging/production app..."
-            npx tsc --noEmit
-            npx vite build --base=/EMI/
-          else
-            echo "VITE_SUPABASE_* not configured; building safe browser-only demo preview..."
-            npx vite build --mode demo --base=/EMI/
+          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::warning::VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are not set. Deploying without demo data (will show Supabase setup required until configured)."
           fi
+          npx tsc --noEmit
+          npx vite build --base=/EMI/
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
