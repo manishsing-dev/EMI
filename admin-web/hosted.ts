@@ -159,17 +159,6 @@ export function hosted(
       if(error)throw new Error(error.message);
       return data;
     },
-    paymentsApi:m.role==="owner"?{
-      async list(){
-        const {data,error}=await client.rpc("payment_link_console",{p_shop:shop});
-        if(error)throw error;
-        return data;
-      },
-      async create(id,loan,amount){
-        const {data,error}=await client.functions.invoke("razorpay-sandbox",{body:{shop,id,loan,amount}});
-        if(error||data?.status!=="issued")throw Error("Link unconfirmed. Check sandbox configuration and existing orders before retrying.");
-      }
-    }:undefined,
     push: m.role==="owner" ? async loan=>{
       const {data,error}=await client.rpc("push_console",{p_shop:shop,p_request:loan??null});
       if(error) throw new Error(error.message);

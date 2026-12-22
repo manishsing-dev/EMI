@@ -61,6 +61,7 @@ export async function health(req: Request) {
         : "OAuth unavailable";
     }),
     check(async () => {
+      if (env("ENABLE_RAZORPAY_SANDBOX") !== "true") return "Disabled";
       const key = env("RAZORPAY_TEST_KEY_ID"),
         secret = env("RAZORPAY_TEST_KEY_SECRET");
       if (

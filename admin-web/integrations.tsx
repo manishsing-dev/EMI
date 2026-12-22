@@ -59,7 +59,7 @@ export function Integrations({ api }: { api: IntegrationApi }) {
             const data = new FormData(e.currentTarget);
             const next = {
               firebase: String(data.get("firebase")).trim(),
-              merchant: String(data.get("merchant")).trim(),
+              merchant: values.merchant,
             };
             const probe =
               (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
@@ -105,30 +105,7 @@ export function Integrations({ api }: { api: IntegrationApi }) {
                 </p>
                 <strong>{result?.firebase || "OAuth unchecked"}</strong>
               </article>
-              <article>
-                <h3>Razorpay · Sandbox</h3>
-                <label>
-                  Merchant account ID
-                  <input
-                    name="merchant"
-                    defaultValue={values.merchant}
-                    pattern="acc_[A-Za-z0-9]{5,40}"
-                    maxLength={44}
-                  />
-                </label>
-                <p>
-                  Get test keys from the{" "}
-                  <a
-                    href="https://dashboard.razorpay.com/"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    merchant dashboard
-                  </a>
-                  . Set a separate webhook secret.
-                </p>
-                <strong>{result?.merchant || "Sandbox unchecked"}</strong>
-              </article>
+              <article><h3>Razorpay</h3><strong>Disabled</strong><p>Only the owner UPI QR is shown to customers.</p></article>
               <article>
                 <h3>SMS & email</h3>
                 <p>

@@ -58,8 +58,8 @@ android {
     resValue 'string','gcm_defaultSenderId',firebase.SENDER_ID
   }
   buildConfigField 'boolean','PUSH_CONFIGURED',firebase.APP_ID ? 'true' : 'false'
-  versionCode 13
-  versionName '0.13-shivam-staging'
+  versionCode 14
+  versionName '0.14-shivam-staging'
   def configFile = file('../.env.local')
   def config = new Properties()
   if (configFile.exists()) configFile.withReader('UTF-8') { config.load(it) }
@@ -82,6 +82,7 @@ android {
  }
 }
 dependencies {
+ implementation 'com.google.zxing:core:3.5.4'
  implementation 'com.google.firebase:firebase-messaging:25.0.1'
  implementation 'androidx.activity:activity-compose:1.11.0'
  implementation 'androidx.compose.material3:material3:1.3.2'

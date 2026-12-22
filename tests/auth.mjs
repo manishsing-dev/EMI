@@ -460,7 +460,8 @@ try {
       await click("Returns & refunds");
       await page.getByText("No matching records").waitFor();
       await click("Payments");
-      await page.getByText("No matching records").waitFor();
+      await page.getByRole("heading",{name:"Owner UPI QR"}).waitFor();
+      await page.getByText("No valid owner UPI ID is configured.").waitFor();
       await click("Push diagnostics");
       await page.getByText(/No active push tokens/).waitFor();
       await click("Cash management");
@@ -567,7 +568,7 @@ try {
       await page.getByText("Collection trends").waitFor();
       await click("Settings");
       await page.getByLabel("Firebase project ID").fill("shivam-test");
-      await page.getByLabel("Merchant account ID").fill("acc_123456");
+      assert.equal(await page.getByLabel("Merchant account ID").count(),0);
       await click("Save identifiers");
       await page.getByText("Provider identifiers saved").waitFor();
       assert.equal((await rows("select public.integration_targets($1) as targets",[shop]))[0].targets.firebase,"shivam-test");

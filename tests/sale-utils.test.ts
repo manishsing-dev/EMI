@@ -1,3 +1,4 @@
+import {ownerUpiUri} from "../admin-web/upi.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import jsQR from "jsqr";
@@ -168,6 +169,7 @@ test("encodeQrMatrix round-trips cleanly via jsQR across Versions 1 through 18 (
     }),
   );
   const samples = [
+    ownerUpiUri("shop@bank","Shivam & Co")!,
     "HELLO", // v1
     buildEnrollmentReferenceCode("a1b2c3d4-5678"), // v2/v3
     "EMIGUARD:ENROLL:1:00000000-0000-4000-8000-000000000333", // v3/v4
@@ -212,4 +214,9 @@ test("parseQrPayloadKind & buildCustomerLinkUrl strictly separate all QR payload
   );
   assert.equal(parseQrPayloadKind(prov), "managed_test_provisioning");
   assert.equal(parseQrPayloadKind("unknown-qr-data"), "unknown");
+});
+
+test("owner QR contains no loan, customer or amount and rejects recipient injection",()=>{
+ assert.equal(ownerUpiUri(" shop@bank ","Shivam & Co"),"upi://pay?pa=shop%40bank&pn=Shivam%20%26%20Co&cu=INR");
+ for(const id of ["","shop","shop@bank&am=1","a@@b","shop@bank?pa=other"])assert.equal(ownerUpiUri(id,"Shop"),null);
 });

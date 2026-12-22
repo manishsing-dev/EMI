@@ -20,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +41,7 @@ private val HOW_TO_TOPICS = listOf(
     "Linking an EMI account" to "Use the verified email invited by your shop. Your account shows only your own agreements.",
     "Understanding the dashboard" to "Check your balance, next due date, progress bar, and smartphone status at a glance.",
     "Checking installments" to "Open the EMI tab to see paid checkmarks, next due, and upcoming installments.",
-    "Viewing payment instructions" to "Pay via your shop's verified UPI ID or cash counter. Payments update once verified by the shop.",
+    "Viewing payment instructions" to "Scan your shop’s UPI QR. Payments update once verified by the shop.",
     "Reviewing payment history" to "Every confirmed payment appears in Payments with a downloadable JSON receipt record.",
     "Contacting the shop" to "Tap Call or Email inside Shop & Grievance Support. Emergency 112/100/108 stay always available.",
     "Understanding device information" to "My Device shows your phone model, sync time, and verified communication status — never contacts or GPS.",
@@ -52,18 +54,6 @@ private fun openDial(context: android.content.Context, phone: String) {
 
 private fun openMail(context: android.content.Context, email: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email"))) }
-}
-
-private fun openUpiIntent(context: android.content.Context, upiVpa: String, shop: String, paise: Long, agreementId: String) {
-    val amt = paise.toBigDecimal().movePointLeft(2).toPlainString()
-    val uri = Uri.parse("upi://pay").buildUpon()
-        .appendQueryParameter("pa", upiVpa)
-        .appendQueryParameter("pn", shop)
-        .appendQueryParameter("am", amt)
-        .appendQueryParameter("cu", "INR")
-        .appendQueryParameter("tn", "EMI-${agreementId.take(8)}")
-        .build()
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
 }
 
 @Composable
@@ -163,7 +153,7 @@ internal fun EmiCustomerApp(
                 EmiFormat.summarize(schedulePairs, paidTotal)
             }
             val agreementId = activeRecord.getString("id")
-            val shopName = activeRecord.optString("shop")
+            val shopName = activePolicy?.optString("shop_name")?.takeIf { it.isNotBlank() && it != "null" } ?: activeRecord.optString("shop")
             val customerName = activeRecord.optString("customer")
             val deviceModel = activeRecord.optString("device")
             val upiVpa = activePolicy?.optString("upi_vpa")?.trim().orEmpty()
@@ -252,7 +242,7 @@ internal fun EmiCustomerApp(
                                 nextDueDate = summary.nextDue?.day,
                                 progress = summary.progress,
                                 paidSummary = "Paid ${EmiFormat.inr(summary.paidPaise)} of ${EmiFormat.inr(summary.totalPaise)}",
-                                primaryActionLabel = if (summary.balancePaise > 0L) "View payment instructions" else null,
+                                primaryActionLabel = if (summary.balancePaise > 0L) "Show owner UPI QR" else null,
                                 tokens = tokens,
                                 onPrimaryAction = { showPaymentInfoSheet = true },
                             )
@@ -290,7 +280,7 @@ internal fun EmiCustomerApp(
                         // Quick Actions
                         item {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
-                                QuickActionPill(Modifier.weight(1f), "Pay info", EmiIconKind.UPI, tokens) { showPaymentInfoSheet = true }
+                                QuickActionPill(Modifier.weight(1f), "UPI QR", EmiIconKind.UPI, tokens) { showPaymentInfoSheet = true }
                                 QuickActionPill(Modifier.weight(1f), "Schedule", EmiIconKind.EMI, tokens) { activeTab = EmiNavTab.EMI }
                                 QuickActionPill(Modifier.weight(1f), "History", EmiIconKind.PAYMENTS, tokens) { activeTab = EmiNavTab.PAYMENTS }
                                 QuickActionPill(Modifier.weight(1f), "Support", EmiIconKind.PHONE, tokens) { activeTab = EmiNavTab.DEVICE }
@@ -392,7 +382,7 @@ internal fun EmiCustomerApp(
                             Surface(shape = RoundedCornerShape(EmiRadius.lg), color = tokens.infoSoft, modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(EmiSpacing.md), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("Manual payment verification", style = MaterialTheme.typography.titleSmall, color = tokens.info)
-                                    Text("Opening a UPI app or sending a screenshot does NOT mark an EMI paid. Your shop updates your balance once payment is verified.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Scan the owner’s QR and keep the transaction reference for shop verification.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (summary.balancePaise > 0L) {
                                         EmiPrimaryButton("View payment instructions", modifier = Modifier.fillMaxWidth()) { showPaymentInfoSheet = true }
                                     }
@@ -559,20 +549,24 @@ internal fun EmiCustomerApp(
                 EmiBottomSheet("Payment instructions", { showPaymentInfoSheet = false }) {
                     Text("Amount due: ${EmiFormat.inr(summary.nextDue?.remainingPaise ?: summary.balancePaise)}", style = MaterialTheme.typography.titleMedium)
                     Text("Total outstanding: ${EmiFormat.inr(summary.balancePaise)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (upiVpa.isNotEmpty()) {
-                        Surface(shape = RoundedCornerShape(EmiRadius.md), color = tokens.subtleSurface, modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(EmiSpacing.md)) {
-                                Text("Shop UPI ID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(upiVpa, style = MaterialTheme.typography.titleSmall)
+                    val uri = remember(upiVpa, shopName) { OwnerUpi.uri(upiVpa, shopName) }
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (summary.balancePaise <= 0L) {
+                            Text("No outstanding payment")
+                        } else if (uri == null) {
+                            Text("The shop has no valid UPI QR code configured. Contact the owner.")
+                        } else {
+                            val image = remember(uri) {
+                                val matrix = OwnerUpi.matrix(uri)
+                                val pixels = IntArray(512 * 512) { if (matrix[it % 512, it / 512]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
+                                android.graphics.Bitmap.createBitmap(pixels, 512, 512, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
                             }
+                            androidx.compose.foundation.Image(image, "Owner UPI QR for " + shopName, Modifier.size(224.dp), filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                            Text(shopName, style = MaterialTheme.typography.titleMedium)
+                            Text(upiVpa, style = MaterialTheme.typography.bodyMedium)
+                            Text("Check the recipient and enter the amount in your UPI app. Your balance changes after the shop verifies payment.", style = MaterialTheme.typography.bodySmall)
                         }
-                        EmiPrimaryButton("Open UPI app", modifier = Modifier.fillMaxWidth()) {
-                            openUpiIntent(context, upiVpa, shopName, summary.nextDue?.remainingPaise ?: summary.balancePaise, agreementId)
-                        }
-                    } else {
-                        Text("No UPI ID is configured for this shop yet. Pay at the shop counter and request a verified receipt.", style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("Note: Opening a UPI app does NOT confirm payment. Your balance updates after shop verification.", style = MaterialTheme.typography.bodySmall, color = tokens.warning)
                 }
             }
             if (showNotificationsSheet) {

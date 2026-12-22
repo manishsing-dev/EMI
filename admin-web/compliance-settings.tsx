@@ -1,3 +1,4 @@
+import {ownerUpiUri} from "./upi";
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, MapPin, ShieldCheck, Smartphone, AlertCircle } from "lucide-react";
 import type { Workspace } from "./model";
@@ -60,6 +61,7 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
     setStatus("");
     setError("");
     try {
+      if (upiVpa.trim() && !ownerUpiUri(upiVpa,workspace.name)) throw new Error("Enter a valid owner UPI ID, such as shop@upi.");
       await api!.updateShop({
         groName: groName.trim(),
         groEmail: groEmail.trim(),
@@ -138,7 +140,7 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
             />
           </label>
           <label>
-            Merchant UPI VPA (for Pay Now link)
+            Owner UPI ID (payment QR)
             <input
               maxLength={128}
               value={upiVpa}

@@ -5,7 +5,7 @@ import "@fontsource-variable/inter";
 import "../admin-web/style.css";
 import { money, date } from "../admin-web/charts";
 import { connect } from "../admin-web/hosted";
-import { QrCodeSvg } from "../admin-web/qr-code";
+import { OwnerQr } from "../admin-web/owner-qr";
 
 type Item = { day: string; amount: number; paid: number; number: string };
 type Statement = {
@@ -94,17 +94,6 @@ function read(raw: string): Statement {
   }
   if (balance) throw Error();
   return d;
-}
-
-function buildUpiUri(vpa: string, shopName: string, amountPaise: number, ref: string): string {
-  const params = new URLSearchParams({
-    pa: vpa,
-    pn: shopName.slice(0, 50),
-    cu: "INR",
-    tn: `EMI ${ref.slice(0, 8)}`,
-  });
-  if (amountPaise > 0) params.set("am", (amountPaise / 100).toFixed(2));
-  return `upi://pay?${params.toString()}`;
 }
 
 function Portal() {
@@ -264,38 +253,7 @@ function Portal() {
                   <p>This records the enrolled client's acknowledgment. Independent provider verification is unavailable.</p>
                   <button className="outline" onClick={()=>window.print()}>Print or save receipt</button>
                 </section>}
-                {live.upi_vpa && live.balance > 0 && (() => {
-                  const uri = buildUpiUri(
-                    live.upi_vpa,
-                    live.shop_name,
-                    live.balance,
-                    live.agreement_id,
-                  );
-                  return (
-                    <section className="panel">
-                      <h2>Pay via Shop UPI</h2>
-                      <p>
-                        Payments are verified manually by {live.shop_name} (no live payment
-                        gateway is integrated). Keep your UPI reference ID.
-                      </p>
-                      <div className="qr-layout">
-                        <div className="qr-box">
-                          <QrCodeSvg value={uri} size={172} label="Shop UPI payment QR code" />
-                          <code>{live.upi_vpa}</code>
-                        </div>
-                        <div className="qr-instructions">
-                          <a className="primary" href={uri}>
-                            Open UPI app
-                          </a>
-                          <small>
-                            After paying, share your UTR / reference ID with the shop to record
-                            your receipt and trigger unlock if restricted.
-                          </small>
-                        </div>
-                      </div>
-                    </section>
-                  );
-                })()}
+                {live.balance > 0 && <section className="panel"><h2>Owner UPI QR</h2><OwnerQr shop={live.shop_name} vpa={live.upi_vpa || ""}/></section>}
 
                 <section className="panel">
                   <h2>Installment schedule</h2>

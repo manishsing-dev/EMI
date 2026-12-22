@@ -27,6 +27,7 @@ async function rpc(name: string, body: unknown, authorization?: string) {
   return response.status === 204 ? null : response.json();
 }
 Deno.serve(async (req) => {
+  if (env("ENABLE_RAZORPAY_SANDBOX") !== "true") return reply({error:"Disabled"}, 403);
   const isWebhook = new URL(req.url).pathname.endsWith("/webhook");
   if (!isWebhook && (!origin || req.headers.get("origin") !== origin))
     return reply({}, 403);

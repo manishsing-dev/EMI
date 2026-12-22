@@ -14,7 +14,7 @@ import { DeviceCompatibility } from "./compatibility";
 import { GuidedTour } from "./guided-tour";
 import { ADMIN_GUIDED_TOURS } from "./learning-data";
 const Returns = lazy(()=>import("./returns").then(m=>({default:m.Returns})));
-const Payments = lazy(()=>import("./payments").then(m=>({default:m.Payments})));
+import {OwnerPayments} from "./owner-qr";
 const PushConsole = lazy(()=>import("./push-console").then(m=>({default:m.PushConsole})));
 const LearningCenter = lazy(() => import("./learning-center"));
 import { FinancialCopy, KycFiles } from "./documents";
@@ -717,7 +717,7 @@ export function App({
         <nav>
           {pages.map((p, i) => {
             if (i === 15 && !workspace.returns) return null;
-            if (i === 14 && !workspace.paymentsApi) return null;
+            if (i === 14 && (!owner || !workspace.compliance)) return null;
             if (i === 13 && !workspace.push) return null;
             if (i === 12 && !workspace.shift) return null;
             if (clerk && i !== 2 && i !== 7 && i !== 11) return null;
@@ -1098,9 +1098,7 @@ export function App({
           {page === 15 && workspace.returns && <Suspense fallback={<p role="status">Loading returns…</p>}>
             <Returns key={branch} shopName={workspace.name} owner={owner} api={workspace.returns} loans={list} stock={stock} revision={deviceRevision} reload={async()=>refresh(await snapshot())}/>
           </Suspense>}
-          {page === 14 && workspace.paymentsApi && <Suspense fallback={<p role="status">Loading reconciliation…</p>}>
-            <Payments api={workspace.paymentsApi} loans={list} revision={cashRevision} />
-          </Suspense>}
+          {page === 14 && owner && workspace.compliance && <OwnerPayments workspace={workspace} settings={()=>setPage(7)}/> }
           {page === 13 && workspace.push && <Suspense fallback={<p role="status">Loading diagnostics…</p>}>
             <PushConsole load={workspace.push} loans={list} branch={branch} revision={deviceRevision} />
           </Suspense>}

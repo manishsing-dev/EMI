@@ -6,7 +6,7 @@ Deno.test("Only the configured MFA owner can probe providers, with no secret out
     SUPABASE_URL: "https://db.invalid",
     SUPABASE_ANON_KEY: "example",
     FIREBASE_SERVICE_ACCOUNT: "",
-    RAZORPAY_TEST_KEY_ID: "",
+    RAZORPAY_TEST_KEY_ID: "", ENABLE_RAZORPAY_SANDBOX:"false",
   };
   const backup = new Map(Object.keys(config).map((k) => [k, Deno.env.get(k)]));
   const original = globalThis.fetch;
@@ -49,7 +49,7 @@ Deno.test("Only the configured MFA owner can probe providers, with no secret out
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.match(data.firebase, /missing/);
-    assert.match(data.merchant, /incomplete/);
+    assert.equal(data.merchant, "Disabled");
     assert.match(data.auth, /Email enabled.*Phone disabled/);
     assert(!JSON.stringify(data).includes("never-display"));
     assert.equal(calls.length, 3);
