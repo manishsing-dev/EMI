@@ -619,6 +619,22 @@ export function hosted(
               );
               if (error) throw error;
             },
+            async getManualControlMode() {
+              const { data, error } = await client.rpc(
+                "get_shop_manual_control_mode",
+                { p_shop: shop },
+              );
+              if (error) throw error;
+              return Boolean(data);
+            },
+            async setManualControlMode(enabled) {
+              const { data, error } = await client.rpc(
+                "set_shop_manual_control_mode",
+                { p_shop: shop, p_manual_mode: enabled },
+              );
+              if (error) throw error;
+              return Boolean(data);
+            },
           }
         : undefined,
     compatibility:

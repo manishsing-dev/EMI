@@ -459,6 +459,8 @@ export type Workspace = {
       reason: string,
     ) => Promise<string>;
     completeCommand: (commandId: string) => Promise<void>;
+    getManualControlMode?: () => Promise<boolean>;
+    setManualControlMode?: (enabled: boolean) => Promise<boolean>;
   };
 };
 export function derive({

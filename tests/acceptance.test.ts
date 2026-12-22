@@ -29,7 +29,7 @@ set demo.uid='${ownerId}';`,
     const migrationFiles = readdirSync("supabase/migrations")
       .filter((f) => f.endsWith(".sql"))
       .sort();
-    assert.equal(migrationFiles.length, 20, "Expected exactly 20 SQL migrations");
+    assert.equal(migrationFiles.length, 21, "Expected exactly 21 SQL migrations");
 
     for (const file of migrationFiles) {
       await db.transaction((tx) =>
