@@ -11,7 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.Image
+import `in`.emiguard.portal.ui.AppPrivacyGate
+import `in`.emiguard.portal.ui.ShopHeader
+import `in`.emiguard.portal.ui.ShopWallpaper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,7 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -115,27 +116,20 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         mutable.value = mutable.value.copy(notice = R.string.dispute_submitted)
         sync()
     }
-    fun applyActivePolicy(activity: Activity) {
-        val current = mutable.value
+    // Foreground refresh may restore access, never remove management or apply a requested tier.
+    fun restoreIfRequired(activity: Activity) {
         val context = getApplication<Application>()
         if (!DeviceControlManager.isDeviceOwner(context)) return
         val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
-        val boundLoanId = prefs.getString("loan_id", null)
-        // Strict loan binding: never apply another device's policy on multi-loan accounts.
-        val active = if (!boundLoanId.isNullOrBlank()) current.policies[boundLoanId] else return
-        if (active == null) return
-        val lastVerified = prefs.getLong("last_verified_lock_at", 0L)
-        val expired = DevicePolicyEngine.isLockLeaseExpired(lastVerified, System.currentTimeMillis())
-        val plan = DevicePolicyEngine.buildEnforcementPlan(
-            requestedTier = DevicePolicyEngine.parseTier(active.optString("policy_tier")),
-            isDeviceOwner = true,
-            onHold = active.optBoolean("on_hold"),
-            balancePaise = active.optLong("balance"),
-            dpd = active.optInt("dpd"),
-            lockLeaseExpired = expired,
-            realRestrictionsEnabled = BuildConfig.ENABLE_REAL_RESTRICTIONS,
-        )
-        DeviceControlManager.applyPlan(context, activity, plan)
+        val loan = prefs.getString("loan_id", null) ?: return
+        val policy = mutable.value.policies[loan] ?: return
+        val expired = DevicePolicyEngine.isLockLeaseExpired(prefs.getLong("last_verified_lock_at", 0L), System.currentTimeMillis())
+        if (expired || policy.optBoolean("on_hold") || policy.optLong("balance", -1L) == 0L ||
+            policy.optString("policy_tier") == "unrestricted") {
+            if (DeviceControlManager.forceEmergencyUnlock(context, activity)) {
+                prefs.edit().remove("last_verified_lock_at").putString("applied_state", "ACTIVE_UNRESTRICTED").apply()
+            }
+        }
     }
 
     fun tryEmergencyUnlock(activity: Activity?, code: String): Boolean {
@@ -143,13 +137,18 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
         val token = SecureDpcStore.from(context).readEnrollmentToken()
         val loanId = prefs.getString("loan_id", null)
-        if (!DevicePolicyEngine.verifyEmergencyUnlockCode(token, loanId, code)) {
+        val deadline = DevicePolicyEngine.restorationDeadline(token, loanId, code,
+            System.currentTimeMillis() / 1000L, prefs.getLong("last_restoration", 0))
+        if (deadline == null) {
             mutable.value = mutable.value.copy(error = R.string.emergency_unlock_invalid)
             return false
         }
         val ok = DeviceControlManager.forceEmergencyUnlock(context, activity)
         if (ok) {
-            prefs.edit().remove("last_verified_lock_at").apply()
+            val pending = prefs.getStringSet("restoration_reports", emptySet()).orEmpty() + deadline.toString()
+            prefs.edit().remove("last_verified_lock_at").putString("applied_state", "ACTIVE_UNRESTRICTED")
+                .putLong("last_restoration", deadline).putStringSet("restoration_reports", pending).commit()
+            DeviceSyncJobService.wake(context)
             mutable.value = mutable.value.copy(notice = R.string.emergency_unlock_done, error = null)
         }
         return ok
@@ -174,9 +173,6 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun sync() {
         val context = getApplication<Application>()
-        val isOwner = DeviceControlManager.isDeviceOwner(context)
-        val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
-        val boundLoanId = prefs.getString("loan_id", null)
         val records = repository.statements()
         val policyMap = mutableMapOf<String, JSONObject>()
         runCatching { repository.devicePolicies() }.getOrNull()?.let { rows ->
@@ -184,48 +180,7 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 val policy = rows.getJSONObject(index)
                 val id = policy.getString("agreement_id")
                 policyMap[id] = policy
-                // Only apply Device Owner enforcement for the exact loan bound during QR provisioning.
-                val matchesBoundDevice = !boundLoanId.isNullOrBlank() && id == boundLoanId
-                val plan = DevicePolicyEngine.buildEnforcementPlan(
-                    requestedTier = DevicePolicyEngine.parseTier(policy.optString("policy_tier")),
-                    isDeviceOwner = isOwner && matchesBoundDevice,
-                    onHold = policy.optBoolean("on_hold"),
-                    balancePaise = policy.optLong("balance"),
-                    dpd = policy.optInt("dpd"),
-                    realRestrictionsEnabled = BuildConfig.ENABLE_REAL_RESTRICTIONS,
-                )
-                val applied = if (matchesBoundDevice) {
-                    DeviceControlManager.applyPlanVerified(context, null, plan).ok
-                } else {
-                    false
-                }
-                if (applied && !plan.simulatedOnly && (plan.effectiveTier == PolicyTier.PARTIAL || plan.effectiveTier == PolicyTier.FULL)) {
-                    prefs.edit().putLong("last_verified_lock_at", System.currentTimeMillis()).apply()
-                } else if (applied && !plan.simulatedOnly) {
-                    prefs.edit().remove("last_verified_lock_at").apply()
-                }
-                val mode = DeviceControlManager.enrollmentMode(context, plan.effectiveTier)
-                val pendingId = policy.optJSONObject("pending_command")?.optString("id")?.takeIf { it.isNotBlank() }
-                val completedCommand = if (applied && pendingId != null) pendingId else null
-                runCatching {
-                    repository.reportDeviceStatus(id, mode, plan.effectiveTier.wire, completedCommand)
-                }
-                val battery = DeviceSyncJobService.batteryPercent(context)
-                val network = DeviceSyncJobService.networkType(context)
-                val stateLabel = policy.optString("compliance_state").ifBlank { plan.effectiveTier.wire }
-                runCatching {
-                    repository.sendHeartbeat(id, stateLabel, battery, network)
-                }
-                runCatching {
-                    val commands = repository.pollCommands(id)
-                    for (ci in 0 until commands.length()) {
-                        val cmd = commands.getJSONObject(ci)
-                        val cmdId = cmd.getString("id")
-                        if (applied && (cmd.getString("command_type") == "UNLOCK" || cmd.getString("command_type") == "RELEASE_DEVICE" || cmd.getString("command_type") == "PARTIAL_RESTRICT" || cmd.getString("command_type") == "FULL_RESTRICT")) {
-                            repository.ackCommand(id, cmdId, "ACKED")
-                        }
-                    }
-                }
+                // Customer sessions display policy only. The enrolled sync job verifies each command.
             }
         }
         mutable.value = mutable.value.copy(
@@ -270,7 +225,9 @@ class CustomerActivity : ComponentActivity() {
             var themeMode by remember { mutableStateOf(initialMode) }
             EmiguardTheme(mode = themeMode) {
                 Surface(color = MaterialTheme.colorScheme.background) {
+                    AppPrivacyGate { lockApp ->
                     Portal(
+                        lockApp = lockApp,
                         model = model,
                         themeMode = themeMode,
                         onChangeTheme = { next ->
@@ -278,6 +235,7 @@ class CustomerActivity : ComponentActivity() {
                             uiPrefs.edit().putString("theme_mode", next.wire).apply()
                         },
                     )
+                    }
                 }
             }
         }
@@ -286,6 +244,7 @@ class CustomerActivity : ComponentActivity() {
 
 @Composable
 private fun Portal(
+    lockApp: () -> Unit,
     model: CustomerViewModel,
     themeMode: EmiThemeMode,
     onChangeTheme: (EmiThemeMode) -> Unit,
@@ -308,7 +267,7 @@ private fun Portal(
     LaunchedEffect(state.policies, state.deviceOwner) {
         val host = context as? Activity
         if (host != null && state.deviceOwner && state.policies.isNotEmpty()) {
-            model.applyActivePolicy(host)
+            model.restoreIfRequired(host)
         }
     }
     var requestedDocument by remember { mutableStateOf<Pair<String, String?>?>(null) }
@@ -350,6 +309,7 @@ private fun Portal(
             },
             onRefresh = model::refresh,
             onSignOut = model::signOut,
+            onLockApp = lockApp,
             onRaiseDispute = model::raiseDispute,
             onDownload = { id, reference ->
                 requestedDocument = id to reference
@@ -366,16 +326,11 @@ private fun Portal(
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        item { ShopHeader() }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = tokens.brandSoft) {
-                    Image(painterResource(R.drawable.ic_emiguard), contentDescription = "EMIGuard logo", modifier = Modifier.padding(8.dp).size(36.dp))
-                }
-                Column {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
-                    Text("EMI & Smartphone Financing", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            var expanded by rememberSaveable { mutableStateOf(false) }
+            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide wallpaper options" else "Shivam lock screen wallpaper") }
+            if (expanded) ShopWallpaper()
         }
         if (state.busy) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
         state.error?.let { error -> item { Text(stringResource(error), color = tokens.danger) } }

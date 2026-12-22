@@ -26,7 +26,7 @@ internal data class PolicyApplyResult(
 )
 
 /**
- * Pure RBI-2026 compliance policy evaluator.
+ * Provisional financing policy evaluator. Thresholds require independent review.
  * Provides defense-in-depth on the handset even if a backend response were stale or misconfigured:
  * - Real restrictions stay disabled by default (`realRestrictionsEnabled = false`) until authorized.
  * - No restrictions when unenrolled, on dispute hold, or fully paid.
@@ -60,39 +60,26 @@ internal object DevicePolicyEngine {
         lastVerifiedLockAtMs: Long,
         nowMs: Long,
         maxOfflineMs: Long = MAX_UNVERIFIED_LOCK_MS,
-    ): Boolean = lastVerifiedLockAtMs > 0L && (nowMs - lastVerifiedLockAtMs) > maxOfflineMs
+    ): Boolean = lastVerifiedLockAtMs > 0L && (nowMs < lastVerifiedLockAtMs || nowMs - lastVerifiedLockAtMs >= maxOfflineMs)
 
-    /**
-     * Generates/verifies a per-device, daily-rotating offline emergency unlock code
-     * derived from the loan's QR enrollment token (never a hardcoded master password).
-     */
-    fun computeEmergencyUnlockCode(enrollmentToken: String, loanId: String, utcDate: String): String {
+    // Only restoration is authorized. A ticket can never remove ownership or set a restriction.
+    fun restorationDeadline(
+        enrollmentToken: String?, loanId: String?, input: String,
+        now: Long, lastUsed: Long,
+    ): Long? {
+        if (loanId.isNullOrBlank() || enrollmentToken.isNullOrBlank()) return null
+        val code = input.trim().replace("-", "").uppercase(java.util.Locale.ROOT)
+        if (!code.matches(Regex("[0-9A-F]{24}"))) return null
+        val expires = code.take(8).toLong(16)
+        if (expires <= now || expires > now + 600 || expires <= lastUsed) return null
+        val key = java.security.MessageDigest.getInstance("SHA-256").digest(enrollmentToken.trim().toByteArray())
         val mac = javax.crypto.Mac.getInstance("HmacSHA256")
-        mac.init(javax.crypto.spec.SecretKeySpec(enrollmentToken.toByteArray(Charsets.UTF_8), "HmacSHA256"))
-        val digest = mac.doFinal("EMERGENCY_UNLOCK:$loanId:$utcDate".toByteArray(Charsets.UTF_8))
-        val hex = digest.joinToString("") { "%02x".format(it) }
-        return hex.take(8).uppercase()
+        mac.init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"))
+        val bytes = mac.doFinal("EMIGUARD-RESTORE-1:$loanId:$expires".toByteArray())
+        val provided = code.drop(8).chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        return if (java.security.MessageDigest.isEqual(bytes.copyOf(8), provided)) expires else null
     }
 
-    fun verifyEmergencyUnlockCode(
-        enrollmentToken: String?,
-        loanId: String?,
-        inputCode: String,
-        utcDate: String = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString(),
-    ): Boolean {
-        if (enrollmentToken.isNullOrBlank() || loanId.isNullOrBlank()) return false
-        val expected = computeEmergencyUnlockCode(enrollmentToken.trim(), loanId.trim(), utcDate)
-        val provided = inputCode.trim().uppercase()
-        return expected.length == provided.length &&
-            java.security.MessageDigest.isEqual(
-                expected.toByteArray(Charsets.UTF_8),
-                provided.toByteArray(Charsets.UTF_8),
-            )
-    }
-
-    /**
-     * Central evaluator used by BOTH foreground UI and background DeviceSyncJobService.
-     */
     fun evaluateCommandPlan(
         commandType: String?,
         isDeviceOwner: Boolean,
@@ -103,6 +90,11 @@ internal object DevicePolicyEngine {
         realRestrictionsEnabled: Boolean = false,
     ): PolicyEnforcementPlan? {
         val requested = tierFromCommand(commandType) ?: return null
+        if (requested == PolicyTier.RELEASED && (balancePaise != 0L || !isDeviceOwner)) return null
+        // Settlement does not turn an unrelated command into permanent deprovisioning.
+        if (requested == PolicyTier.UNRESTRICTED || (balancePaise <= 0L && requested != PolicyTier.RELEASED)) {
+            return buildEnforcementPlan(PolicyTier.UNRESTRICTED, isDeviceOwner, onHold, 1L, dpd, lockLeaseExpired, realRestrictionsEnabled)
+        }
         return buildEnforcementPlan(
             requestedTier = requested,
             isDeviceOwner = isDeviceOwner,

@@ -2,6 +2,7 @@ package `in`.emiguard.portal.ui
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -75,6 +76,7 @@ internal fun EmiCustomerApp(
     onRequestNotifications: () -> Unit,
     onRefresh: () -> Unit,
     onSignOut: () -> Unit,
+    onLockApp: () -> Unit,
     onRaiseDispute: (String, String) -> Unit,
     onDownload: (String, String?) -> Unit,
     onEmergencyUnlock: (Activity?, String) -> Boolean,
@@ -173,14 +175,14 @@ internal fun EmiCustomerApp(
             val groEmail = gro?.optString("email")?.trim().orEmpty()
             val lastSyncText = state.lastSync?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) } ?: "Not synced yet"
 
-            val tier = activePolicy?.let { DevicePolicyEngine.parseTier(it.optString("policy_tier")) } ?: PolicyTier.UNRESTRICTED
+            val releaseConfirmed = activePolicy?.optString("compliance_state") == "RELEASED_COMPLETED"
             val (statusLabel, statusTone) = when {
                 onHold -> "Dispute hold" to EmiBadgeTone.WARNING
-                summary.balancePaise == 0L && tier == PolicyTier.RELEASED -> "Released" to EmiBadgeTone.SUCCESS
-                summary.balancePaise == 0L -> "Release pending" to EmiBadgeTone.INFO
+                summary.balancePaise == 0L && releaseConfirmed -> "Released" to EmiBadgeTone.SUCCESS
+                summary.balancePaise == 0L -> "Release unconfirmed" to EmiBadgeTone.INFO
                 dpd >= 30 -> "Payment overdue" to EmiBadgeTone.WARNING
                 dpd > 0 -> "Reminder active" to EmiBadgeTone.WARNING
-                else -> "Active · Unrestricted" to EmiBadgeTone.SUCCESS
+                else -> "Active agreement" to EmiBadgeTone.SUCCESS
             }
 
             LazyColumn(
@@ -202,6 +204,7 @@ internal fun EmiCustomerApp(
 
                 when (activeTab) {
                     EmiNavTab.HOME -> {
+                        item { ShopHeader() }
                         item {
                             EmiTopBar(
                                 greeting = "Hello, ${EmiFormat.firstName(customerName)}",
@@ -423,6 +426,7 @@ internal fun EmiCustomerApp(
                     }
 
                     EmiNavTab.DEVICE -> {
+                        item { ShopHeader() }
                         item { EmiSectionHeader("My smartphone") }
                         item {
                             EmiDeviceCard(
@@ -463,9 +467,10 @@ internal fun EmiCustomerApp(
                                             Text(stringResource(R.string.emergency_unlock_toggle))
                                         }
                                         if (showEmergency) {
-                                            EmiTextField(emergencyCode, { emergencyCode = it.take(16) }, stringResource(R.string.emergency_unlock_code))
+                                            ShopLogo(84.dp)
+                                            EmiTextField(emergencyCode, { emergencyCode = it.filter { c -> c.isLetterOrDigit() }.take(24) }, stringResource(R.string.emergency_unlock_code))
                                             Spacer(Modifier.height(8.dp))
-                                            EmiPrimaryButton(stringResource(R.string.emergency_unlock_submit), enabled = emergencyCode.trim().length == 8, modifier = Modifier.fillMaxWidth()) {
+                                            EmiPrimaryButton(stringResource(R.string.emergency_unlock_submit), enabled = emergencyCode.length == 24, modifier = Modifier.fillMaxWidth()) {
                                                 if (onEmergencyUnlock(context as? Activity, emergencyCode)) {
                                                     emergencyCode = ""
                                                     showEmergency = false
@@ -479,7 +484,24 @@ internal fun EmiCustomerApp(
                     }
 
                     EmiNavTab.PROFILE -> {
+                        item { ShopHeader() }
                         item { EmiSectionHeader("Profile & settings") }
+                        item { Text("EMIGuard · " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodySmall) }
+                        item { OutlinedButton(onClick = onLockApp) { Text("Lock app") } }
+                        item { ShopWallpaper() }
+                        if (state.deviceOwner) item { SyncStatus(context) }
+                        if (state.deviceOwner && BuildConfig.PUSH_CONFIGURED) item {
+                            val prefs = remember { context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE) }
+                            var enabled by remember { mutableStateOf(prefs.getBoolean("push_enabled", true)) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Instant sync · Background checks continue when off", modifier = Modifier.weight(1f))
+                                Switch(checked = enabled, onCheckedChange = {
+                                    enabled = it
+                                    prefs.edit().putBoolean("push_enabled", it).apply()
+                                    DeviceSyncJobService.wake(context)
+                                })
+                            }
+                        }
                         item {
                             Surface(shape = RoundedCornerShape(EmiRadius.lg), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, tokens.border), modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -623,4 +645,43 @@ private fun ProfileRow(title: String, subtitle: String, icon: EmiIconKind, onCli
         }
         EmiIcon(EmiIconKind.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 16.dp)
     }
+}
+
+@Composable
+private fun SyncStatus(context: Context) {
+    val prefs = remember(context) { context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE) }
+    var attempt by remember { mutableLongStateOf(prefs.getLong("last_bg_sync_at", 0L)) }
+    var queued by remember { mutableStateOf<Boolean?>(null) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+            if (key == "last_bg_sync_at") {
+                attempt = p.getLong(key, 0L)
+                queued = null
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    LaunchedEffect(queued) {
+        if (queued == true) {
+            kotlinx.coroutines.delay(30000)
+            queued = null
+        }
+    }
+    val success = remember(attempt) { prefs.getLong("last_successful_sync", 0L) }
+    Text("Device sync", style = MaterialTheme.typography.titleMedium)
+    Text(if (success > 0) "Last successful sync · " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(success))
+        else "No successful sync recorded yet")
+    if (attempt > success) {
+        when (prefs.getString("last_bg_sync_error", null)) {
+            null -> Unit
+            "PendingRetry" -> Text("Some updates are pending. Android will retry in the background.")
+            else -> Text("Last attempt failed. Check your connection and retry.")
+        }
+    }
+    if (!BuildConfig.PUSH_CONFIGURED) Text("Periodic checks only · Push messaging is not configured")
+    OutlinedButton(enabled = queued != true, onClick = {
+        queued = runCatching { DeviceSyncJobService.wake(context) }.getOrDefault(false)
+    }) { Text(if (queued == true) "Sync queued" else "Sync now") }
+    if (queued == false) Text("Unable to queue sync. Check enrollment and try again.")
 }

@@ -25,7 +25,8 @@ import kotlinx.coroutines.launch
  */
 class DeviceSyncJobService : JobService() {
     private var serviceScope: CoroutineScope? = null
-    private var activeJob: Job? = null
+    private val jobs = java.util.concurrent.ConcurrentHashMap<Int, Job>()
+    private val syncLock = kotlinx.coroutines.sync.Mutex()
 
     override fun onStartJob(params: JobParameters?): Boolean {
         val prefs = getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
@@ -37,14 +38,25 @@ class DeviceSyncJobService : JobService() {
         val scope = serviceScope ?: CoroutineScope(SupervisorJob() + Dispatchers.IO).also {
             serviceScope = it
         }
-        activeJob?.cancel()
-        activeJob = scope.launch {
+        val key = params?.jobId ?: return false
+        val delivery = params.extras.getString("delivery")
+        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            syncLock.lock()
             var needsReschedule = false
             try {
+                val freshToken = SecureDpcStore.from(this@DeviceSyncJobService).readEnrollmentToken()
+                if (freshToken != token || prefs.getString("loan_id", null) != loanId) return@launch
                 val repo = PortalRepository(apiBase)
+                for (report in prefs.getStringSet("restoration_reports", emptySet()).orEmpty().toList()) {
+                    runCatching {
+                        repo.reportRestoration(loanId, token, report.toLong())
+                        val remaining = prefs.getStringSet("restoration_reports", emptySet()).orEmpty() - report
+                        prefs.edit().putStringSet("restoration_reports", remaining).apply()
+                    }.onFailure { needsReschedule = true }
+                }
                 val battery = batteryPercent(this@DeviceSyncJobService)
                 val network = networkType(this@DeviceSyncJobService)
-                var appliedState = prefs.getString("applied_state", "ACTIVE_UNRESTRICTED") ?: "ACTIVE_UNRESTRICTED"
+                var appliedState = prefs.getString("applied_state", null) ?: "SIMULATED_UNRESTRICTED"
                 val isOwner = DeviceControlManager.isDeviceOwner(this@DeviceSyncJobService)
 
                 // Flush any deferred release ACK ONLY if OS truly cleared Device Owner!
@@ -52,7 +64,6 @@ class DeviceSyncJobService : JobService() {
                 if (!deferredReleaseId.isNullOrBlank() && !isOwner) {
                     repo.ackCommand(loanId, deferredReleaseId, "ACKED", null, token)
                     prefs.edit().clear().apply()
-                    jobFinished(params, false)
                     return@launch
                 }
 
@@ -84,12 +95,16 @@ class DeviceSyncJobService : JobService() {
 
                 // Fetch live server state so background commands NEVER bypass 30/60 DPD, hold, or balance checks.
                 val liveStatus = repo.borrowerStatusByToken(loanId, token)
-                val balancePaise = liveStatus.optLong("balance", 0L)
+                val balancePaise = liveStatus.getLong("balance")
                 val dpd = liveStatus.optInt("dpd", 0)
                 val onHold = liveStatus.optBoolean("on_hold", false)
 
                 repo.sendHeartbeat(loanId, appliedState, battery, network, token)
                 val commands = repo.pollCommands(loanId, token)
+                // Confirm only a completed authenticated read. Execution has a separate ACK.
+                if (delivery != null) runCatching {
+                    repo.pushRegistration(loanId, token, ack = delivery)
+                }.onFailure { needsReschedule = true }
                 for (i in 0 until commands.length()) {
                     val cmd = commands.getJSONObject(i)
                     val id = cmd.getString("id")
@@ -103,14 +118,19 @@ class DeviceSyncJobService : JobService() {
                         lockLeaseExpired = false,
                         realRestrictionsEnabled = BuildConfig.ENABLE_REAL_RESTRICTIONS,
                     )
-                    if (plan == null) {
-                        repo.ackCommand(loanId, id, "FAILED", "Unsupported command type", token)
+                    if (plan == null || !isOwner) {
+                        repo.ackCommand(loanId, id, "FAILED", "Command unavailable for current enrollment or balance", token)
                         continue
                     }
 
+                    if (type == "PARTIAL_RESTRICT" || type == "FULL_RESTRICT") {
+                        // No authorized provider in this build. Never confirm simulated enforcement.
+                        repo.ackCommand(loanId, id, "FAILED", "Provider authorization unavailable", token)
+                        continue
+                    }
                     if (plan.clearDeviceOwner) {
                         // Store command ID before relinquishing ownership; ACK ONLY after verifying !isDeviceOwner.
-                        prefs.edit().putString("pending_release_ack_cmd_id", id).apply()
+                        check(prefs.edit().putString("pending_release_ack_cmd_id", id).commit())
                         val res = DeviceControlManager.applyPlanVerified(this@DeviceSyncJobService, null, plan)
                         val stillOwner = DeviceControlManager.isDeviceOwner(this@DeviceSyncJobService)
                         if (DevicePolicyEngine.shouldAckReleaseCompleted(res.ok, stillOwner)) {
@@ -122,7 +142,7 @@ class DeviceSyncJobService : JobService() {
                             } else {
                                 needsReschedule = true
                             }
-                            appliedState = "RELEASED_COMPLETED"
+                            return@launch
                         } else {
                             prefs.edit().remove("pending_release_ack_cmd_id").apply()
                             repo.ackCommand(
@@ -158,29 +178,40 @@ class DeviceSyncJobService : JobService() {
                         }
                     }
                 }
-                prefs.edit()
-                    .putLong("last_bg_sync_at", System.currentTimeMillis())
-                    .remove("last_bg_sync_error")
-                    .apply()
+                if (BuildConfig.PUSH_CONFIGURED) runCatching {
+                    SyncWake.registrationToken(this@DeviceSyncJobService)?.let {
+                        repo.pushRegistration(loanId, token, registration = it)
+                    }
+                }.onFailure { needsReschedule = true }
+                val finishedAt = System.currentTimeMillis()
+                val outcome = prefs.edit().putLong("last_bg_sync_at", finishedAt)
+                if (needsReschedule) {
+                    outcome.putString("last_bg_sync_error", "PendingRetry")
+                } else {
+                    outcome.putLong("last_successful_sync", finishedAt).remove("last_bg_sync_error")
+                }
+                outcome.apply()
             } catch (err: Exception) {
                 needsReschedule = true
                 prefs.edit()
                     .putLong("last_bg_sync_at", System.currentTimeMillis())
                     .putString(
                         "last_bg_sync_error",
-                        (err.javaClass.simpleName + ": " + (err.message ?: "Sync failed")).take(160),
+                        err.javaClass.simpleName,
                     )
                     .apply()
             } finally {
-                jobFinished(params, needsReschedule)
+                syncLock.unlock()
+                if (jobs.remove(key, coroutineContext[Job])) jobFinished(params, needsReschedule && (delivery == null || System.currentTimeMillis() - params.extras.getLong("created") < 3600000L))
             }
         }
+        jobs.put(key,job)?.cancel()
+        job.start()
         return true
     }
 
     override fun onStopJob(params: JobParameters?): Boolean {
-        activeJob?.cancel()
-        activeJob = null
+        params?.let { jobs.remove(it.jobId)?.cancel() }
         return true
     }
 
@@ -193,7 +224,22 @@ class DeviceSyncJobService : JobService() {
     companion object {
         private const val JOB_ID = 202609
 
+        fun wake(context: Context, delivery: String? = null): Boolean {
+            val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+            if (prefs.getString("loan_id", null).isNullOrBlank()) return false
+            val extras = android.os.PersistableBundle().apply { putLong("created", System.currentTimeMillis()) }
+            delivery?.let { extras.putString("delivery", it) }
+            val id = delivery?.hashCode()?.or(0x40000000) ?: JOB_ID + 1
+            val info = JobInfo.Builder(id, ComponentName(context, DeviceSyncJobService::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setExtras(extras)
+                .setBackoffCriteria(30000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                .build()
+            return context.getSystemService(JobScheduler::class.java).schedule(info) == JobScheduler.RESULT_SUCCESS
+        }
+
         fun schedule(context: Context) {
+            wake(context)
             val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
             val info = JobInfo.Builder(
                 JOB_ID,

@@ -115,7 +115,7 @@
     <string name="dispute_failed">Could not submit dispute. Enter at least 5 characters and check connection.</string>
     <string name="active_notices_title">Recent notices</string>
     <string name="emergency_unlock_toggle">Have an offline emergency unlock code?</string>
-    <string name="emergency_unlock_code">8-character unlock code</string>
+    <string name="emergency_unlock_code">24-character unlock code</string>
     <string name="emergency_unlock_submit">Unlock device now</string>
     <string name="emergency_unlock_done">Emergency unlock applied. All restrictions cleared.</string>
     <string name="emergency_unlock_invalid">Invalid or expired emergency unlock code.</string>

@@ -115,7 +115,7 @@
     <string name="dispute_failed">विवाद दर्ज नहीं हो सका। कम से कम 5 अक्षर लिखें और कनेक्शन जाँचें।</string>
     <string name="active_notices_title">हाल की सूचनाएँ</string>
     <string name="emergency_unlock_toggle">क्या आपके पास ऑफ़लाइन आपातकालीन अनलॉक कोड है?</string>
-    <string name="emergency_unlock_code">8-अक्षरों का अनलॉक कोड</string>
+    <string name="emergency_unlock_code">24-अक्षरों का अनलॉक कोड</string>
     <string name="emergency_unlock_submit">डिवाइस अभी अनलॉक करें</string>
     <string name="emergency_unlock_done">आपातकालीन अनलॉक लागू हुआ। सभी प्रतिबंध हटा दिए गए।</string>
     <string name="emergency_unlock_invalid">अनलॉक कोड गलत या समाप्त हो चुका है।</string>

@@ -115,7 +115,7 @@
     <string name="dispute_failed">વિવાદ મોકલી શકાયો નથી. ઓછામાં ઓછા 5 અક્ષરો લખો અને કનેક્શન તપાસો.</string>
     <string name="active_notices_title">તાજેતરની સૂચનાઓ</string>
     <string name="emergency_unlock_toggle">શું તમારી પાસે ઓફલાઇન ઇમરજન્સી અનલોક કોડ છે?</string>
-    <string name="emergency_unlock_code">8-અક્ષરનો અનલોક કોડ</string>
+    <string name="emergency_unlock_code">24-અક્ષરનો અનલોક કોડ</string>
     <string name="emergency_unlock_submit">ડિવાઇસ હમણાં અનલોક કરો</string>
     <string name="emergency_unlock_done">ઇમરજન્સી અનલોક લાગુ થયું. બધા પ્રતિબંધો દૂર થયા.</string>
     <string name="emergency_unlock_invalid">અનલોક કોડ ખોટો અથવા પૂરો થઈ ગયો છે.</string>

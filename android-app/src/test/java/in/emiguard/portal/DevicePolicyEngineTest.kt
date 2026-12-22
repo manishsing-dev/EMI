@@ -8,6 +8,16 @@ import org.junit.Test
 
 class DevicePolicyEngineTest {
     @Test
+    fun releaseRequiresExplicitCommandOwnershipAndSettlement() {
+        assertNull(DevicePolicyEngine.evaluateCommandPlan("RELEASE_DEVICE", true, false, 1L, 0))
+        assertNull(DevicePolicyEngine.evaluateCommandPlan("RELEASE_DEVICE", false, false, 0L, 0))
+        assertTrue(DevicePolicyEngine.evaluateCommandPlan("RELEASE_DEVICE", true, false, 0L, 0)!!.clearDeviceOwner)
+        assertFalse(DevicePolicyEngine.evaluateCommandPlan("UNLOCK", true, false, 0L, 0)!!.clearDeviceOwner)
+        assertTrue(DevicePolicyEngine.isLockLeaseExpired(100L, 99L))
+        assertTrue(DevicePolicyEngine.isLockLeaseExpired(100L, 100L + 72L * 3600000L))
+    }
+
+    @Test
     fun blocksPartialBefore30DpdAndFullBefore60Dpd() {
         val day29 = DevicePolicyEngine.buildEnforcementPlan(
             requestedTier = PolicyTier.PARTIAL,
@@ -139,17 +149,17 @@ class DevicePolicyEngineTest {
     }
 
     @Test
-    fun emergencyUnlockCodeUsesPerLoanHmacAndRejectsWrongValues() {
-        val token = "abcdef1234567890abcdef1234567890"
-        val loanId = "00000000-0000-4000-8000-000000000042"
-        val date = "2026-12-22"
-
-        val code = DevicePolicyEngine.computeEmergencyUnlockCode(token, loanId, date)
-        assertEquals(8, code.length)
-        assertTrue(DevicePolicyEngine.verifyEmergencyUnlockCode(token, loanId, code.lowercase(), date))
-        assertFalse(DevicePolicyEngine.verifyEmergencyUnlockCode(token, loanId, "00000000", date))
-        assertFalse(DevicePolicyEngine.verifyEmergencyUnlockCode(token, loanId, code, "2026-12-23"))
-        assertFalse(DevicePolicyEngine.verifyEmergencyUnlockCode(null, loanId, code, date))
+    fun restorationIsBoundShortLivedAndSingleUse() {
+        val code = "713fb300ddac0f893bb1b51b"
+        val deadline = 1900000000L
+        fun verify(now: Long, used: Long = 0, token: String = "fixture-token", loan: String = "fixture-loan") =
+            DevicePolicyEngine.restorationDeadline(token, loan, code, now, used)
+        assertEquals(deadline, verify(deadline - 600))
+        assertNull(verify(deadline - 601))
+        assertNull(verify(deadline))
+        assertNull(verify(deadline - 1, deadline))
+        assertNull(verify(deadline - 1, token = "wrong"))
+        assertNull(verify(deadline - 1, loan = "other"))
     }
 
     @Test

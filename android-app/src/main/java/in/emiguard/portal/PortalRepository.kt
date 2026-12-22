@@ -28,11 +28,10 @@ internal class PortalRepository(
     private val sessionStore: PortalSessionStore? = null,
     private val transport: PortalHttpTransport = defaultHttpsTransport,
 ) {
-    private val baseUrl: String = customBaseUrl
-        ?.trim()
-        ?.trimEnd('/')
-        ?.takeIf { it.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?")) }
-        ?: BuildConfig.BACKEND_URL
+    // Provisioning extras must never redirect a device credential to a different origin.
+    private val baseUrl: String = BuildConfig.BACKEND_URL.also { configured ->
+        require(customBaseUrl.isNullOrBlank() || customBaseUrl.trim().trimEnd('/') == configured)
+    }
     private val sessions = SessionCoordinator(sessionStore) { refreshToken ->
         sessionFrom(
             request(
@@ -175,6 +174,21 @@ internal class PortalRepository(
         Unit
     }
 
+    suspend fun reportRestoration(loan: String, credential: String, deadline: Long) = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("p_loan", loan).put("p_enrollment_token", credential).put("p_expires", deadline)
+        request("/rest/v1/rpc/report_restoration", body)
+        Unit
+    }
+
+    suspend fun pushRegistration(loan: String, credential: String, registration: String? = null, ack: String? = null) =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().put("p_agreement", loan).put("p_enrollment_token", credential)
+            registration?.let { body.put("p_token", it) }
+            ack?.let { body.put("p_ack", it) }
+            request("/rest/v1/rpc/device_push", body)
+            Unit
+        }
+
     suspend fun borrowerStatusByToken(
         agreementId: String,
         enrollmentToken: String,
@@ -190,23 +204,6 @@ internal class PortalRepository(
             request("/rest/v1/rpc/customer_device_policy", JSONObject(), access)
         }
     )
-
-    suspend fun reportDeviceStatus(
-        agreementId: String,
-        enrollmentMode: String,
-        appliedTier: String,
-        completedCommandId: String?,
-    ) {
-        val body = JSONObject()
-            .put("p_agreement", agreementId)
-            .put("p_enrollment_mode", enrollmentMode)
-            .put("p_applied_tier", appliedTier)
-            .put("p_app_version", BuildConfig.VERSION_NAME)
-            .put("p_completed_command", completedCommandId ?: JSONObject.NULL)
-        withValidSession { access ->
-            request("/rest/v1/rpc/report_device_dpc_status", body, access)
-        }
-    }
 
     suspend fun signUp(email: String, password: String) = withContext(Dispatchers.IO) {
         request("/auth/v1/signup", JSONObject().put("email", email).put("password", password))
