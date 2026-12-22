@@ -1,6 +1,6 @@
 # EMIGuard staging APK
 
-The existing Android project builds a native Kotlin and Compose customer app. It uses the same Supabase database as the staff portal. The staging build is version 0.2-staging, application ID `in.emiguard.portal`, and requires Android 8.0 or newer.
+The Android project builds a native Kotlin and Compose app with customer sign-in and a separate retailer setup flow. It uses the same Supabase database as the staff portal. The staging build is version 0.8-staging, application ID `in.emiguard.portal`, and requires Android 8.0 or newer.
 
 ## Build and install
 
@@ -18,8 +18,14 @@ Transfer `android-app/build/outputs/apk/debug/EMIGuard-debug.apk` to your test p
 
 1. Apply the staging migrations in order, including `20261220161300_customer_portal.sql`.
 2. Create a fictional customer and EMI sale as the verified shop owner.
-3. Create and verify a separate Supabase email/password test identity, then copy its Auth user UUID. In the staff app, link that identity to the fictional customer by verified email and UUID.
-4. Sign into the APK using that customer's email and password. Authentication tokens remain in memory and the app requires sign-in after process exit.
+3. In the staff portal, open **Customers**, choose **Link account** for the fictional customer, and save an invitation for their email address.
+4. On Android, use **Create customer account** if the customer needs an account, verify the email in their inbox, then sign in. Authentication tokens remain in memory and the app requires sign-in after process exit.
+
+## Recover a password
+
+Use **Forgot password?** on the Android customer or retailer sign-in screen. Enter the code from the reset email, complete any enrolled authenticator check, then set a new password and sign in again. The staff portal uses a reset link opened in the same browser that requested it.
+
+Hosted Android recovery requires custom SMTP and the [recovery template](../supabase/templates/recovery.html). In Supabase, configure and test SMTP under **Authentication → Emails → SMTP Settings**, then use that template under **Templates → Reset password**. Keep the email code and the staff reset link in the template. Check a fictional customer address outside the project team before relying on customer delivery.
 
 ## Manual acceptance on the phone
 
@@ -28,4 +34,4 @@ Transfer `android-app/build/outputs/apk/debug/EMIGuard-debug.apk` to your test p
 - Sign in as a different fictional customer. Check that only their linked records appear. Remove access in the staff portal and refresh using the previously linked account.
 - Check login failure, a disconnected refresh, logout, and English, Hindi and Gujarati using the phone's language settings.
 
-The current Android slice covers sign-in, scoped statement retrieval, schedule and ledger display, refresh and logout. Account recovery, receipt and agreement downloads, in-app disputes, notifications, online payment, and full physical-device QA remain open.
+The customer dashboard includes repayment progress, installment and payment details, and JSON agreement and receipt downloads where issued records are available. Use **Device diagnostics** to view Android capability checks. In the staff portal, **Device financing** shows the repayment and enrollment review for financed devices. Provider authorization and physical-device financing verification are pending.

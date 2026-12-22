@@ -3,18 +3,26 @@ package `in`.emiguard.portal
 import android.os.Bundle
 import android.os.Build
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.util.Patterns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -106,7 +114,22 @@ class CustomerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { Portal(model) } }
+        setContent {
+            val colors = if (isSystemInDarkTheme()) {
+                darkColorScheme(primary = Color(0xFFFFB68B), onPrimary = Color(0xFF532200))
+            } else {
+                lightColorScheme(
+                    primary = Color(0xFFA63D05),
+                    primaryContainer = Color(0xFFFFDBC7),
+                    onPrimaryContainer = Color(0xFF361200),
+                    background = Color(0xFFF6F7FA),
+                    surface = Color.White,
+                )
+            }
+            MaterialTheme(colorScheme = colors) {
+                Surface(color = MaterialTheme.colorScheme.background) { Portal(model) }
+            }
+        }
     }
 }
 
@@ -129,6 +152,7 @@ private fun Portal(model: CustomerViewModel) {
     var formError by remember { mutableStateOf<Int?>(null) }
     var diagnostics by remember { mutableStateOf(false) }
     var setup by remember { mutableStateOf(false) }
+    var recovering by remember { mutableStateOf(false) }
     LaunchedEffect(state.notice) {
         if (state.notice == R.string.check_customer_email) creatingAccount = false
     }
@@ -137,86 +161,111 @@ private fun Portal(model: CustomerViewModel) {
         return
     }
     LazyColumn(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium) }
         item {
-            TextButton(onClick = { diagnostics = !diagnostics }) {
-                Text(stringResource(R.string.device_diagnostics))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painterResource(R.drawable.ic_emiguard), contentDescription = null, modifier = Modifier.size(44.dp))
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
             }
-            if (diagnostics) DeviceDiagnostics()
         }
         if (state.busy) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
         state.error?.let { error -> item { Text(stringResource(error), color = MaterialTheme.colorScheme.error) } }
         state.notice?.let { notice -> item { Text(stringResource(notice)) } }
-        if (!state.signedIn) {
+        if (recovering) {
+            item { PasswordRecovery(email) { recovering = false } }
+        } else if (!state.signedIn) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(if (creatingAccount) R.string.create_customer_account else R.string.customer_sign_in),
-                        style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(if (creatingAccount) R.string.signup_help else R.string.account_help))
-                    OutlinedTextField(email, { email = it; formError = null }, Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.email)) }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                    OutlinedTextField(password, { password = it; formError = null }, Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.password)) },
-                        supportingText = if (creatingAccount) {{ Text(stringResource(R.string.signup_password_length)) }} else null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                    if (creatingAccount) {
-                        OutlinedTextField(repeatPassword, { repeatPassword = it; formError = null }, Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.signup_confirm_password)) },
+                OutlinedCard(Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(stringResource(if (creatingAccount) R.string.create_customer_account else R.string.customer_sign_in),
+                            style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(if (creatingAccount) R.string.signup_help else R.string.account_help))
+                        OutlinedTextField(email, { email = it; formError = null }, Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.email)) }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                        OutlinedTextField(password, { password = it; formError = null }, Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.password)) },
+                            supportingText = if (creatingAccount) {{ Text(stringResource(R.string.signup_password_length)) }} else null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                    }
-                    formError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-                    Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = {
-                        formError = when {
-                            !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> R.string.signup_email_invalid
-                            creatingAccount && password.length < 12 -> R.string.signup_password_length
-                            creatingAccount && password != repeatPassword -> R.string.signup_password_mismatch
-                            password.isEmpty() -> R.string.password_required
-                            else -> null
+                        if (creatingAccount) {
+                            OutlinedTextField(repeatPassword, { repeatPassword = it; formError = null }, Modifier.fillMaxWidth(),
+                                label = { Text(stringResource(R.string.signup_confirm_password)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                visualTransformation = PasswordVisualTransformation(), singleLine = true)
                         }
-                        if (formError == null) {
-                            if (creatingAccount) model.signUp(email, password) else model.signIn(email, password)
-                            password = ""
-                            repeatPassword = ""
-                        }
-                    }) { Text(stringResource(if (creatingAccount) R.string.signup_verify_email else R.string.sign_in)) }
-                    OutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = {
-                        creatingAccount = !creatingAccount
-                        password = ""; repeatPassword = ""; formError = null
-                    }) { Text(stringResource(if (creatingAccount) R.string.signup_back else R.string.create_customer_account)) }
-                    if (!creatingAccount) {
-                        HorizontalDivider()
-                        TextButton(enabled = !state.busy, onClick = { email = ""; password = ""; setup = true }) {
-                            Text(stringResource(R.string.retail_setup))
+                        formError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                        Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                            formError = when {
+                                !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> R.string.signup_email_invalid
+                                creatingAccount && password.length < 12 -> R.string.signup_password_length
+                                creatingAccount && password != repeatPassword -> R.string.signup_password_mismatch
+                                password.isEmpty() -> R.string.password_required
+                                else -> null
+                            }
+                            if (formError == null) {
+                                if (creatingAccount) model.signUp(email, password) else model.signIn(email, password)
+                                password = ""
+                                repeatPassword = ""
+                            }
+                        }) { Text(stringResource(if (creatingAccount) R.string.signup_verify_email else R.string.sign_in)) }
+                        OutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                            creatingAccount = !creatingAccount
+                            password = ""; repeatPassword = ""; formError = null
+                        }) { Text(stringResource(if (creatingAccount) R.string.signup_back else R.string.create_customer_account)) }
+                        if (!creatingAccount) {
+                            TextButton(enabled = !state.busy, onClick = {
+                                password = ""
+                                recovering = true
+                            }) { Text(stringResource(R.string.forgot_password)) }
+                            HorizontalDivider()
+                            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !state.busy, onClick = { email = ""; password = ""; setup = true }) {
+                                Text(stringResource(R.string.retail_setup))
+                            }
                         }
                     }
                 }
             }
         } else {
-            state.lastSync?.let { timestamp ->
-                item { Text(stringResource(R.string.last_sync, java.text.DateFormat.getDateTimeInstance().format(java.util.Date(timestamp)))) }
-            }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = !state.busy, onClick = model::refresh) { Text(stringResource(R.string.refresh)) }
-                    OutlinedButton(enabled = !state.busy, onClick = model::signOut) { Text(stringResource(R.string.sign_out)) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.customer_agreements), style = MaterialTheme.typography.headlineSmall)
+                    state.lastSync?.let { timestamp ->
+                        Text(
+                            stringResource(R.string.last_sync, java.text.DateFormat.getDateTimeInstance().format(java.util.Date(timestamp))),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(enabled = !state.busy, onClick = model::refresh) { Text(stringResource(R.string.refresh)) }
+                        OutlinedButton(enabled = !state.busy, onClick = model::signOut) { Text(stringResource(R.string.sign_out)) }
+                    }
                 }
             }
             if (state.agreements.length() == 0 && !state.busy && state.error == null) {
                 item { Text(stringResource(R.string.no_agreements)) }
             }
-            items(state.agreements.length()) { index ->
+            items(state.agreements.length(), key = { state.agreements.getJSONObject(it).getString("id") }) { index ->
                 val agreement = state.agreements.getJSONObject(index)
                 Agreement(agreement, !state.busy && requestedDocument == null) { reference ->
                     val id = agreement.getString("id")
                     requestedDocument = id to reference
                     val kind = if (reference == null) "agreement" else "receipt"
                     saveDocument.launch("emiguard-$kind-${id.take(8)}.json")
+                }
+            }
+        }
+        item {
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    TextButton(onClick = { diagnostics = !diagnostics }) {
+                        Text(stringResource(if (diagnostics) R.string.hide_device_diagnostics else R.string.device_diagnostics))
+                    }
+                    if (diagnostics) DeviceDiagnostics()
                 }
             }
         }
@@ -231,6 +280,12 @@ private fun DeviceDiagnostics() {
     val permissionGranted = supportsAndroidLock && context.checkSelfPermission(
         "android.permission.MANAGE_DEVICE_LOCK_STATE"
     ) == PackageManager.PERMISSION_GRANTED
+    var tone by remember { mutableStateOf<ToneGenerator?>(null) }
+    var toneFailed by remember { mutableStateOf(false) }
+    DisposableEffect(tone) {
+        val current = tone
+        onDispose { current?.release() }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.detected_model, Build.MANUFACTURER, Build.MODEL))
         Text(stringResource(R.string.detected_android, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.VERSION.SECURITY_PATCH))
@@ -242,6 +297,13 @@ private fun DeviceDiagnostics() {
             }
         ))
         Text(stringResource(R.string.device_diagnostics_privacy))
+        OutlinedButton(onClick = {
+            if (tone == null) {
+                tone = runCatching { ToneGenerator(AudioManager.STREAM_RING, 65) }.getOrNull()
+            }
+            toneFailed = tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 600) != true
+        }) { Text(stringResource(R.string.local_ring_test)) }
+        if (toneFailed) Text(stringResource(R.string.ring_test_unavailable), color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -255,29 +317,38 @@ private fun Agreement(record: JSONObject, downloadEnabled: Boolean, download: (S
     val total = (0 until schedule.length()).sumOf { schedule.getJSONObject(it).getLong("amount") }
     val paid = (0 until entries.length()).sumOf { entries.getJSONObject(it).getLong("amount") }
     var remainingCredit = paid
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    var showSchedule by rememberSaveable { mutableStateOf(false) }
+    var showPayments by rememberSaveable { mutableStateOf(false) }
+    val progress = if (total > 0) (paid.toDouble() / total).coerceIn(0.0, 1.0).toFloat() else 0f
+    OutlinedCard(Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(record.getString("device"), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.agreement_number, record.getString("id")))
             Text(record.getString("shop") + " · " + record.getString("customer"))
-            Text(stringResource(R.string.outstanding, currency(total - paid)), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.repayment_summary, currency(paid), currency(total)))
-            Text(stringResource(R.string.statement_date, record.getString("as_of")))
-            TextButton(enabled = downloadEnabled, onClick = { download(null) }) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.balance_label), style = MaterialTheme.typography.labelLarge)
+                    Text(currency(total - paid), style = MaterialTheme.typography.headlineMedium)
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.repayment_summary, currency(paid), currency(total)))
+                    if (record.getBoolean("on_hold")) Text(stringResource(R.string.on_hold))
+                }
+            }
+            Text(stringResource(R.string.agreement_number, record.getString("id")), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.statement_date, record.getString("as_of")), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = downloadEnabled, onClick = { download(null) }) {
                 Text(stringResource(R.string.download_agreement))
             }
-            if (record.getBoolean("on_hold")) Text(stringResource(R.string.on_hold))
-            Text(stringResource(R.string.installments), style = MaterialTheme.typography.titleMedium)
-            for (index in 0 until schedule.length()) {
+            SectionToggle(R.string.installments, showSchedule) { showSchedule = !showSchedule }
+            if (showSchedule) for (index in 0 until schedule.length()) {
                 val installment = schedule.getJSONObject(index)
                 val amount = installment.getLong("amount")
                 val applied = remainingCredit.coerceIn(0, amount)
                 remainingCredit -= applied
                 Text(stringResource(R.string.installment_line, installment.getString("day"), currency(amount - applied)))
             }
-            Text(stringResource(R.string.payments), style = MaterialTheme.typography.titleMedium)
-            if (entries.length() == 0) Text(stringResource(R.string.no_payments))
-            for (index in 0 until entries.length()) {
+            SectionToggle(R.string.payments, showPayments) { showPayments = !showPayments }
+            if (showPayments && entries.length() == 0) Text(stringResource(R.string.no_payments))
+            if (showPayments) for (index in 0 until entries.length()) {
                 val entry = entries.getJSONObject(index)
                 Text(stringResource(R.string.payment_line, entry.getString("day"), entry.getString("reference"), currency(entry.getLong("amount"))))
                 TextButton(enabled = downloadEnabled, onClick = { download(entry.getString("reference")) }) {
@@ -285,5 +356,12 @@ private fun Agreement(record: JSONObject, downloadEnabled: Boolean, download: (S
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SectionToggle(title: Int, expanded: Boolean, onClick: () -> Unit) {
+    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+        Text(stringResource(if (expanded) R.string.hide_section else R.string.show_section, stringResource(title)))
     }
 }

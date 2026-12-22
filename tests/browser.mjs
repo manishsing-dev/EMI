@@ -20,6 +20,17 @@ try {
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).first().click();
   await page.getByText("Collection trends").waitFor();
+  await click("Device financing");
+  await page.getByRole("heading", { name: "Device control centre" }).waitFor();
+  await page.getByText("Provider not connected", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Restrict device" }).count(), 0);
+  await page.getByRole("button", { name: "View agreement" }).first().click();
+  await page.getByRole("dialog").getByText("Device financing · Provider not connected").waitFor();
+  await click("Close");
+  await page.setViewportSize({ width: 390, height: 940 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await click("Dashboard");
   await page.getByRole("button", { name: /Collected this month/ }).click();
   await page
     .getByRole("heading", { name: "Cash ledger · This month" })

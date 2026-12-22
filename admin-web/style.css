@@ -114,6 +114,97 @@ small,
 .brand span {
   color: #f45c12;
 }
+.financing-center {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.financing-hero {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 24px;
+  background: #172536;
+  border-color: #172536;
+  color: #fff;
+}
+.financing-hero h2,
+.financing-hero p,
+.financing-panel-title h2,
+.financing-panel-title p {
+  margin: 0;
+}
+.financing-hero h2 {
+  font-size: clamp(20px, 3vw, 28px);
+  letter-spacing: -.025em;
+}
+.financing-hero p {
+  color: #d4deea;
+  margin-top: 6px;
+}
+.financing-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #314153;
+  color: #ffcda8;
+}
+.financing-icon svg {
+  width: 25px;
+  height: 25px;
+}
+.financing-status {
+  margin-inline-start: auto;
+  border: 1px solid #776149;
+  border-radius: 999px;
+  padding: 7px 12px;
+  background: #3d332d;
+  color: #ffe1c3;
+  font-size: 12px;
+  font-weight: 650;
+}
+.financing-panel-title {
+  padding: 18px 20px;
+}
+.financing-panel-title p {
+  color: var(--muted);
+  margin-top: 6px;
+  line-height: 1.5;
+}
+.financing-action-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 12px;
+  padding: 0 20px 20px;
+}
+.financing-action-list > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+.financing-action-list svg {
+  color: var(--muted);
+  grid-row: span 2;
+}
+.financing-action-list span {
+  font-weight: 650;
+}
+@media (max-width: 660px) {
+  .financing-hero {
+    padding: 18px;
+    gap: 12px;
+  }
+  .financing-status {
+    margin-inline-start: 0;
+  }
+}
 .shop,
 .profile {
   font-weight: 620;

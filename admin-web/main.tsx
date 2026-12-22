@@ -29,7 +29,8 @@ import {
   ChevronRight,
   Download,
   Printer,
-  FlaskConical,
+  Shield,
+  LockKeyhole,
   ChevronDown,
   ReceiptText,
 } from "lucide-react";
@@ -47,6 +48,7 @@ const pages = [
   "Disputes",
   "Reports",
   "Settings",
+  "Device financing",
 ];
 const icons = [
   LayoutDashboard,
@@ -57,6 +59,7 @@ const icons = [
   MessagesSquare,
   ChartNoAxesCombined,
   Settings,
+  Shield,
 ];
 
 const mask = (s: string) => "•••• " + s.slice(-4);
@@ -488,6 +491,7 @@ export function App({
                   </small>
                 )}
                 <button
+                  aria-current={page === i ? "page" : undefined}
                   className={page === i ? "active" : ""}
                   onClick={() => go(i)}
                 >
@@ -498,9 +502,7 @@ export function App({
             );
           })}
         </nav>
-        <div className="simulation">
-          <FlaskConical /> {signOut ? "Provider simulation" : "Simulation mode"}
-        </div>
+        {!signOut && <div className="simulation">Local demo workspace</div>}
         <button className="profile" onClick={() => go(7)}>
           <span className="avatar">{initials(workspace.user)}</span>
           <div>
@@ -541,7 +543,7 @@ export function App({
               onChange={(e) => {
                 find(e.target.value);
                 limit(12);
-                if (![1, 2, 3, 4].includes(page)) {
+                if (![1, 2, 3, 4, 8].includes(page)) {
                   setPage(clerk ? 2 : 3);
                   select("");
                 }
@@ -864,6 +866,58 @@ export function App({
             </section>
           )}
           {page === 7 && workspace.staff && <Staff workspace={workspace} />}
+          {page === 8 && !clerk && (
+            <div className="financing-center">
+              <section className="financing-hero">
+                <span className="financing-icon"><Shield /></span>
+                <div>
+                  <h2>Device control centre</h2>
+                  <p>Review financed phones, repayment status and device action availability.</p>
+                </div>
+                <span className="financing-status">Provider not connected</span>
+              </section>
+              <section className="financing-controls" aria-labelledby="device-actions">
+                <div className="financing-panel-title">
+                  <h2 id="device-actions">Device actions</h2>
+                  <p>Restriction, restoration and release require an authorized provider and verified device enrollment.</p>
+                </div>
+                <div className="financing-action-list">
+                  {["Restrict device", "Restore access", "Permanently release"].map((label) => (
+                    <div key={label}>
+                      <LockKeyhole aria-hidden="true" />
+                      <span>{label}</span>
+                      <small>Unavailable</small>
+                    </div>
+                  ))}
+                </div>
+              </section>
+              <section>
+                <div className="financing-panel-title">
+                  <h2>Financed devices</h2>
+                  <p>Repayment information comes from the selected branch’s agreements.</p>
+                </div>
+                {table(
+                  ["Device", "Customer", "Branch", "Outstanding", "Agreement status", "Device control", ""],
+                  rows.slice(0, count).map((loan) => (
+                    <tr key={loan.id}>
+                      <td><strong>{loan.model}</strong><small>{mask(loan.serial)}</small></td>
+                      <td>{loan.name}</td>
+                      <td>{loan.branch}</td>
+                      <td>{money(loan.balance)}</td>
+                      <td>{loan.onHold ? "Review hold" : loan.status}</td>
+                      <td>Enrollment unverified</td>
+                      <td><button className="link" onClick={() => open(loan)}>View agreement</button></td>
+                    </tr>
+                  )),
+                )}
+                {rows.length > count && (
+                  <div className="financing-panel-title">
+                    <button className="outline" onClick={() => limit(count + 12)}>Show more</button>
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
           {page === 7 && (
             <section className="panel">
               <h2>{workspace.name}</h2>
@@ -871,10 +925,7 @@ export function App({
                 {workspace.user} · {role}
               </p>
               {signOut ? (
-                <p>
-                  Connected to Supabase. Financing provider actions are
-                  simulated.
-                </p>
+                <p>Connected to Supabase staging.</p>
               ) : (
                 <p>
                   Local simulation only. Use fictional information. Records stay
@@ -1182,8 +1233,7 @@ export function App({
                 Outstanding {money(current.balance)} · {current.status}
               </b>
               <small>
-                Provider simulation ·{" "}
-                {current.balance ? "Not enrolled" : "Release review required"}
+                Device financing · Provider not connected
               </small>
               {plan(current.plan)}
               {print}

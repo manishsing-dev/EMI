@@ -37,16 +37,42 @@ internal class PortalRepository {
         Unit
     }
 
+    suspend fun requestPasswordReset(email: String) = withContext(Dispatchers.IO) {
+        request("/auth/v1/recover", JSONObject().put("email", email))
+        Unit
+    }
+
+    suspend fun verifyPasswordReset(email: String, code: String) = withContext(Dispatchers.IO) {
+        session = null
+        session = sessionFrom(request("/auth/v1/verify",
+            JSONObject().put("email", email).put("token", code).put("type", "recovery")))
+        try {
+            verifiedTotp(session?.access ?: throw SessionExpired()) != null
+        } catch (failure: Exception) {
+            signOut()
+            throw failure
+        }
+    }
+
+    suspend fun updatePassword(password: String) = withContext(Dispatchers.IO) {
+        val token = session?.access ?: throw SessionExpired()
+        request("/auth/v1/user", JSONObject().put("password", password), token, method = "PUT")
+        signOut()
+    }
+
     suspend fun verifyRetailer(code: String) = withContext(Dispatchers.IO) {
         val token = session?.access ?: throw SessionExpired()
-        val factors = JSONObject(request("/auth/v1/user", null, token)).optJSONArray("factors") ?: JSONArray()
-        val factor = (0 until factors.length()).map { factors.getJSONObject(it) }
-            .firstOrNull { it.optString("factor_type") == "totp" && it.optString("status") == "verified" }
-            ?: error("TOTP unavailable")
+        val factor = verifiedTotp(token) ?: error("TOTP unavailable")
         val path = "/auth/v1/factors/" + java.util.UUID.fromString(factor.getString("id"))
         val challenge = JSONObject(request(path + "/challenge", JSONObject(), token))
         session = sessionFrom(request(path + "/verify",
             JSONObject().put("challenge_id", challenge.getString("id")).put("code", code), token))
+    }
+
+    private fun verifiedTotp(token: String): JSONObject? {
+        val factors = JSONObject(request("/auth/v1/user", null, token)).optJSONArray("factors") ?: return null
+        return (0 until factors.length()).asSequence().map { factors.getJSONObject(it) }
+            .firstOrNull { it.optString("factor_type") == "totp" && it.optString("status") == "verified" }
     }
 
     suspend fun retailShops(): JSONArray = withContext(Dispatchers.IO) {
@@ -86,13 +112,18 @@ internal class PortalRepository {
         return Session(json.getString("access_token"), json.getString("refresh_token"))
     }
 
-    private fun request(path: String, body: JSONObject?, token: String? = null): String {
+    private fun request(
+        path: String,
+        body: JSONObject?,
+        token: String? = null,
+        method: String = if (body == null) "GET" else "POST",
+    ): String {
         val connection = URL(BuildConfig.BACKEND_URL + path).openConnection() as HttpsURLConnection
         return try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 10000
             connection.readTimeout = 15000
-            connection.requestMethod = if (body == null) "GET" else "POST"
+            connection.requestMethod = method
             connection.doOutput = body != null
             connection.setRequestProperty("apikey", BuildConfig.PUBLISHABLE_KEY)
             connection.setRequestProperty("Content-Type", "application/json")

@@ -26,6 +26,7 @@ type Step =
   | "error"
   | "ready";
 const client = connect();
+const recoveryKey = "emiguard-staff-recovery";
 
 export function Auth({
   Dashboard,
@@ -77,6 +78,7 @@ export function Auth({
     challenge({ id: "", qr: "" });
     identity.current = "";
     recovery.current = false;
+    sessionStorage.removeItem(recoveryKey);
     set("login");
     fail("");
     notify("");
@@ -162,7 +164,6 @@ export function Auth({
     if (!auth) return;
     const v = version.current;
     const subscription = auth.onAuthStateChange((event, session) => {
-      if(event==="PASSWORD_RECOVERY") recovery.current=true
       if (
         event === "SIGNED_OUT" ||
         (session && identity.current && session.user.email !== identity.current)
@@ -191,13 +192,17 @@ export function Auth({
           );
           return;
         }
-        recovery.current ||= url.searchParams.has("recovery");
+        recovery.current = url.searchParams.has("recovery");
+        if (recovery.current && result.data.session) {
+          sessionStorage.setItem(recoveryKey, result.data.session.user.id);
+        }
       } else {
         const result = await auth!.getSession();
         if (!result.data.session) {
-          set("login");
+          clear();
           return;
         }
+        recovery.current = sessionStorage.getItem(recoveryKey) === result.data.session.user.id;
       }
       await check(v);
     }
@@ -307,9 +312,11 @@ export function Auth({
         return;
       }
       if (v === version.current) await check(v).catch(problem);
-    } catch {
+    } catch (error) {
       fail(
-        step === "login"
+        step === "forgot" && error && typeof error === "object" && "status" in error && error.status === 429
+          ? "Too many reset requests. Wait before trying again."
+          : step === "login"
           ? "Sign-in failed. Check your credentials and connection."
           : step === "verify"
             ? "Verification failed. Try the latest six-digit code."
@@ -386,6 +393,9 @@ export function Auth({
               <form key={step} onSubmit={submit}>
                 {step === "login" && (
                   <p>Use the email assigned to your shop account.</p>
+                )}
+                {step === "forgot" && (
+                  <p>We’ll email a reset link. Open it in this browser and have your authenticator ready.</p>
                 )}
                 {step === "enroll" && (
                   <p>

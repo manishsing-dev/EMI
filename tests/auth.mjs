@@ -274,6 +274,9 @@ try {
   );
   await page.getByLabel("Authenticator code").fill("123456");
   await click("Verify code");
+  await page.getByRole("heading", { name: "New password" }).waitFor();
+  await page.reload();
+  await page.getByRole("heading", { name: "New password" }).waitFor();
   await page
     .getByLabel("Password", { exact: true })
     .fill("new-fictional-password");

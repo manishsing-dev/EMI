@@ -24,6 +24,7 @@ internal fun RetailSetup(onExit: () -> Unit) {
     var error by remember { mutableStateOf<Int?>(null) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var recovering by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     var shops by remember { mutableStateOf(JSONArray()) }
     var shop by remember { mutableStateOf<JSONObject?>(null) }
@@ -62,13 +63,17 @@ internal fun RetailSetup(onExit: () -> Unit) {
     ) {
         item {
             Text(stringResource(R.string.retail_setup), style = MaterialTheme.typography.headlineMedium)
-            TextButton(enabled = !busy, onClick = { run { repo.signOut(); onExit() } }) {
-                Text(stringResource(R.string.retail_exit))
+            if (!recovering) {
+                TextButton(enabled = !busy, onClick = { run { repo.signOut(); onExit() } }) {
+                    Text(stringResource(R.string.retail_exit))
+                }
             }
         }
         if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         error?.let { id -> item { Text(stringResource(id), color = MaterialTheme.colorScheme.error) } }
-        when (step) {
+        if (recovering) {
+            item { PasswordRecovery(email) { recovering = false } }
+        } else when (step) {
             0 -> item {
                 OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.email)) }, singleLine = true)
                 OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.password)) },
@@ -78,6 +83,10 @@ internal fun RetailSetup(onExit: () -> Unit) {
                     password = ""
                     run { repo.signIn(email.trim(), input); step = 1 }
                 }) { Text(stringResource(R.string.sign_in)) }
+                TextButton(enabled = !busy, onClick = {
+                    password = ""
+                    recovering = true
+                }) { Text(stringResource(R.string.forgot_password)) }
             }
             1 -> item {
                 Text(stringResource(R.string.retail_mfa_help))
