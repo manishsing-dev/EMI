@@ -126,4 +126,9 @@
     <string name="permission_battery_settings">Battery settings</string>
     <string name="permission_notifications_on">Notifications: Allowed</string>
     <string name="permission_notifications_off">Notifications: Not allowed</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_emi">EMI</string>
+    <string name="nav_payments">Payments</string>
+    <string name="nav_device">My Device</string>
+    <string name="nav_profile">Profile</string>
 </resources>

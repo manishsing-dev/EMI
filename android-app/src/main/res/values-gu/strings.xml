@@ -126,4 +126,9 @@
     <string name="permission_battery_settings">બેટરી સેટિંગ્સ</string>
     <string name="permission_notifications_on">સૂચનાઓ: મંજૂરી છે</string>
     <string name="permission_notifications_off">સૂચનાઓ: બંધ છે</string>
+    <string name="nav_home">હોમ</string>
+    <string name="nav_emi">EMI</string>
+    <string name="nav_payments">ચુકવણી</string>
+    <string name="nav_device">મારો ફોન</string>
+    <string name="nav_profile">પ્રોફાઇલ</string>
 </resources>
