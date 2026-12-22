@@ -68,11 +68,20 @@ internal data class PortalState(
 )
 
 internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
-    private val repository = PortalRepository()
+    private val repository = PortalRepository(
+        sessionStore = EncryptedPortalSessionStore(SecureDpcStore.from(app)),
+    )
     private val mutable = MutableStateFlow(
         PortalState(deviceOwner = DeviceControlManager.isDeviceOwner(app))
     )
     val state = mutable.asStateFlow()
+
+    init {
+        if (repository.restoreSession()) {
+            mutable.value = mutable.value.copy(signedIn = true)
+            refresh()
+        }
+    }
 
     fun signIn(email: String, password: String) = launch(R.string.login_failed) {
         repository.signIn(email.trim(), password)

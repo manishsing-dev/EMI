@@ -449,7 +449,8 @@ try {
         await box.check();
       await click("Activate agreement");
       await form.getByText(/Outstanding ₹15,900/).waitFor();
-      await form.getByText("QR Generated").waitFor();
+      // EMIA-034: Agreement MUST stay Pending Scan until a real post-save QR session is issued.
+      await form.getByText("Pending Scan").waitFor();
       const [agreement] = await rows(
         "select payload from financial_documents where kind='agreement'",
       );

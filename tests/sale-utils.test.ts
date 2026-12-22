@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import jsQR from "jsqr";
 import { encodeQrMatrix } from "../admin-web/qr-encoder.ts";
 import {
+  buildCustomerLinkUrl,
   buildEnrollmentReferenceCode,
   buildProvisioningPayload,
   canTransitionEnrollment,
@@ -12,6 +13,7 @@ import {
   isValidImeiLuhn,
   normalizeIndianPhone,
   parseDeviceScanPayload,
+  parseQrPayloadKind,
 } from "../admin-web/sale-utils.ts";
 
 function decodeMatrixWithJsQr(matrix: boolean[][]): string {
@@ -184,4 +186,30 @@ test("encodeQrMatrix round-trips cleanly via jsQR across Versions 1 through 18 (
     assert.equal(decoded, sample);
   }
   assert.throws(() => encodeQrMatrix("Z".repeat(900)), /too long/);
+});
+
+test("parseQrPayloadKind & buildCustomerLinkUrl strictly separate all QR payload formats (EMIA-032)", () => {
+  assert.equal(
+    parseQrPayloadKind(buildEnrollmentReferenceCode("ENROLL-ABC123")),
+    "internal_enrollment_reference",
+  );
+  assert.equal(
+    parseQrPayloadKind("EMIGUARD:REG:1:10000000-0000-4000-8000-000000000001"),
+    "device_registration_reference",
+  );
+  const link = buildCustomerLinkUrl("https://manishsing-dev.github.io", "/EMI/", "loan-42", "tok-secret-1");
+  assert.equal(link, "https://manishsing-dev.github.io/EMI/customer-web/#loan=loan-42&token=tok-secret-1");
+  assert.ok(!link.includes("?loan=") && !link.includes("?token="));
+  assert.equal(parseQrPayloadKind(link), "customer_account_link");
+  // Round-trip encode/decode the actual customer link QR with jsQR
+  assert.equal(decodeMatrixWithJsQr(encodeQrMatrix(link)), link);
+  const prov = JSON.stringify(
+    buildProvisioningPayload({
+      apkDownloadUrl: "https://downloads.example.com/EMIGuard.apk",
+      apkSha256: "c5L1YX_BBlMNYdYhTjp234OvLya4WqV40RCRwBec_7w",
+      apiBaseUrl: "https://proj.supabase.co",
+    }),
+  );
+  assert.equal(parseQrPayloadKind(prov), "managed_test_provisioning");
+  assert.equal(parseQrPayloadKind("unknown-qr-data"), "unknown");
 });

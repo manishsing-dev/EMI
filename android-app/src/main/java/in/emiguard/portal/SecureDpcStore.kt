@@ -135,6 +135,30 @@ internal class SecureDpcStore(
         kv.remove(KEY_LEGACY_TOKEN)
     }
 
+    fun saveSession(accessToken: String, refreshToken: String) {
+        val a = accessToken.trim()
+        val r = refreshToken.trim()
+        if (a.isEmpty() || r.isEmpty()) {
+            clearSession()
+            return
+        }
+        kv.put(KEY_ENCRYPTED_ACCESS, cipher.encrypt(a))
+        kv.put(KEY_ENCRYPTED_REFRESH, cipher.encrypt(r))
+    }
+
+    fun readSession(): Pair<String, String>? {
+        val encA = kv.get(KEY_ENCRYPTED_ACCESS) ?: return null
+        val encR = kv.get(KEY_ENCRYPTED_REFRESH) ?: return null
+        val a = cipher.decrypt(encA)?.takeIf { it.isNotBlank() } ?: return null
+        val r = cipher.decrypt(encR)?.takeIf { it.isNotBlank() } ?: return null
+        return a to r
+    }
+
+    fun clearSession() {
+        kv.remove(KEY_ENCRYPTED_ACCESS)
+        kv.remove(KEY_ENCRYPTED_REFRESH)
+    }
+
     fun clearAll() {
         kv.clear()
     }
@@ -142,6 +166,8 @@ internal class SecureDpcStore(
     companion object {
         internal const val KEY_ENCRYPTED_TOKEN = "enc_enrollment_token_v1"
         internal const val KEY_LEGACY_TOKEN = "enrollment_token"
+        internal const val KEY_ENCRYPTED_ACCESS = "enc_session_access_v1"
+        internal const val KEY_ENCRYPTED_REFRESH = "enc_session_refresh_v1"
 
         fun from(context: Context): SecureDpcStore = SecureDpcStore(
             SharedPrefsKv(context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)),
