@@ -68,6 +68,7 @@ import "./retail.css";
 import {useDirectory} from "./directory";
 import "./learning-center.css";
 import { CashClose } from "./cash-close";
+import { SaleSecurityIncidents, SecurityIncidentIndex } from "./security-incidents";
 import { sum, type Row, type Workspace, derive } from "./model";
 import { money, date, Trend, Breakdown, statuses } from "./charts";
 type Data = ReturnType<typeof derive>;
@@ -88,6 +89,7 @@ const pages = [
   "Push diagnostics",
   "Payments",
   "Returns & refunds",
+  "Security incidents",
 ];
 const icons = [
   LayoutDashboard,
@@ -106,6 +108,7 @@ const icons = [
   Bell,
   HandCoins,
   Files,
+  Shield,
 ];
 
 const mask = (s: string) => "•••• " + s.slice(-4);
@@ -736,6 +739,7 @@ export function App({
         </div>
         <nav>
           {pages.map((p, i) => {
+            if (i === 16 && !workspace.securityIncidentIndex) return null;
             if (i === 15 && !workspace.returns) return null;
             if (i === 14 && (!owner || !workspace.compliance)) return null;
             if (i === 13 && !workspace.push) return null;
@@ -1110,6 +1114,9 @@ export function App({
                 Open an agreement to submit or resolve a dispute.
               </div>
             </section>
+          )}
+          {page === 16 && workspace.securityIncidentIndex && (
+            <SecurityIncidentIndex api={workspace.securityIncidentIndex} loans={list} revision={deviceRevision} openSale={open} />
           )}
           {page === 15 && workspace.returns && <Suspense fallback={<p role="status">Loading returns…</p>}>
             <Returns key={branch} shopName={workspace.name} owner={owner} api={workspace.returns} loans={list} stock={stock} revision={deviceRevision} reload={async()=>refresh(await snapshot())}/>
@@ -1635,6 +1642,9 @@ export function App({
                   </div>
                   <button type="button" className="primary" onClick={() => { go(8); setControlLoan(current.id); }}>Device controls</button>
                 </div>
+              )}
+              {workspace.securityIncidents && (
+                <SaleSecurityIncidents key={current.id} loan={current.id} api={workspace.securityIncidents} />
               )}
               <div className="agreement-enroll-bar">
                 <div className="row">

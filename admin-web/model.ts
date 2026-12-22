@@ -274,6 +274,8 @@ export type DeviceFinancingRow = {
   }>;
 };
 export type Workspace = {
+  securityIncidentIndex?: import('./security-incidents').IncidentIndexApi;
+  securityIncidents?: import("./security-incidents").IncidentApi;
   branchAdmin?:import("./branches").BranchAdminApi;
   returns?:import("./returns").ReturnApi;
   paymentsApi?:import("./payments").PaymentsApi;

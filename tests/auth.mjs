@@ -313,6 +313,20 @@ try {
         )[0],
       );
     }
+    if (path.endsWith("/security_incident_index")) {
+      const args = request.postDataJSON();
+      const [result] = await rows("select security_incident_index($1,$2,$3,$4) as data", [
+        args.p_shop, args.p_kind, args.p_sale, args.p_offset,
+      ]);
+      return send(result.data);
+    }
+    if (path.endsWith("/sale_security_incidents")) {
+      const args = request.postDataJSON();
+      const [result] = await rows("select sale_security_incidents($1,$2,$3,$4) as data", [
+        args.p_shop, args.p_loan, args.p_kind, args.p_reason,
+      ]);
+      return send(result.data);
+    }
     if (path.endsWith("/post_cash")) {
       const payment = request.postDataJSON();
       const [result] = await rows("select post_cash($1,$2,$3,$4) as id", [
@@ -383,8 +397,10 @@ try {
   );
   await db.exec("set test.aal='aal1'");
   await assert.rejects(rows("select lookup_device_enrollment($1,$2)", [shop, reference]), { code: "42501" });
+  await assert.rejects(rows("select security_incident_index($1,null,null,0)", [shop]), { code: "42501" });
   await db.exec("set test.aal='aal2'");
   await assert.rejects(rows("select lookup_device_enrollment($1,$2)", [user.id, reference]), { code: "42501" });
+  await assert.rejects(rows("select security_incident_index($1,null,null,0)", [user.id]), { code: "42501" });
   await click("Inventory");
   await click("Open Android registration");
   await page.getByLabel("Registration reference").fill("EMIGUARD:REG:1:" + reference);
@@ -524,7 +540,18 @@ try {
       await form.getByText(/Outstanding ₹15,900/).waitFor();
       // EMIA-034: Agreement MUST stay Pending Scan until a real post-save QR session is issued.
       await form.getByText("Pending Scan").waitFor();
-      await form.locator(".enrollment-tools summary").click();
+      await form.getByText("Security incidents", {exact:true}).click();
+      await form.getByLabel("Customer report summary").fill("Customer reports the test device missing");
+      await click("File report");
+      await form.getByText(/Reported lost/).waitFor();
+      await form.getByLabel("Recovery details").fill("Customer reports finding the test device");
+      await click("Record recovery");
+      await form.getByText("recovered", {exact:true}).waitFor();
+      await click("Close");
+      await page.getByRole("navigation").getByRole("button", {name:"Security incidents",exact:true}).click();
+      await page.getByRole("cell", {name:"Recovery recorded",exact:true}).waitFor();
+      await click("Open sale");
+      await form.getByText("Enrollment QR & borrower links", {exact:true}).click();
       await click("Replace borrower link (24h)");
       const link = await form.locator("input[aria-label='Read-only borrower link']").inputValue();
       assert.match(link, /#loan=[a-f0-9-]+&token=view_[a-f0-9]{64}$/);
@@ -557,6 +584,7 @@ try {
         code: "42501",
       });
       await click("Close");
+      await click("Agreements");
       await click("Collect");
       await form.locator("[name=amount]").fill("100");
       await form.locator("[name=ref]").fill("STAGING-CASH");

@@ -133,6 +133,7 @@ internal fun ShopWallpaper() {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LostDevicePreview()
         Text("Shop wallpaper", style = MaterialTheme.typography.titleMedium)
         Text("Choose Lock screen in the Android preview. Only the shop logo appears on the wallpaper.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -152,5 +153,30 @@ internal fun ShopWallpaper() {
         }) { Text(if (busy) "Preparing…" else "Preview lock screen wallpaper") }
         TextButton(enabled = !busy, onClick = { save.launch("Shivam-Electronics.png") }) { Text("Save wallpaper image") }
         if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun LostDevicePreview() {
+    var showing by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { showing = true }) { Text("Preview lost-device screen") }
+    if (showing) {
+        AlertDialog(
+            onDismissRequest = { showing = false },
+            icon = { ShopLogo(72.dp) },
+            title = { Text("Device reported lost") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Preview only", style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text("If you found this phone, contact Shivam Electronics for help returning it.")
+                    Text("In an emergency, use the phone’s emergency calling feature.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showing = false }) { Text("Close preview") }
+            }
+        )
     }
 }

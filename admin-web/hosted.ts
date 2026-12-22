@@ -154,6 +154,20 @@ export function hosted(
       if(error) throw new Error(error.message);
       return data;
     }:undefined,
+    securityIncidentIndex: m.role === "owner" ? async (kind, sale, offset) => {
+      const { data, error } = await client.rpc("security_incident_index", {
+        p_shop: shop, p_kind: kind || null, p_sale: sale || null, p_offset: offset,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    } : undefined,
+    securityIncidents: m.role === "owner" ? async (loan, kind, reason) => {
+      const { data, error } = await client.rpc("sale_security_incidents", {
+        p_shop: shop, p_loan: loan, p_kind: kind ?? null, p_reason: reason ?? null,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    } : undefined,
     returns:m.role==="clerk"?undefined:async(action,args)=>{
       const {data,error}=await client.rpc("return_console",{p_shop:shop,p_action:action,p_data:args});
       if(error)throw new Error(error.message);

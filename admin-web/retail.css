@@ -846,3 +846,19 @@
   .app .agreement-schedule td:nth-child(4)::before { content: "Paid "; color: var(--muted); }
   .app .agreement-schedule td:nth-child(5) { grid-area: 1/3; }
 }
+
+@media screen {
+  .app .security-incident-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+    gap: var(--record-gap);
+  }
+  .app .security-incident-filters > label { min-width: 0; }
+  .app .security-incident-filters select { width: 100%; min-height: 44px; }
+  .app .security-incident-index .scroll {
+    border: 1px solid var(--border);
+    border-radius: var(--record-radius);
+    background: var(--card);
+  }
+  .app .security-incident-index table { min-width: 530px; }
+}
