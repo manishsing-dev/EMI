@@ -1,5 +1,13 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { derive, type Workspace, type Row, type Operation } from "./model";
+import {
+  derive,
+  type Workspace,
+  type Row,
+  type Operation,
+  type DeviceFinancingRow,
+  type DeviceSlaEvent,
+  type ComplianceAuditLog,
+} from "./model";
 
 export function connect() {
   const url = import.meta.env.VITE_SUPABASE_URL;
@@ -159,7 +167,7 @@ export function hosted(
         if (error) throw error;
         return data.map((file) => file.name);
       },
-      async upload(customer, file) {
+      async upload(customer, file, docType = "id_proof") {
         const extensions: Record<string, string> = {
           "application/pdf": "pdf",
           "image/png": "png",
@@ -168,14 +176,26 @@ export function hosted(
         const extension = extensions[file.type];
         if (!extension || file.size === 0 || file.size > 5 * 1024 * 1024)
           throw new Error("Select a PDF, JPG or PNG under 5 MB.");
+        const path =
+          shop + "/" + customer + "/" + crypto.randomUUID() + "." + extension;
+        const buffer = await file.arrayBuffer();
+        const digestBytes = await crypto.subtle.digest("SHA-256", buffer);
+        const sha256Hex = Array.from(new Uint8Array(digestBytes))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
         const { error } = await client.storage
           .from("kyc-private")
-          .upload(
-            shop + "/" + customer + "/" + crypto.randomUUID() + "." + extension,
-            file,
-            { upsert: false, contentType: file.type },
-          );
+          .upload(path, file, { upsert: false, contentType: file.type });
         if (error) throw error;
+        await client.rpc("record_kyc_document", {
+          p_shop: shop,
+          p_customer: customer,
+          p_object_path: path,
+          p_doc_type: docType,
+          p_mime_type: file.type,
+          p_size_bytes: file.size,
+          p_sha256_hex: sha256Hex,
+        });
       },
       async download(customer, name) {
         const { data, error } = await client.storage
@@ -187,13 +207,104 @@ export function hosted(
       async financial(kind, id) {
         const { data, error } = await client
           .from("financial_documents")
-          .select("id,kind,issued_at,payload")
+          .select("id,kind,issued_at,payload,sha256_hex")
           .eq("shop", shop)
           .eq("kind", kind)
           .eq("source_id", id)
           .maybeSingle();
         if (error) throw error;
         return data;
+      },
+      async recordKycMeta(customer, path, docType, mimeType, sizeBytes, sha256Hex) {
+        const { error } = await client.rpc("record_kyc_document", {
+          p_shop: shop,
+          p_customer: customer,
+          p_object_path: path,
+          p_doc_type: docType,
+          p_mime_type: mimeType,
+          p_size_bytes: sizeBytes,
+          p_sha256_hex: sha256Hex,
+        });
+        if (error) throw error;
+      },
+      async listKycMeta(customer) {
+        const { data, error } = await client
+          .from("kyc_documents")
+          .select("id,object_path,doc_type,mime_type,size_bytes,sha256_hex,status,uploaded_at,review_note")
+          .eq("shop", shop)
+          .eq("customer", customer)
+          .order("uploaded_at", { ascending: false });
+        if (error) throw error;
+        return data ?? [];
+      },
+      async reviewKyc(docId, status, note) {
+        const { error } = await client.rpc("review_kyc_document", {
+          p_shop: shop,
+          p_doc_id: docId,
+          p_status: status,
+          p_note: note,
+        });
+        if (error) throw error;
+      },
+    },
+    compliance: {
+      async updateShop(payload) {
+        const { error } = await client.rpc("update_shop_compliance", {
+          p_shop: shop,
+          p_gro_name: payload.groName,
+          p_gro_email: payload.groEmail,
+          p_gro_phone: payload.groPhone,
+          p_upi_vpa: payload.upiVpa,
+          p_late_fee_bps: payload.lateFeeBps,
+        });
+        if (error) throw error;
+      },
+      async registerDevice(payload) {
+        const { data, error } = await client.rpc("register_device_inventory", {
+          p_shop: shop,
+          p_brand: payload.brand,
+          p_model: payload.model,
+          p_serial: payload.serial,
+          p_imei1: payload.imei1,
+          p_imei2: payload.imei2,
+          p_branch: payload.branch,
+          p_purchase_price: payload.purchasePrice,
+          p_down_payment: payload.downPayment,
+        });
+        if (error) throw error;
+        return String(data);
+      },
+      async recordHandover(payload) {
+        const { data, error } = await client.rpc("record_device_handover", {
+          p_shop: shop,
+          p_loan: payload.loan,
+          p_box_sealed: payload.boxSealed,
+          p_imei_matched: payload.imeiMatched,
+          p_kfs_explained: payload.kfsExplained,
+          p_dpc_disclosed: payload.dpcDisclosed,
+          p_signer_name: payload.signerName,
+        });
+        if (error) throw error;
+        return String(data);
+      },
+      async recordReturn(device, reason) {
+        const { error } = await client.rpc("record_device_return", {
+          p_shop: shop,
+          p_device: device,
+          p_reason: reason,
+        });
+        if (error) throw error;
+      },
+      async postPayment(loan, amount, ref, mode) {
+        const { data, error } = await client.rpc("post_payment", {
+          p_shop: shop,
+          p_loan: loan,
+          p_amount: amount,
+          p_ref: ref,
+          p_mode: mode,
+        });
+        if (error) throw error;
+        return String(data);
       },
     },
     staff:
@@ -212,6 +323,84 @@ export function hosted(
                 p_account: id,
                 p_role: role,
               });
+              if (error) throw error;
+            },
+          }
+        : undefined,
+    deviceFinancing:
+      m.role === "owner" || m.role === "cashier"
+        ? {
+            async overview() {
+              const { data, error } = await client.rpc(
+                "device_control_overview",
+                { p_shop: shop },
+              );
+              if (error) throw error;
+              return (data ?? []) as DeviceFinancingRow[];
+            },
+            async slaReport() {
+              const { data, error } = await client.rpc("device_sla_report", {
+                p_shop: shop,
+              });
+              if (error) throw error;
+              return (data ?? []) as DeviceSlaEvent[];
+            },
+            async auditLogs() {
+              const { data, error } = await client.rpc(
+                "export_compliance_audit",
+                { p_shop: shop },
+              );
+              if (error) throw error;
+              return (data ?? []) as ComplianceAuditLog[];
+            },
+            async issueEnrollmentToken(loan) {
+              const { data, error } = await client.rpc(
+                "issue_device_enrollment_token",
+                { p_shop: shop, p_loan: loan },
+              );
+              if (error) throw error;
+              return String(data);
+            },
+            async queueReminder(loan, channel, note) {
+              const { data, error } = await client.rpc(
+                "queue_automated_reminder",
+                { p_shop: shop, p_loan: loan, p_channel: channel, p_note: note },
+              );
+              if (error) throw error;
+              return String(data);
+            },
+            async recordNotice(loan, noticeType, channel, note) {
+              const { data, error } = await client.rpc(
+                "record_device_notice",
+                {
+                  p_shop: shop,
+                  p_loan: loan,
+                  p_notice_type: noticeType,
+                  p_channel: channel,
+                  p_note: note,
+                },
+              );
+              if (error) throw error;
+              return String(data);
+            },
+            async issueCommand(loan, action, reason) {
+              const { data, error } = await client.rpc(
+                "issue_device_control_command",
+                {
+                  p_shop: shop,
+                  p_loan: loan,
+                  p_action: action,
+                  p_reason: reason,
+                },
+              );
+              if (error) throw error;
+              return String(data);
+            },
+            async completeCommand(commandId) {
+              const { error } = await client.rpc(
+                "complete_device_control_command",
+                { p_shop: shop, p_command: commandId },
+              );
               if (error) throw error;
             },
           }

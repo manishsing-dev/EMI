@@ -93,4 +93,24 @@
     <string name="retail_registration_qr">EMIGuard નોંધણી QR કોડ</string>
     <string name="retail_registration_qr_help">દુકાનદાર પોર્ટલમાં ઇન્વેન્ટરીમાંથી Android નોંધણી ખોલો. આ કોડ સ્કેન કરો અથવા ઉપરનો સંદર્ભ દાખલ કરો.</string>
     <string name="retail_registration_reference">નોંધણી સંદર્ભ</string>
+    <string name="dpc_admin_description">ગ્રાહકની સ્પષ્ટ સંમતિથી ફાઇનાન્સ થયેલા ફોન માટે EMI નીતિઓ લાગુ કરે છે. સંપર્કો, ફોટા, SMS, કૉલ લોગ અથવા લોકેશન ક્યારેય વાંચતું નથી.</string>
+    <string name="dpc_status_title">ડિવાઇસ ફાઇનાન્સિંગ સુરક્ષા</string>
+    <string name="dpc_tier_unrestricted">કોઈ પ્રતિબંધ નથી</string>
+    <string name="dpc_tier_partial">આંશિક પ્રતિબંધ (30+ દિવસ બાકી)</string>
+    <string name="dpc_tier_full">સંપૂર્ણ નિયમો મુજબ પ્રતિબંધ (60+ દિવસ બાકી)</string>
+    <string name="dpc_tier_released">કાયમી ધોરણે મુક્ત</string>
+    <string name="dpc_mode_owner">મેનેજ્ડ · સ્વ-માલિકી Device Owner</string>
+    <string name="dpc_mode_standard">સામાન્ય એપ · Device Owner સક્રિય નથી</string>
+    <string name="dpc_dpd_label">બાકી દિવસો: %1$d</string>
+    <string name="dpc_unlock_sla">અનલોક અથવા રિલીઝ પ્રક્રિયામાં — 1 કલાકમાં પુનઃસ્થાપનની ખાતરી.</string>
+    <string name="dpc_privacy_notice">ઇમરજન્સી કૉલ (112, 100, 108) અને ઇનકમિંગ કૉલ/SMS હંમેશાં ચાલુ રહે છે. કોઈ સંપર્કો, ફોટા, SMS, કૉલ લોગ અથવા લોકેશન એકત્ર કરાતા નથી.</string>
+    <string name="dpc_state_code">અનુપાલન સ્થિતિ: %1$s</string>
+    <string name="pay_now_upi">UPI થી હમણાં ચૂકવો</string>
+    <string name="gro_contact_title">ફરિયાદ નિવારણ અધિકારી (GRO)</string>
+    <string name="raise_dispute">વિવાદ નોંધાવો</string>
+    <string name="hide_dispute">વિવાદ રદ કરો</string>
+    <string name="dispute_reason">સમસ્યાની વિગત લખો</string>
+    <string name="submit_dispute">વિવાદ મોકલો (પ્રતિબંધ અટકશે)</string>
+    <string name="dispute_submitted">વિવાદ નોંધાયો. કાર્યવાહી અટકાવવામાં આવી છે અને અનલોક SLA શરૂ થયો છે.</string>
+    <string name="dispute_failed">વિવાદ મોકલી શકાયો નથી. ઓછામાં ઓછા 5 અક્ષરો લખો અને કનેક્શન તપાસો.</string>
 </resources>

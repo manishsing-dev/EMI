@@ -28,7 +28,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -41,21 +40,29 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
+import android.app.Activity
+import android.app.Application
 import android.content.ContentResolver
+import android.content.Intent
 import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
 
 internal data class PortalState(
     val signedIn: Boolean = false,
     val busy: Boolean = false,
     val agreements: JSONArray = JSONArray(),
+    val policies: Map<String, JSONObject> = emptyMap(),
+    val deviceOwner: Boolean = false,
     val error: Int? = null,
     val lastSync: Long? = null,
     val notice: Int? = null,
 )
 
-internal class CustomerViewModel : ViewModel() {
+internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = PortalRepository()
-    private val mutable = MutableStateFlow(PortalState())
+    private val mutable = MutableStateFlow(
+        PortalState(deviceOwner = DeviceControlManager.isDeviceOwner(app))
+    )
     val state = mutable.asStateFlow()
 
     fun signIn(email: String, password: String) = launch(R.string.login_failed) {
@@ -67,6 +74,27 @@ internal class CustomerViewModel : ViewModel() {
     }
 
     fun refresh() = launch(R.string.sync_failed) { sync() }
+    fun raiseDispute(agreementId: String, reason: String) = launch(R.string.dispute_failed) {
+        repository.openDispute(agreementId, reason.trim())
+        mutable.value = mutable.value.copy(notice = R.string.dispute_submitted)
+        sync()
+    }
+    fun applyActivePolicy(activity: Activity) {
+        val current = mutable.value
+        val context = getApplication<Application>()
+        if (!DeviceControlManager.isDeviceOwner(context)) return
+        val active = current.policies.values.firstOrNull {
+            DevicePolicyEngine.parseTier(it.optString("policy_tier")) == PolicyTier.FULL
+        } ?: current.policies.values.firstOrNull() ?: return
+        val plan = DevicePolicyEngine.buildEnforcementPlan(
+            requestedTier = DevicePolicyEngine.parseTier(active.optString("policy_tier")),
+            isDeviceOwner = true,
+            onHold = active.optBoolean("on_hold"),
+            balancePaise = active.optLong("balance"),
+            dpd = active.optInt("dpd"),
+        )
+        DeviceControlManager.applyPlan(context, activity, plan)
+    }
     fun download(agreement: String, reference: String?, destination: Uri, resolver: ContentResolver) =
         launch(R.string.document_failed) {
             val record = repository.document(agreement, reference)
@@ -81,13 +109,59 @@ internal class CustomerViewModel : ViewModel() {
         mutable.value = mutable.value.copy(notice = R.string.check_customer_email)
     }
     fun signOut() = launch(R.string.sync_failed) {
-        mutable.value = PortalState(busy = true)
+        mutable.value = PortalState(busy = true, deviceOwner = DeviceControlManager.isDeviceOwner(getApplication()))
         repository.signOut()
     }
 
     private suspend fun sync() {
+        val context = getApplication<Application>()
+        val isOwner = DeviceControlManager.isDeviceOwner(context)
         val records = repository.statements()
-        mutable.value = mutable.value.copy(agreements = records, error = null, lastSync = System.currentTimeMillis())
+        val policyMap = mutableMapOf<String, JSONObject>()
+        runCatching { repository.devicePolicies() }.getOrNull()?.let { rows ->
+            for (index in 0 until rows.length()) {
+                val policy = rows.getJSONObject(index)
+                val id = policy.getString("agreement_id")
+                policyMap[id] = policy
+                val plan = DevicePolicyEngine.buildEnforcementPlan(
+                    requestedTier = DevicePolicyEngine.parseTier(policy.optString("policy_tier")),
+                    isDeviceOwner = isOwner,
+                    onHold = policy.optBoolean("on_hold"),
+                    balancePaise = policy.optLong("balance"),
+                    dpd = policy.optInt("dpd"),
+                )
+                val applied = DeviceControlManager.applyPlan(context, null, plan)
+                val mode = DeviceControlManager.enrollmentMode(context, plan.effectiveTier)
+                val pendingId = policy.optJSONObject("pending_command")?.optString("id")?.takeIf { it.isNotBlank() }
+                val completedCommand = if (applied && pendingId != null) pendingId else null
+                runCatching {
+                    repository.reportDeviceStatus(id, mode, plan.effectiveTier.wire, completedCommand)
+                }
+                val battery = DeviceSyncJobService.batteryPercent(context)
+                val network = DeviceSyncJobService.networkType(context)
+                val stateLabel = policy.optString("compliance_state").ifBlank { plan.effectiveTier.wire }
+                runCatching {
+                    repository.sendHeartbeat(id, stateLabel, battery, network)
+                }
+                runCatching {
+                    val commands = repository.pollCommands(id)
+                    for (ci in 0 until commands.length()) {
+                        val cmd = commands.getJSONObject(ci)
+                        val cmdId = cmd.getString("id")
+                        if (applied && (cmd.getString("command_type") == "UNLOCK" || cmd.getString("command_type") == "RELEASE_DEVICE" || cmd.getString("command_type") == "PARTIAL_RESTRICT" || cmd.getString("command_type") == "FULL_RESTRICT")) {
+                            repository.ackCommand(id, cmdId, "ACKED")
+                        }
+                    }
+                }
+            }
+        }
+        mutable.value = mutable.value.copy(
+            agreements = records,
+            policies = policyMap,
+            deviceOwner = DeviceControlManager.isDeviceOwner(context),
+            error = null,
+            lastSync = System.currentTimeMillis(),
+        )
     }
 
     private fun launch(fallback: Int, action: suspend () -> Unit) {
@@ -99,7 +173,10 @@ internal class CustomerViewModel : ViewModel() {
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: SessionExpired) {
-                mutable.value = PortalState(error = R.string.login_failed)
+                mutable.value = PortalState(
+                    error = R.string.login_failed,
+                    deviceOwner = DeviceControlManager.isDeviceOwner(getApplication()),
+                )
             } catch (_: Exception) {
                 mutable.value = mutable.value.copy(error = fallback)
             } finally {
@@ -136,7 +213,14 @@ class CustomerActivity : ComponentActivity() {
 @Composable
 private fun Portal(model: CustomerViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
-    val resolver = LocalContext.current.contentResolver
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    LaunchedEffect(state.policies, state.deviceOwner) {
+        val host = context as? Activity
+        if (host != null && state.deviceOwner && state.policies.isNotEmpty()) {
+            model.applyActivePolicy(host)
+        }
+    }
     var requestedDocument by remember { mutableStateOf<Pair<String, String?>?>(null) }
     val saveDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val request = requestedDocument
@@ -251,7 +335,14 @@ private fun Portal(model: CustomerViewModel) {
             }
             items(state.agreements.length(), key = { state.agreements.getJSONObject(it).getString("id") }) { index ->
                 val agreement = state.agreements.getJSONObject(index)
-                Agreement(agreement, !state.busy && requestedDocument == null) { reference ->
+                val policy = state.policies[agreement.getString("id")]
+                Agreement(
+                    record = agreement,
+                    policy = policy,
+                    isDeviceOwner = state.deviceOwner,
+                    downloadEnabled = !state.busy && requestedDocument == null,
+                    onRaiseDispute = { reason -> model.raiseDispute(agreement.getString("id"), reason) },
+                ) { reference ->
                     val id = agreement.getString("id")
                     requestedDocument = id to reference
                     val kind = if (reference == null) "agreement" else "receipt"
@@ -275,6 +366,7 @@ private fun Portal(model: CustomerViewModel) {
 @Composable
 private fun DeviceDiagnostics() {
     val context = LocalContext.current
+    val isDeviceOwner = DeviceControlManager.isDeviceOwner(context)
     val supportsAndroidLock = Build.VERSION.SDK_INT >= 34 &&
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_DEVICE_LOCK)
     val permissionGranted = supportsAndroidLock && context.checkSelfPermission(
@@ -289,6 +381,7 @@ private fun DeviceDiagnostics() {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.detected_model, Build.MANUFACTURER, Build.MODEL))
         Text(stringResource(R.string.detected_android, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.VERSION.SECURITY_PATCH))
+        Text(stringResource(if (isDeviceOwner) R.string.dpc_mode_owner else R.string.dpc_mode_standard))
         Text(stringResource(
             when {
                 !supportsAndroidLock -> R.string.device_lock_unavailable
@@ -311,7 +404,15 @@ private fun currency(paise: Long): String = NumberFormat.getCurrencyInstance(Loc
     .format(paise.toBigDecimal().movePointLeft(2))
 
 @Composable
-private fun Agreement(record: JSONObject, downloadEnabled: Boolean, download: (String?) -> Unit) {
+private fun Agreement(
+    record: JSONObject,
+    policy: JSONObject?,
+    isDeviceOwner: Boolean,
+    downloadEnabled: Boolean,
+    onRaiseDispute: (String) -> Unit,
+    download: (String?) -> Unit,
+) {
+    val context = LocalContext.current
     val schedule = record.getJSONArray("schedule")
     val entries = record.getJSONArray("entries")
     val total = (0 until schedule.length()).sumOf { schedule.getJSONObject(it).getLong("amount") }
@@ -319,7 +420,10 @@ private fun Agreement(record: JSONObject, downloadEnabled: Boolean, download: (S
     var remainingCredit = paid
     var showSchedule by rememberSaveable { mutableStateOf(false) }
     var showPayments by rememberSaveable { mutableStateOf(false) }
+    var showDispute by rememberSaveable { mutableStateOf(false) }
+    var disputeReason by remember { mutableStateOf("") }
     val progress = if (total > 0) (paid.toDouble() / total).coerceIn(0.0, 1.0).toFloat() else 0f
+    val balancePaise = (total - paid).coerceAtLeast(0L)
     OutlinedCard(Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(record.getString("device"), style = MaterialTheme.typography.titleLarge)
@@ -327,11 +431,100 @@ private fun Agreement(record: JSONObject, downloadEnabled: Boolean, download: (S
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.balance_label), style = MaterialTheme.typography.labelLarge)
-                    Text(currency(total - paid), style = MaterialTheme.typography.headlineMedium)
+                    Text(currency(balancePaise), style = MaterialTheme.typography.headlineMedium)
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                     Text(stringResource(R.string.repayment_summary, currency(paid), currency(total)))
                     if (record.getBoolean("on_hold")) Text(stringResource(R.string.on_hold))
                 }
+            }
+            policy?.let { activePolicy ->
+                val tier = DevicePolicyEngine.parseTier(activePolicy.optString("policy_tier"))
+                val tierText = when (tier) {
+                    PolicyTier.UNRESTRICTED -> R.string.dpc_tier_unrestricted
+                    PolicyTier.PARTIAL -> R.string.dpc_tier_partial
+                    PolicyTier.FULL -> R.string.dpc_tier_full
+                    PolicyTier.RELEASED -> R.string.dpc_tier_released
+                }
+                val complianceState = activePolicy.optString("compliance_state").ifBlank { tier.wire }
+                val pending = activePolicy.optJSONObject("pending_command")
+                val slaDue = pending?.optString("sla_due_at")?.takeIf { it.isNotBlank() && it != "null" }
+                val upiVpa = activePolicy.optString("upi_vpa").trim()
+                val gro = activePolicy.optJSONObject("gro")
+                val groName = gro?.optString("name")?.trim().orEmpty()
+                val groEmail = gro?.optString("email")?.trim().orEmpty()
+                val groPhone = gro?.optString("phone")?.trim().orEmpty()
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.dpc_status_title), style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(tierText))
+                        Text(stringResource(R.string.dpc_state_code, complianceState), style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(if (isDeviceOwner) R.string.dpc_mode_owner else R.string.dpc_mode_standard), style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.dpc_dpd_label, activePolicy.optInt("dpd")), style = MaterialTheme.typography.bodySmall)
+                        if (slaDue != null) {
+                            Text(stringResource(R.string.dpc_unlock_sla), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text(stringResource(R.string.dpc_privacy_notice), style = MaterialTheme.typography.bodySmall)
+                        if (upiVpa.isNotEmpty() && balancePaise > 0L) {
+                            Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                                val amountInr = balancePaise.toBigDecimal().movePointLeft(2).toPlainString()
+                                val note = "EMI-${record.getString("id").take(8)}"
+                                val uri = Uri.parse("upi://pay")
+                                    .buildUpon()
+                                    .appendQueryParameter("pa", upiVpa)
+                                    .appendQueryParameter("pn", record.getString("shop"))
+                                    .appendQueryParameter("am", amountInr)
+                                    .appendQueryParameter("cu", "INR")
+                                    .appendQueryParameter("tn", note)
+                                    .build()
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                            }) { Text(stringResource(R.string.pay_now_upi)) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("112", "100", "108").forEach { number ->
+                                OutlinedButton(onClick = {
+                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+                                }) { Text(number) }
+                            }
+                        }
+                        if (groName.isNotEmpty() || groEmail.isNotEmpty() || groPhone.isNotEmpty()) {
+                            HorizontalDivider()
+                            Text(stringResource(R.string.gro_contact_title), style = MaterialTheme.typography.labelLarge)
+                            if (groName.isNotEmpty()) Text(groName, style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (groPhone.isNotEmpty()) {
+                                    TextButton(onClick = {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$groPhone"))) }
+                                    }) { Text(groPhone) }
+                                }
+                                if (groEmail.isNotEmpty()) {
+                                    TextButton(onClick = {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$groEmail"))) }
+                                    }) { Text(groEmail) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { showDispute = !showDispute }) {
+                Text(stringResource(if (showDispute) R.string.hide_dispute else R.string.raise_dispute))
+            }
+            if (showDispute) {
+                OutlinedTextField(
+                    disputeReason,
+                    { disputeReason = it.take(2000) },
+                    Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.dispute_reason)) },
+                )
+                Button(
+                    enabled = downloadEnabled && disputeReason.trim().length >= 5,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        onRaiseDispute(disputeReason)
+                        disputeReason = ""
+                        showDispute = false
+                    },
+                ) { Text(stringResource(R.string.submit_dispute)) }
             }
             Text(stringResource(R.string.agreement_number, record.getString("id")), style = MaterialTheme.typography.bodySmall)
             Text(stringResource(R.string.statement_date, record.getString("as_of")), style = MaterialTheme.typography.bodySmall)

@@ -93,4 +93,24 @@
     <string name="retail_registration_qr">EMIGuard registration QR code</string>
     <string name="retail_registration_qr_help">In the retailer portal, open Inventory → Open Android registration. Scan this code or enter the reference above.</string>
     <string name="retail_registration_reference">Registration reference</string>
+    <string name="dpc_admin_description">Manages financed-device EMI policies under explicit customer consent. Never reads contacts, photos, SMS, call logs, or GPS location.</string>
+    <string name="dpc_status_title">Device financing protection</string>
+    <string name="dpc_tier_unrestricted">Unrestricted</string>
+    <string name="dpc_tier_partial">Partial restriction (30+ days past due)</string>
+    <string name="dpc_tier_full">Full compliant restriction (60+ days past due)</string>
+    <string name="dpc_tier_released">Permanently released</string>
+    <string name="dpc_mode_owner">Managed · Self-owned Device Owner</string>
+    <string name="dpc_mode_standard">Standard app · Not enrolled as Device Owner</string>
+    <string name="dpc_dpd_label">Days past due: %1$d</string>
+    <string name="dpc_unlock_sla">Unlock or release queued — 1-hour restoration guarantee.</string>
+    <string name="dpc_privacy_notice">Emergency calls (112, 100, 108) and incoming calls/SMS stay active. Zero contacts, photos, SMS, call logs, or location collected.</string>
+    <string name="dpc_state_code">Compliance state: %1$s</string>
+    <string name="pay_now_upi">Pay now via UPI</string>
+    <string name="gro_contact_title">Grievance Redressal Officer (GRO)</string>
+    <string name="raise_dispute">Raise dispute</string>
+    <string name="hide_dispute">Cancel dispute</string>
+    <string name="dispute_reason">Describe the issue</string>
+    <string name="submit_dispute">Submit dispute (pauses restriction)</string>
+    <string name="dispute_submitted">Dispute submitted. Escalation is paused and unlock SLA started.</string>
+    <string name="dispute_failed">Could not submit dispute. Enter at least 5 characters and check connection.</string>
 </resources>

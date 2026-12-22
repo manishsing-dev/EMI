@@ -17,6 +17,101 @@ export type Operation =
   | "reverse"
   | "dispute"
   | "resolve";
+export type DeviceControlAction =
+  | "request_partial_restriction"
+  | "request_full_restriction"
+  | "restore_access"
+  | "release_permanently";
+export type DeviceNoticeType =
+  | "reminder"
+  | "partial_notice"
+  | "full_advance_notice";
+export type DeviceNoticeChannel = "sms" | "email" | "in_app" | "written";
+export type DevicePolicyTier = "unrestricted" | "partial" | "full" | "released";
+export type DeviceSlaEvent = {
+  id: string;
+  loan: string;
+  customer_name: string;
+  model: string;
+  trigger_type: "payment" | "dispute" | "closure" | "manual_restore";
+  payment_realised_at: string;
+  unlock_queued_at: string;
+  unlock_acked_at: string | null;
+  elapsed_minutes: number;
+  sla_breached: boolean;
+  compensation_inr: number;
+  principal_inr: number;
+  compliance_state: string;
+};
+export type ComplianceAuditLog = {
+  id: string;
+  seq: number;
+  loan: string | null;
+  actor_role: string;
+  event_type: string;
+  from_state: string | null;
+  to_state: string | null;
+  details: Row;
+  recorded_at: string;
+};
+export type DeviceFinancingRow = {
+  loan: string;
+  device: string;
+  brand?: string | null;
+  model: string;
+  serial_tail: string;
+  imei1_tail?: string | null;
+  imei2_tail?: string | null;
+  customer_name: string;
+  branch: string;
+  balance: number;
+  dpd: number;
+  overdue_amount: number;
+  on_hold: boolean;
+  active_tier: DevicePolicyTier;
+  compliance_state?: string;
+  handover_signed?: boolean;
+  eligible_stage: "reminders" | "partial" | "full" | "hold" | "release" | "released";
+  has_partial_notice: boolean;
+  has_full_advance_notice: boolean;
+  full_notice_ready_at: string | null;
+  latest_heartbeat?: {
+    applied_state: string;
+    app_version: string;
+    battery_pct: number | null;
+    network_type: string;
+    recorded_at: string;
+  } | null;
+  pending_command: {
+    id: string;
+    action: DeviceControlAction;
+    reason: string;
+    requested_at: string;
+    sla_due_at: string | null;
+  } | null;
+  dpc_status: {
+    enrollment_mode: "unmanaged" | "device_owner_dpc" | "released";
+    applied_tier: DevicePolicyTier;
+    app_version: string;
+    last_checkin_at: string;
+  } | null;
+  notices: Array<{
+    id: string;
+    notice_type: DeviceNoticeType;
+    channel: DeviceNoticeChannel;
+    note: string;
+    sent_at: string;
+  }>;
+  commands: Array<{
+    id: string;
+    action: DeviceControlAction;
+    status: "pending" | "completed" | "cancelled";
+    reason: string;
+    requested_at: string;
+    sla_due_at: string | null;
+    completed_at: string | null;
+  }>;
+};
 export type Workspace = {
   shop: string;
   name: string;
@@ -35,13 +130,80 @@ export type Workspace = {
   ) => Promise<void>;
   documents?: {
     list: (customer: string) => Promise<string[]>;
-    upload: (customer: string, file: File) => Promise<void>;
+    upload: (customer: string, file: File, docType?: string) => Promise<void>;
     download: (customer: string, name: string) => Promise<Blob>;
     financial: (kind: string, id: string) => Promise<Row | null>;
+    recordKycMeta?: (
+      customer: string,
+      path: string,
+      docType: string,
+      mimeType: string,
+      sizeBytes: number,
+      sha256Hex: string,
+    ) => Promise<void>;
+    listKycMeta?: (customer: string) => Promise<Row[]>;
+    reviewKyc?: (docId: string, status: "verified" | "rejected", note: string) => Promise<void>;
   };
   staff?: {
     list: () => Promise<Row[]>;
     set: (id: string, role: string) => Promise<void>;
+  };
+  compliance?: {
+    updateShop: (payload: {
+      groName: string;
+      groEmail: string;
+      groPhone: string;
+      upiVpa: string;
+      lateFeeBps: number;
+    }) => Promise<void>;
+    registerDevice: (payload: {
+      brand: string;
+      model: string;
+      serial: string;
+      imei1: string;
+      imei2: string;
+      branch: string;
+      purchasePrice: number | null;
+      downPayment: number | null;
+    }) => Promise<string>;
+    recordHandover: (payload: {
+      loan: string;
+      boxSealed: boolean;
+      imeiMatched: boolean;
+      kfsExplained: boolean;
+      dpcDisclosed: boolean;
+      signerName: string;
+    }) => Promise<string>;
+    recordReturn: (device: string, reason: string) => Promise<void>;
+    postPayment: (
+      loan: string,
+      amount: number,
+      ref: string,
+      mode: "cash" | "upi" | "bank_transfer",
+    ) => Promise<string>;
+  };
+  deviceFinancing?: {
+    overview: () => Promise<DeviceFinancingRow[]>;
+    slaReport: () => Promise<DeviceSlaEvent[]>;
+    auditLogs: () => Promise<ComplianceAuditLog[]>;
+    issueEnrollmentToken: (loan: string) => Promise<string>;
+    queueReminder: (
+      loan: string,
+      channel: DeviceNoticeChannel,
+      note: string,
+    ) => Promise<string>;
+    recordNotice: (
+      loan: string,
+      noticeType: DeviceNoticeType,
+      channel: DeviceNoticeChannel,
+      note: string,
+    ) => Promise<string>;
+    issueCommand: (
+      loan: string,
+      action: DeviceControlAction,
+      reason: string,
+    ) => Promise<string>;
+    completeCommand: (commandId: string) => Promise<void>;
   };
 };
 export function derive({

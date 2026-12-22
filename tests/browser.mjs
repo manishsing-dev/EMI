@@ -22,10 +22,12 @@ try {
   await page.getByText("Collection trends").waitFor();
   await click("Device financing");
   await page.getByRole("heading", { name: "Device control centre" }).waitFor();
-  await page.getByText("Provider not connected", { exact: true }).waitFor();
+  await page.getByText("Local simulation", { exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Restrict device" }).count(), 0);
+  await page.getByRole("button", { name: "Manage" }).first().click();
+  await page.getByText(/Requires 30\+ DPD|Log a formal partial default notice first|Agreement is fully paid/).first().waitFor();
   await page.getByRole("button", { name: "View agreement" }).first().click();
-  await page.getByRole("dialog").getByText("Device financing · Provider not connected").waitFor();
+  await page.getByRole("dialog").getByText("Device financing · Self-managed DPC (RBI-2026 rules)").waitFor();
   await click("Close");
   await page.setViewportSize({ width: 390, height: 940 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);

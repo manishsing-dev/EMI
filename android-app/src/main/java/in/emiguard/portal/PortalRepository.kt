@@ -32,6 +32,98 @@ internal class PortalRepository {
 
     suspend fun claimAccess() = rpc("claim_customer_access", JSONObject())
 
+    suspend fun openDispute(agreementId: String, reason: String) = withContext(Dispatchers.IO) {
+        val current = session ?: throw SessionExpired()
+        val body = JSONObject().put("p_agreement", agreementId).put("p_reason", reason)
+        request("/rest/v1/rpc/customer_open_dispute", body, current.access)
+        Unit
+    }
+
+    suspend fun sendHeartbeat(
+        agreementId: String,
+        appliedState: String,
+        batteryPct: Int?,
+        networkType: String,
+        enrollmentToken: String? = null,
+    ) = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("p_agreement", agreementId)
+            .put("p_applied_state", appliedState)
+            .put("p_app_version", BuildConfig.VERSION_NAME)
+            .put("p_battery_pct", batteryPct ?: JSONObject.NULL)
+            .put("p_network_type", networkType)
+            .put("p_enrollment_token", enrollmentToken ?: JSONObject.NULL)
+        session?.access?.let { token ->
+            request("/rest/v1/rpc/device_send_heartbeat", body, token)
+        }
+        Unit
+    }
+
+    suspend fun pollCommands(agreementId: String, enrollmentToken: String? = null): JSONArray =
+        withContext(Dispatchers.IO) {
+            val token = session?.access ?: return@withContext JSONArray()
+            val body = JSONObject()
+                .put("p_agreement", agreementId)
+                .put("p_enrollment_token", enrollmentToken ?: JSONObject.NULL)
+            JSONArray(request("/rest/v1/rpc/device_poll_commands", body, token))
+        }
+
+    suspend fun ackCommand(
+        agreementId: String,
+        commandId: String,
+        status: String,
+        failedReason: String? = null,
+        enrollmentToken: String? = null,
+    ) = withContext(Dispatchers.IO) {
+        val token = session?.access ?: return@withContext
+        val body = JSONObject()
+            .put("p_agreement", agreementId)
+            .put("p_command_id", commandId)
+            .put("p_status", status)
+            .put("p_failed_reason", failedReason ?: JSONObject.NULL)
+            .put("p_enrollment_token", enrollmentToken ?: JSONObject.NULL)
+        request("/rest/v1/rpc/device_ack_command", body, token)
+        Unit
+    }
+
+    suspend fun devicePolicies(): JSONArray = withContext(Dispatchers.IO) {
+        val current = session ?: throw SessionExpired()
+        try {
+            JSONArray(request("/rest/v1/rpc/customer_device_policy", JSONObject(), current.access))
+        } catch (_: SessionExpired) {
+            session = null
+            val renewed = sessionFrom(request("/auth/v1/token?grant_type=refresh_token",
+                JSONObject().put("refresh_token", current.refresh)))
+            session = renewed
+            JSONArray(request("/rest/v1/rpc/customer_device_policy", JSONObject(), renewed.access))
+        }
+    }
+
+    suspend fun reportDeviceStatus(
+        agreementId: String,
+        enrollmentMode: String,
+        appliedTier: String,
+        completedCommandId: String?,
+    ) = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("p_agreement", agreementId)
+            .put("p_enrollment_mode", enrollmentMode)
+            .put("p_applied_tier", appliedTier)
+            .put("p_app_version", BuildConfig.VERSION_NAME)
+            .put("p_completed_command", completedCommandId ?: JSONObject.NULL)
+        val current = session ?: throw SessionExpired()
+        try {
+            request("/rest/v1/rpc/report_device_dpc_status", body, current.access)
+        } catch (_: SessionExpired) {
+            session = null
+            val renewed = sessionFrom(request("/auth/v1/token?grant_type=refresh_token",
+                JSONObject().put("refresh_token", current.refresh)))
+            session = renewed
+            request("/rest/v1/rpc/report_device_dpc_status", body, renewed.access)
+        }
+        Unit
+    }
+
     suspend fun signUp(email: String, password: String) = withContext(Dispatchers.IO) {
         request("/auth/v1/signup", JSONObject().put("email", email).put("password", password))
         Unit

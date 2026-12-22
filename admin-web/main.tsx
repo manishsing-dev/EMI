@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Staff } from "./staff";
+import { ComplianceSettings } from "./compliance-settings";
+import { DeviceFinancing } from "./device-financing";
 import { FinancialCopy, KycFiles } from "./documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
 import { parseHundredths } from "./money-input";
@@ -31,7 +33,6 @@ import {
   Download,
   Printer,
   Shield,
-  LockKeyhole,
   ChevronDown,
   ReceiptText,
 } from "lucide-react";
@@ -350,13 +351,29 @@ export function App({
         await workspace.unlinkCustomer(id);
       if (modal === "Link customer account" && workspace.linkCustomer)
         await workspace.linkCustomer(id, f.email.trim());
-      if (modal === "Add device")
-        await execute("device", [
-          shop,
-          f.model.trim(),
-          f.serial.trim().toUpperCase(),
-          f.branch,
-        ]);
+      if (modal === "Add device") {
+        const imei1 = String(f.imei1 || "").trim();
+        const imei2 = String(f.imei2 || "").trim();
+        if (workspace.compliance && (f.brand || imei1 || imei2 || f.purchasePrice || f.downPayment)) {
+          await workspace.compliance.registerDevice({
+            brand: String(f.brand || "").trim(),
+            model: f.model.trim(),
+            serial: f.serial.trim().toUpperCase(),
+            imei1,
+            imei2,
+            branch: f.branch,
+            purchasePrice: f.purchasePrice ? parseHundredths(f.purchasePrice) : null,
+            downPayment: f.downPayment ? parseHundredths(f.downPayment) : null,
+          });
+        } else {
+          await execute("device", [
+            shop,
+            f.model.trim(),
+            f.serial.trim().toUpperCase(),
+            f.branch,
+          ]);
+        }
+      }
       if (modal === "New sale") {
         const args = [
           parseHundredths(f.price),
@@ -399,14 +416,43 @@ export function App({
           fail("Collection is paused while a dispute is open.");
           return;
         }
-        const [r] = await execute("payment", [
-          shop,
-          id,
-          parseHundredths(f.amount),
-          f.ref.trim().toUpperCase(),
-        ]);
-        setReceipt(r.id);
+        const paymentMode =
+          f.paymentMode === "upi" || f.paymentMode === "bank_transfer"
+            ? f.paymentMode
+            : "cash";
+        if (workspace.compliance && paymentMode !== "cash") {
+          const postedId = await workspace.compliance.postPayment(
+            id,
+            parseHundredths(f.amount),
+            f.ref.trim().toUpperCase(),
+            paymentMode,
+          );
+          setReceipt(postedId);
+        } else {
+          const [r] = await execute("payment", [
+            shop,
+            id,
+            parseHundredths(f.amount),
+            f.ref.trim().toUpperCase(),
+          ]);
+          setReceipt(r.id);
+        }
         next = "Cash receipt";
+      }
+      if (modal === "Signed handover" && current && workspace.compliance) {
+        await workspace.compliance.recordHandover({
+          loan: current.id,
+          boxSealed: true,
+          imeiMatched: true,
+          kfsExplained: true,
+          dpcDisclosed: true,
+          signerName: f.signer.trim(),
+        });
+        next = "Agreement details";
+      }
+      if (modal === "Record device return" && current && workspace.compliance) {
+        await workspace.compliance.recordReturn(current.device, f.reason.trim());
+        next = "Agreement details";
       }
       if (modal === "Reverse payment" && entry) {
         await execute("reverse", [
@@ -914,57 +960,16 @@ export function App({
             </section>
           )}
           {page === 7 && workspace.staff && <Staff workspace={workspace} />}
+          {page === 7 && <ComplianceSettings workspace={workspace} />}
           {page === 8 && !clerk && (
-            <div className="financing-center">
-              <section className="financing-hero">
-                <span className="financing-icon"><Shield /></span>
-                <div>
-                  <h2>Device control centre</h2>
-                  <p>Review financed phones, repayment status and device action availability.</p>
-                </div>
-                <span className="financing-status">Provider not connected</span>
-              </section>
-              <section className="financing-controls" aria-labelledby="device-actions">
-                <div className="financing-panel-title">
-                  <h2 id="device-actions">Device actions</h2>
-                  <p>Restriction, restoration and release require an authorized provider and verified device enrollment.</p>
-                </div>
-                <div className="financing-action-list">
-                  {["Restrict device", "Restore access", "Permanently release"].map((label) => (
-                    <div key={label}>
-                      <LockKeyhole aria-hidden="true" />
-                      <span>{label}</span>
-                      <small>Unavailable</small>
-                    </div>
-                  ))}
-                </div>
-              </section>
-              <section>
-                <div className="financing-panel-title">
-                  <h2>Financed devices</h2>
-                  <p>Repayment information comes from the selected branch’s agreements.</p>
-                </div>
-                {table(
-                  ["Device", "Customer", "Branch", "Outstanding", "Agreement status", "Device control", ""],
-                  rows.slice(0, count).map((loan) => (
-                    <tr key={loan.id}>
-                      <td><strong>{loan.model}</strong><small>{mask(loan.serial)}</small></td>
-                      <td>{loan.name}</td>
-                      <td>{loan.branch}</td>
-                      <td>{money(loan.balance)}</td>
-                      <td>{loan.onHold ? "Review hold" : loan.status}</td>
-                      <td>Enrollment unverified</td>
-                      <td><button className="link" onClick={() => open(loan)}>View agreement</button></td>
-                    </tr>
-                  )),
-                )}
-                {rows.length > count && (
-                  <div className="financing-panel-title">
-                    <button className="outline" onClick={() => limit(count + 12)}>Show more</button>
-                  </div>
-                )}
-              </section>
-            </div>
+            <DeviceFinancing
+              workspace={workspace}
+              loans={rows}
+              today={today}
+              branch={branch}
+              search={search}
+              onOpenAgreement={(loan) => open(loan)}
+            />
           )}
           {page === 7 && (
             <section className="panel">
@@ -1049,16 +1054,38 @@ export function App({
           )}
           {modal === "Add device" && (
             <>
-              {field("Model", "model")}
-              {field("Serial number", "serial", "", "text", { minLength: 5 })}
-              <label>
-                Branch
-                <select name="branch" defaultValue={branch || branches[0]}>
-                  {branches.map((b) => (
-                    <option key={b}>{b}</option>
-                  ))}
-                </select>
-              </label>
+              <div className="fields">
+                <label>
+                  Brand (optional)
+                  <input name="brand" maxLength={60} placeholder="e.g. Samsung" />
+                </label>
+                {field("Model", "model")}
+                {field("Serial number", "serial", "", "text", { minLength: 5 })}
+                <label>
+                  IMEI-1 (15 digits, optional)
+                  <input name="imei1" pattern="[0-9]{15}" maxLength={15} inputMode="numeric" />
+                </label>
+                <label>
+                  IMEI-2 (15 digits, optional)
+                  <input name="imei2" pattern="[0-9]{15}" maxLength={15} inputMode="numeric" />
+                </label>
+                <label>
+                  Purchase price (optional)
+                  <input name="purchasePrice" type="number" min="0" step="0.01" />
+                </label>
+                <label>
+                  Default down payment (optional)
+                  <input name="downPayment" type="number" min="0" step="0.01" />
+                </label>
+                <label>
+                  Branch
+                  <select name="branch" defaultValue={branch || branches[0]}>
+                    {branches.map((b) => (
+                      <option key={b}>{b}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
               {button("Add to inventory")}
             </>
           )}
@@ -1217,8 +1244,16 @@ export function App({
                   )}
                 </div>
               )}
-              {field("Unique cash reference", "ref")}
-              {confirm("I confirm receipt of this cash payment")}
+              <label>
+                Payment mode
+                <select name="paymentMode" defaultValue="cash">
+                  <option value="cash">Cash</option>
+                  <option value="upi">UPI</option>
+                  <option value="bank_transfer">Bank transfer</option>
+                </select>
+              </label>
+              {field("Unique payment reference", "ref")}
+              {confirm("I confirm receipt of this payment")}
               {button("Post payment")}
             </>
           )}
@@ -1232,6 +1267,26 @@ export function App({
               </div>
               <strong>{money(entry.amount)}</strong>
               {entry.reason}
+              {owner && workspace.compliance && (
+                <div className="financing-hero-actions">
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() => show("Signed handover")}
+                  >
+                    Record signed handover
+                  </button>
+                  {current.balance === 0 && (
+                    <button
+                      type="button"
+                      className="outline"
+                      onClick={() => show("Record device return")}
+                    >
+                      Record device return
+                    </button>
+                  )}
+                </div>
+              )}
               {print}
               {workspace.documents && (
                 <FinancialCopy
@@ -1268,6 +1323,29 @@ export function App({
               {button(modal)}
             </>
           )}
+          {modal === "Signed handover" && current && workspace.compliance && (
+            <>
+              <b>
+                {current.name} · {current.model}
+              </b>
+              {confirm("Box seal verified intact at handover")}
+              {confirm("Device IMEI-1/IMEI-2 matched box label")}
+              {confirm("KFS, EMI schedule, and GRO details explained to customer")}
+              {confirm("RBI-2026 Device Owner restriction & 1-hr unlock SLA disclosed")}
+              {field("Customer signer name", "signer", current.name)}
+              {button("Save handover checklist")}
+            </>
+          )}
+          {modal === "Record device return" && current && workspace.compliance && (
+            <>
+              <b>
+                {current.model} · {mask(current.serial)}
+              </b>
+              {field("Return reason", "reason")}
+              {confirm("I confirm the device has zero remaining unpaid balance")}
+              {button("Confirm return")}
+            </>
+          )}
           {modal === "Agreement details" && current && (
             <>
               <b>
@@ -1294,9 +1372,29 @@ export function App({
                 Outstanding {money(current.balance)} · {current.status}
               </b>
               <small>
-                Device financing · Provider not connected
+                Device financing · Self-managed DPC (RBI-2026 rules)
               </small>
               {plan(current.plan)}
+              {owner && workspace.compliance && (
+                <div className="financing-hero-actions">
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() => show("Signed handover")}
+                  >
+                    Record signed handover
+                  </button>
+                  {current.balance === 0 && (
+                    <button
+                      type="button"
+                      className="outline"
+                      onClick={() => show("Record device return")}
+                    >
+                      Record device return
+                    </button>
+                  )}
+                </div>
+              )}
               {print}
               {workspace.documents && (
                 <FinancialCopy
