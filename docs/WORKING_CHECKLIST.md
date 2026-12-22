@@ -50,3 +50,11 @@ See [0.12 staging release record](RELEASE_0.12.md) for migration 34, provider se
 - [x] Registered in.emiguard.portal with emiguard-staging and built the Firebase-configured debug APK. The local google-services.json is ignored. Supply it separately for Firebase-enabled rebuilds.
 - [x] Deployed integration-health and push-dispatch. The diagnostics preflight returned HTTP 200.
 - [ ] Finish server credentials, worker scheduling, push delivery verification and sandbox payment deployment. Hardware and live merchant approval remain pending.
+
+## 0.14 staging update
+
+- [x] Published owner UPI QR on the portal. Configure the saved owner UPI ID under Settings. Both clients encode only the recipient, shop name and INR. Receipts still require manual payment verification. Razorpay ordering and its setup controls are disabled.
+- [x] Android code 14 debug APK passed signature verification. 23 JVM tests and 59 Node tests passed. The browser suite passed and the published portal showed the new entry bundle at 390 and 1440 pixels.
+- [x] Added scripts/configure-staging-push.ps1 for the dedicated emiguard-push sender and staging project. Its read-only preflight stopped at CLI authentication.
+- [ ] Sign in locally with npx.cmd supabase login. Set GOOGLE_APPLICATION_CREDENTIALS to the dedicated sender JSON outside the repository. Run the script without parameters for preflight, then with -Apply for staging. The installer enables pg_net and pg_cron, keeps the random dispatch token in Vault, sends only its digest and the sender credential to Edge secrets, and installs the queue trigger and retry schedule. Do not enable other payment providers.
+- [ ] Validate actual token registration, wake delivery and acknowledgement on an enrolled phone. No physical device was connected.

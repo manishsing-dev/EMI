@@ -1,9 +1,9 @@
 import { JWT } from "npm:google-auth-library@9.15.1";
-import { timingSafeEqual } from "node:crypto";
+import { workerAuthorized } from "./authorize.ts";
 import { deliver } from "./delivery.ts";
 
 const env = (key: string) => Deno.env.get(key) || "";
-const encoder = new TextEncoder();
+
 async function rpc(name: string, args: Record<string, string> = {}) {
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
   const response = await fetch(env("SUPABASE_URL") + "/rest/v1/rpc/" + name, {
@@ -21,18 +21,10 @@ async function rpc(name: string, args: Record<string, string> = {}) {
 }
 
 Deno.serve(async (request) => {
-  const secret = env("PUSH_DISPATCH_SECRET");
-  const supplied = encoder.encode(
+  if (request.method !== "POST" || !workerAuthorized(
     request.headers.get("x-dispatch-secret") || "",
-  );
-  const expected = encoder.encode(secret);
-  if (
-    request.method !== "POST" ||
-    secret.length < 32 ||
-    supplied.length !== expected.length ||
-    !timingSafeEqual(supplied, expected)
-  )
-    return new Response(null, { status: 403 });
+    env("PUSH_DISPATCH_SHA256"),env("PUSH_DISPATCH_SECRET")
+  )) return new Response(null, { status: 403 });
   try {
     const account = JSON.parse(env("FIREBASE_SERVICE_ACCOUNT"));
     if (!account.client_email || !account.private_key || !account.project_id)

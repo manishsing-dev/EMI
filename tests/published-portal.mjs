@@ -8,7 +8,7 @@ try{
  mkdirSync("docs/staging",{recursive:true});
  for(const width of [1440,390]){
   const page=await browser.newPage({viewport:{width,height:900}});
-  const response=await page.goto(url+"?v=13");
+  const response=await page.goto(url+"?build="+encodeURIComponent(expected));
   assert.equal(response.status(),200);
   assert.ok((await response.text()).includes(expected));
   await page.getByRole("heading",{name:"Staff sign in"}).waitFor({timeout:12000});

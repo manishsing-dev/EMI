@@ -42,7 +42,7 @@ export async function health(req: Request) {
     check(async () => {
       if (
         !env("FIREBASE_SERVICE_ACCOUNT") ||
-        env("PUSH_DISPATCH_SECRET").length < 32
+        (env("PUSH_DISPATCH_SECRET").length < 32 && !/^[a-f0-9]{64}$/.test(env("PUSH_DISPATCH_SHA256")))
       ) {
         return "FCM credentials or worker secret missing";
       }

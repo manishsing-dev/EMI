@@ -32,3 +32,16 @@ test("HTTP v1 sends only opaque wake hints and distinguishes provider results", 
   assert.equal(await run(429), "RETRY");
   assert.equal(await run(403), "CONFIG");
 });
+
+import {createHash} from "node:crypto";
+import {workerAuthorized} from "../supabase/functions/push-dispatch/authorize.ts";
+test("push worker rejects empty, forged and replayed digest headers",()=>{
+ const token="ab".repeat(32);
+ const digest=createHash("sha256").update(token).digest("hex");
+ assert.equal(workerAuthorized(token,digest,""),true);
+ assert.equal(workerAuthorized(digest,digest,""),false);
+ assert.equal(workerAuthorized("","", ""),false);
+ assert.equal(workerAuthorized(token,"invalid",token),false);
+ assert.equal(workerAuthorized(token,"",token),true);
+ assert.equal(workerAuthorized("cd".repeat(32),digest,""),false);
+});
