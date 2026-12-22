@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { RefreshCw, Smartphone } from "lucide-react";
-import type { CompatibilityRow, CompatibilityValidation, Workspace } from "./model";
+import type {
+  CompatibilityRow,
+  CompatibilityValidation,
+  RegisteredDeviceOverviewRow,
+  Workspace,
+} from "./model";
 
 export const TARGET_MANUFACTURERS = [
   "Samsung",
@@ -42,6 +47,10 @@ export function DeviceCompatibility({ workspace }: { workspace: Workspace }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [devItems, setDevItems] = useState<RegisteredDeviceOverviewRow[]>([]);
+  const [devTotal, setDevTotal] = useState(0);
+  const [devSearch, setDevSearch] = useState("");
+  const [devOffset, setDevOffset] = useState(0);
 
   // Add/Update form state
   const [manufacturer, setManufacturer] = useState<string>("Samsung");
@@ -122,6 +131,31 @@ export function DeviceCompatibility({ workspace }: { workspace: Workspace }) {
     void load(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, workspace.shop, mfgFilter, statusFilter]);
+
+  async function loadDevices(nextOffset = devOffset) {
+    if (!workspace.deviceRegistry) {
+      setDevItems([]);
+      setDevTotal(0);
+      return;
+    }
+    try {
+      const res = await workspace.deviceRegistry.listOverview({
+        search: devSearch,
+        limit: 12,
+        offset: nextOffset,
+      });
+      setDevItems(res.items);
+      setDevTotal(res.total);
+    } catch {
+      // Non-fatal if Migration #19 not yet applied on live staging
+    }
+  }
+
+  useEffect(() => {
+    setDevOffset(0);
+    void loadDevices(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspace.deviceRegistry, workspace.shop]);
 
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -386,6 +420,103 @@ export function DeviceCompatibility({ workspace }: { workspace: Workspace }) {
           </div>
         </div>
       </section>
+
+      {workspace.deviceRegistry && (
+        <section className="panel">
+          <div className="row pad">
+            <div>
+              <h3>Registered Devices — Requested vs. Verified State</h3>
+              <small>
+                Simulated operations and unauthorized commercial financing are explicitly labeled.
+                A QR scan alone never counts as verified Android management enrollment.
+              </small>
+            </div>
+            <div className="wizard-inline-input">
+              <input
+                aria-label="Search registered devices"
+                placeholder="Search customer, model, serial..."
+                value={devSearch}
+                onChange={(e) => setDevSearch(e.target.value)}
+              />
+              <button type="button" className="outline" onClick={() => { setDevOffset(0); void loadDevices(0); }}>
+                Search
+              </button>
+            </div>
+          </div>
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Device</th>
+                  <th>Customer / Branch</th>
+                  <th>Provider</th>
+                  <th>Requested State</th>
+                  <th>Verified Device State</th>
+                  <th>Last Seen</th>
+                  <th>QR Sessions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {devItems.map((d) => (
+                  <tr key={d.device_id}>
+                    <td>
+                      <strong>{[d.brand, d.model].filter(Boolean).join(" ")}</strong>
+                      <small>•••• {d.serial_tail} · {d.inventory_source}</small>
+                    </td>
+                    <td>
+                      <strong>{d.customer_name || "Unassigned"}</strong>
+                      <small>{d.branch}</small>
+                    </td>
+                    <td><small>{d.selected_provider}</small></td>
+                    <td><span className="financing-state-pill st-active">{d.requested_state}</span></td>
+                    <td>
+                      {d.verified_device_state ? (
+                        <span className="financing-state-pill st-released">{d.verified_device_state}</span>
+                      ) : (
+                        <small>No heartbeat yet</small>
+                      )}
+                    </td>
+                    <td>
+                      <small>
+                        {d.last_communication_at
+                          ? new Date(d.last_communication_at).toLocaleString("en-IN")
+                          : "—"}
+                      </small>
+                    </td>
+                    <td>{d.active_qr_sessions}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!devItems.length && (
+              <p className="empty">No registered devices found (apply Migration #19 on live staging if missing).</p>
+            )}
+          </div>
+          <div className="financing-more">
+            <small>
+              Showing {devItems.length ? devOffset + 1 : 0}–{Math.min(devOffset + 12, devTotal)} of {devTotal}
+            </small>
+            <div className="financing-hero-actions">
+              <button
+                type="button"
+                className="outline"
+                disabled={devOffset === 0}
+                onClick={() => { const p = Math.max(0, devOffset - 12); setDevOffset(p); void loadDevices(p); }}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="outline"
+                disabled={devOffset + 12 >= devTotal}
+                onClick={() => { const n = devOffset + 12; setDevOffset(n); void loadDevices(n); }}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

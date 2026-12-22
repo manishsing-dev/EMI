@@ -1,0 +1,70 @@
+name: Staging APK Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_label:
+        description: "Optional label for this staging APK build"
+        required: false
+        default: "staging"
+
+permissions:
+  contents: read
+
+jobs:
+  staging-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+      - run: npm ci
+      - name: Verify no privileged keys embedded
+        run: |
+          if grep -rnE "sb_secret_|service_role.*eyJ|[0-9]{8,12}:AA[A-Za-z0-9_-]{30,}" admin-web customer-web android-app/src scripts supabase/migrations; then
+            echo "Privileged credential detected! Aborting staging build."
+            exit 1
+          fi
+      - name: Type check, migration tests & web build
+        run: |
+          npx tsc --noEmit
+          npm test
+          npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build staging APK (commercial restrictions disabled)
+        working-directory: android-app
+        env:
+          EMIGUARD_BACKEND_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://staging-placeholder.supabase.co' }}
+          EMIGUARD_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_staging_placeholder' }}
+          EMIGUARD_ENABLE_REAL_RESTRICTIONS: "false"
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest assembleDebug lintDebug --stacktrace
+      - name: Stage APK artifact
+        run: |
+          APK=$(find android-app/build/outputs/apk/debug -maxdepth 1 -name "*.apk" | head -n 1)
+          test -n "$APK"
+          cp "$APK" EMIGuard-Staging-debug.apk
+          ls -lh EMIGuard-Staging-debug.apk
+      - name: Upload EMIGuard-Staging-debug.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMIGuard-Staging-debug-apk
+          path: EMIGuard-Staging-debug.apk
+          retention-days: 30
+      - name: Upload test & lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-android-reports
+          path: |
+            android-app/build/reports/tests/testDebugUnitTest/
+            android-app/build/reports/lint-results-debug.html
+            android-app/build/reports/lint-results-debug.xml
+          retention-days: 30

@@ -54,6 +54,37 @@ export type CompleteNewSalePayload = {
   enrollmentReference?: string;
   issueToken: boolean;
 };
+export type QrKind =
+  | "device_registration"
+  | "customer_link"
+  | "managed_test_enrollment"
+  | "official_dlc_partner";
+export type RegisteredDeviceOverviewRow = {
+  device_id: string;
+  brand: string | null;
+  model: string;
+  serial_tail: string;
+  imei1_tail: string | null;
+  branch: string;
+  inventory_source: "inventory" | "ad_hoc_sale";
+  sold: boolean;
+  android_version: string;
+  firmware_version: string;
+  selected_provider: string;
+  loan_id: string | null;
+  enrollment_reference: string | null;
+  enrollment_status: string;
+  enrollment_note: string | null;
+  customer_id: string | null;
+  customer_name: string | null;
+  customer_phone_tail: string | null;
+  requested_state: string;
+  verified_device_state: string | null;
+  verified_app_version: string | null;
+  last_communication_at: string | null;
+  compatibility_status: string | null;
+  active_qr_sessions: number;
+};
 export type CompatibilityValidation = "untested" | "pass" | "fail" | "blocked";
 export type CompatibilityRow = {
   id: string;
@@ -388,6 +419,23 @@ export type Workspace = {
       testEvidence?: string;
       lastTestedAt?: string | null;
     }) => Promise<CompatibilityRow>;
+  };
+  deviceRegistry?: {
+    listOverview: (params: {
+      search?: string;
+      status?: string;
+      limit?: number;
+      offset?: number;
+    }) => Promise<{ total: number; items: RegisteredDeviceOverviewRow[] }>;
+    issueQrSession?: (
+      loan: string,
+      qrKind: QrKind,
+      ttlMinutes?: number,
+    ) => Promise<{ session_id: string; qr_kind: QrKind; code: string; expires_at: string; note: string }>;
+    consumeQrSession?: (
+      qrKind: QrKind,
+      code: string,
+    ) => Promise<{ session_id: string; loan_id: string; device_id: string; note: string }>;
   };
   deviceFinancing?: {
     overview: () => Promise<DeviceFinancingRow[]>;

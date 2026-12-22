@@ -1582,8 +1582,8 @@ export function App({
                         )}
                         <small className="wizard-hint">
                           {provPayload
-                            ? "Scan directly on a factory-reset Android Welcome screen (tap 6 times)."
-                            : "Configure APK URL & SHA-256 in Settings, then issue/rotate token to render the full Android Enterprise QR here."}
+                            ? "Managed-device test QR (tap factory-reset Welcome 6×). Does NOT authorize commercial financing."
+                            : "QR types: (1) Device Registration Ref, (2) Customer Live Link, (3) Managed-Device Test QR (requires APK URL + SHA-256 in Settings), (4) Future Official DLC Partner (Globetek / Trustonic — pending authorization)."}
                         </small>
                       </div>
                     </div>

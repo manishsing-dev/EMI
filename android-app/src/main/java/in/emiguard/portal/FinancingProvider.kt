@@ -93,9 +93,17 @@ internal class ManagedDeviceTestProvider : FinancingProvider {
     )
 }
 
-/** Placeholder contract for official Android 14+ DeviceLockManager once formally authorized. */
+/** Google-confirmed Device Lock Controller partner tracks (reserved for future authorized integration). */
+internal enum class OfficialDlcPartner(val displayName: String) {
+    UNASSIGNED("Unassigned"),
+    GLOBETEK("Globetek"),
+    TRUSTONIC("Trustonic"),
+}
+
+/** Placeholder contract for official Android 14+ DeviceLockManager (via Globetek / Trustonic) once authorized. */
 internal class OfficialDeviceLockManagerProvider(
     private val programAuthorized: Boolean,
+    val partner: OfficialDlcPartner = OfficialDlcPartner.UNASSIGNED,
 ) : FinancingProvider {
     override val kind = FinancingProviderKind.OFFICIAL_DEVICE_LOCK_MANAGER
     override val isAuthorizedForConsumerFinancing get() = programAuthorized
