@@ -480,8 +480,10 @@ try {
       });
     if (role === "owner") {
       await page.getByText("Device and till activity").waitFor();
-      await click("Returns & refunds");
+      await click("Sales");
+      await click("Returns & replacements");
       await page.getByText("No matching records").waitFor();
+      await page.getByText("More tools", {exact:true}).click();
       await click("Payments");
       await page.getByRole("heading",{name:"Owner UPI QR"}).waitFor();
       await page.getByText("No valid owner UPI ID is configured.").waitFor();
@@ -520,7 +522,7 @@ try {
       await form.getByLabel("Serial number").fill("STAGING-12345");
       await click("Add to inventory");
       await page.getByText("Test handset", { exact: true }).waitFor();
-      await click("Agreements");
+      await click("Sales");
       await click("New sale");
       // Returning customer auto-lookup by mobile number (+91 normalized)
       await form.locator("[name=lookupPhone]").fill("+91 90000 00000");
@@ -540,6 +542,11 @@ try {
       await form.getByText(/Outstanding ₹15,900/).waitFor();
       // EMIA-034: Agreement MUST stay Pending Scan until a real post-save QR session is issued.
       await form.getByText("Pending Scan").waitFor();
+      await click("Return or replace device");
+      await page.getByRole("dialog").getByText("Return intake", {exact:true}).waitFor();
+      await click("Close");
+      await click("Sales");
+      await click("Test User");
       await form.getByText("Security incidents", {exact:true}).click();
       await form.getByLabel("Customer report summary").fill("Customer reports the test device missing");
       await click("File report");
@@ -548,7 +555,7 @@ try {
       await click("Record recovery");
       await form.getByText("recovered", {exact:true}).waitFor();
       await click("Close");
-      await page.getByRole("navigation").getByRole("button", {name:"Security incidents",exact:true}).click();
+      await click("Security incidents");
       await page.getByRole("cell", {name:"Recovery recorded",exact:true}).waitFor();
       await click("Open sale");
       await form.getByText("Enrollment QR & borrower links", {exact:true}).click();
@@ -584,7 +591,7 @@ try {
         code: "42501",
       });
       await click("Close");
-      await click("Agreements");
+      await click("Sales");
       await click("Collect");
       await form.locator("[name=amount]").fill("100");
       await form.locator("[name=ref]").fill("STAGING-CASH");

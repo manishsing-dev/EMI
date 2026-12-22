@@ -862,3 +862,38 @@
   }
   .app .security-incident-index table { min-width: 530px; }
 }
+
+@media screen {
+  .app {
+    --control-height: 36px;
+    --control-height-touch: 44px;
+    --control-radius: 8px;
+    --table-row-height: 44px;
+    --table-heading-height: 40px;
+    --section-heading-size: 16px;
+    --page-heading-size: 24px;
+    --record-gap: 16px;
+  }
+  .app main h1 { font-size: var(--page-heading-size); }
+  .app main :is(section h2, dialog h3) { font-size: var(--section-heading-size); }
+  .app :is(.records-grid,.agreement-modal,.financing-center) :is(button.primary,button.outline,select,input:not([type=checkbox],[type=radio])) {
+    min-height: var(--control-height);
+    border-radius: var(--control-radius);
+  }
+  .app .records-grid table th { height: var(--table-heading-height); }
+  .app .records-grid table td { height: var(--table-row-height); }
+  .app .sale-row-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .app .sale-row-actions .link + .link { margin-inline-start: 0; }
+  .app .agreement-modal .financing-center { min-width: 0; }
+  .app .agreement-modal .financing-detail { box-shadow: none; }
+  @media (max-width: 760px) {
+    .app { --control-height: var(--control-height-touch); }
+    .app .sale-row-actions button { min-height: var(--control-height-touch); }
+  }
+}
+
+@media screen {
+  .app .secondary-nav { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 8px; }
+  .app .secondary-nav summary { cursor: pointer; padding: 12px; font-size: var(--record-text); }
+  .app .secondary-nav summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+}

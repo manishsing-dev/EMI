@@ -68,6 +68,7 @@ import "./retail.css";
 import {useDirectory} from "./directory";
 import "./learning-center.css";
 import { CashClose } from "./cash-close";
+import { Grid } from "./grid";
 import { SaleSecurityIncidents, SecurityIncidentIndex } from "./security-incidents";
 import { sum, type Row, type Workspace, derive } from "./model";
 import { money, date, Trend, Breakdown, statuses } from "./charts";
@@ -76,7 +77,7 @@ const pages = [
   "Dashboard",
   "Customers",
   "Inventory",
-  "Agreements",
+  "Sales",
   "Collections",
   "Disputes",
   "Reports",
@@ -89,7 +90,6 @@ const pages = [
   "Push diagnostics",
   "Payments",
   "Returns & refunds",
-  "Security incidents",
 ];
 const icons = [
   LayoutDashboard,
@@ -108,7 +108,6 @@ const icons = [
   Bell,
   HandCoins,
   Files,
-  Shield,
 ];
 
 const mask = (s: string) => "•••• " + s.slice(-4);
@@ -260,9 +259,11 @@ export function App({
   );
   const current = loans.find((x) => x.id === id);
   const entry = payments.find((x) => x.id === receipt);
-  const [controlLoan, setControlLoan] = useState("");
+  const [saleView, setSaleView] = useState<"sales" | "incidents" | "returns">("sales");
+  const [showSaleDevice, setShowSaleDevice] = useState(false);
+  const [releaseShortcut, setReleaseShortcut] = useState(false);
   const go = (i: number, f = "", monthly = false) => {
-    setControlLoan("");
+    setSaleView("sales");
     setPage(i);
     find("");
     select(f);
@@ -273,6 +274,8 @@ export function App({
     window.scrollTo(0, 0);
   };
   const open = (l: Row, m = "Agreement details") => {
+    setShowSaleDevice(false);
+    setReleaseShortcut(false);
     pick(l.id);
     show(m);
   };
@@ -738,9 +741,10 @@ export function App({
           </div>
         </div>
         <nav>
-          {pages.map((p, i) => {
-            if (i === 16 && !workspace.securityIncidentIndex) return null;
-            if (i === 15 && !workspace.returns) return null;
+          {([0, 3, 1, 2, 4, 12, 6, 7, -1] as const).map((section) => {
+            const secondary = [5, 8, 9, 10, 11, 13, 14];
+            const links = (section === -1 ? secondary : [section]).map((i) => {
+            const p = pages[i];
             if (i === 14 && (!owner || !workspace.compliance)) return null;
             if (i === 13 && !workspace.push) return null;
             if (i === 12 && !workspace.shift) return null;
@@ -756,11 +760,6 @@ export function App({
                     : undefined;
             return (
               <div key={p}>
-                {[0, 3, 6].includes(i) && (
-                  <small>
-                    {i === 0 ? "Workspace" : i === 3 ? "Finance" : "Management"}
-                  </small>
-                )}
                 <button
                   data-tour={tourAttr}
                   aria-current={page === i ? "page" : undefined}
@@ -768,10 +767,17 @@ export function App({
                   onClick={() => go(i)}
                 >
                   <Icon />
-                  {p}
+                  {i === 0 ? "Overview" : p}
                 </button>
               </div>
             );
+            });
+            return section === -1 ? (
+              <details className="secondary-nav" key="tools" open={secondary.includes(page) || undefined}>
+                <summary>More tools</summary>
+                {links}
+              </details>
+            ) : links;
           })}
         </nav>
         {!signOut && <div className="simulation">Local demo workspace</div>}
@@ -1029,11 +1035,18 @@ export function App({
             {inventoryDirectory.footer}
             </section>
           )}
-          {[3, 4].includes(page) && (
+          {page === 3 && (workspace.securityIncidentIndex || workspace.returns) && (
+            <div className="filter-pills" role="group" aria-label="Sales view">
+              <button type="button" aria-pressed={saleView === "sales"} onClick={() => setSaleView("sales")}>All sales</button>
+              {workspace.securityIncidentIndex && <button type="button" aria-pressed={saleView === "incidents"} onClick={() => setSaleView("incidents")}>Security incidents</button>}
+              {workspace.returns && <button type="button" aria-pressed={saleView === "returns"} onClick={() => setSaleView("returns")}>Returns &amp; replacements</button>}
+            </div>
+          )}
+          {(page === 4 || (page === 3 && saleView === "sales")) && (
             <section>
               <div className="pad filter-header">
                 <h2>
-                  {page === 3 ? "Agreements" : "EMI schedule"} ({rows.length})
+                  {page === 3 ? "Sales" : "EMI schedule"} ({rows.length})
                 </h2>
                 <div className="filter-pills" role="tablist" aria-label="EMI due status filter">
                   {emiFilterPills.map(([key, label]) => {
@@ -1054,8 +1067,25 @@ export function App({
                   })}
                 </div>
               </div>
-              {accounts(rows.slice(0, count))}
-              {count < rows.length && (
+              {page === 3 ? (
+                <Grid<Row & { id: string }> name="Sales" items={rows.map((sale) => ({ ...sale, id: sale.id }))} allowExport={owner} columns={[
+                  { label: "Sale ID", value: (sale) => sale.id.slice(0, 8) },
+                  { label: "Customer", value: (sale) => sale.name, render: person },
+                  { label: "Mobile", value: (sale) => mask(sale.phone) },
+                  { label: "Device", value: (sale) => sale.model },
+                  { label: "Sale amount", value: (sale) => sale.price, render: (sale) => money(sale.price) },
+                  { label: "Outstanding", value: (sale) => sale.balance, render: (sale) => money(sale.balance) },
+                  { label: "Next EMI", value: (sale) => sale.next?.day || "", render: (sale) => sale.next ? date(sale.next.day, true) : "—" },
+                  { label: "Payment status", value: (sale) => sale.onHold ? "Hold" : sale.status },
+                  { label: "Actions", action: true, value: () => "", render: (sale) => (
+                    <div className="sale-row-actions">
+                      {sale.balance > 0 && !sale.onHold && <button type="button" className="link" onClick={() => open(sale, "Record payment")}>Collect</button>}
+                      {!clerk && <button type="button" className="link" onClick={() => { open(sale); setShowSaleDevice(true); }}>Manage device</button>}
+                    </div>
+                  ) },
+                ]} />
+              ) : accounts(rows.slice(0, count))}
+              {page === 4 && count < rows.length && (
                 <button
                   className="outline more"
                   onClick={() => limit(count + 20)}
@@ -1115,10 +1145,10 @@ export function App({
               </div>
             </section>
           )}
-          {page === 16 && workspace.securityIncidentIndex && (
+          {page === 3 && saleView === "incidents" && workspace.securityIncidentIndex && (
             <SecurityIncidentIndex api={workspace.securityIncidentIndex} loans={list} revision={deviceRevision} openSale={open} />
           )}
-          {page === 15 && workspace.returns && <Suspense fallback={<p role="status">Loading returns…</p>}>
+          {page === 3 && saleView === "returns" && workspace.returns && <Suspense fallback={<p role="status">Loading returns…</p>}>
             <Returns key={branch} shopName={workspace.name} owner={owner} api={workspace.returns} loans={list} stock={stock} revision={deviceRevision} reload={async()=>refresh(await snapshot())}/>
           </Suspense>}
           {page === 14 && owner && workspace.compliance && <OwnerPayments workspace={workspace} settings={()=>setPage(7)}/> }
@@ -1190,7 +1220,7 @@ export function App({
           {page === 7 && workspace.staff && <Staff key={shop+"-"+branch} revision={staffRevision} workspace={workspace} loans={list} reload={async()=>refresh(await snapshot())} inventory={()=>{find("");setPage(2)}} />}
           {page === 7 && <ComplianceSettings workspace={workspace} />}
           {page === 8 && !clerk && (
-            <DeviceFinancing key={controlLoan} initialLoan={controlLoan} revision={deviceRevision}
+            <DeviceFinancing revision={deviceRevision}
               workspace={workspace}
               loans={rows}
               today={today}
@@ -1324,6 +1354,12 @@ export function App({
               show("Agreement details");
             }}
           />
+        ) : modal === "Return or replace device" && current && workspace.returns ? (
+          <Suspense fallback={<p role="status">Loading return intake…</p>}>
+            <Returns key={current.id} saleId={current.id} shopName={workspace.name} owner={owner}
+              api={workspace.returns} loans={[current]} stock={stock} revision={deviceRevision}
+              reload={async () => refresh(await snapshot())} />
+          </Suspense>
         ) : (
         <form key={modal} onSubmit={submit}>
           {modal === "Remove customer access" && workspace.unlinkCustomer && (
@@ -1640,8 +1676,17 @@ export function App({
                   <div><strong>Device access</strong>
                     <small>Restriction requests are simulated in staging. Check device reports for confirmed access.</small>
                   </div>
-                  <button type="button" className="primary" onClick={() => { go(8); setControlLoan(current.id); }}>Device controls</button>
+                  <button type="button" className="outline" aria-expanded={showSaleDevice}
+                    onClick={() => { setReleaseShortcut(false); setShowSaleDevice(!showSaleDevice); }}>
+                    {showSaleDevice ? "Hide device controls" : "Device controls"}
+                  </button>
+                  {owner && <button type="button" className="outline" onClick={() => { setShowSaleDevice(true); setReleaseShortcut(true); }}>Release device…</button>}
                 </div>
+              )}
+              {!clerk && showSaleDevice && (
+                <DeviceFinancing key={current.id} embedded initialLoan={current.id}
+                  workspace={workspace} loans={[current]} revision={deviceRevision} focusRelease={releaseShortcut}
+                  today={today} branch="" search="" onOpenAgreement={open} />
               )}
               {workspace.securityIncidents && (
                 <SaleSecurityIncidents key={current.id} loan={current.id} api={workspace.securityIncidents} />
@@ -1915,6 +1960,10 @@ export function App({
               <div className="agreement-schedule"><h3>Payment schedule</h3>{plan(current.plan)}</div>
 
               <div className="agreement-actions">
+                {current.balance > 0 && !current.onHold && (
+                  <button type="button" className="primary" onClick={() => show("Record payment")}>Collect payment</button>
+                )}
+                {workspace.returns && <button type="button" className="outline" onClick={() => show("Return or replace device")}>Return or replace device</button>}
                 {print}
                 {owner && workspace.compliance && (
                   <>

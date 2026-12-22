@@ -3,6 +3,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 mkdirSync("docs", { recursive: true });
+if (process.env.AGREEMENT_PREVIEW) mkdirSync("docs/sales-refactor", { recursive: true });
 const server = await createServer({
   mode: "demo",
   server: { host: "127.0.0.1", port: 5199 },
@@ -20,6 +21,7 @@ try {
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).first().click();
   await page.getByText("Collection trends").waitFor();
+  await page.getByText("More tools", {exact:true}).click();
   await click("Device financing");
   await page.getByRole("heading", { name: "Device control centre" }).waitFor();
   await page.getByText("Local simulation", { exact: true }).waitFor();
@@ -32,7 +34,7 @@ try {
   await page.setViewportSize({ width: 390, height: 940 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   await page.setViewportSize({ width: 1440, height: 940 });
-  await click("Dashboard");
+  await click("Overview");
   await page.getByRole("button", { name: /Collected this month/ }).click();
   await page
     .getByRole("heading", { name: "Cash ledger · This month" })
@@ -41,7 +43,7 @@ try {
   await page
     .getByRole("heading", { name: "Cash ledger", exact: true })
     .waitFor();
-  await click("Dashboard");
+  await click("Overview");
   await page.evaluate(() => document.fonts.ready);
   for (const width of [360, 390, 768, 1024, 1920, 1440]) {
     await page.setViewportSize({ width, height: 940 });
@@ -90,7 +92,7 @@ try {
     const modal = page.locator("dialog[open]");
     assert.ok(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "Agreement overflow " + width);
     if (process.env.AGREEMENT_PREVIEW && [390,1440].includes(width))
-      await modal.screenshot({path:"docs/agreement-"+width+".png"});
+      await modal.screenshot({path:"docs/sales-refactor/after-agreement-"+width+".png"});
   }
   if (originalSize) await page.setViewportSize(originalSize);
   const download = page.waitForEvent("download");
@@ -161,7 +163,15 @@ try {
   await form.getByText(/Test case/).waitFor();
   await click("Device controls");
   await page.getByRole("heading", {name:/Galaxy A55.*Wizard QA Buyer/}).waitFor({timeout:5000});
-  await click("Open agreement");
+  await form.getByRole("button", { name: "Hide device controls" }).waitFor();
+  if (process.env.AGREEMENT_PREVIEW) {
+    for (const width of [390,1440]) {
+      await page.setViewportSize({width,height:900});
+      const panel = form.locator(".financing-detail");
+      await panel.getByText("Reason / audit note", {exact:true}).scrollIntoViewIfNeeded({timeout:5000});
+      await page.screenshot({path:"docs/sales-refactor/device-controls-"+width+".png"});
+    }
+  }
   console.log("Browser scenarios passed");
 } finally {
   await browser.close();

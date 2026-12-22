@@ -84,6 +84,7 @@ internal fun EmiCustomerApp(
     var showEmergency by rememberSaveable { mutableStateOf(false) }
     var emergencyCode by remember { mutableStateOf("") }
     var showDiag by rememberSaveable { mutableStateOf(false) }
+    var showShopDisplay by rememberSaveable { mutableStateOf(false) }
 
     val count = state.agreements.length()
     val safeIdx = if (count > 0) selectedIdx.coerceIn(0, count - 1) else 0
@@ -475,10 +476,15 @@ internal fun EmiCustomerApp(
 
                     EmiNavTab.PROFILE -> {
                         item { ShopHeader() }
-                        item { EmiSectionHeader("Profile & settings") }
+                        item { EmiSectionHeader("Account & device") }
                         item { Text("EMIGuard · " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodySmall) }
                         item { OutlinedButton(onClick = onLockApp) { Text("Lock app") } }
-                        item { ShopWallpaper() }
+                        item {
+                            OutlinedButton(onClick = { showShopDisplay = !showShopDisplay }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (showShopDisplay) "Hide display options" else "Shop display & lost-device preview")
+                            }
+                        }
+                        if (showShopDisplay) item { ShopWallpaper() }
                         if (state.deviceOwner) item { SyncStatus(context) }
                         if (state.deviceOwner && BuildConfig.PUSH_CONFIGURED) item {
                             val prefs = remember { context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE) }

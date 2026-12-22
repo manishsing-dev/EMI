@@ -58,8 +58,8 @@ android {
     resValue 'string','gcm_defaultSenderId',firebase.SENDER_ID
   }
   buildConfigField 'boolean','PUSH_CONFIGURED',firebase.APP_ID ? 'true' : 'false'
-  versionCode 15
-  versionName '0.15-shivam-staging'
+  versionCode 16
+  versionName '0.16-shivam-staging'
   def configFile = file('../.env.local')
   def config = new Properties()
   if (configFile.exists()) configFile.withReader('UTF-8') { config.load(it) }

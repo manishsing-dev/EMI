@@ -55,7 +55,7 @@ try {
     await click("Grid view");
   }
   await page.setViewportSize({ width: 1440, height: 870 });
-  await click("Dashboard");
+  await click("Overview");
   await click("New sale");
   await page.locator("dialog").waitFor();
   await snap("sale", 1440);

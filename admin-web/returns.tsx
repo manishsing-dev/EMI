@@ -30,6 +30,7 @@ export function Returns({
   revision,
   reload,
   shopName,
+  saleId,
 }: {
   api: ReturnApi;
   loans: Row[];
@@ -38,12 +39,13 @@ export function Returns({
   revision: number;
   reload: () => Promise<void>;
   shopName: string;
+  saleId?: string;
 }) {
   const [cases, set] = useState<ReturnCase[]>();
   const [busy, lock] = useState(false);
   const [error, fail] = useState("");
   const [message, notify] = useState("");
-  const [selected, choose] = useState("");
+  const [selected, choose] = useState(saleId ?? "");
   const [focus, inspect] = useState("");
   const [tick, retry] = useState(0);
   const [replacement, replace] = useState("");
@@ -93,7 +95,7 @@ export function Returns({
       set(result);
       form.reset();
       replace("");
-      choose("");
+      choose(saleId ?? "");
       if (action === "request")
         inspect(
           result.find((c) => c.loan === selected && c.state === "requested")
@@ -148,6 +150,7 @@ export function Returns({
               Agreement
               <select
                 required
+                disabled={Boolean(saleId)}
                 value={selected}
                 onChange={(e) => {
                   choose(e.target.value);
@@ -179,7 +182,7 @@ export function Returns({
                 <option value="defective">Defective</option>
               </select>
             </label>
-            {target && (
+            {target && !cases?.some((entry) => entry.loan === target.id && entry.state !== "rejected") && (
               <>
                 <p>
                   {target.branch} · Serial ending {target.serial.slice(-4)} ·

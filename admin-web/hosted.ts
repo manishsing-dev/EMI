@@ -158,6 +158,7 @@ export function hosted(
       const { data, error } = await client.rpc("security_incident_index", {
         p_shop: shop, p_kind: kind || null, p_sale: sale || null, p_offset: offset,
       });
+      if (error?.code === "PGRST202") throw new Error("Security incidents are unavailable until the staging database migration is applied.");
       if (error) throw new Error(error.message);
       return data;
     } : undefined,
@@ -165,6 +166,7 @@ export function hosted(
       const { data, error } = await client.rpc("sale_security_incidents", {
         p_shop: shop, p_loan: loan, p_kind: kind ?? null, p_reason: reason ?? null,
       });
+      if (error?.code === "PGRST202") throw new Error("Security incidents are unavailable until the staging database migration is applied.");
       if (error) throw new Error(error.message);
       return data;
     } : undefined,

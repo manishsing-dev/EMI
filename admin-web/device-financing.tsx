@@ -1,6 +1,6 @@
 import { RestorePanel } from "./restoration";
 import { CommandHistory } from "./command-history";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Shield,
   LockKeyhole,
@@ -128,6 +128,8 @@ function isIstContactWindow(nowMs: number): boolean {
 
 export function DeviceFinancing({
   initialLoan = "",
+  embedded = false,
+  focusRelease = false,
   revision,
   workspace,
   loans,
@@ -137,6 +139,8 @@ export function DeviceFinancing({
   onOpenAgreement,
 }: {
   initialLoan?: string;
+  embedded?: boolean;
+  focusRelease?: boolean;
   revision: number;
   workspace: Workspace;
   loans: Row[];
@@ -157,6 +161,13 @@ export function DeviceFinancing({
   const [selectedId, setSelectedId] = useState(initialLoan);
   const [visibleCount, setVisibleCount] = useState(12);
   const detailRef = useRef<HTMLElement>(null);
+  const releaseRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusRelease && !loading && releaseRef.current) {
+      releaseRef.current.focus({ preventScroll: true });
+      releaseRef.current.scrollIntoView({ block: "center" });
+    }
+  }, [focusRelease, loading]);
   const [showQr, setShowQr] = useState(false);
   const [apkUrl, setApkUrl] = useState("");
   const [checksum, setChecksum] = useState("");
@@ -251,8 +262,7 @@ export function DeviceFinancing({
 
   const istOpen = isIstContactWindow(nowMs);
 
-  async function submitNotice(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function submitNotice() {
     if (!selected || !note.trim()) return;
     setBusy(true);
     setError("");
@@ -543,6 +553,7 @@ export function DeviceFinancing({
 
   return (
     <div className="financing-center">
+      {!embedded && <>
       <section className="financing-hero">
         <span className="financing-icon">
           <Shield />
@@ -754,6 +765,9 @@ export function DeviceFinancing({
         </section>
       )}
 
+      </>}
+      {embedded && loading && <p role="status">Loading device status…</p>}
+      {embedded && !loading && !selected && !error && <p className="empty">No eligible device record is linked to this sale.</p>}
       {error && <div className="financing-alert" role="alert">{error}</div>}
       {feedback && <div className="financing-notice" role="status"><CheckCircle2 size={16} />{feedback}</div>}
 
@@ -769,7 +783,7 @@ export function DeviceFinancing({
               </small>
             </div>
             <div className="financing-hero-actions">
-              {loans.find((loan) => loan.id === selected.loan) && (
+              {!embedded && loans.find((loan) => loan.id === selected.loan) && (
                 <button
                   type="button"
                   className="outline"
@@ -778,9 +792,9 @@ export function DeviceFinancing({
                   Open agreement
                 </button>
               )}
-              <button type="button" className="outline" onClick={() => setSelectedId("")}>
+              {!embedded && <button type="button" className="outline" onClick={() => setSelectedId("")}>
                 Close details
-              </button>
+              </button>}
             </div>
           </div>
 
@@ -892,7 +906,7 @@ export function DeviceFinancing({
 
           {owner ? (
             <div className="financing-grid">
-              <form className="financing-card" onSubmit={(e) => void submitNotice(e)}>
+              <div className="financing-card">
                 <h3>1. Log formal notice / reminder</h3>
                 <label>
                   Notice type
@@ -929,7 +943,7 @@ export function DeviceFinancing({
                   />
                 </label>
                 <div className="financing-hero-actions">
-                  <button type="submit" className="primary" disabled={busy}>
+                  <button type="button" onClick={() => void submitNotice()} className="primary" disabled={busy}>
                     Log notice
                   </button>
                   <button
@@ -944,7 +958,7 @@ export function DeviceFinancing({
                 {!istOpen && (
                   <small>Outside 8:00 AM – 7:00 PM IST contact window; automated reminders are paused.</small>
                 )}
-              </form>
+              </div>
 
               <div className="financing-card">
                 <h3>2. Issue compliant command</h3>
@@ -991,15 +1005,16 @@ export function DeviceFinancing({
                       Restore access (1-hr SLA)
                     </button>
                   </div>
-                  <div>
+                  <div ref={releaseRef} tabIndex={-1} aria-label="Release device from EMI management">
                     <button
                       type="button"
                       className="outline"
                       disabled={busy || Boolean(releaseDisabledReason)}
                       onClick={() => setConfirmAction("release_permanently")}
                     >
-                      Permanently release
+                      Request permanent release
                     </button>
+                    <small>Release frees the phone from EMI management once the device confirms it.</small>
                     {releaseDisabledReason && <small>{releaseDisabledReason}</small>}
                   </div>
                 </div>
@@ -1044,7 +1059,7 @@ export function DeviceFinancing({
         </section>
       )}
 
-      <section className="panel">
+      {!embedded && <section className="panel">
         <div className="financing-panel-title">
           <h2>Financed devices</h2>
           <p>Select an agreement to log formal notices, send IST-guarded reminders, or issue DPC commands.</p>
@@ -1156,7 +1171,7 @@ export function DeviceFinancing({
             </button>
           </div>
         )}
-      </section>
+      </section>}
     </div>
   );
 }
