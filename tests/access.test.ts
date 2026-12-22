@@ -11,8 +11,8 @@ test("hosted migration with simulated auth claims", async (t) => {
     await db.exec(
       bootstrap +
         `
-create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
-insert into auth.users values('${shop}','admin@example.invalid',now()),('00000000-0000-4000-8000-000000000002','clerk@example.invalid',now());
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,phone text,phone_confirmed_at timestamptz);
+insert into auth.users(id,email,email_confirmed_at) values('${shop}','admin@example.invalid',now()),('00000000-0000-4000-8000-000000000002','clerk@example.invalid',now());
 create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('aal',current_setting('test.aal')) $$;
 set test.aal='aal1';` +
         sql("20261220160209_core") +

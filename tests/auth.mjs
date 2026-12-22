@@ -45,7 +45,7 @@ try {
   await db.exec(
     bootstrap +
       `
-    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,phone text,phone_confirmed_at timestamptz);
     create schema storage;
     create table storage.buckets(id text,name text,public boolean,file_size_limit integer,allowed_mime_types text[]);
     create table storage.objects(bucket_id text,name text);
@@ -53,7 +53,7 @@ try {
     create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('aal',current_setting('test.aal')) $$;
     set test.aal='aal1';
     set demo.uid='${user.id}';
-    insert into auth.users values ('${user.id}','owner@example.invalid',now()),('${factor.id}','cashier@example.invalid',now());
+    insert into auth.users(id,email,email_confirmed_at) values ('${user.id}','owner@example.invalid',now()),('${factor.id}','cashier@example.invalid',now());
   `,
   );
   for (const name of readdirSync("supabase/migrations")

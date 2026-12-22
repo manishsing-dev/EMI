@@ -22,8 +22,8 @@ create schema if not exists storage;
 create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
 create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
 alter table storage.objects enable row level security;
-create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
-insert into auth.users values
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,phone text,phone_confirmed_at timestamptz);
+insert into auth.users(id,email,email_confirmed_at) values
   ('${ownerId}','owner@example.invalid',now()),
   ('${cashierId}','cashier@example.invalid',now()),
   ('${customerAuthId}','buyer@example.invalid',now()),

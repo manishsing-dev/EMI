@@ -58,6 +58,41 @@ internal class PortalRepository(
         sessions.set(created)
     }
 
+    /** Sends an SMS OTP via Supabase Auth (requires SMS provider configured on Supabase project). */
+    suspend fun sendPhoneOtp(phoneE164: String) = withContext(Dispatchers.IO) {
+        request(
+            "/auth/v1/otp",
+            JSONObject().put("phone", phoneE164.trim()).put("create_user", true),
+        )
+        Unit
+    }
+
+    /** Verifies a Supabase SMS OTP and persists the session encrypted via AndroidKeyStore. */
+    suspend fun verifyPhoneOtp(phoneE164: String, code: String) = withContext(Dispatchers.IO) {
+        sessions.clear()
+        val created = sessionFrom(
+            request(
+                "/auth/v1/verify",
+                JSONObject()
+                    .put("phone", phoneE164.trim())
+                    .put("token", code.trim())
+                    .put("type", "sms"),
+            )
+        )
+        sessions.set(created)
+    }
+
+    /** Redeems a single-use customer_link QR session verifying phone OR email identity on the backend. */
+    suspend fun redeemCustomerQrLink(code: String): JSONObject = JSONObject(
+        withValidSession { access ->
+            request(
+                "/rest/v1/rpc/redeem_customer_qr_link",
+                JSONObject().put("p_code", code.trim()),
+                access,
+            )
+        }
+    )
+
     private suspend fun withValidSession(block: (String) -> String): String = withContext(Dispatchers.IO) {
         sessions.withValidAccess { access -> block(access) }
     }

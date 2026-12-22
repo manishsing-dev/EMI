@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { bootstrap } from "../admin-web/demo.ts";
 
-test("Clean blank DB applies all 19 migrations with zero 42725 overloads and passes full §11 acceptance scenario", async (t) => {
+test("Clean blank DB applies all 20 migrations with zero 42725 overloads and passes full §11 acceptance scenario", async (t) => {
   const db = new PGlite();
   const ownerId = "10000000-0000-4000-8000-000000000001";
   const otherOwnerId = "10000000-0000-4000-8000-000000000002";
@@ -17,8 +17,8 @@ create schema if not exists storage;
 create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
 create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
 alter table storage.objects enable row level security;
-create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
-insert into auth.users values
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,phone text,phone_confirmed_at timestamptz);
+insert into auth.users(id,email,email_confirmed_at) values
   ('${ownerId}','owner@example.invalid',now()),
   ('${otherOwnerId}','other@example.invalid',now());
 create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('aal',current_setting('test.aal')) $$;
@@ -29,7 +29,7 @@ set demo.uid='${ownerId}';`,
     const migrationFiles = readdirSync("supabase/migrations")
       .filter((f) => f.endsWith(".sql"))
       .sort();
-    assert.equal(migrationFiles.length, 19, "Expected exactly 19 SQL migrations");
+    assert.equal(migrationFiles.length, 20, "Expected exactly 20 SQL migrations");
 
     for (const file of migrationFiles) {
       await db.transaction((tx) =>
