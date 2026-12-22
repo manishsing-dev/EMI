@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { CheckCircle2, MapPin, ShieldCheck, Smartphone, AlertCircle } from "lucide-react";
 import type { Workspace } from "./model";
+import { isValidApiBaseUrl, isValidApkSha256, isValidHttpsUrl } from "./sale-utils";
 
 export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
   const api = workspace.compliance;
@@ -47,6 +49,11 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
 
   if (!api || workspace.role !== "owner") return null;
 
+  const qrConfigured =
+    isValidHttpsUrl(apkDownloadUrl) &&
+    isValidApkSha256(apkSha256) &&
+    isValidApiBaseUrl(apiBaseUrl);
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -87,14 +94,21 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
   }
 
   return (
-    <section className="panel">
-      <h2>RBI-2026 Compliance, GRO &amp; UPI</h2>
-      <p>
-        Grievance Redressal Officer (GRO) details are embedded into every new KFS,
-        agreement PDF, receipt, and borrower device screen.
-      </p>
-      <form className="staff" onSubmit={(e) => void submit(e)}>
-        <div className="fields">
+    <form className="settings-stack" onSubmit={(e) => void submit(e)}>
+      <section className="panel settings-card">
+        <div className="settings-card-head">
+          <span className="settings-icon">
+            <ShieldCheck size={18} aria-hidden="true" />
+          </span>
+          <div>
+            <h2>RBI-2026 Compliance, GRO &amp; UPI</h2>
+            <p>
+              Grievance Redressal Officer (GRO) details are embedded into every new KFS,
+              agreement PDF, receipt, and borrower device screen.
+            </p>
+          </div>
+        </div>
+        <div className="settings-grid">
           <label>
             GRO full name
             <input
@@ -132,39 +146,58 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
               placeholder="shop@upi"
             />
           </label>
-          <label>
+          <label className="settings-span-2">
             KFS late fee (bps, max 500 = 5%)
-            <input
-              type="number"
-              min={0}
-              max={500}
-              value={lateFeeBps}
-              onChange={(e) => setLateFeeBps(e.target.value)}
-            />
+            <div className="settings-inline-field">
+              <input
+                type="number"
+                min={0}
+                max={500}
+                value={lateFeeBps}
+                onChange={(e) => setLateFeeBps(e.target.value)}
+              />
+              <small>
+                Effective fee: {((Math.max(0, Math.min(500, Number(lateFeeBps) || 0))) / 100).toFixed(2)}%
+              </small>
+            </div>
           </label>
         </div>
-        <h3>Android Enterprise QR Provisioning Defaults</h3>
-        <p className="wizard-hint">
-          Used automatically in New Sale Step 3 and Agreement details to render a scannable
-          factory-reset provisioning QR code.
-        </p>
-        <div className="fields">
-          <label>
+      </section>
+
+      <section className="panel settings-card">
+        <div className="settings-card-head">
+          <span className="settings-icon">
+            <Smartphone size={18} aria-hidden="true" />
+          </span>
+          <div className="settings-head-main">
+            <h2>Android Enterprise QR Provisioning Defaults</h2>
+            <p>
+              Used automatically in Agreement details and Device Control Centre to render a
+              scannable factory-reset provisioning QR code.
+            </p>
+          </div>
+          <span className={`financing-state-pill ${qrConfigured ? "st-released" : "st-reminder"}`}>
+            {qrConfigured ? "QR Ready" : "Not configured"}
+          </span>
+        </div>
+        <div className="settings-grid">
+          <label className="settings-span-2">
             Signed APK HTTPS URL
             <input
               type="url"
               value={apkDownloadUrl}
               onChange={(e) => setApkDownloadUrl(e.target.value)}
-              placeholder="https://downloads.example.com/EMIGuard.apk"
+              placeholder="https://github.com/.../releases/download/.../EMIGuard-debug.apk"
             />
           </label>
           <label>
             APK SHA-256 checksum (43-char Base64URL)
             <input
               type="text"
+              className="settings-mono"
               maxLength={43}
               value={apkSha256}
-              onChange={(e) => setApkSha256(e.target.value)}
+              onChange={(e) => setApkSha256(e.target.value.trim())}
               placeholder="From scripts/compute-apk-checksum.mjs"
             />
           </label>
@@ -178,13 +211,27 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
             />
           </label>
         </div>
-        <h3>Shop Address &amp; Support Contact (Shown to Borrowers)</h3>
-        <p className="wizard-hint">
-          Static contact &amp; Maps link shown on borrower screens for in-person help (zero
-          background GPS tracking).
-        </p>
-        <div className="fields">
-          <label>
+        <small className="settings-tip">
+          Must be a public direct HTTPS download URL (no login/HTML redirect) and the exact
+          43-char URL-safe Base64 file SHA-256 checksum.
+        </small>
+      </section>
+
+      <section className="panel settings-card">
+        <div className="settings-card-head">
+          <span className="settings-icon">
+            <MapPin size={18} aria-hidden="true" />
+          </span>
+          <div>
+            <h2>Shop Address &amp; Support Contact</h2>
+            <p>
+              Static contact &amp; Google Maps link shown on borrower screens for in-person help
+              (zero background GPS tracking).
+            </p>
+          </div>
+        </div>
+        <div className="settings-grid">
+          <label className="settings-span-2">
             Shop address
             <input
               type="text"
@@ -214,12 +261,27 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
             />
           </label>
         </div>
-        <button className="primary" disabled={busy}>
-          Save compliance settings
+      </section>
+
+      <div className="settings-footer">
+        <div className="settings-feedback">
+          {error && (
+            <div className="settings-alert error" role="alert">
+              <AlertCircle size={15} aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
+          {status && (
+            <div className="settings-alert ok" role="status">
+              <CheckCircle2 size={15} aria-hidden="true" />
+              <span>{status}</span>
+            </div>
+          )}
+        </div>
+        <button className="primary settings-save-btn" disabled={busy}>
+          {busy ? "Saving…" : "Save compliance settings"}
         </button>
-        {error && <div role="alert">{error}</div>}
-        {status && <div role="status">{status}</div>}
-      </form>
-    </section>
+      </div>
+    </form>
   );
 }

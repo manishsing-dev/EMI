@@ -1118,11 +1118,17 @@ export function App({
       />
       <dialog
         ref={dialog}
-        className={modal === "New sale" ? "wizard-dialog" : undefined}
+        className={
+          modal === "New sale" || modal === "Agreement details"
+            ? "wizard-dialog"
+            : undefined
+        }
         aria-labelledby="heading"
         onCancel={() => {
           setIssuedToken("");
           setEnrollmentEdit(false);
+          setVoidOpen(false);
+          setVoidReason("");
           setRegistrationPrefill(undefined);
           show("");
         }}
@@ -1134,6 +1140,8 @@ export function App({
             onClick={() => {
               setIssuedToken("");
               setEnrollmentEdit(false);
+              setVoidOpen(false);
+              setVoidReason("");
               setRegistrationPrefill(undefined);
               show("");
             }}
@@ -1572,27 +1580,25 @@ export function App({
                             : " · No active token yet"}
                         </small>
                         {issuedToken && (
-                          <div className="wizard-info-banner" role="status">
-                            <div>
-                              <b>Customer Account-Linking Token (post-save, copy now):</b>{" "}
-                              <code className="token-inline">{issuedToken}</code>
-                              <div style={{ marginTop: 6, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                                <button
-                                  type="button"
-                                  className="outline"
-                                  onClick={() => {
-                                    const link = buildCustomerLinkUrl(
-                                      location.origin,
-                                      import.meta.env.BASE_URL,
-                                      current.id,
-                                      issuedToken,
-                                    );
-                                    void navigator.clipboard?.writeText(link);
-                                  }}
-                                >
-                                  Copy borrower live link
-                                </button>
-                              </div>
+                          <div className="agreement-token-box" role="status">
+                            <b>Customer Account-Linking Token (copy now):</b>
+                            <code className="token-inline">{issuedToken}</code>
+                            <div className="wizard-btn-row">
+                              <button
+                                type="button"
+                                className="outline"
+                                onClick={() => {
+                                  const link = buildCustomerLinkUrl(
+                                    location.origin,
+                                    import.meta.env.BASE_URL,
+                                    current.id,
+                                    issuedToken,
+                                  );
+                                  void navigator.clipboard?.writeText(link);
+                                }}
+                              >
+                                Copy borrower live link
+                              </button>
                             </div>
                           </div>
                         )}
@@ -1854,21 +1860,27 @@ export function App({
               )}
 
               {owner && workspace.sales?.voidWrongSale && (
-                <div className="agreement-void-panel" style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+                <div className="agreement-void-panel">
                   {!voidOpen ? (
-                    <button
-                      type="button"
-                      className="outline"
-                      disabled={voidBusy}
-                      onClick={() => {
-                        setVoidReason("");
-                        setVoidOpen(true);
-                      }}
-                    >
-                      Void / delete wrong sale
-                    </button>
+                    <div className="row">
+                      <div>
+                        <small className="agreement-kicker">Mistake in this agreement?</small>
+                        <small>Voiding frees the phone back to available inventory (requires ₹0 net paid).</small>
+                      </div>
+                      <button
+                        type="button"
+                        className="outline agreement-danger-btn"
+                        disabled={voidBusy}
+                        onClick={() => {
+                          setVoidReason("");
+                          setVoidOpen(true);
+                        }}
+                      >
+                        Void / delete wrong sale
+                      </button>
+                    </div>
                   ) : (
-                    <div className="wizard-panel" role="alertdialog" aria-label="Void wrong sale">
+                    <div className="agreement-void-confirm" role="alertdialog" aria-label="Void wrong sale">
                       <b>Void / remove this wrong sale?</b>
                       <small className="wizard-hint">
                         {current.paid > 0
@@ -1887,7 +1899,7 @@ export function App({
                           <div className="wizard-btn-row">
                             <button
                               type="button"
-                              className="primary"
+                              className="primary agreement-danger-solid"
                               disabled={voidBusy || voidReason.trim().length < 5}
                               onClick={async () => {
                                 setVoidBusy(true);
@@ -1926,13 +1938,15 @@ export function App({
                         </>
                       )}
                       {current.paid > 0 && (
-                        <button
-                          type="button"
-                          className="outline"
-                          onClick={() => setVoidOpen(false)}
-                        >
-                          Close
-                        </button>
+                        <div className="wizard-btn-row">
+                          <button
+                            type="button"
+                            className="outline"
+                            onClick={() => setVoidOpen(false)}
+                          >
+                            Close
+                          </button>
+                        </div>
                       )}
                     </div>
                   )}
