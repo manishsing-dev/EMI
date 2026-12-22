@@ -54,6 +54,35 @@ export type CompleteNewSalePayload = {
   enrollmentReference?: string;
   issueToken: boolean;
 };
+export type CompatibilityValidation = "untested" | "pass" | "fail" | "blocked";
+export type CompatibilityRow = {
+  id: string;
+  manufacturer: string;
+  model: string;
+  android_version: string;
+  firmware_version: string;
+  app_version: string;
+  capabilities: Row;
+  authorization_status:
+    | "simulated_only"
+    | "unverified_not_authorized"
+    | "authorized_test_only"
+    | "authorized_pilot";
+  enrollment_validation: CompatibilityValidation;
+  emergency_access_validation: CompatibilityValidation;
+  offline_recovery_validation: CompatibilityValidation;
+  safe_restoration_validation: CompatibilityValidation;
+  permanent_release_validation: CompatibilityValidation;
+  overall_status:
+    | "untested"
+    | "partial"
+    | "simulated_only"
+    | "unsupported"
+    | "fully_compatible";
+  known_limitations: string;
+  test_evidence: string;
+  last_tested_at: string | null;
+};
 export type CompleteNewSaleResult = {
   agreement_id: string;
   customer_id: string;
@@ -334,6 +363,31 @@ export type Workspace = {
       status: EnrollmentStatus,
       note?: string,
     ) => Promise<void>;
+  };
+  compatibility?: {
+    list: (params: {
+      manufacturer?: string;
+      status?: string;
+      search?: string;
+      limit?: number;
+      offset?: number;
+    }) => Promise<{ total: number; items: CompatibilityRow[] }>;
+    upsert: (payload: {
+      manufacturer: string;
+      model: string;
+      androidVersion: string;
+      firmwareVersion?: string;
+      appVersion?: string;
+      authorizationStatus: CompatibilityRow["authorization_status"];
+      enrollmentValidation: CompatibilityValidation;
+      emergencyAccessValidation: CompatibilityValidation;
+      offlineRecoveryValidation: CompatibilityValidation;
+      safeRestorationValidation: CompatibilityValidation;
+      permanentReleaseValidation: CompatibilityValidation;
+      knownLimitations?: string;
+      testEvidence?: string;
+      lastTestedAt?: string | null;
+    }) => Promise<CompatibilityRow>;
   };
   deviceFinancing?: {
     overview: () => Promise<DeviceFinancingRow[]>;

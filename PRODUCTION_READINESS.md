@@ -1,22 +1,21 @@
 # EMIGuard Production Readiness Report
 
-**Main branch baseline:** `be44b06` (merged `dev/master-stabilization` into `main` and pushed).  
-**Phase 2 branch:** `dev/final-stabilization-phase-2` (not merged to `main` pending review).  
+**Main branch baseline:** `014f84f` (Phase 2 merged to `main` and pushed).  
+**Phase 3 branch:** `dev/phase-3-android-compatibility` (not merged to `main` pending review).  
 **Device restriction gate:** `BuildConfig.ENABLE_REAL_RESTRICTIONS = false` (simulated mode by default).
 
-## Verification Status
-- **Automated Web & PostgreSQL tests:** **47/47 passed** across all **17 SQL migrations** (including clean blank-DB §11 acceptance test and zero `42725` overload check).
-- **Web production build:** `tsc --noEmit && vite build` **PASS** (`index.html` + `customer-web/index.html`, zero demo fallbacks).
-- **Browser E2E tests:** `tests/auth.mjs` & `tests/browser.mjs` **PASS**.
-- **Android unit tests, APK & lint:** `DevicePolicyEngineTest` (incl. `SecureDpcStore` Keystore migration/tamper/wipe), `assembleDebug`, and `lintDebug` (see final session output).
+## Automated Verification Status
+- **Web & PostgreSQL suite (`npm test`):** **48/48 passed** across all **18 SQL migrations** (includes clean blank-DB §11 acceptance test, zero `42725` overload check, and Migration #18 compatibility registry evidence guard + RBAC).
+- **Web production build (`npm run build`):** **PASS** (`tsc --noEmit && vite build`, zero demo fallbacks).
+- **Browser E2E (`npm run test:browser`):** **PASS** (`tests/auth.mjs` & `tests/browser.mjs`).
+- **Android (`testDebugUnitTest assembleDebug lintDebug`):** **PASS** (`DevicePolicyEngineTest` 7/7 + `DeviceCompatibilityTest` 4/4 = **11/11 JUnit tests**; `android-app/gradlew` fixed to Git mode `100755` LF).
 
-## Release Readiness Distinction
+## Readiness Summary
 | Category | Status | Notes |
 | --- | --- | --- |
-| **Core EMI ledger, ad-hoc New Sale, Guarantors, KYC, PDFs** | Implemented & Independently Tested (local PGlite + Playwright) | Ready for staging QA after Migrations #15–#17 apply. |
-| **Android Keystore token storage (`EMIA-009`)** | Implemented & JVM Unit Tested | Hardware Keystore cipher wired in `SecureDpcStore.kt`; physical migration test pending. |
-| **Live borrower portal & URL token scrubbing** | Implemented & Built | Reads `#loan=...&token=...` fragment and strips URL immediately via `history.replaceState`. |
-| **Real device restrictions (`EMIA-010`)** | **Simulated / Externally Blocked** | Disabled by default (`ENABLE_REAL_RESTRICTIONS = false`). Requires official Android/Google/OEM financing authorization. |
-| **Physical OEM device matrix (`EMIA-006`, `EMIA-021`)** | **Pending Hardware** | Test plan ready in `ANDROID_DEVICE_QA_MATRIX.md`. |
-| **Live Supabase staging (`EMIA-011`, `EMIA-023`)** | **Pending Manual Apply** | Run Migrations #15 → #16 → #17 + `notify pgrst, 'reload schema';`. |
-| **RBI-2026 legal & pilot signoff (`EMIA-025`)** | **Externally Blocked** | Independent legal review and documented approvals required before pilot. |
+| **Android CI & downloadable APK artifact** | Fixed on `dev/phase-3-android-compatibility` | `gradlew` mode `100755`, `.gitattributes` LF rule, `workflow_dispatch`, uploads `EMIGuard-Customer-debug.apk`, unit test & lint reports. |
+| **Universal 14-OEM Compatibility Engine & Providers** | Implemented & Unit Tested | `DeviceCompatibilityEngine.kt` + `FinancingProvider.kt` (no silent substitution of managed-device test mode for consumer financing). |
+| **Compatibility Registry & Admin Dashboard** | Implemented & PGlite Tested | Migration #18 (`device_compatibility_registry`) + `admin-web/compatibility.tsx` (filters, search, pagination, evidence rule). |
+| **Live Supabase staging (`EMIA-011`, `EMIA-023`)** | Pending Manual Apply | Apply **#15 → #16 → #17 → #18** + `notify pgrst, 'reload schema';`. |
+| **Physical OEM QA (`EMIA-006`, `EMIA-007`, `EMIA-021`)** | Pending Hardware | 14-manufacturer matrix ready in `ANDROID_DEVICE_QA_MATRIX.md`. |
+| **Official financing & RBI-2026 legal signoff (`EMIA-010`, `EMIA-025`)** | Externally Blocked | Real restrictions remain disabled by default. |

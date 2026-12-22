@@ -1,22 +1,25 @@
-# EMIGuard Physical Android Device QA Matrix (`EMIA-006`, `EMIA-021`)
+# EMIGuard Universal Android Physical QA Matrix (`EMIA-006`, `EMIA-021`)
 
-> **Safety Rule:** Run ONLY on authorized spare/lab test devices with fictional agreements. Keep `EMIGUARD_ENABLE_REAL_RESTRICTIONS=false` until official financing program approval and independent legal signoff (`EMIA-010`, `EMIA-025`) are documented.
+> **Safety Rule:** Run ONLY on authorized spare/lab test hardware with fictional agreements. Keep `EMIGUARD_ENABLE_REAL_RESTRICTIONS=false` until official financing program authorization and independent legal review (`EMIA-010`, `EMIA-025`) are documented. **Never mark an untested device as `fully_compatible`.**
 
-## Target Manufacturer Matrix
+## All 14 Target Manufacturers
 
-| OEM / Family | OS Version | Auth & Recovery | Keystore Migration (`EMIA-009`) | Emergency Dial (`112/100/108`) & SMS | UPI App & IME Usable | 72h Offline Auto-Unlock (`EMIA-007`) | Release (`clearDeviceOwnerApp`) | Status |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Samsung (One UI) | Android 13–15 | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
-| Xiaomi / Redmi (HyperOS / MIUI) | Android 13–15 | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
-| Realme (Realme UI) | Android 13–15 | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
-| Oppo (ColorOS) | Android 13–15 | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
-| Vivo (Funtouch OS) | Android 13–15 | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
-| Motorola (MyUX / Hello UI) | Android 13–15 | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
-| Google Pixel | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| # | Manufacturer | OS Versions | Install & Enroll | Auth & Recovery | Keystore Migration | Emergency (`112/100/108`) & SMS | Support & UPI | Offline 72h & Restart | Crash & Firmware Update | Battery & Sync | Release (`clearDeviceOwnerApp`) | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Samsung | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 2 | Google Pixel | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 3 | Motorola | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 4 | OnePlus | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 5 | Oppo | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 6 | Realme | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 7 | Vivo | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 8 | iQOO | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 9 | Nothing | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 10 | Xiaomi | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 11 | Redmi | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 12 | POCO | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 13 | Infinix | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
+| 14 | Tecno | Android 14–16 | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | **Pending hardware** |
 
-## Required Physical Test Evidence Per Device
-1. **Provisioning & Keystore:** Confirm `emiguard_dpc` stores `enc_enrollment_token_v1` (not plaintext `enrollment_token`) and survives app restart.
-2. **Offline Safety:** Airplane mode > 72h (or lab clock advance) triggers automatic unlock without requiring internet.
-3. **Essential Access:** Dial `112`, incoming call, incoming SMS, default keyboard (IME), Wi-Fi settings, and at least one UPI app remain accessible in every state.
-4. **OEM Background Killers:** Verify Xiaomi/Oppo/Vivo battery optimizations do not permanently kill `DeviceSyncJobService` (15-min periodic `JobScheduler`).
-5. **Release Confirmation:** Confirm Settings shows Device Owner **removed** after `RELEASE_DEVICE` command and only then does backend transition `UNLOCK_PENDING → RELEASED_COMPLETED`.
+## Evidence Recording Workflow
+Log each completed physical test in **Admin Web → Compatibility** (backed by `public.device_compatibility_registry`, Migration #18). PostgreSQL automatically blocks `overall_status = 'fully_compatible'` unless **all 5 validations = `pass`**, **`authorization_status = 'authorized_pilot'`**, **`last_tested_at`**, and **`test_evidence`** are recorded.

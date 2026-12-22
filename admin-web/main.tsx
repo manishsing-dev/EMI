@@ -4,6 +4,7 @@ import { Staff } from "./staff";
 import { ComplianceSettings } from "./compliance-settings";
 import { DeviceFinancing } from "./device-financing";
 import { Guarantors } from "./guarantors";
+import { DeviceCompatibility } from "./compatibility";
 import { FinancialCopy, KycFiles } from "./documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
 import { NewSaleWizard, type RegistrationPrefill } from "./new-sale-wizard";
@@ -62,6 +63,7 @@ const pages = [
   "Settings",
   "Device financing",
   "Guarantors",
+  "Compatibility",
 ];
 const icons = [
   LayoutDashboard,
@@ -74,6 +76,7 @@ const icons = [
   Settings,
   Shield,
   UserCheck,
+  Smartphone,
 ];
 
 const mask = (s: string) => "•••• " + s.slice(-4);
@@ -1030,6 +1033,9 @@ export function App({
               search={search}
               onOpenAgreement={(loan) => open(loan)}
             />
+          )}
+          {page === 10 && !clerk && (
+            <DeviceCompatibility workspace={workspace} />
           )}
           {page === 7 && (
             <section className="panel">

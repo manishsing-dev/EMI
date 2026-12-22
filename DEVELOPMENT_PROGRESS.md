@@ -1,14 +1,11 @@
 # EMIGuard Development Progress
 
 - **Baseline (`daae6f3`):** 4-step New Sale wizard, ad-hoc devices, returning customer lookup, QR SVG encoder (v1–v10).
-- **Phase 1 Stabilization (`c86163f` → `b1070a0` → merged to `main` at `be44b06`):**
-  - Persisted QR enrollment + shop provisioning defaults + anonymous token-backed DPC sync (Migration #16).
-  - Shop support address, phone & HTTPS Maps link (Migration #17).
-  - DPC safety hardening (`applyPlanVerified`, deferred release ACK, central `evaluateCommandPlan`, `ENABLE_REAL_RESTRICTIONS=false` default, per-execution `activeJob`, sync error persistence).
-  - Live `customer-web` borrower portal, role-gated `workspace.sales`, dead-code cleanup, JUnit test suite, and CI workflow.
-- **Phase 2 Final Stabilization (`dev/final-stabilization-phase-2`):**
-  - Android Keystore AES-256-GCM credential storage (`SecureDpcStore.kt`) with legacy plaintext migration & tamper-safe tests (`EMIA-009`).
-  - URL hash-fragment borrower link + immediate address-bar scrubbing in `customer-web/portal.tsx` (`EMIA-014`, security §9).
-  - Clean blank-DB 17-migration + zero-`42725` + full §11 business acceptance test (`tests/acceptance.test.ts`).
-  - CI extended to `main` pushes + Android `lintDebug`.
-  - Complete release/QA documentation (`ANDROID_DEVICE_QA_MATRIX.md`, `STAGING_VALIDATION_REPORT.md`, `RELEASE_CHECKLIST.md`, `ISSUE_RESOLUTION_LOG.md`, updated `PRODUCTION_READINESS.md`).
+- **Phase 1 Stabilization (`be44b06`, merged to `main`):** Persisted QR enrollment + shop provisioning defaults + token-auth DPC sync (#16), shop support info (#17), DPC safety hardening (`applyPlanVerified`, deferred release ACK, `ENABLE_REAL_RESTRICTIONS=false`), live `customer-web`, CI workflow.
+- **Phase 2 Final Stabilization (`014f84f`, merged to `main`):** Android Keystore AES-256-GCM credential storage (`SecureDpcStore.kt`), URL hash-fragment borrower link + scrubbing, clean blank-DB §11 acceptance test (`tests/acceptance.test.ts`), CI `lintDebug` + `main` trigger.
+- **Phase 3 Android Compatibility (`dev/phase-3-android-compatibility`):**
+  - Fixed `./gradlew: Permission denied` (exit 126): committed mode `100755`, added `.gitattributes` LF rule, defensive `chmod +x`, `workflow_dispatch`, and artifact uploads for `EMIGuard-Customer-debug.apk`, JUnit reports, and lint reports.
+  - Added `DeviceCompatibilityEngine.kt` (14 target OEMs, Android 14–16+ API detection, honest limitations).
+  - Added `FinancingProvider.kt` (5 cleanly separated provider contracts preventing silent substitution).
+  - Added Migration #18 (`device_compatibility_registry`) + `admin-web/compatibility.tsx` dashboard + `tests/compatibility.test.ts` + `DeviceCompatibilityTest.kt`.
+  - Expanded `ANDROID_DEVICE_QA_MATRIX.md` to all 14 manufacturers.

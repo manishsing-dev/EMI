@@ -1,15 +1,16 @@
 # EMIGuard Issue Resolution Log
 
-Tracks all 25 Notion audit issues (`EMIA-001`–`EMIA-025`) across `main` (`be44b06`) and `dev/final-stabilization-phase-2`.
+Tracks Phases 1–3 across `main` (`014f84f`) and `dev/phase-3-android-compatibility`.
 
-## Verified Code-Level Status
-- **Ready for Retest (code + automated tests complete, live/independent QA pending):** `EMIA-001`, `EMIA-002`, `EMIA-003`, `EMIA-004`, `EMIA-005`, `EMIA-008`, `EMIA-009` (Keystore AES-256-GCM + migration), `EMIA-012`, `EMIA-013`, `EMIA-014` (hash-fragment live onboarding link + optional email invite), `EMIA-015`, `EMIA-016`, `EMIA-017`, `EMIA-018`, `EMIA-019`, `EMIA-020`, `EMIA-022`, `EMIA-024`.
-- **Open (awaiting live staging apply or physical hardware evidence):** `EMIA-006`, `EMIA-007`, `EMIA-011`, `EMIA-021`, `EMIA-023`.
-- **Externally Blocked:** `EMIA-010` (official Android/Google/OEM financing authorization), `EMIA-025` (independent RBI-2026 legal review & pilot signoff).
+## Phase 3 New Issues (`EMIA-026`–`EMIA-031`)
+- **EMIA-026 (P0 — Ready for Retest):** Android CI `./gradlew: Permission denied` (exit 126). Fixed Git mode `100644 → 100755`, added `.gitattributes` LF enforcement, and added `chmod +x android-app/gradlew` in `.github/workflows/ci.yml`.
+- **EMIA-027 (P1 — Ready for Retest):** Automatic downloadable APK artifact (`EMIGuard-Customer-debug.apk`) + unit test & lint report uploads + `workflow_dispatch` added to `.github/workflows/ci.yml`.
+- **EMIA-028 (P1 — Ready for Retest):** Universal 14-OEM `DeviceCompatibilityEngine.kt` & separated `FinancingProvider.kt` architecture (zero silent substitution; 4 new JUnit tests passing).
+- **EMIA-029 (P1 — Ready for Retest):** Migration #18 `public.device_compatibility_registry` enforcing `fully_compatible` evidence rule + pagination + RBAC (`tests/compatibility.test.ts`).
+- **EMIA-030 (P1 — Ready for Retest):** Admin Compatibility Dashboard (`admin-web/compatibility.tsx`) with manufacturer/status filters, search, pagination, and evidence logging form.
+- **EMIA-031 (P1 — Open / Pending hardware):** Expanded `ANDROID_DEVICE_QA_MATRIX.md` covering all 14 target manufacturers (Samsung, Pixel, Motorola, OnePlus, Oppo, Realme, Vivo, iQOO, Nothing, Xiaomi, Redmi, POCO, Infinix, Tecno).
 
-## Phase 2 Additions
-- `SecureDpcStore.kt`: AndroidKeyStore AES-256-GCM token encryption, automatic plaintext migration, tamper-safe `null` return, and wipe on release.
-- `customer-web/portal.tsx`: Reads `#loan=...&token=...` fragment and immediately strips credentials from address bar/history via `history.replaceState`.
-- `admin-web/main.tsx`: Adds **Copy borrower live link** using URL hash fragment (`#loan=...&token=...`).
-- `tests/acceptance.test.ts`: Blank-DB 17-migration validation, zero-`42725` overload check, and full §11 ₹20,000 / ₹5,000 / 12% flat / ₹100 partial / reversal / `UNLOCK_PENDING → RELEASED_COMPLETED` test.
-- `.github/workflows/ci.yml`: Extended to run on `push` to `main`, `pull_request` to `main`, and `push` to `dev/**`, including Android `lintDebug`.
+## Prior Issues Summary
+- **18 issues Ready for Retest (`EMIA-001–005, 008, 009, 012–020, 022, 024`)** — verified locally via 48/48 `npm test`, `npm run build`, `test:browser`, and 11/11 Android JUnit tests.
+- **Open (live staging / physical hardware):** `EMIA-006`, `EMIA-007`, `EMIA-011`, `EMIA-021`, `EMIA-023`.
+- **Externally Blocked:** `EMIA-010`, `EMIA-025`.

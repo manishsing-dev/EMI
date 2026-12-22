@@ -11,6 +11,7 @@ import {
   type CustomerLookupResult,
   type DeviceCheckResult,
   type CompleteNewSaleResult,
+  type CompatibilityRow,
 } from "./model";
 
 export function connect() {
@@ -615,6 +616,45 @@ export function hosted(
                 { p_shop: shop, p_command: commandId },
               );
               if (error) throw error;
+            },
+          }
+        : undefined,
+    compatibility:
+      m.role === "owner" || m.role === "cashier"
+        ? {
+            async list(params) {
+              const { data, error } = await client.rpc("list_device_compatibility", {
+                p_shop: shop,
+                p_manufacturer: params.manufacturer || "",
+                p_status: params.status || "",
+                p_search: params.search || "",
+                p_limit: params.limit ?? 12,
+                p_offset: params.offset ?? 0,
+              });
+              if (error) throw error;
+              return data as { total: number; items: CompatibilityRow[] };
+            },
+            async upsert(payload) {
+              const { data, error } = await client.rpc("upsert_device_compatibility", {
+                p_shop: shop,
+                p_manufacturer: payload.manufacturer,
+                p_model: payload.model,
+                p_android_version: payload.androidVersion,
+                p_firmware_version: payload.firmwareVersion || "",
+                p_app_version: payload.appVersion || "",
+                p_capabilities: {},
+                p_authorization_status: payload.authorizationStatus,
+                p_enrollment_validation: payload.enrollmentValidation,
+                p_emergency_access_validation: payload.emergencyAccessValidation,
+                p_offline_recovery_validation: payload.offlineRecoveryValidation,
+                p_safe_restoration_validation: payload.safeRestorationValidation,
+                p_permanent_release_validation: payload.permanentReleaseValidation,
+                p_known_limitations: payload.knownLimitations || "",
+                p_test_evidence: payload.testEvidence || "",
+                p_last_tested_at: payload.lastTestedAt || null,
+              });
+              if (error) throw error;
+              return data as CompatibilityRow;
             },
           }
         : undefined,
