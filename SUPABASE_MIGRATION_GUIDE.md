@@ -21,7 +21,7 @@ from supabase_migrations.schema_migrations
 order by version;
 ```
 
-Compare your output against the **complete ordered list of 13 migrations**:
+Compare your output against the **complete ordered list of 15 migrations**:
 
 | # | Version | File | Notes |
 | --- | --- | --- | --- |
@@ -39,6 +39,7 @@ Compare your output against the **complete ordered list of 13 migrations**:
 | **12** | **`20261222070000`** | **`supabase/migrations/20261222070000_device_financing_controls.sql`** | **NEW — RBI-2026 30/60 DPD rules, notices, 1-hr SLA commands, auto-restore triggers** |
 | **13** | **`20261222080000`** | **`supabase/migrations/20261222080000_full_platform_phase1_phase2.sql`** | **NEW — GRO/UPI settings, dual-IMEI + handovers/returns, KYC metadata, KFS SHA-256 immutability, payment modes, customer disputes, 8-state machine, 8 AM–7 PM IST guard, `device_commands`, `device_heartbeats`, ₹250/hr SLA report, immutable `compliance_audit_logs`** |
 | **14** | **`20261222103000`** | **`supabase/migrations/20261222103000_guarantors.sql`** | **NEW — Guarantors registry (masked phone), multi-device linking, verified Guarantor Dashboard invites & read-only RPCs** |
+| **15** | **`20261222110000`** | **`supabase/migrations/20261222110000_new_sale_ad_hoc.sql`** | **NEW — Inventory-independent atomic New Sale RPC, returning customer mobile lookup, IMEI/serial collision pre-check, enrollment status tracking & updated `retail_snapshot`** |
 
 Run **only** the versions missing from `supabase_migrations.schema_migrations` (do not rerun already-applied files).
 

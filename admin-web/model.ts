@@ -1,4 +1,66 @@
+import type { EnrollmentStatus } from "./sale-utils";
+
 export type Row = Record<string, any>;
+export type CustomerLookupResult = {
+  found: boolean;
+  invalid?: boolean;
+  id?: string;
+  name?: string;
+  phone_tail?: string;
+  email?: string | null;
+  address?: string | null;
+  notes?: string | null;
+  total_loans?: number;
+  active_loans?: number;
+  last_agreement_date?: string | null;
+};
+export type DeviceCheckResult = {
+  match: "none" | "available_inventory" | "duplicate_sold";
+  device_id?: string;
+  brand?: string | null;
+  model?: string;
+  serial_tail?: string;
+  imei1_tail?: string | null;
+  imei2_tail?: string | null;
+  branch?: string;
+};
+export type CompleteNewSalePayload = {
+  customerId: string | null;
+  customerMode: "existing" | "update_profile" | "new";
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  customerAddress: string;
+  customerNotes: string;
+  deviceSource: "inventory" | "ad_hoc_sale";
+  deviceId: string | null;
+  brand: string;
+  model: string;
+  serial: string;
+  imei1: string;
+  imei2: string;
+  branch: string;
+  imeiOverrideReason: string;
+  price: number;
+  deposit: number;
+  fee: number;
+  bps: number;
+  months: number;
+  method: "Flat" | "Reducing";
+  firstDue: string;
+  signer: string;
+  enrollmentStatus: EnrollmentStatus;
+  enrollmentNote: string;
+  issueToken: boolean;
+};
+export type CompleteNewSaleResult = {
+  agreement_id: string;
+  customer_id: string;
+  device_id: string;
+  device_source: "inventory" | "ad_hoc_sale";
+  enrollment_status: EnrollmentStatus;
+  enrollment_token: string | null;
+};
 export type Raw = {
   customers: Row[];
   devices: Row[];
@@ -237,6 +299,22 @@ export type Workspace = {
     unlinkLoan: (loan: string) => Promise<void>;
     invite: (guarantor: string, email: string) => Promise<void>;
     unlinkAccount: (guarantor: string) => Promise<void>;
+  };
+  sales?: {
+    lookupCustomer: (phone: string) => Promise<CustomerLookupResult>;
+    checkDevice: (payload: {
+      serial: string;
+      imei1?: string;
+      imei2?: string;
+    }) => Promise<DeviceCheckResult>;
+    completeNewSale: (
+      payload: CompleteNewSalePayload,
+    ) => Promise<CompleteNewSaleResult>;
+    updateEnrollmentStatus: (
+      loan: string,
+      status: EnrollmentStatus,
+      note?: string,
+    ) => Promise<void>;
   };
   deviceFinancing?: {
     overview: () => Promise<DeviceFinancingRow[]>;

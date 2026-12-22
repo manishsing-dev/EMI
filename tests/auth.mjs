@@ -174,6 +174,47 @@ try {
       ]);
       return send(result.registration);
     }
+    if (path.endsWith("/lookup_customer_by_phone")) {
+      const { p_shop, p_phone } = request.postDataJSON();
+      const [result] = await rows("select lookup_customer_by_phone($1,$2) as data", [
+        p_shop, p_phone,
+      ]);
+      return send(result.data);
+    }
+    if (path.endsWith("/check_device_identifiers")) {
+      const { p_shop, p_serial, p_imei1, p_imei2 } = request.postDataJSON();
+      const [result] = await rows(
+        "select check_device_identifiers($1,$2,$3,$4) as data",
+        [p_shop, p_serial, p_imei1 ?? null, p_imei2 ?? null],
+      );
+      return send(result.data);
+    }
+    if (path.endsWith("/complete_new_sale")) {
+      const d = request.postDataJSON();
+      const [result] = await rows(
+        `select complete_new_sale(
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
+          $18,$19,$20,$21,$22,$23,$24::date,$25,$26,$27,$28
+        ) as data`,
+        [
+          d.p_shop, d.p_customer_id, d.p_customer_mode, d.p_customer_name,
+          d.p_customer_phone, d.p_customer_email, d.p_customer_address,
+          d.p_customer_notes, d.p_device_source, d.p_device_id, d.p_brand,
+          d.p_model, d.p_serial, d.p_imei1, d.p_imei2, d.p_branch,
+          d.p_imei_override_reason, d.p_price, d.p_deposit, d.p_fee, d.p_bps,
+          d.p_months, d.p_method, d.p_first_due, d.p_signer,
+          d.p_enrollment_status, d.p_enrollment_note, d.p_issue_token,
+        ],
+      );
+      return send(result.data);
+    }
+    if (path.endsWith("/update_agreement_enrollment_status")) {
+      const d = request.postDataJSON();
+      await rows("select update_agreement_enrollment_status($1,$2,$3,$4)", [
+        d.p_shop, d.p_loan, d.p_status, d.p_note ?? null,
+      ]);
+      return send(null);
+    }
     if (path.endsWith("/customers")) {
       const data = request.postDataJSON();
       assert.deepEqual(data, { shop, name: "Test User", phone: "9000000000" });
@@ -302,8 +343,9 @@ try {
   await click("Open registration");
   await page.getByRole("dialog").getByText("QR Test Customer · QR Test Device").waitFor();
   assert.equal(await page.getByRole("dialog").locator("select[name=device]").count(), 0);
-  await click("Review agreement");
-  await page.getByRole("dialog").getByText(/QR Test Customer · QR Test Device/).waitFor();
+  await page.getByRole("button", { name: "Next: Review & Save" }).click();
+  await page.getByRole("dialog").getByText("QR Test Customer").first().waitFor();
+  await page.getByRole("dialog").getByText("QR Test Device").first().waitFor();
   await click("Close");
   await click("Sign out");
   await page.getByText("Staff sign in").waitFor();
@@ -390,19 +432,23 @@ try {
       await page.getByText("Test handset", { exact: true }).waitFor();
       await click("Agreements");
       await click("New sale");
-      await form.locator("select[name=customer]").selectOption(
-        await form.locator("select[name=customer] option").filter({ hasText: "Test User" }).getAttribute("value"),
-      );
+      // Returning customer auto-lookup by mobile number (+91 normalized)
+      await form.locator("[name=lookupPhone]").fill("+91 90000 00000");
+      await form.getByText("Returning Customer Found").waitFor();
+      await form.getByRole("button", { name: "Next: Device" }).click();
       await form.locator("select[name=device]").selectOption(
         await form.locator("select[name=device] option").filter({ hasText: "Test handset" }).getAttribute("value"),
       );
-      await click("Review agreement");
+      await form.getByRole("button", { name: "Next: Enrollment QR" }).click();
+      await form.locator("svg.qr-svg").waitFor();
+      await form.getByRole("button", { name: "Next: Review & Save" }).click();
       await form.getByText(/₹20,900/).waitFor();
       await form.locator("[name=signer]").fill("Test User");
       for (const box of await form.getByRole("checkbox").all())
         await box.check();
       await click("Activate agreement");
       await form.getByText(/Outstanding ₹15,900/).waitFor();
+      await form.getByText("QR Generated").waitFor();
       const [agreement] = await rows(
         "select payload from financial_documents where kind='agreement'",
       );

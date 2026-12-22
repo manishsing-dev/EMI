@@ -6,6 +6,8 @@ import { DeviceFinancing } from "./device-financing";
 import { Guarantors } from "./guarantors";
 import { FinancialCopy, KycFiles } from "./documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
+import { NewSaleWizard, type RegistrationPrefill } from "./new-sale-wizard";
+import { ENROLLMENT_LABELS, type EnrollmentStatus } from "./sale-utils";
 import { parseHundredths } from "./money-input";
 import {
   ShieldCheck,
@@ -100,6 +102,12 @@ export function App({
     [error, fail] = useState(""),
     [busy, setBusy] = useState(false),
     [quote, setQuote] = useState<Row>(),
+    [registrationPrefill, setRegistrationPrefill] = useState<RegistrationPrefill | undefined>(),
+    [issuedToken, setIssuedToken] = useState(""),
+    [enrollmentEdit, setEnrollmentEdit] = useState(false),
+    [enrollmentStatusEdit, setEnrollmentStatusEdit] = useState<EnrollmentStatus>("qr_generated"),
+    [enrollmentNoteEdit, setEnrollmentNoteEdit] = useState(""),
+    [enrollmentBusy, setEnrollmentBusy] = useState(false),
     [count, limit] = useState(12),
     [dark, theme] = useState(localStorage.theme === "dark");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -355,6 +363,9 @@ export function App({
   const launch = () => {
     pick("");
     setQuote(undefined);
+    setRegistrationPrefill(undefined);
+    setIssuedToken("");
+    setEnrollmentEdit(false);
     show(action);
   };
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -390,6 +401,11 @@ export function App({
           return;
         }
         refresh(latest);
+        setRegistrationPrefill({
+          customerId: registration.customer,
+          deviceId: registration.device,
+          reference,
+        });
         setQuote({ ...registration, registrationReference: reference });
         show("New sale");
         return;
@@ -1068,10 +1084,28 @@ export function App({
           )}
         </article>
       </main>
-      <dialog ref={dialog} aria-labelledby="heading" onCancel={() => show("")}>
+      <dialog
+        ref={dialog}
+        className={modal === "New sale" ? "wizard-dialog" : undefined}
+        aria-labelledby="heading"
+        onCancel={() => {
+          setIssuedToken("");
+          setEnrollmentEdit(false);
+          setRegistrationPrefill(undefined);
+          show("");
+        }}
+      >
         <div className="row">
           <h2 id="heading">{modal}</h2>
-          <button aria-label="Close" onClick={() => show("")}>
+          <button
+            aria-label="Close"
+            onClick={() => {
+              setIssuedToken("");
+              setEnrollmentEdit(false);
+              setRegistrationPrefill(undefined);
+              show("");
+            }}
+          >
             <X />
           </button>
         </div>
@@ -1079,6 +1113,32 @@ export function App({
           {workspace.name} · {signOut ? "Supabase staging" : "Local simulation"}{" "}
           · Fictional data only
         </small>
+        {modal === "New sale" ? (
+          <NewSaleWizard
+            workspace={workspace}
+            customers={customers}
+            devices={devices}
+            loans={loans}
+            stock={stock}
+            branches={branches}
+            defaultBranch={branch || branches[0] || ""}
+            today={today}
+            registration={registrationPrefill}
+            onCancel={() => {
+              setRegistrationPrefill(undefined);
+              show("");
+            }}
+            onCompleted={async (res) => {
+              const latest = await snapshot();
+              refresh(latest);
+              setRegistrationPrefill(undefined);
+              setIssuedToken(res.enrollmentToken || "");
+              setEnrollmentEdit(false);
+              pick(res.agreementId);
+              show("Agreement details");
+            }}
+          />
+        ) : (
         <form key={modal} onSubmit={submit}>
           {modal === "Remove customer access" && workspace.unlinkCustomer && (
             <>
@@ -1164,111 +1224,6 @@ export function App({
               {button("Open registration")}
             </>
           )}
-          {modal === "New sale" && (
-            <>
-              {quote?.registrationReference ? (
-                <div>
-                  <strong>{saleCustomer?.name} · {saleDevice?.model}</strong>
-                  <small>{saleDevice?.branch} · Android registration</small>
-                </div>
-              ) : <>
-              <label>
-                Customer
-                <select name="customer" defaultValue={quote?.customer} required>
-                  {customers.map((c) => (
-                    <option value={c.id} key={c.id}>
-                      {c.name} · {mask(c.phone)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Available device
-                <select required name="device" defaultValue={quote?.device}>
-                  {stock.map((d) => (
-                    <option value={d.id} key={d.id}>
-                      {d.model} · {mask(d.serial)} · {d.branch}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              </>}
-              <div className="fields">
-                {cash("Sale price", "price", quote?.price || "20000", 1)}
-                {cash("Down payment", "deposit", quote?.deposit || "5000")}
-                {cash("Financed fees", "fee", quote?.fee || "0", 0, 1000000)}
-                {field(
-                  "Annual rate (%)",
-                  "rate",
-                  quote?.rate || "12",
-                  "number",
-                  { min: 0, max: 100, step: 0.01 },
-                )}
-                <label>
-                  Interest method
-                  <select name="method" defaultValue={quote?.method}>
-                    <option>Flat</option>
-                    <option>Reducing</option>
-                  </select>
-                </label>
-                {field("Months", "months", quote?.months || "6", "number", {
-                  min: 1,
-                  max: 120,
-                })}
-              </div>
-              {field(
-                "First due date",
-                "start",
-                quote?.start ||
-                  new Date(Date.parse(today) + 30 * 86400000)
-                    .toISOString()
-                    .slice(0, 10),
-                "date",
-                { min: today },
-              )}
-              {button("Review agreement")}
-            </>
-          )}
-          {modal === "Review agreement" && quote && (
-            <>
-              <b>
-                {saleCustomer?.name} · {saleDevice?.model}{" "}
-                {mask(saleDevice?.serial)}
-              </b>
-              <div>
-                Price {money(quote.args[0])} · Down {money(quote.args[1])} ·
-                Fees {money(quote.args[2])}
-              </div>
-              <div>
-                {quote.method} · {quote.rate}% annually · Interest{" "}
-                {money(
-                  sum(quote.schedule) -
-                    quote.args[0] +
-                    quote.args[1] -
-                    quote.args[2],
-                )}
-              </div>
-              <b>
-                Installments {money(sum(quote.schedule))} · Total payable{" "}
-                {money(sum(quote.schedule) + quote.args[1])}
-              </b>
-              {plan(quote.schedule)}
-              <small>
-                Cash applies to the oldest installment first. No late fees.
-              </small>
-              {field(
-                "Type the customer's full name to record acceptance",
-                "signer",
-              )}
-              {confirm("Customer accepts this schedule and terms")}
-              {confirm("Down payment confirmed and handover approved")}
-              {button("Activate agreement")}
-              <button type="button" onClick={() => show("New sale")}>
-                Edit quote
-              </button>
-            </>
-          )}
-
           {modal === "Collection alerts" &&
             alerts.map((l) => (
               <button
@@ -1475,13 +1430,131 @@ export function App({
                 <div><small>Sale price</small><span>{money(current.price)}</span></div>
                 <div><small>Down payment</small><span>{money(current.deposit)}</span></div>
                 <div><small>Interest</small><span>{current.method} {current.bps / 100}%</span></div>
-                <div><small>Fees / Policy</small><span>{money(current.fee)} · Self-managed DPC</span></div>
+                <div>
+                  <small>Fees / Source</small>
+                  <span>
+                    {money(current.fee)} ·{" "}
+                    {current.device_source === "ad_hoc_sale" ? "Ad-hoc sale" : "Inventory"}
+                  </span>
+                </div>
+              </div>
+
+              {(current.imei1_tail || current.imei2_tail) && (
+                <div className="agreement-meta-line">
+                  <small>
+                    {current.imei1_tail ? `IMEI-1 •••• ${current.imei1_tail}` : ""}
+                    {current.imei1_tail && current.imei2_tail ? " · " : ""}
+                    {current.imei2_tail ? `IMEI-2 •••• ${current.imei2_tail}` : ""}
+                  </small>
+                </div>
+              )}
+
+              <div className="agreement-enroll-bar">
+                <div className="row">
+                  <div>
+                    <small className="agreement-kicker">Device enrollment status</small>
+                    <span
+                      className={`financing-state-pill ${
+                        current.enrollment_status === "verified" ||
+                        current.enrollment_status === "device_enrolled"
+                          ? "st-released"
+                          : current.enrollment_status === "qr_generated"
+                            ? "st-active"
+                            : current.enrollment_status === "failed_or_skipped_with_reason"
+                              ? "st-reminder"
+                              : "st-restricted"
+                      }`}
+                    >
+                      {ENROLLMENT_LABELS[
+                        (current.enrollment_status as EnrollmentStatus) || "pending_scan"
+                      ] ?? "Pending Scan"}
+                    </span>
+                    {current.enrollment_note && (
+                      <small className="agreement-kicker">{current.enrollment_note}</small>
+                    )}
+                  </div>
+                  {owner && workspace.sales && (
+                    <button
+                      type="button"
+                      className="outline"
+                      onClick={() => {
+                        setEnrollmentStatusEdit(
+                          (current.enrollment_status as EnrollmentStatus) || "qr_generated",
+                        );
+                        setEnrollmentNoteEdit(String(current.enrollment_note || ""));
+                        setEnrollmentEdit((v) => !v);
+                      }}
+                    >
+                      {enrollmentEdit ? "Cancel update" : "Update status"}
+                    </button>
+                  )}
+                </div>
+                {issuedToken && (
+                  <div className="wizard-info-banner" role="status">
+                    <div>
+                      <b>One-time provisioning token (copy now):</b>{" "}
+                      <code className="token-inline">{issuedToken}</code>
+                    </div>
+                  </div>
+                )}
+                {enrollmentEdit && owner && workspace.sales && (
+                  <div className="agreement-enroll-edit">
+                    <select
+                      aria-label="Enrollment status"
+                      value={enrollmentStatusEdit}
+                      onChange={(e) =>
+                        setEnrollmentStatusEdit(e.target.value as EnrollmentStatus)
+                      }
+                    >
+                      {(Object.keys(ENROLLMENT_LABELS) as EnrollmentStatus[]).map((st) => (
+                        <option key={st} value={st}>
+                          {ENROLLMENT_LABELS[st]}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      placeholder="Note / reason (required if skipped or failed)"
+                      value={enrollmentNoteEdit}
+                      onChange={(e) => setEnrollmentNoteEdit(e.target.value)}
+                      maxLength={500}
+                    />
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={enrollmentBusy}
+                      onClick={async () => {
+                        setEnrollmentBusy(true);
+                        fail("");
+                        try {
+                          await workspace.sales!.updateEnrollmentStatus(
+                            current.id,
+                            enrollmentStatusEdit,
+                            enrollmentNoteEdit.trim(),
+                          );
+                          refresh(await snapshot());
+                          setEnrollmentEdit(false);
+                        } catch (err) {
+                          fail(
+                            err instanceof Error
+                              ? err.message
+                              : "Could not update enrollment status.",
+                          );
+                        } finally {
+                          setEnrollmentBusy(false);
+                        }
+                      }}
+                    >
+                      {enrollmentBusy ? "Saving…" : "Save status"}
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="agreement-meta-line">
                 <small>
                   Signed by {current.signer} ·{" "}
-                  {new Date(current.accepted_at).toLocaleDateString("en-IN")} · Oldest due first
+                  {new Date(current.accepted_at).toLocaleDateString("en-IN")} · Oldest due first ·
+                  Self-managed DPC
                 </small>
                 {!clerk && (
                   <button
@@ -1610,6 +1683,7 @@ export function App({
           )}
           {error && <div role="alert">{error}</div>}
         </form>
+        )}
       </dialog>
     </div>
   );

@@ -36,8 +36,8 @@ export async function snapshot() {
   return derive({ customers, devices, loans, plan, payments, cases, today });
 }
 const commands = {
-  customer: "insert into customers(shop,name,phone) values($1,$2,$3)",
-  device: "insert into devices(shop,model,serial,branch) values($1,$2,$3,$4)",
+  customer: "insert into customers(shop,name,phone) values($1,$2,$3) returning id",
+  device: "insert into devices(shop,model,serial,branch) values($1,$2,$3,$4) returning id",
   quote:
     "select seq,due::text as day,amount from schedule($1,$2,$3,$4,$5,$6,$7)",
   sale: "insert into agreements(shop,customer,device,price,deposit,fee,bps,months,method,first_due,signer) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id",

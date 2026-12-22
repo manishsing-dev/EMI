@@ -55,12 +55,25 @@ try {
     );
   }
   await click("New sale");
-  await click("Review agreement");
-  await page.getByText(/₹20,900/).waitFor();
   const form = page.locator("dialog");
-  await form
-    .locator("[name=signer]")
-    .fill((await form.locator("b").first().innerText()).split(" · ")[0]);
+  // Step 1: New customer entry (unlisted device ad-hoc flow tested too!)
+  await form.locator("[name=lookupPhone]").fill("+91 98111 22334");
+  await form.getByText(/No returning record/).waitFor();
+  await form.locator("[name=customerName]").fill("Wizard QA Buyer");
+  await form.getByRole("checkbox").check();
+  await form.getByRole("button", { name: "Next: Device" }).click();
+  // Step 2: Unlisted device (ad-hoc sale) with IMEI/serial parse
+  await form.getByRole("button", { name: /Unlisted device/ }).click();
+  await form.locator("[name=scanPayload]").fill("brand:Samsung;model:Galaxy A55;sn:ADHOCQA99;imei1:490154203237518");
+  await form.getByRole("button", { name: "Parse" }).click();
+  await form.getByText("Luhn checksum valid").waitFor();
+  await form.getByRole("button", { name: "Next: Enrollment QR" }).click();
+  // Step 3: Always-visible QR enrollment step + SVG check
+  await form.locator("svg.qr-svg").waitFor();
+  await form.getByRole("button", { name: "Next: Review & Save" }).click();
+  // Step 4: Review & atomic activation
+  await page.getByText(/₹20,900/).waitFor();
+  await form.locator("[name=signer]").fill("Wizard QA Buyer");
   for (const x of await form.getByRole("checkbox").all()) await x.check();
   await click("Activate agreement");
   await form.getByText(/Outstanding ₹15,900/).waitFor();

@@ -8,6 +8,9 @@ import {
   type DeviceSlaEvent,
   type ComplianceAuditLog,
   type GuarantorRow,
+  type CustomerLookupResult,
+  type DeviceCheckResult,
+  type CompleteNewSaleResult,
 } from "./model";
 
 export function connect() {
@@ -396,6 +399,72 @@ export function hosted(
             },
           }
         : undefined,
+    sales: {
+      async lookupCustomer(phone) {
+        const { data, error } = await client.rpc("lookup_customer_by_phone", {
+          p_shop: shop,
+          p_phone: phone,
+        });
+        if (error) throw error;
+        return data as CustomerLookupResult;
+      },
+      async checkDevice(payload) {
+        const { data, error } = await client.rpc("check_device_identifiers", {
+          p_shop: shop,
+          p_serial: payload.serial,
+          p_imei1: payload.imei1 || null,
+          p_imei2: payload.imei2 || null,
+        });
+        if (error) throw error;
+        return data as DeviceCheckResult;
+      },
+      async completeNewSale(payload) {
+        const { data, error } = await client.rpc("complete_new_sale", {
+          p_shop: shop,
+          p_customer_id: payload.customerId,
+          p_customer_mode: payload.customerMode,
+          p_customer_name: payload.customerName,
+          p_customer_phone: payload.customerPhone,
+          p_customer_email: payload.customerEmail || null,
+          p_customer_address: payload.customerAddress || null,
+          p_customer_notes: payload.customerNotes || null,
+          p_device_source: payload.deviceSource,
+          p_device_id: payload.deviceId,
+          p_brand: payload.brand || null,
+          p_model: payload.model,
+          p_serial: payload.serial,
+          p_imei1: payload.imei1 || null,
+          p_imei2: payload.imei2 || null,
+          p_branch: payload.branch,
+          p_imei_override_reason: payload.imeiOverrideReason || null,
+          p_price: payload.price,
+          p_deposit: payload.deposit,
+          p_fee: payload.fee,
+          p_bps: payload.bps,
+          p_months: payload.months,
+          p_method: payload.method,
+          p_first_due: payload.firstDue,
+          p_signer: payload.signer,
+          p_enrollment_status: payload.enrollmentStatus,
+          p_enrollment_note: payload.enrollmentNote || null,
+          p_issue_token: payload.issueToken,
+        });
+        if (error) throw error;
+        return data as CompleteNewSaleResult;
+      },
+      async updateEnrollmentStatus(loan, status, note) {
+        const { error } = await client.rpc(
+          "update_agreement_enrollment_status",
+          {
+            p_shop: shop,
+            p_loan: loan,
+            p_status: status,
+            p_note: note || null,
+          },
+        );
+        if (error) throw error;
+      },
+    },
     deviceFinancing:
       m.role === "owner" || m.role === "cashier"
         ? {
