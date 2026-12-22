@@ -162,6 +162,8 @@ export function DeviceFinancing({
   const [channel, setChannel] = useState<DeviceNoticeChannel>("sms");
   const [note, setNote] = useState("");
   const [reason, setReason] = useState("");
+  const [manualMode, setManualMode] = useState(true);
+  const [confirmAction, setConfirmAction] = useState<DeviceControlAction | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -180,14 +182,16 @@ export function DeviceFinancing({
     setLoading(true);
     setError("");
     try {
-      const [nextRows, nextSla, nextAudit] = await Promise.all([
+      const [nextRows, nextSla, nextAudit, nextManual] = await Promise.all([
         api.overview(),
         api.slaReport().catch(() => [] as DeviceSlaEvent[]),
         owner ? api.auditLogs().catch(() => [] as ComplianceAuditLog[]) : Promise.resolve([]),
+        api.getManualControlMode ? api.getManualControlMode().catch(() => true) : Promise.resolve(true),
       ]);
       setRows(nextRows);
       setSlaRows(nextSla);
       setAuditRows(nextAudit);
+      setManualMode(nextManual);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -772,13 +776,15 @@ export function DeviceFinancing({
             <div className="financing-pending">
               <div>
                 <LockKeyhole size={16} aria-hidden="true" />
-                <strong>Pending: {ACTION_LABELS[selected.pending_command.action]}</strong>
+                <strong>Pending request: {ACTION_LABELS[selected.pending_command.action]}</strong>
                 <span>
                   {selected.pending_command.sla_due_at
                     ? ` · Due ${formatSla(selected.pending_command.sla_due_at, nowMs)}`
                     : ""}
                 </span>
-                <small>{selected.pending_command.reason}</small>
+                <small>
+                  {selected.pending_command.reason} · Awaiting authorized provider / device confirmation (NOT yet confirmed on hardware).
+                </small>
               </div>
               {owner && (
                 <button
@@ -787,9 +793,86 @@ export function DeviceFinancing({
                   disabled={busy}
                   onClick={() => void markComplete(selected.pending_command!.id)}
                 >
-                  Mark completed
+                  Close request (unconfirmed)
                 </button>
               )}
+            </div>
+          )}
+
+          <div className="financing-kpis" style={{ marginBottom: 12 }}>
+            <div>
+              <span>Connectivity / Last Sync</span>
+              <strong>{selected.latest_heartbeat ? date(selected.latest_heartbeat.recorded_at, true) : "Unavailable"}</strong>
+            </div>
+            <div>
+              <span>Provider Authorization</span>
+              <strong>Awaiting Globetek / Trustonic</strong>
+            </div>
+            <div>
+              <span>Last Verified Device State</span>
+              <strong>{selected.latest_heartbeat?.applied_state || "Device status unavailable"}</strong>
+            </div>
+            <div>
+              <span>Control Mode</span>
+              <strong>{manualMode ? "Manual (No auto-locks)" : "Assisted"}</strong>
+            </div>
+          </div>
+
+          {owner && api?.setManualControlMode && (
+            <div className="financing-notice" role="status" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+              <label className="check" style={{ margin: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={manualMode}
+                  disabled={busy}
+                  onChange={async (e) => {
+                    const next = e.target.checked;
+                    setBusy(true);
+                    setError("");
+                    try {
+                      const saved = await api.setManualControlMode!(next);
+                      setManualMode(saved);
+                      setFeedback(saved ? "Manual control mode enabled — overdue EMIs will NOT auto-trigger locks." : "Manual control mode disabled (real restrictions still require official provider auth).");
+                    } catch (err) {
+                      setError(errorMessage(err));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
+                Manual Control Mode (overdue installments do not auto-trigger restrictions)
+              </label>
+            </div>
+          )}
+
+          {confirmAction && (
+            <div className="financing-alert" role="alertdialog" aria-label="Confirm device request">
+              <div>
+                <strong>Confirm request: {ACTION_LABELS[confirmAction]}</strong>
+                <p style={{ margin: "4px 0" }}>
+                  Customer: {selected.customer_name} · Device: {selected.model} (•••• {selected.serial_tail}) · Reason: {reason || "(enter reason above)"}
+                </p>
+                <small>
+                  Real commercial financing restrictions remain DISABLED pending official Google DLC authorization (EMIA-010). This submits an audited request only — it does NOT confirm physical lock/unlock on hardware.
+                </small>
+                <div className="financing-hero-actions" style={{ marginTop: 8 }}>
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={busy || reason.trim().length < 3}
+                    onClick={() => {
+                      const act = confirmAction;
+                      setConfirmAction(null);
+                      void runAction(act);
+                    }}
+                  >
+                    Confirm &amp; submit request
+                  </button>
+                  <button type="button" className="outline" onClick={() => setConfirmAction(null)}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
@@ -867,7 +950,7 @@ export function DeviceFinancing({
                       type="button"
                       className="outline"
                       disabled={busy || Boolean(partialDisabledReason)}
-                      onClick={() => void runAction("request_partial_restriction")}
+                      onClick={() => setConfirmAction("request_partial_restriction")}
                     >
                       Partial restriction
                     </button>
@@ -878,7 +961,7 @@ export function DeviceFinancing({
                       type="button"
                       className="outline"
                       disabled={busy || Boolean(fullDisabledReason)}
-                      onClick={() => void runAction("request_full_restriction")}
+                      onClick={() => setConfirmAction("request_full_restriction")}
                     >
                       Full restriction
                     </button>
@@ -889,7 +972,7 @@ export function DeviceFinancing({
                       type="button"
                       className="primary"
                       disabled={busy || selected.active_tier === "released"}
-                      onClick={() => void runAction("restore_access")}
+                      onClick={() => setConfirmAction("restore_access")}
                     >
                       Restore access (1-hr SLA)
                     </button>
@@ -899,7 +982,7 @@ export function DeviceFinancing({
                       type="button"
                       className="outline"
                       disabled={busy || Boolean(releaseDisabledReason)}
-                      onClick={() => void runAction("release_permanently")}
+                      onClick={() => setConfirmAction("release_permanently")}
                     >
                       Permanently release
                     </button>

@@ -158,10 +158,10 @@ export function NewSaleWizard({
   const [deviceCheckError, setDeviceCheckError] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Step 3: Enrollment QR state (always visible!)
+  // Step 3: Enrollment QR state (honestly starts at pending_scan until saved!)
   const [sessionRef] = useState(() => registration?.reference || makeShortRef());
   const [enrollmentStatus, setEnrollmentStatus] = useState<EnrollmentStatus>(
-    registration ? "device_enrolled" : "qr_generated",
+    registration ? "device_enrolled" : "pending_scan",
   );
   const [enrollmentNote, setEnrollmentNote] = useState("");
   const [issueToken, setIssueToken] = useState(Boolean(workspace.sales?.completeNewSale));
@@ -1286,8 +1286,8 @@ export function NewSaleWizard({
           )}
           <div className="row">
             <div className="wizard-head-group">
-              <span className="wizard-kicker">Device Owner Enrollment Flow</span>
-              <b>Always-visible pairing &amp; lock permission step</b>
+              <span className="wizard-kicker">Internal Reference (Pre-Save Only)</span>
+              <b>Not active until agreement is saved</b>
             </div>
             <span className={`financing-state-pill ${enrollmentPillClass(enrollmentStatus)}`}>
               {ENROLLMENT_LABELS[enrollmentStatus]}
@@ -1311,22 +1311,27 @@ export function NewSaleWizard({
             </div>
 
             <div className="qr-instructions">
-              <b>Setup instructions (RBI-2026 compliant DPC)</b>
+              <b>4 separate QR types — do not mix them up</b>
               <ol>
                 <li>
-                  <b>Fresh / factory-reset phone:</b> Tap the Welcome screen <b>6 times</b> to
-                  launch Android Enterprise QR scanner and scan the full provisioning QR from
-                  Device financing (after saving).
+                  <b>Internal reference (shown left):</b> Draft sale tracking code only. It does{" "}
+                  <b>NOT</b> link a customer account or enable device control.
                 </li>
                 <li>
-                  <b>Lab / QA phone:</b> Run{" "}
+                  <b>Customer account-linking link / QR:</b> Issued <b>after saving</b> the
+                  agreement from <b>Agreement details</b> (hash-fragment link + optional single-use
+                  session).
+                </li>
+                <li>
+                  <b>Managed-device test QR (lab hardware only):</b> Requires HTTPS APK URL &amp;
+                  SHA-256 in <b>Settings</b>.{" "}
                   <code>
                     adb shell dpm set-device-owner in.emiguard.portal/.EmiguardDeviceAdminReceiver
                   </code>
                 </li>
                 <li>
-                  Keep the phone connected to Wi-Fi / mobile data until EMIGuard reports{" "}
-                  <b>Device Enrolled</b>.
+                  <b>Official commercial financing (Globetek / Trustonic):</b> Pending external
+                  authorization (<code>EMIA-010</code>); real restrictions remain disabled.
                 </li>
               </ol>
 

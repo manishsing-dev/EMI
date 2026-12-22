@@ -7,41 +7,111 @@ import org.json.JSONObject
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
-internal class PortalRepository(private val customBaseUrl: String? = null) {
-    private data class Session(val access: String, val refresh: String)
-    private var session: Session? = null
+internal interface PortalSessionStore {
+    fun save(access: String, refresh: String)
+    fun read(): Pair<String, String>?
+    fun clear()
+}
+
+internal class EncryptedPortalSessionStore(private val store: SecureDpcStore) : PortalSessionStore {
+    override fun save(access: String, refresh: String) = store.saveSession(access, refresh)
+    override fun read(): Pair<String, String>? = store.readSession()
+    override fun clear() = store.clearSession()
+}
+
+internal fun interface PortalHttpTransport {
+    fun execute(baseUrl: String, path: String, body: JSONObject?, token: String?, method: String): String
+}
+
+internal class PortalRepository(
+    customBaseUrl: String? = null,
+    private val sessionStore: PortalSessionStore? = null,
+    private val transport: PortalHttpTransport = defaultHttpsTransport,
+) {
     private val baseUrl: String = customBaseUrl
         ?.trim()
         ?.trimEnd('/')
         ?.takeIf { it.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?")) }
         ?: BuildConfig.BACKEND_URL
+    private val sessions = SessionCoordinator(sessionStore) { refreshToken ->
+        sessionFrom(
+            request(
+                "/auth/v1/token?grant_type=refresh_token",
+                JSONObject().put("refresh_token", refreshToken),
+            )
+        )
+    }
+
+    /** Restores an encrypted session saved across app/device restart without network I/O. */
+    fun restoreSession(): Boolean = sessions.restore()
+
+    fun hasSession(): Boolean = sessions.hasSession()
 
     suspend fun signIn(email: String, password: String) = withContext(Dispatchers.IO) {
-        session = null
-        session = sessionFrom(request("/auth/v1/token?grant_type=password",
-            JSONObject().put("email", email).put("password", password)))
+        sessions.clear()
+        val created = sessionFrom(
+            request(
+                "/auth/v1/token?grant_type=password",
+                JSONObject().put("email", email).put("password", password),
+            )
+        )
+        sessions.set(created)
     }
 
-    suspend fun statements(): JSONArray = withContext(Dispatchers.IO) {
-        val current = session ?: throw SessionExpired()
-        try {
-            JSONArray(request("/rest/v1/rpc/customer_statement", JSONObject(), current.access))
-        } catch (_: SessionExpired) {
-            session = null
-            val renewed = sessionFrom(request("/auth/v1/token?grant_type=refresh_token",
-                JSONObject().put("refresh_token", current.refresh)))
-            session = renewed
-            JSONArray(request("/rest/v1/rpc/customer_statement", JSONObject(), renewed.access))
-        }
-    }
-
-    suspend fun claimAccess() = rpc("claim_customer_access", JSONObject())
-
-    suspend fun openDispute(agreementId: String, reason: String) = withContext(Dispatchers.IO) {
-        val current = session ?: throw SessionExpired()
-        val body = JSONObject().put("p_agreement", agreementId).put("p_reason", reason)
-        request("/rest/v1/rpc/customer_open_dispute", body, current.access)
+    /** Sends an SMS OTP via Supabase Auth (requires SMS provider configured on Supabase project). */
+    suspend fun sendPhoneOtp(phoneE164: String) = withContext(Dispatchers.IO) {
+        request(
+            "/auth/v1/otp",
+            JSONObject().put("phone", phoneE164.trim()).put("create_user", true),
+        )
         Unit
+    }
+
+    /** Verifies a Supabase SMS OTP and persists the session encrypted via AndroidKeyStore. */
+    suspend fun verifyPhoneOtp(phoneE164: String, code: String) = withContext(Dispatchers.IO) {
+        sessions.clear()
+        val created = sessionFrom(
+            request(
+                "/auth/v1/verify",
+                JSONObject()
+                    .put("phone", phoneE164.trim())
+                    .put("token", code.trim())
+                    .put("type", "sms"),
+            )
+        )
+        sessions.set(created)
+    }
+
+    /** Redeems a single-use customer_link QR session verifying phone OR email identity on the backend. */
+    suspend fun redeemCustomerQrLink(code: String): JSONObject = JSONObject(
+        withValidSession { access ->
+            request(
+                "/rest/v1/rpc/redeem_customer_qr_link",
+                JSONObject().put("p_code", code.trim()),
+                access,
+            )
+        }
+    )
+
+    private suspend fun withValidSession(block: (String) -> String): String = withContext(Dispatchers.IO) {
+        sessions.withValidAccess { access -> block(access) }
+    }
+
+    suspend fun statements(): JSONArray = JSONArray(
+        withValidSession { access ->
+            request("/rest/v1/rpc/customer_statement", JSONObject(), access)
+        }
+    )
+
+    suspend fun claimAccess(): String = withValidSession { access ->
+        request("/rest/v1/rpc/claim_customer_access", JSONObject(), access)
+    }
+
+    suspend fun openDispute(agreementId: String, reason: String) {
+        val body = JSONObject().put("p_agreement", agreementId).put("p_reason", reason)
+        withValidSession { access ->
+            request("/rest/v1/rpc/customer_open_dispute", body, access)
+        }
     }
 
     suspend fun sendHeartbeat(
@@ -52,8 +122,6 @@ internal class PortalRepository(private val customBaseUrl: String? = null) {
         enrollmentToken: String? = null,
     ) = withContext(Dispatchers.IO) {
         val cleanToken = enrollmentToken?.trim()?.takeIf { it.isNotEmpty() }
-        val bearer = session?.access
-        if (bearer == null && cleanToken == null) return@withContext
         val body = JSONObject()
             .put("p_agreement", agreementId)
             .put("p_applied_state", appliedState)
@@ -61,19 +129,28 @@ internal class PortalRepository(private val customBaseUrl: String? = null) {
             .put("p_battery_pct", batteryPct ?: JSONObject.NULL)
             .put("p_network_type", networkType)
             .put("p_enrollment_token", cleanToken ?: JSONObject.NULL)
-        request("/rest/v1/rpc/device_send_heartbeat", body, bearer)
+        if (sessions.hasSession() && cleanToken == null) {
+            withValidSession { access -> request("/rest/v1/rpc/device_send_heartbeat", body, access) }
+        } else if (cleanToken != null) {
+            request("/rest/v1/rpc/device_send_heartbeat", body, sessions.get()?.access)
+        }
         Unit
     }
 
     suspend fun pollCommands(agreementId: String, enrollmentToken: String? = null): JSONArray =
         withContext(Dispatchers.IO) {
             val cleanToken = enrollmentToken?.trim()?.takeIf { it.isNotEmpty() }
-            val bearer = session?.access
-            if (bearer == null && cleanToken == null) return@withContext JSONArray()
             val body = JSONObject()
                 .put("p_agreement", agreementId)
                 .put("p_enrollment_token", cleanToken ?: JSONObject.NULL)
-            JSONArray(request("/rest/v1/rpc/device_poll_commands", body, bearer))
+            val raw = if (sessions.hasSession() && cleanToken == null) {
+                withValidSession { access -> request("/rest/v1/rpc/device_poll_commands", body, access) }
+            } else if (cleanToken != null) {
+                request("/rest/v1/rpc/device_poll_commands", body, sessions.get()?.access)
+            } else {
+                return@withContext JSONArray()
+            }
+            JSONArray(raw)
         }
 
     suspend fun ackCommand(
@@ -84,15 +161,17 @@ internal class PortalRepository(private val customBaseUrl: String? = null) {
         enrollmentToken: String? = null,
     ) = withContext(Dispatchers.IO) {
         val cleanToken = enrollmentToken?.trim()?.takeIf { it.isNotEmpty() }
-        val bearer = session?.access
-        if (bearer == null && cleanToken == null) return@withContext
         val body = JSONObject()
             .put("p_agreement", agreementId)
             .put("p_command_id", commandId)
             .put("p_status", status)
             .put("p_failed_reason", failedReason ?: JSONObject.NULL)
             .put("p_enrollment_token", cleanToken ?: JSONObject.NULL)
-        request("/rest/v1/rpc/device_ack_command", body, bearer)
+        if (sessions.hasSession() && cleanToken == null) {
+            withValidSession { access -> request("/rest/v1/rpc/device_ack_command", body, access) }
+        } else if (cleanToken != null) {
+            request("/rest/v1/rpc/device_ack_command", body, sessions.get()?.access)
+        }
         Unit
     }
 
@@ -103,45 +182,30 @@ internal class PortalRepository(private val customBaseUrl: String? = null) {
         val body = JSONObject()
             .put("p_agreement", agreementId)
             .put("p_enrollment_token", enrollmentToken.trim())
-        JSONObject(request("/rest/v1/rpc/borrower_status_by_token", body, session?.access))
+        JSONObject(request("/rest/v1/rpc/borrower_status_by_token", body, sessions.get()?.access))
     }
 
-    suspend fun devicePolicies(): JSONArray = withContext(Dispatchers.IO) {
-        val current = session ?: throw SessionExpired()
-        try {
-            JSONArray(request("/rest/v1/rpc/customer_device_policy", JSONObject(), current.access))
-        } catch (_: SessionExpired) {
-            session = null
-            val renewed = sessionFrom(request("/auth/v1/token?grant_type=refresh_token",
-                JSONObject().put("refresh_token", current.refresh)))
-            session = renewed
-            JSONArray(request("/rest/v1/rpc/customer_device_policy", JSONObject(), renewed.access))
+    suspend fun devicePolicies(): JSONArray = JSONArray(
+        withValidSession { access ->
+            request("/rest/v1/rpc/customer_device_policy", JSONObject(), access)
         }
-    }
+    )
 
     suspend fun reportDeviceStatus(
         agreementId: String,
         enrollmentMode: String,
         appliedTier: String,
         completedCommandId: String?,
-    ) = withContext(Dispatchers.IO) {
+    ) {
         val body = JSONObject()
             .put("p_agreement", agreementId)
             .put("p_enrollment_mode", enrollmentMode)
             .put("p_applied_tier", appliedTier)
             .put("p_app_version", BuildConfig.VERSION_NAME)
             .put("p_completed_command", completedCommandId ?: JSONObject.NULL)
-        val current = session ?: throw SessionExpired()
-        try {
-            request("/rest/v1/rpc/report_device_dpc_status", body, current.access)
-        } catch (_: SessionExpired) {
-            session = null
-            val renewed = sessionFrom(request("/auth/v1/token?grant_type=refresh_token",
-                JSONObject().put("refresh_token", current.refresh)))
-            session = renewed
-            request("/rest/v1/rpc/report_device_dpc_status", body, renewed.access)
+        withValidSession { access ->
+            request("/rest/v1/rpc/report_device_dpc_status", body, access)
         }
-        Unit
     }
 
     suspend fun signUp(email: String, password: String) = withContext(Dispatchers.IO) {
@@ -155,11 +219,16 @@ internal class PortalRepository(private val customBaseUrl: String? = null) {
     }
 
     suspend fun verifyPasswordReset(email: String, code: String) = withContext(Dispatchers.IO) {
-        session = null
-        session = sessionFrom(request("/auth/v1/verify",
-            JSONObject().put("email", email).put("token", code).put("type", "recovery")))
+        sessions.clear()
+        val created = sessionFrom(
+            request(
+                "/auth/v1/verify",
+                JSONObject().put("email", email).put("token", code).put("type", "recovery"),
+            )
+        )
+        sessions.set(created)
         try {
-            verifiedTotp(session?.access ?: throw SessionExpired()) != null
+            verifiedTotp(created.access) != null
         } catch (failure: Exception) {
             signOut()
             throw failure
@@ -167,18 +236,24 @@ internal class PortalRepository(private val customBaseUrl: String? = null) {
     }
 
     suspend fun updatePassword(password: String) = withContext(Dispatchers.IO) {
-        val token = session?.access ?: throw SessionExpired()
+        val token = sessions.get()?.access ?: throw SessionExpired()
         request("/auth/v1/user", JSONObject().put("password", password), token, method = "PUT")
         signOut()
     }
 
     suspend fun verifyRetailer(code: String) = withContext(Dispatchers.IO) {
-        val token = session?.access ?: throw SessionExpired()
+        val token = sessions.get()?.access ?: throw SessionExpired()
         val factor = verifiedTotp(token) ?: error("TOTP unavailable")
         val path = "/auth/v1/factors/" + java.util.UUID.fromString(factor.getString("id"))
         val challenge = JSONObject(request(path + "/challenge", JSONObject(), token))
-        session = sessionFrom(request(path + "/verify",
-            JSONObject().put("challenge_id", challenge.getString("id")).put("code", code), token))
+        val upgraded = sessionFrom(
+            request(
+                path + "/verify",
+                JSONObject().put("challenge_id", challenge.getString("id")).put("code", code),
+                token,
+            )
+        )
+        sessions.set(upgraded)
     }
 
     private fun verifiedTotp(token: String): JSONObject? {
@@ -188,40 +263,36 @@ internal class PortalRepository(private val customBaseUrl: String? = null) {
     }
 
     suspend fun retailShops(): JSONArray = withContext(Dispatchers.IO) {
-        val token = session?.access ?: throw SessionExpired()
-        JSONArray(request("/rest/v1/members?select=shop,role,shops(name,branches)&role=eq.owner", null, token))
-    }
-
-    suspend fun rpc(function: String, body: JSONObject): String = withContext(Dispatchers.IO) {
-        request("/rest/v1/rpc/" + function, body, session?.access ?: throw SessionExpired())
-    }
-
-    suspend fun document(agreement: String, reference: String?): JSONObject = withContext(Dispatchers.IO) {
-        val body = JSONObject().put("p_agreement", agreement).put("p_reference", reference ?: JSONObject.NULL)
-        val current = session ?: throw SessionExpired()
-        val result = try {
-            request("/rest/v1/rpc/customer_document", body, current.access)
-        } catch (_: SessionExpired) {
-            session = null
-            val renewed = sessionFrom(request("/auth/v1/token?grant_type=refresh_token",
-                JSONObject().put("refresh_token", current.refresh)))
-            session = renewed
-            request("/rest/v1/rpc/customer_document", body, renewed.access)
+        val raw = withValidSession { access ->
+            request("/rest/v1/members?select=shop,role,shops(name,branches)&role=eq.owner", null, access)
         }
-        JSONObject(result)
+        JSONArray(raw)
+    }
+
+    suspend fun rpc(function: String, body: JSONObject): String = withValidSession { access ->
+        request("/rest/v1/rpc/" + function, body, access)
+    }
+
+    suspend fun document(agreement: String, reference: String?): JSONObject {
+        val body = JSONObject().put("p_agreement", agreement).put("p_reference", reference ?: JSONObject.NULL)
+        return JSONObject(
+            withValidSession { access ->
+                request("/rest/v1/rpc/customer_document", body, access)
+            }
+        )
     }
 
     suspend fun signOut() = withContext(Dispatchers.IO) {
-        val current = session
-        session = null
+        val current = sessions.get()
+        sessions.clear()
         if (current != null) runCatching {
             request("/auth/v1/logout?scope=local", JSONObject(), current.access)
         }
     }
 
-    private fun sessionFrom(body: String): Session {
+    private fun sessionFrom(body: String): SessionCredentials {
         val json = JSONObject(body)
-        return Session(json.getString("access_token"), json.getString("refresh_token"))
+        return SessionCredentials(json.getString("access_token"), json.getString("refresh_token"))
     }
 
     private fun request(
@@ -229,34 +300,38 @@ internal class PortalRepository(private val customBaseUrl: String? = null) {
         body: JSONObject?,
         token: String? = null,
         method: String = if (body == null) "GET" else "POST",
-    ): String {
-        val connection = URL(baseUrl + path).openConnection() as HttpsURLConnection
-        return try {
-            connection.instanceFollowRedirects = false
-            connection.connectTimeout = 10000
-            connection.readTimeout = 15000
-            connection.requestMethod = method
-            connection.doOutput = body != null
-            connection.setRequestProperty("apikey", BuildConfig.PUBLISHABLE_KEY)
-            connection.setRequestProperty("Content-Type", "application/json")
-            if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
-            if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val status = connection.responseCode
-            if (status == 401 || (status == 400 && path.contains("grant_type="))) throw SessionExpired()
-            if (status !in 200..299) throw PortalRequestFailed(status)
-            connection.inputStream.bufferedReader().use { reader ->
-                val buffer = CharArray(4096)
-                val result = StringBuilder()
-                while (true) {
-                    val count = reader.read(buffer)
-                    if (count == -1) break
-                    check(result.length + count <= 1_000_000)
-                    result.append(buffer, 0, count)
+    ): String = transport.execute(baseUrl, path, body, token, method)
+
+    companion object {
+        private val defaultHttpsTransport = PortalHttpTransport { baseUrl, path, body, token, method ->
+            val connection = URL(baseUrl + path).openConnection() as HttpsURLConnection
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 10000
+                connection.readTimeout = 15000
+                connection.requestMethod = method
+                connection.doOutput = body != null
+                connection.setRequestProperty("apikey", BuildConfig.PUBLISHABLE_KEY)
+                connection.setRequestProperty("Content-Type", "application/json")
+                if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
+                if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val status = connection.responseCode
+                if (status == 401 || (status == 400 && path.contains("grant_type="))) throw SessionExpired()
+                if (status !in 200..299) throw PortalRequestFailed(status)
+                connection.inputStream.bufferedReader().use { reader ->
+                    val buffer = CharArray(4096)
+                    val result = StringBuilder()
+                    while (true) {
+                        val count = reader.read(buffer)
+                        if (count == -1) break
+                        check(result.length + count <= 1_000_000)
+                        result.append(buffer, 0, count)
+                    }
+                    result.toString()
                 }
-                result.toString()
+            } finally {
+                connection.disconnect()
             }
-        } finally {
-            connection.disconnect()
         }
     }
 }

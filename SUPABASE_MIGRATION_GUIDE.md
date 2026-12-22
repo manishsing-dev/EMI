@@ -21,7 +21,7 @@ from supabase_migrations.schema_migrations
 order by version;
 ```
 
-Compare your output against the **complete ordered list of 19 migrations**:
+Compare your output against the **complete ordered list of 21 migrations**:
 
 | # | Version | File | Notes |
 | --- | --- | --- | --- |
@@ -43,7 +43,9 @@ Compare your output against the **complete ordered list of 19 migrations**:
 | **16** | **`20261222120000`** | **`supabase/migrations/20261222120000_enrollment_persistence_and_provisioning.sql`** | **Shop provisioning defaults (`apk_download_url`, `apk_sha256`, `api_base_url`), persisted `enrollment_reference` + token expiry metadata, anonymous token-auth DPC sync grants, and `borrower_status_by_token` RPC** |
 | **17** | **`20261222130000`** | **`supabase/migrations/20261222130000_shop_support_and_safety_audit.sql`** | **Shop support address, phone, and HTTPS Google Maps link (`update_shop_support`) exposed in `borrower_status_by_token` (zero background GPS)** |
 | **18** | **`20261222140000`** | **`supabase/migrations/20261222140000_device_compatibility_registry.sql`** | **Universal 14-OEM Device Compatibility Registry with `fully_compatible` evidence guard, pagination, and audit log** |
-| **19** | **`20261222150000`** | **`supabase/migrations/20261222150000_phase4_qr_enrollment_validation.sql`** | **NEW — Single-use expiring QR sessions (`qr_kind` 4-track enum), non-PII device metadata (`android_version`, `firmware_version`, `selected_provider`), and `list_registered_devices_overview` separating requested vs. verified device state** |
+| **19** | **`20261222150000`** | **`supabase/migrations/20261222150000_phase4_qr_enrollment_validation.sql`** | **Single-use expiring QR sessions (`qr_kind` 4-track enum), non-PII device metadata (`android_version`, `firmware_version`, `selected_provider`), and `list_registered_devices_overview` separating requested vs. verified device state** |
+| **20** | **`20261222170000`** | **`supabase/migrations/20261222170000_phone_otp_customer_auth.sql`** | **Phone-first customer auth (email completely optional, Supabase Phone OTP via `phone_confirmed_at`, `redeem_customer_qr_link` verifying intended phone/email identity, staff auth strictly separated)** |
+| **21** | **`20261222180000`** | **`supabase/migrations/20261222180000_manual_device_control_mode.sql`** | **NEW — Explicit `manual_control_mode` (default `true`) on `public.shops` + honest `completion_source` / `provider_confirmed` flags on `device_control_commands` so admin closure can never impersonate physical confirmation** |
 
 Run **only** the versions missing from `supabase_migrations.schema_migrations` (do not rerun already-applied files).
 
@@ -138,6 +140,26 @@ For each missing migration **in order** (typically **#12** then **#13**):
    commit;
    ```
 
+   **For #20 (`20261222170000_phone_otp_customer_auth.sql`):**
+   ```sql
+   begin;
+   -- Paste full contents of supabase/migrations/20261222170000_phone_otp_customer_auth.sql here
+   insert into supabase_migrations.schema_migrations(version, name)
+   values ('20261222170000', 'phone_otp_customer_auth')
+   on conflict (version) do nothing;
+   commit;
+   ```
+
+   **For #21 (`20261222180000_manual_device_control_mode.sql`):**
+   ```sql
+   begin;
+   -- Paste full contents of supabase/migrations/20261222180000_manual_device_control_mode.sql here
+   insert into supabase_migrations.schema_migrations(version, name)
+   values ('20261222180000', 'manual_device_control_mode')
+   on conflict (version) do nothing;
+   commit;
+   ```
+
    **Always finish by reloading PostgREST schema cache:**
    ```sql
    notify pgrst, 'reload schema';
@@ -169,7 +191,7 @@ Always review `--dry-run` output before confirming `db push`.
 Run this read-only verification query in the SQL Editor:
 
 ```sql
--- 1. Confirm all 19 migration versions are recorded
+-- 1. Confirm all 21 migration versions are recorded
 select count(*) as applied_migrations
 from supabase_migrations.schema_migrations
 where version in (
@@ -178,7 +200,8 @@ where version in (
   '20261220161400','20261220161500','20261220161600',
   '20261222070000','20261222080000','20261222103000',
   '20261222110000','20261222120000','20261222130000',
-  '20261222140000','20261222150000'
+  '20261222140000','20261222150000','20261222170000',
+  '20261222180000'
 );
 
 -- 2. Confirm new tables have RLS enabled
@@ -212,7 +235,7 @@ select has_column_privilege('authenticated', 'public.devices', 'imei1', 'SELECT'
 ```
 
 Expected results:
-- `applied_migrations` = `19`
+- `applied_migrations` = `21`
 - All 12 `public` tables and `emilock_private.enrollment_qr_sessions` have `rowsecurity = true`
 - IST window returns `false`, `true`, `true`, `false`
 - `raw_imei1_expect_false = false`, `tail_imei1_expect_true = true`

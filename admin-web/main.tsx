@@ -14,6 +14,7 @@ import { NewSaleWizard, type RegistrationPrefill } from "./new-sale-wizard";
 import { QrCodeSvg } from "./qr-code";
 import {
   ENROLLMENT_LABELS,
+  buildCustomerLinkUrl,
   buildEnrollmentReferenceCode,
   buildProvisioningPayload,
   type EnrollmentStatus,
@@ -1565,20 +1566,19 @@ export function App({
                         {issuedToken && (
                           <div className="wizard-info-banner" role="status">
                             <div>
-                              <b>One-time provisioning token (copy now):</b>{" "}
+                              <b>Customer Account-Linking Token (post-save, copy now):</b>{" "}
                               <code className="token-inline">{issuedToken}</code>
-                              <div style={{ marginTop: 6 }}>
+                              <div style={{ marginTop: 6, display: "flex", gap: 8, flexWrap: "wrap" }}>
                                 <button
                                   type="button"
                                   className="outline"
                                   onClick={() => {
-                                    const link =
-                                      location.origin +
-                                      import.meta.env.BASE_URL +
-                                      "customer-web/#loan=" +
-                                      encodeURIComponent(current.id) +
-                                      "&token=" +
-                                      encodeURIComponent(issuedToken);
+                                    const link = buildCustomerLinkUrl(
+                                      location.origin,
+                                      import.meta.env.BASE_URL,
+                                      current.id,
+                                      issuedToken,
+                                    );
                                     void navigator.clipboard?.writeText(link);
                                   }}
                                 >
@@ -1586,6 +1586,38 @@ export function App({
                                 </button>
                               </div>
                             </div>
+                          </div>
+                        )}
+                        {owner && workspace.deviceRegistry?.issueQrSession && (
+                          <div className="wizard-btn-row" style={{ marginTop: 6 }}>
+                            <button
+                              type="button"
+                              className="outline"
+                              disabled={enrollmentBusy}
+                              onClick={async () => {
+                                setEnrollmentBusy(true);
+                                fail("");
+                                try {
+                                  const qs = await workspace.deviceRegistry!.issueQrSession!(
+                                    current.id,
+                                    "customer_link",
+                                    1440,
+                                  );
+                                  setIssuedToken(qs.code);
+                                  refresh(await snapshot());
+                                } catch (err) {
+                                  fail(
+                                    err instanceof Error
+                                      ? err.message
+                                      : "Could not issue single-use QR session.",
+                                  );
+                                } finally {
+                                  setEnrollmentBusy(false);
+                                }
+                              }}
+                            >
+                              Issue single-use linking session (24h)
+                            </button>
                           </div>
                         )}
                         {owner && workspace.deviceFinancing && (

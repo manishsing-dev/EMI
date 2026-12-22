@@ -68,17 +68,44 @@ internal data class PortalState(
 )
 
 internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
-    private val repository = PortalRepository()
+    private val repository = PortalRepository(
+        sessionStore = EncryptedPortalSessionStore(SecureDpcStore.from(app)),
+    )
     private val mutable = MutableStateFlow(
         PortalState(deviceOwner = DeviceControlManager.isDeviceOwner(app))
     )
     val state = mutable.asStateFlow()
+
+    init {
+        if (repository.restoreSession()) {
+            mutable.value = mutable.value.copy(signedIn = true)
+            refresh()
+        }
+    }
 
     fun signIn(email: String, password: String) = launch(R.string.login_failed) {
         repository.signIn(email.trim(), password)
         try { repository.claimAccess() }
         catch (failure: PortalRequestFailed) { if (failure.status != 404) throw failure }
         mutable.value = mutable.value.copy(signedIn = true)
+        sync()
+    }
+
+    fun sendPhoneOtp(phoneE164: String, onSent: () -> Unit) = launch(R.string.login_failed) {
+        repository.sendPhoneOtp(phoneE164)
+        onSent()
+    }
+
+    fun verifyPhoneOtp(phoneE164: String, code: String) = launch(R.string.login_failed) {
+        repository.verifyPhoneOtp(phoneE164, code)
+        try { repository.claimAccess() }
+        catch (failure: PortalRequestFailed) { if (failure.status != 404) throw failure }
+        mutable.value = mutable.value.copy(signedIn = true)
+        sync()
+    }
+
+    fun redeemQrLink(code: String) = launch(R.string.sync_failed) {
+        repository.redeemCustomerQrLink(code)
         sync()
     }
 
@@ -295,6 +322,10 @@ private fun Portal(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var repeatPassword by remember { mutableStateOf("") }
+    var phoneMode by remember { mutableStateOf(true) }
+    var phoneInput by remember { mutableStateOf("") }
+    var otpCode by remember { mutableStateOf("") }
+    var otpSent by remember { mutableStateOf(false) }
     var creatingAccount by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<Int?>(null) }
     var diagnostics by remember { mutableStateOf(false) }
@@ -362,6 +393,75 @@ private fun Portal(
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(if (creatingAccount) R.string.create_customer_account else R.string.customer_sign_in),
                             style = MaterialTheme.typography.titleLarge)
+                        if (!creatingAccount) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = phoneMode,
+                                    onClick = { phoneMode = true; formError = null },
+                                    label = { Text("Mobile OTP") },
+                                )
+                                FilterChip(
+                                    selected = !phoneMode,
+                                    onClick = { phoneMode = false; otpSent = false; formError = null },
+                                    label = { Text("Email") },
+                                )
+                            }
+                        }
+                        if (!creatingAccount && phoneMode) {
+                            Text(
+                                "Sign in with your verified mobile number — no email required. SMS OTP uses Supabase Auth (charges apply once SMS provider is enabled).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            EmiTextField(
+                                phoneInput,
+                                { phoneInput = it.filter { ch -> ch.isDigit() || ch == '+' }.take(13); formError = null },
+                                "Mobile number (+91… or 10 digits)",
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            )
+                            if (otpSent) {
+                                EmiTextField(
+                                    otpCode,
+                                    { otpCode = it.filter(Char::isDigit).take(6); formError = null },
+                                    "6-digit SMS OTP",
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                )
+                            }
+                            formError?.let { Text(stringResource(it), color = tokens.danger, style = MaterialTheme.typography.bodySmall) }
+                            val e164 = remember(phoneInput) {
+                                val d = phoneInput.filter(Char::isDigit)
+                                when {
+                                    d.length == 10 -> "+91$d"
+                                    d.length == 12 && d.startsWith("91") -> "+$d"
+                                    phoneInput.startsWith("+") && d.length in 10..15 -> "+$d"
+                                    else -> ""
+                                }
+                            }
+                            EmiPrimaryButton(
+                                label = if (otpSent) "Verify & Sign in" else "Send SMS OTP",
+                                busy = state.busy,
+                                enabled = e164.isNotEmpty() && (!otpSent || otpCode.length == 6),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                if (!otpSent) {
+                                    model.sendPhoneOtp(e164) { otpSent = true }
+                                } else {
+                                    model.verifyPhoneOtp(e164, otpCode)
+                                    otpCode = ""
+                                }
+                            }
+                            if (otpSent) {
+                                TextButton(onClick = { otpSent = false; otpCode = "" }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
+                                    Text("Change mobile number")
+                                }
+                            }
+                            HorizontalDivider(color = tokens.border)
+                            OutlinedButton(modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(50.dp),
+                                enabled = !state.busy, onClick = { email = ""; password = ""; setup = true }) {
+                                Text(stringResource(R.string.retail_setup))
+                            }
+                        } else {
                         Text(stringResource(if (creatingAccount) R.string.signup_help else R.string.account_help),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         EmiTextField(email, { email = it; formError = null }, stringResource(R.string.email),
@@ -411,6 +511,7 @@ private fun Portal(
                                 enabled = !state.busy, onClick = { email = ""; password = ""; setup = true }) {
                                 Text(stringResource(R.string.retail_setup))
                             }
+                        }
                         }
                     }
                 }

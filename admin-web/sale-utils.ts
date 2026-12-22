@@ -118,8 +118,62 @@ export function parseDeviceScanPayload(raw: string): ParsedDeviceScan {
   return {};
 }
 
+/**
+ * Formats an INTERNAL registration/draft reference code only.
+ * WARNING: Never treat this reference as a customer account-linking credential,
+ * Android Device Owner enrollment proof, or commercial financing authorization.
+ */
 export function buildEnrollmentReferenceCode(sessionRef: string): string {
   return `EMIGUARD:ENROLL:1:${sessionRef}`;
+}
+
+export type QrPayloadClassification =
+  | "device_registration_reference"
+  | "internal_enrollment_reference"
+  | "customer_account_link"
+  | "managed_test_provisioning"
+  | "unknown";
+
+/**
+ * Distinguishes the exact purpose of an EMIGuard QR payload so clients never confuse
+ * an internal draft reference with a customer account-linking link or provisioning JSON.
+ */
+export function parseQrPayloadKind(raw: string): QrPayloadClassification {
+  const text = raw.trim();
+  if (!text) return "unknown";
+  if (text.startsWith("EMIGUARD:REG:1:")) return "device_registration_reference";
+  if (text.startsWith("EMIGUARD:ENROLL:1:")) return "internal_enrollment_reference";
+  if (/^https?:\/\/.+#.*loan=.+&token=.+/i.test(text)) return "customer_account_link";
+  if (text.startsWith("{") && text.endsWith("}")) {
+    try {
+      const obj = JSON.parse(text) as Record<string, unknown>;
+      if (
+        typeof obj["android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME"] === "string" &&
+        typeof obj["android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION"] === "string"
+      ) {
+        return "managed_test_provisioning";
+      }
+    } catch {
+      return "unknown";
+    }
+  }
+  return "unknown";
+}
+
+/**
+ * Builds the post-save customer portal link using a URL hash fragment (#loan=...&token=...)
+ * so tokens are never sent in HTTP query strings, Referer headers, or server logs.
+ */
+export function buildCustomerLinkUrl(
+  origin: string,
+  basePath: string,
+  loanId: string,
+  token: string,
+): string {
+  const cleanOrigin = origin.trim().replace(/\/+$/, "");
+  const cleanBase = "/" + basePath.replace(/^\/+|\/+$/g, "") + "/";
+  const normalizedBase = cleanBase === "//" ? "/" : cleanBase;
+  return `${cleanOrigin}${normalizedBase}customer-web/#loan=${encodeURIComponent(loanId)}&token=${encodeURIComponent(token)}`;
 }
 
 export function isValidHttpsUrl(raw: string): boolean {
