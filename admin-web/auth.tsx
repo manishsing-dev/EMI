@@ -249,7 +249,7 @@ export function Auth({
         const { data, error } = await auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: location.origin + "/" },
+          options: { emailRedirectTo: location.origin + import.meta.env.BASE_URL },
         });
         if (error) {
           fail(
@@ -272,7 +272,7 @@ export function Auth({
       }
       if (step === "forgot") {
         const { error } = await auth.resetPasswordForEmail(email, {
-          redirectTo: location.origin + "/?recovery=1",
+          redirectTo: location.origin + import.meta.env.BASE_URL + "?recovery=1",
         });
         if (error) throw error;
         set("login");
