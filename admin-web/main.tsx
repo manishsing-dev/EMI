@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Staff } from "./staff";
 import { ComplianceSettings } from "./compliance-settings";
 import { DeviceFinancing } from "./device-financing";
+import { Guarantors } from "./guarantors";
 import { FinancialCopy, KycFiles } from "./documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
 import { parseHundredths } from "./money-input";
@@ -35,6 +36,7 @@ import {
   Shield,
   ChevronDown,
   ReceiptText,
+  UserCheck,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -51,6 +53,7 @@ const pages = [
   "Reports",
   "Settings",
   "Device financing",
+  "Guarantors",
 ];
 const icons = [
   LayoutDashboard,
@@ -62,6 +65,7 @@ const icons = [
   ChartNoAxesCombined,
   Settings,
   Shield,
+  UserCheck,
 ];
 
 const mask = (s: string) => "•••• " + s.slice(-4);
@@ -134,16 +138,36 @@ export function App({
   };
   const match = (...values: string[]) =>
     values.join(" ").toLowerCase().includes(search.trim().toLowerCase());
+  const weekOut = new Date(Date.parse(today) + 7 * 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const matchesFilter = (l: Row, f: string) =>
+    !f ||
+    (f === "Due today"
+      ? l.due > 0
+      : f === "Due in 7 days"
+        ? Boolean(l.next && l.next.day > today && l.next.day <= weekOut)
+        : f === "Active"
+          ? Boolean(l.balance)
+          : f === "Review hold"
+            ? Boolean(l.onHold)
+            : l.status === f);
   const rows = list
     .filter(
       (l) =>
         match(l.name, l.model, l.phone.slice(-4), l.id.slice(0, 8)) &&
-        (!filter ||
-          (filter === "Due today" ? l.due > 0 : l.status === filter) ||
-          (filter === "Active" && l.balance) ||
-          (filter === "Review hold" && l.onHold)),
+        matchesFilter(l, filter),
     )
     .sort((a, b) => (a.next?.day || "z").localeCompare(b.next?.day || "z"));
+  const emiFilterPills = [
+    ["", "All"],
+    ["On track", "Coming up"],
+    ["Due in 7 days", "Due in 7 days"],
+    ["Due today", "Due today"],
+    ["Overdue", "Date passed"],
+    ["Completed", "Completed"],
+    ["Review hold", "Hold"],
+  ] as const;
   const visibleLedger = (currentMonthOnly ? recent : ledger).filter(
     (entry) =>
       rows.some((loan) => loan.id === entry.loan) ||
@@ -283,15 +307,41 @@ export function App({
   }
   function plan(items: Row[]) {
     return table(
-      ["EMI", "Due date", "Amount", "Paid"],
-      items.map((x) => (
-        <tr key={x.seq}>
-          <td>{x.seq}</td>
-          <td>{date(x.day, true)}</td>
-          <td>{money(x.amount)}</td>
-          <td>{money(x.paid || 0)}</td>
-        </tr>
-      )),
+      ["EMI", "Due date", "Amount", "Paid", "Status"],
+      items.map((x) => {
+        const paid = Number(x.paid || 0);
+        const isPaid = paid >= Number(x.amount);
+        const isPartial = paid > 0 && !isPaid;
+        const label = isPaid
+          ? "Paid"
+          : x.day < today
+            ? isPartial
+              ? "Partial · Late"
+              : "Date passed"
+            : x.day === today
+              ? "Due today"
+              : isPartial
+                ? "Partial"
+                : "Coming up";
+        const cls = isPaid
+          ? "st-released"
+          : x.day < today
+            ? "st-restricted"
+            : x.day === today
+              ? "st-reminder"
+              : "st-active";
+        return (
+          <tr key={x.seq}>
+            <td>#{x.seq}</td>
+            <td>{date(x.day, true)}</td>
+            <td>{money(x.amount)}</td>
+            <td>{money(paid)}</td>
+            <td>
+              <span className={`financing-state-pill ${cls}`}>{label}</span>
+            </td>
+          </tr>
+        );
+      }),
     );
   }
   const action =
@@ -826,23 +876,28 @@ export function App({
           )}
           {[3, 4].includes(page) && (
             <section>
-              <div className="row pad">
+              <div className="pad filter-header">
                 <h2>
                   {page === 3 ? "Agreements" : "EMI schedule"} ({rows.length})
                 </h2>
-                <select
-                  aria-label="Status"
-                  value={filter}
-                  onChange={(e) => {
-                    select(e.target.value);
-                    limit(12);
-                  }}
-                >
-                  <option value="">All statuses</option>
-                  {[...statuses, "Active", "Review hold"].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
+                <div className="filter-pills" role="tablist" aria-label="EMI due status filter">
+                  {emiFilterPills.map(([key, label]) => {
+                    const n = list.filter((l) => matchesFilter(l, key)).length;
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        className={filter === key ? "filter-pill active" : "filter-pill"}
+                        onClick={() => {
+                          select(key);
+                          limit(12);
+                        }}
+                      >
+                        {label} <span className="pill-count">{n}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               {accounts(rows.slice(0, count))}
               {count < rows.length && (
@@ -967,6 +1022,14 @@ export function App({
               loans={rows}
               today={today}
               branch={branch}
+              search={search}
+              onOpenAgreement={(loan) => open(loan)}
+            />
+          )}
+          {page === 9 && !clerk && (
+            <Guarantors
+              workspace={workspace}
+              loans={list}
               search={search}
               onOpenAgreement={(loan) => open(loan)}
             />
@@ -1355,55 +1418,157 @@ export function App({
             </>
           )}
           {modal === "Agreement details" && current && (
-            <>
-              <b>
-                {current.name} · {mask(current.phone)} · {current.branch}
-              </b>
-              <div>
-                {current.model} {mask(current.serial)} ·{" "}
-                {current.id.slice(0, 8)}
+            <div className="agreement-modal">
+              <div className="agreement-hero">
+                <div className="row">
+                  <div>
+                    <small className="agreement-kicker">
+                      {current.name} · {mask(current.phone)} · {current.branch}
+                    </small>
+                    <div className="agreement-device">
+                      {current.model} · {mask(current.serial)} · #{current.id.slice(0, 8)}
+                    </div>
+                  </div>
+                  <span
+                    className={`financing-state-pill ${
+                      current.status === "Completed"
+                        ? "st-released"
+                        : current.status === "Overdue"
+                          ? "st-restricted"
+                          : current.status === "Due today"
+                            ? "st-reminder"
+                            : "st-active"
+                    }`}
+                  >
+                    {current.onHold ? "Hold" : current.status}
+                  </span>
+                </div>
+                <div className="agreement-balance-row">
+                  <div className="agreement-balance-wrap">
+                    <small>Outstanding </small>
+                    <span className="agreement-balance">{money(current.balance)}</span>
+                  </div>
+                  <div className="agreement-progress-meta">
+                    <small>
+                      Paid {money(current.paid)} of {money(current.total)} (
+                      {current.total > 0
+                        ? Math.min(100, Math.round((current.paid / current.total) * 100))
+                        : 100}
+                      %)
+                    </small>
+                  </div>
+                </div>
+                <div className="progress-mini lg">
+                  <div
+                    style={{
+                      width: `${
+                        current.total > 0
+                          ? Math.min(100, Math.round((current.paid / current.total) * 100))
+                          : 100
+                      }%`,
+                    }}
+                  />
+                </div>
               </div>
-              <div>
-                {current.method} {current.bps / 100}% annually · Down{" "}
-                {money(current.deposit)} · Fees {money(current.fee)}
+
+              <div className="terms-grid">
+                <div><small>Sale price</small><span>{money(current.price)}</span></div>
+                <div><small>Down payment</small><span>{money(current.deposit)}</span></div>
+                <div><small>Interest</small><span>{current.method} {current.bps / 100}%</span></div>
+                <div><small>Fees / Policy</small><span>{money(current.fee)} · Self-managed DPC</span></div>
               </div>
-              <div>
-                Price {money(current.price)} · Total with down payment{" "}
-                {money(current.total + current.deposit)}
-              </div>
-              <small>
-                Signed by {current.signer} ·{" "}
-                {new Date(current.accepted_at).toLocaleDateString("en-IN")} ·
-                Oldest due first
-              </small>
-              <b>
-                Outstanding {money(current.balance)} · {current.status}
-              </b>
-              <small>
-                Device financing · Self-managed DPC (RBI-2026 rules)
-              </small>
-              {plan(current.plan)}
-              {owner && workspace.compliance && (
-                <div className="financing-hero-actions">
+
+              <div className="agreement-meta-line">
+                <small>
+                  Signed by {current.signer} ·{" "}
+                  {new Date(current.accepted_at).toLocaleDateString("en-IN")} · Oldest due first
+                </small>
+                {!clerk && (
                   <button
                     type="button"
-                    className="outline"
-                    onClick={() => show("Signed handover")}
+                    className="link"
+                    onClick={() => go(9)}
                   >
-                    Record signed handover
+                    Manage guarantor
                   </button>
-                  {current.balance === 0 && (
+                )}
+              </div>
+
+              {plan(current.plan)}
+
+              <div className="agreement-actions">
+                {print}
+                {owner && workspace.compliance && (
+                  <>
                     <button
                       type="button"
                       className="outline"
-                      onClick={() => show("Record device return")}
+                      onClick={() => show("Signed handover")}
                     >
-                      Record device return
+                      Record signed handover
                     </button>
-                  )}
-                </div>
-              )}
-              {print}
+                    {current.balance === 0 && (
+                      <button
+                        type="button"
+                        className="outline"
+                        onClick={() => show("Record device return")}
+                      >
+                        Record device return
+                      </button>
+                    )}
+                  </>
+                )}
+                {owner && (
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() => show("Open dispute")}
+                  >
+                    Open dispute
+                  </button>
+                )}
+                {!signOut && (
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() => {
+                      const statement = {
+                        format: "EMIGuard-demo-1",
+                        asOf: today,
+                        model: current.model,
+                        agreement: current.id.slice(0, 8),
+                        price: current.price,
+                        deposit: current.deposit,
+                        fee: current.fee,
+                        rate: current.bps / 100 + "% " + current.method,
+                        schedule: current.plan.map(
+                          ({ day, amount, paid }: Row) => ({ day, amount, paid }),
+                        ),
+                        receipts: current.entries.map(
+                          ({ day, amount, id }: Row) => ({
+                            day,
+                            amount,
+                            number: id.slice(0, 8),
+                          }),
+                        ),
+                      };
+                      const link = document.createElement("a");
+                      link.href = URL.createObjectURL(
+                        new Blob([JSON.stringify(statement)], {
+                          type: "application/json",
+                        }),
+                      );
+                      link.download = "EMIGuard-" + statement.agreement + ".json";
+                      link.click();
+                      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                    }}
+                  >
+                    <Download />
+                    Export statement
+                  </button>
+                )}
+              </div>
+
               {workspace.documents && (
                 <FinancialCopy
                   api={workspace.documents}
@@ -1411,77 +1576,37 @@ export function App({
                   source={current.id}
                 />
               )}
-              {!signOut && (
-                <button
-                  type="button"
-                  className="outline"
-                  onClick={() => {
-                    const statement = {
-                      format: "EMIGuard-demo-1",
-                      asOf: today,
-                      model: current.model,
-                      agreement: current.id.slice(0, 8),
-                      price: current.price,
-                      deposit: current.deposit,
-                      fee: current.fee,
-                      rate: current.bps / 100 + "% " + current.method,
-                      schedule: current.plan.map(
-                        ({ day, amount, paid }: Row) => ({ day, amount, paid }),
-                      ),
-                      receipts: current.entries.map(
-                        ({ day, amount, id }: Row) => ({
-                          day,
-                          amount,
-                          number: id.slice(0, 8),
-                        }),
-                      ),
-                    };
-                    const link = document.createElement("a");
-                    link.href = URL.createObjectURL(
-                      new Blob([JSON.stringify(statement)], {
-                        type: "application/json",
-                      }),
-                    );
-                    link.download = "EMIGuard-" + statement.agreement + ".json";
-                    link.click();
-                    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-                  }}
-                >
-                  <Download />
-                  Export Android demo statement
-                </button>
-              )}
+
+              <div className="agreement-subhead">Payments &amp; receipts ({current.entries.length})</div>
               {history(current.entries)}
-              {current.cases.map((c: Row) => (
-                <div key={c.id}>
-                  {c.reason} ·{" "}
-                  {c.resolution ||
-                    (!owner ? (
-                      "Review hold"
-                    ) : (
-                      <button
-                        className="link"
-                        type="button"
-                        onClick={() => {
-                          setReceipt(c.id);
-                          show("Resolve dispute");
-                        }}
-                      >
-                        Review hold · Resolve
-                      </button>
-                    ))}
+
+              {current.cases.length > 0 && (
+                <div className="agreement-cases">
+                  <div className="agreement-subhead">Disputes ({current.cases.length})</div>
+                  {current.cases.map((c: Row) => (
+                    <div key={c.id} className="agreement-case-row">
+                      <span>{c.reason}</span>
+                      {c.resolution ? (
+                        <span className="financing-state-pill st-released">{c.resolution}</span>
+                      ) : !owner ? (
+                        <span className="financing-state-pill st-reminder">Review hold</span>
+                      ) : (
+                        <button
+                          className="link"
+                          type="button"
+                          onClick={() => {
+                            setReceipt(c.id);
+                            show("Resolve dispute");
+                          }}
+                        >
+                          Review hold · Resolve
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              ))}
-              {owner && (
-                <button
-                  type="button"
-                  className="outline"
-                  onClick={() => show("Open dispute")}
-                >
-                  Open dispute
-                </button>
               )}
-            </>
+            </div>
           )}
           {error && <div role="alert">{error}</div>}
         </form>

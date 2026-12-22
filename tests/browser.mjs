@@ -27,7 +27,7 @@ try {
   await page.getByRole("button", { name: "Manage" }).first().click();
   await page.getByText(/Requires 30\+ DPD|Log a formal partial default notice first|Agreement is fully paid/).first().waitFor();
   await page.getByRole("button", { name: "View agreement" }).first().click();
-  await page.getByRole("dialog").getByText("Device financing · Self-managed DPC (RBI-2026 rules)").waitFor();
+  await page.getByRole("dialog").getByText(/Self-managed DPC/).waitFor();
   await click("Close");
   await page.setViewportSize({ width: 390, height: 940 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
@@ -65,7 +65,7 @@ try {
   await click("Activate agreement");
   await form.getByText(/Outstanding ₹15,900/).waitFor();
   const download = page.waitForEvent("download");
-  await click("Export Android demo statement");
+  await click("Export statement");
   const statement = JSON.parse(
     readFileSync(await (await download).path(), "utf8"),
   );

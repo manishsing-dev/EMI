@@ -7,7 +7,8 @@ import {
 } from "react";
 import { ShieldCheck, Store, ArrowRight, KeyRound } from "lucide-react";
 import { connect, hosted, memberships, type Membership } from "./hosted";
-import type { Workspace, derive } from "./model";
+import type { Workspace, derive, GuarantorDashboardShop } from "./model";
+import { GuarantorPortal } from "./guarantor-portal";
 import "./auth.css";
 type DashboardProps = {
   workspace: Workspace;
@@ -38,6 +39,7 @@ export function Auth({
     [error, fail] = useState(""),
     [busy, lock] = useState(false);
   const [items, list] = useState<Membership[]>([]),
+    [guarantorShops, setGuarantorShops] = useState<GuarantorDashboardShop[]>([]),
     [view, display] = useState<DashboardProps>();
   const [factor, challenge] = useState({ id: "", qr: "" });
   const recovery = useRef(false),
@@ -149,7 +151,23 @@ export function Auth({
     if (v !== version.current) return;
     list(all);
     if (all.length === 1) await load(all[0], all, v);
-    else set(all.length ? "shops" : "blocked");
+    else if (all.length) set("shops");
+    else {
+      // Check if this verified user is an invited/linked Guarantor (read-only dashboard).
+      try {
+        await client!.rpc("claim_guarantor_access");
+        const { data: gData } = await client!.rpc("guarantor_dashboard");
+        if (Array.isArray(gData) && gData.length > 0) {
+          setGuarantorShops(gData as GuarantorDashboardShop[]);
+          set("ready");
+          return;
+        }
+      } catch {
+        // Older backend without guarantor migration — fall through to blocked.
+      }
+      setGuarantorShops([]);
+      set("blocked");
+    }
   }
   function problem(e: any) {
     display(undefined);
@@ -327,6 +345,15 @@ export function Auth({
     }
   }
   if (step === "ready" && view) return <Dashboard {...view} />;
+  if (step === "ready" && guarantorShops.length > 0) {
+    return (
+      <GuarantorPortal
+        shops={guarantorShops}
+        userEmail={identity.current}
+        onSignOut={() => void logout()}
+      />
+    );
+  }
   const titles = {
     login: "Staff sign in",
     signup: "Create staff account",

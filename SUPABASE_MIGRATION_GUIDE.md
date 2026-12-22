@@ -38,6 +38,7 @@ Compare your output against the **complete ordered list of 13 migrations**:
 | 11 | `20261220161600` | `supabase/migrations/20261220161600_enrollment_lookup.sql` | QR enrollment lookup RPC |
 | **12** | **`20261222070000`** | **`supabase/migrations/20261222070000_device_financing_controls.sql`** | **NEW — RBI-2026 30/60 DPD rules, notices, 1-hr SLA commands, auto-restore triggers** |
 | **13** | **`20261222080000`** | **`supabase/migrations/20261222080000_full_platform_phase1_phase2.sql`** | **NEW — GRO/UPI settings, dual-IMEI + handovers/returns, KYC metadata, KFS SHA-256 immutability, payment modes, customer disputes, 8-state machine, 8 AM–7 PM IST guard, `device_commands`, `device_heartbeats`, ₹250/hr SLA report, immutable `compliance_audit_logs`** |
+| **14** | **`20261222103000`** | **`supabase/migrations/20261222103000_guarantors.sql`** | **NEW — Guarantors registry (masked phone), multi-device linking, verified Guarantor Dashboard invites & read-only RPCs** |
 
 Run **only** the versions missing from `supabase_migrations.schema_migrations` (do not rerun already-applied files).
 
@@ -105,7 +106,7 @@ where version in (
   '20261220160209','20261220160211','20261220160214','20261220160346',
   '20261220161000','20261220161100','20261220161200','20261220161300',
   '20261220161400','20261220161500','20261220161600',
-  '20261222070000','20261222080000'
+  '20261222070000','20261222080000','20261222103000'
 );
 
 -- 2. Confirm new tables have RLS enabled
@@ -115,7 +116,8 @@ where schemaname = 'public'
   and tablename in (
     'device_control_notices','device_control_commands','device_management_status',
     'device_handovers','kyc_documents','compliance_audit_logs',
-    'device_commands','device_heartbeats','device_sla_events'
+    'device_commands','device_heartbeats','device_sla_events',
+    'guarantors','agreement_guarantors'
   )
 order by tablename;
 

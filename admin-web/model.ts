@@ -43,6 +43,42 @@ export type DeviceSlaEvent = {
   principal_inr: number;
   compliance_state: string;
 };
+export type GuarantorLoan = {
+  loan: string;
+  customer_name: string;
+  model: string;
+  serial_tail: string;
+  branch: string;
+  total: number;
+  paid: number;
+  balance: number;
+  dpd: number;
+  on_hold: boolean;
+  next_due: string | null;
+  last_payment_date: string | null;
+  status: "On track" | "Due today" | "Overdue" | "Completed";
+};
+export type GuarantorRow = {
+  id: string;
+  name: string;
+  phone_tail: string;
+  relation: string;
+  consent_at: string;
+  account_linked: boolean;
+  invite_pending: boolean;
+  loans: GuarantorLoan[];
+  linked_count: number;
+  overdue_count: number;
+  completed_count: number;
+  total_outstanding: number;
+};
+export type GuarantorDashboardShop = {
+  shop_name: string;
+  guarantor_name: string;
+  relation: string;
+  today: string;
+  loans: GuarantorLoan[];
+};
 export type ComplianceAuditLog = {
   id: string;
   seq: number;
@@ -188,6 +224,19 @@ export type Workspace = {
       ref: string,
       mode: "cash" | "upi" | "bank_transfer",
     ) => Promise<string>;
+  };
+  guarantors?: {
+    overview: () => Promise<GuarantorRow[]>;
+    create: (payload: {
+      name: string;
+      phone: string;
+      relation: string;
+      consent: boolean;
+    }) => Promise<string>;
+    linkLoan: (loan: string, guarantor: string) => Promise<void>;
+    unlinkLoan: (loan: string) => Promise<void>;
+    invite: (guarantor: string, email: string) => Promise<void>;
+    unlinkAccount: (guarantor: string) => Promise<void>;
   };
   deviceFinancing?: {
     overview: () => Promise<DeviceFinancingRow[]>;

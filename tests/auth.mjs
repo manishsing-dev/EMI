@@ -245,6 +245,14 @@ try {
         )[0],
       );
     }
+    if (path.endsWith("/claim_guarantor_access")) {
+      await rows("select claim_guarantor_access()");
+      return send(null);
+    }
+    if (path.endsWith("/guarantor_dashboard")) {
+      const [result] = await rows("select guarantor_dashboard() as data");
+      return send(result.data);
+    }
     if (path.endsWith("/entries")) {
       const e = request.postDataJSON();
       return send(

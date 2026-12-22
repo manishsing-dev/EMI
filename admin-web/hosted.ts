@@ -7,6 +7,7 @@ import {
   type DeviceFinancingRow,
   type DeviceSlaEvent,
   type ComplianceAuditLog,
+  type GuarantorRow,
 } from "./model";
 
 export function connect() {
@@ -337,6 +338,59 @@ export function hosted(
                 p_shop: shop,
                 p_account: id,
                 p_role: role,
+              });
+              if (error) throw error;
+            },
+          }
+        : undefined,
+    guarantors:
+      m.role === "owner" || m.role === "cashier"
+        ? {
+            async overview() {
+              const { data, error } = await client.rpc("guarantor_overview", {
+                p_shop: shop,
+              });
+              if (error) throw error;
+              return (data ?? []) as GuarantorRow[];
+            },
+            async create(payload) {
+              const { data, error } = await client.rpc("create_guarantor", {
+                p_shop: shop,
+                p_name: payload.name,
+                p_phone: payload.phone,
+                p_relation: payload.relation,
+                p_consent: payload.consent,
+              });
+              if (error) throw error;
+              return String(data);
+            },
+            async linkLoan(loan, guarantor) {
+              const { error } = await client.rpc("link_agreement_guarantor", {
+                p_shop: shop,
+                p_loan: loan,
+                p_guarantor: guarantor,
+              });
+              if (error) throw error;
+            },
+            async unlinkLoan(loan) {
+              const { error } = await client.rpc("unlink_agreement_guarantor", {
+                p_shop: shop,
+                p_loan: loan,
+              });
+              if (error) throw error;
+            },
+            async invite(guarantor, email) {
+              const { error } = await client.rpc("invite_guarantor", {
+                p_shop: shop,
+                p_guarantor: guarantor,
+                p_email: email,
+              });
+              if (error) throw error;
+            },
+            async unlinkAccount(guarantor) {
+              const { error } = await client.rpc("unlink_guarantor_account", {
+                p_shop: shop,
+                p_guarantor: guarantor,
               });
               if (error) throw error;
             },
