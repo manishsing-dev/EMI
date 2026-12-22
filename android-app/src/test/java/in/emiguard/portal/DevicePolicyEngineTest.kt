@@ -151,4 +151,60 @@ class DevicePolicyEngineTest {
         assertFalse(DevicePolicyEngine.verifyEmergencyUnlockCode(token, loanId, code, "2026-12-23"))
         assertFalse(DevicePolicyEngine.verifyEmergencyUnlockCode(null, loanId, code, date))
     }
+
+    @Test
+    fun secureDpcStoreEncryptsMigratesLegacyTokenAndHandlesTamperSafely() {
+        val map = mutableMapOf<String, String>()
+        val kv = object : DpcKv {
+            override fun get(key: String): String? = map[key]
+            override fun put(key: String, value: String) { map[key] = value }
+            override fun remove(key: String) { map.remove(key) }
+            override fun clear() { map.clear() }
+        }
+        val keyBytes = ByteArray(32) { (it + 7).toByte() }
+        val secretKey = javax.crypto.spec.SecretKeySpec(keyBytes, "AES")
+        val cipher = object : TokenCipher {
+            override fun encrypt(plaintext: String): String {
+                val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+                c.init(javax.crypto.Cipher.ENCRYPT_MODE, secretKey)
+                val iv = c.iv
+                val enc = c.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+                val out = ByteArray(1 + iv.size + enc.size)
+                out[0] = iv.size.toByte()
+                System.arraycopy(iv, 0, out, 1, iv.size)
+                System.arraycopy(enc, 0, out, 1 + iv.size, enc.size)
+                return "v1:" + java.util.Base64.getEncoder().encodeToString(out)
+            }
+            override fun decrypt(ciphertext: String): String? = runCatching {
+                if (!ciphertext.startsWith("v1:")) return@runCatching null
+                val raw = java.util.Base64.getDecoder().decode(ciphertext.removePrefix("v1:"))
+                val ivLen = raw[0].toInt() and 0xff
+                val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+                c.init(
+                    javax.crypto.Cipher.DECRYPT_MODE,
+                    secretKey,
+                    javax.crypto.spec.GCMParameterSpec(128, raw.copyOfRange(1, 1 + ivLen)),
+                )
+                String(c.doFinal(raw.copyOfRange(1 + ivLen, raw.size)), Charsets.UTF_8)
+            }.getOrNull()
+        }
+
+        val store = SecureDpcStore(kv, cipher)
+        // Legacy plaintext token auto-migrates and plaintext key is wiped immediately
+        map[SecureDpcStore.KEY_LEGACY_TOKEN] = "legacy_tok_abc123"
+        assertEquals("legacy_tok_abc123", store.readEnrollmentToken())
+        assertNull(map[SecureDpcStore.KEY_LEGACY_TOKEN])
+        assertTrue(map[SecureDpcStore.KEY_ENCRYPTED_TOKEN]!!.startsWith("v1:"))
+
+        // Tampered ciphertext fails closed to null without crashing
+        map[SecureDpcStore.KEY_ENCRYPTED_TOKEN] = "v1:corrupted!!!"
+        assertNull(store.readEnrollmentToken())
+
+        // Save fresh token and clear completely on release/logout
+        store.saveEnrollmentToken("fresh_tok_xyz789")
+        assertEquals("fresh_tok_xyz789", store.readEnrollmentToken())
+        store.clearAll()
+        assertTrue(map.isEmpty())
+        assertNull(store.readEnrollmentToken())
+    }
 }

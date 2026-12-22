@@ -108,7 +108,7 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     fun tryEmergencyUnlock(activity: Activity?, code: String): Boolean {
         val context = getApplication<Application>()
         val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
-        val token = prefs.getString("enrollment_token", null)
+        val token = SecureDpcStore.from(context).readEnrollmentToken()
         val loanId = prefs.getString("loan_id", null)
         if (!DevicePolicyEngine.verifyEmergencyUnlockCode(token, loanId, code)) {
             mutable.value = mutable.value.copy(error = R.string.emergency_unlock_invalid)

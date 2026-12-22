@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { ShieldCheck } from "lucide-react";
 import "@fontsource-variable/inter";
@@ -111,16 +111,25 @@ function Portal() {
   const [data, set] = useState<Statement>();
   const [error, fail] = useState(false);
 
-  // Live token-based lookup state (no email/password required!)
-  const [agreementId, setAgreementId] = useState(
-    () => new URLSearchParams(location.search).get("loan") || "",
-  );
-  const [enrollmentToken, setEnrollmentToken] = useState(
-    () => new URLSearchParams(location.search).get("token") || "",
-  );
+  // Live token-based lookup state (prefers URL hash fragment so tokens never reach HTTP logs/referrers!)
+  const [agreementId, setAgreementId] = useState("");
+  const [enrollmentToken, setEnrollmentToken] = useState("");
   const [live, setLive] = useState<LiveBorrowerStatus | null>(null);
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveError, setLiveError] = useState("");
+
+  useEffect(() => {
+    const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const queryParams = new URLSearchParams(location.search);
+    const loan = hashParams.get("loan") || queryParams.get("loan") || "";
+    const tok = hashParams.get("token") || queryParams.get("token") || "";
+    if (loan || tok) {
+      if (loan) setAgreementId(loan);
+      if (tok) setEnrollmentToken(tok);
+      // Immediately scrub sensitive token/loan values from the URL bar & history.
+      history.replaceState(null, "", location.pathname);
+    }
+  }, []);
 
   async function lookupLive(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
