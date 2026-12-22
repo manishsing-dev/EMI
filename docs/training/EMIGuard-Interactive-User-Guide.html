@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EMIGuard — Interactive User Guide & Training Simulator (Offline)</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --border: #e2e6ee;
+      --text: #192332;
+      --muted: #647084;
+      --accent: #db4b08;
+      --soft: #fff1e8;
+      --hero: #1d332b;
+      --ok: #1e6c45;
+      --ok-bg: #e6f4ea;
+      --warn: #b45309;
+      --warn-bg: #fff7ed;
+      --err: #b91c1c;
+      --err-bg: #fef2f2;
+    }
+    body.dark {
+      --bg: #111722;
+      --card: #1c2431;
+      --border: #323e50;
+      --text: #f3f6fb;
+      --muted: #b4bfd2;
+      --accent: #ff995b;
+      --soft: #3d2820;
+      --ok: #86efac;
+      --ok-bg: #173324;
+      --warn: #fdba74;
+      --warn-bg: #3b2614;
+      --err: #fca5a5;
+      --err-bg: #3f1d1d;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; border-radius: 10px; border: 1px solid var(--border); background: var(--card); padding: 7px 12px; font-weight: 600; font-size: 13px; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.pill { border-radius: 99px; font-size: 12px; padding: 6px 12px; }
+    button.pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+    .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-radius: 14px; background: var(--soft); border: 1px solid var(--accent); font-weight: 600; font-size: 13px; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; }
+    .brand { font-size: 20px; font-weight: 800; }
+    .brand span { color: var(--accent); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; min-width: 0; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .progress { height: 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; margin: 8px 0; }
+    .progress > span { display: block; height: 100%; background: var(--accent); width: 0%; transition: width .2s; }
+    .nav { display: flex; flex-wrap: wrap; gap: 6px; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 12px 0; }
+    .stat { border: 1px solid var(--border); background: var(--bg); border-radius: 12px; padding: 10px; }
+    .stat small { color: var(--muted); font-size: 11px; }
+    .stat strong { display: block; font-size: 18px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    input, select { border: 1px solid var(--border); background: var(--bg); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+    .ok { background: var(--ok-bg); color: var(--ok); }
+    .warn { background: var(--warn-bg); color: var(--warn); }
+    .err { background: var(--err-bg); color: var(--err); }
+    .wf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; }
+    .wf-btn { text-align: left; padding: 9px; border-radius: 12px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+    .wf-btn.done { border-color: #2f855a; }
+    .phone { width: 100%; max-width: 300px; margin: 0 auto; border: 6px solid #1e293b; border-radius: 28px; background: #faf7f1; color: #19211d; overflow: hidden; }
+    .phone-top { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; padding: 7px 14px 4px; color: #475569; }
+    .phone-body { padding: 10px 12px; min-height: 290px; font-size: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .phone-hero { background: #1d332b; color: #fdfbf6; border-radius: 16px; padding: 12px; }
+    .phone-card { background: #fff; border: 1px solid #e6e0d3; border-radius: 12px; padding: 9px; }
+    .phone-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #e6e0d3; background: #fff; }
+    .phone-tabs button { border: none; border-radius: 0; font-size: 10px; padding: 8px 4px; background: none; color: #64748b; }
+    .phone-tabs button.active { color: #1d332b; font-weight: 800; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    details { border: 1px solid var(--border); background: var(--bg); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+    summary { font-weight: 600; cursor: pointer; font-size: 13px; }
+    .cert { border: 3px double var(--accent); border-radius: 16px; padding: 20px; text-align: center; }
+    .hidden { display: none; }
+    @media (max-width: 820px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { .progress > span { transition: none; } }
+    @media print { .no-print { display: none !important; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="banner no-print" role="note">
+    <span>⚠ TRAINING MODE — No real customer, payment or device data will be changed. (100% Offline Standalone Guide)</span>
+    <div class="row">
+      <button onclick="toggleDark()">Light / Dark</button>
+      <button onclick="resetDemo()">Reset Demo</button>
+    </div>
+  </div>
+
+  <div class="topbar no-print">
+    <div>
+      <div class="brand">EMI<span>Guard</span> · Interactive Learning Center</div>
+      <div class="muted">Shivam Electronics — Training Mode · Works completely offline without servers or internet.</div>
+    </div>
+    <div style="min-width: 220px;">
+      <div class="row" style="justify-content: space-between;"><small>Training progress</small><strong id="pctLabel">0%</strong></div>
+      <div class="progress"><span id="pctBar"></span></div>
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+      <strong>10-Step EMIGuard Workflow</strong>
+      <small class="muted">Click any step to jump to its interactive module</small>
+    </div>
+    <div class="wf-grid" id="workflowStrip"></div>
+  </div>
+
+  <nav class="nav no-print" id="tabNav" aria-label="Guide sections"></nav>
+
+  <!-- SECTION: OVERVIEW & 20-STEP SIMULATOR -->
+  <section class="card" data-sec="overview">
+    <div class="grid2">
+      <div>
+        <h2 style="margin-top:0;">Shivam Electronics — 20-Step Virtual Shop</h2>
+        <p class="muted">Practice every counter task with fictional data. Changes update the Android simulator on the right immediately.</p>
+        <div class="grid2">
+          <label>Shop<input id="simShop" value="Shivam Electronics — Training Mode" oninput="markStep(1);renderPhone()" /></label>
+          <label>Branch<input id="simBranch" value="Main Counter" oninput="markStep(2)" /></label>
+          <label>Staff<input id="simStaff" value="Demo Cashier" oninput="markStep(3)" /></label>
+          <label>Device<input id="simDevice" value="Samsung Galaxy A55 (Demo)" oninput="markStep(4);renderPhone()" /></label>
+          <label>Customer<input id="simCustomer" value="Rohan Demo" oninput="markStep(5);renderPhone()" /></label>
+          <label>Guarantor<input id="simGuarantor" value="Amit Guarantor" oninput="markStep(7)" /></label>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button onclick="markStep(6);markStep(8);markStep(9);markStep(10);markStep(11)">Confirm Simulated Sale</button>
+          <button onclick="markStep(12);showSec('qr')">Demo QR</button>
+          <button onclick="state.linked=true;markStep(13);markStep(14);renderPhone()">Link Phone</button>
+          <button class="primary" onclick="postPay(calc().emi)">Post 1 EMI</button>
+          <button onclick="state.dispute=!state.dispute;markStep(18);renderPhone()">Toggle Dispute</button>
+          <button onclick="if(outstanding()===0){state.closed=true;markStep(20);renderPhone();}else{alert('Pay remaining balance first.');}">Close Agreement</button>
+        </div>
+        <p class="muted" id="simCount" style="margin-top:8px;">0 / 20 steps completed</p>
+        <div id="simChecklist" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px;margin-top:8px;"></div>
+      </div>
+      <div>
+        <h3 style="margin-top:0;">Live Android Customer App Simulator</h3>
+        <div id="phoneMount1"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: EMI CALCULATOR -->
+  <section class="card hidden" data-sec="calc">
+    <h2 style="margin-top:0;">Interactive EMI Calculator</h2>
+    <p class="muted">Default example: ₹20,000 price, ₹5,000 down, ₹15,000 financed, 12% annual flat, 6 months = ₹2,650/mo, ₹900 interest, ₹15,900 total.</p>
+    <div class="grid3">
+      <label>Selling price (₹)<input type="number" id="cPrice" value="20000" oninput="renderCalc();markStep(9)" /></label>
+      <label>Down payment (₹)<input type="number" id="cDown" value="5000" oninput="renderCalc();markStep(9)" /></label>
+      <label>Method<select id="cMethod" onchange="renderCalc()"><option value="Flat">Flat interest</option><option value="Reducing">Reducing balance</option><option value="Zero">Zero-interest (0%)</option></select></label>
+      <label>Annual rate (%)<input type="number" id="cRate" step="0.5" value="12" oninput="renderCalc()" /></label>
+      <label>Tenure (months)<input type="number" id="cMonths" min="1" max="36" value="6" oninput="renderCalc()" /></label>
+    </div>
+    <div class="stats" id="calcStats"></div>
+    <div class="table-wrap"><table id="calcTable"></table></div>
+  </section>
+
+  <!-- SECTION: QR ENROLLMENT -->
+  <section class="card hidden" data-sec="qr">
+    <h2 style="margin-top:0;">QR Enrollment Guide (4 Tracks &amp; 8 Scenarios)</h2>
+    <div class="row" id="qrTrackRow" style="margin-bottom:8px;"></div>
+    <div class="row" id="qrScenarioRow" style="margin-bottom:12px;"></div>
+    <div class="grid2">
+      <div class="card" style="text-align:center;">
+        <div class="muted">Non-operational Demo QR (SVG)</div>
+        <svg id="demoQrSvg" width="144" height="144" viewBox="0 0 21 21" style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;margin:10px auto;display:block;" role="img" aria-label="Non-operational demonstration QR"></svg>
+        <span class="badge warn" id="qrCodeBadge">200 OK</span>
+        <p class="muted" id="qrAdminText"></p>
+      </div>
+      <div class="card">
+        <div class="muted">Customer Phone Response</div>
+        <h3 id="qrPhoneTitle" style="margin:6px 0;"></h3>
+        <p id="qrPhoneText" class="muted"></p>
+        <p style="font-size:12px;"><strong>Resolution:</strong> <span id="qrResText"></span></p>
+        <p class="muted" style="font-size:11px;margin-top:10px;">QR scan alone never establishes Android Device Owner enrollment or commercial financing authorization. Official DLC integration via <strong>Globetek / Trustonic</strong> stays pending authorization.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: PAYMENTS -->
+  <section class="card hidden" data-sec="payments">
+    <div class="grid2">
+      <div>
+        <h2 style="margin-top:0;">Payment Collection Simulator</h2>
+        <div class="stats" id="payStats"></div>
+        <div class="grid3">
+          <label>Amount (₹)<input type="number" id="pAmt" value="2650" /></label>
+          <label>Method<select id="pMethod"><option>UPI</option><option>Cash</option><option>Bank Transfer</option></select></label>
+          <label>Reference<input id="pRef" value="TRN-1001" /></label>
+        </div>
+        <div id="payErr" style="color:var(--err);font-size:12px;margin:6px 0;"></div>
+        <div class="row">
+          <button class="primary" onclick="postPay()">Record Payment</button>
+          <button onclick="postPay(Math.min(500, outstanding()))">Partial ₹500</button>
+          <button onclick="postPay(outstanding())">Pay Full Remaining</button>
+        </div>
+        <div class="table-wrap" style="margin-top:12px;"><table id="payTable"></table></div>
+      </div>
+      <div>
+        <h3 style="margin-top:0;">Live Customer Phone</h3>
+        <div id="phoneMount2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: OVERDUE & COMPATIBILITY -->
+  <section class="card hidden" data-sec="overdue">
+    <h2 style="margin-top:0;">Overdue Timeline (9 Safe Stages) &amp; 14-OEM Compatibility</h2>
+    <p class="muted">Real consumer financing restrictions are <strong>DISABLED</strong> pending Globetek / Trustonic authorization (EMIA-010) and legal review (EMIA-025).</p>
+    <div class="row" id="overdueBtns" style="margin-bottom:10px;"></div>
+    <div class="card" id="overdueDetail"></div>
+    <h3 style="margin-top:16px;">14 Target Manufacturers (Hardware QA Pending)</h3>
+    <div class="table-wrap"><table id="oemTable"></table></div>
+  </section>
+
+  <!-- SECTION: TROUBLESHOOTING -->
+  <section class="card hidden" data-sec="trouble">
+    <h2 style="margin-top:0;">Troubleshooting Center (13 Issues)</h2>
+    <input id="tSearch" placeholder="Search errors (QR, login, duplicate, IMEI, offline...)" style="width:100%;" oninput="renderTrouble()" />
+    <div id="troubleList"></div>
+  </section>
+
+  <!-- SECTION: QUIZ & CERTIFICATE -->
+  <section class="card hidden" data-sec="quiz">
+    <h2 style="margin-top:0;">Knowledge Check &amp; Printable Certificate</h2>
+    <div id="quizList"></div>
+    <div class="row" style="margin-top:10px;">
+      <button class="primary" onclick="gradeQuiz()">Check Answers</button>
+      <strong id="quizMsg"></strong>
+    </div>
+    <div id="certBox" class="cert hidden" style="margin-top:16px;">
+      <h2 style="margin:0;">EMIGuard Training Completion Certificate</h2>
+      <p class="muted">Awarded to</p>
+      <input class="no-print" id="learnerName" placeholder="Your full name" oninput="saveName(this.value)" style="text-align:center;max-width:260px;margin:6px auto;" />
+      <h3 id="certName">EMIGuard Learner</h3>
+      <p class="muted" id="certMeta"></p>
+      <button class="no-print" onclick="window.print()">Print Certificate</button>
+    </div>
+  </section>
+</div>
+
+<script>
+const STORAGE_KEY = "emiguard_offline_guide_v1";
+const TABS = [
+  ["overview", "1. Virtual Shop (20 Steps)"],
+  ["calc", "2. EMI Calculator"],
+  ["qr", "3. QR Flows"],
+  ["payments", "4. Payments"],
+  ["overdue", "5. Overdue & OEMs"],
+  ["trouble", "6. Troubleshooting"],
+  ["quiz", "7. Quiz & Certificate"],
+];
+const WF = [
+  ["Shop Setup","overview"],["Add Inventory","overview"],["Customer","overview"],
+  ["EMI Sale","calc"],["Generate QR","qr"],["Link App","qr"],
+  ["Verify Status","overdue"],["Payments","payments"],["Overdue Care","overdue"],["Complete","payments"]
+];
+const SIM_STEPS = [
+  "Configure shop information","Add a branch","Register a staff member","Add smartphone inventory",
+  "Register fictional customer","Add sample KYC","Add a guarantor","Create EMI agreement",
+  "Calculate installments","Review agreement","Confirm simulated sale","Generate demo QR",
+  "Simulate account linking","View customer dashboard","Record full payment","Record partial payment",
+  "Overdue handling demo","Dispute handling demo","Complete repayment","Close agreement"
+];
+const QR_TRACKS = ["1. Device Registration","2. Customer Link","3. Managed Test (Lab)","4. Globetek / Trustonic"];
+const QR_SCEN = [
+  ["Successful linking","ok","200 OK","Consumed once (management_verified: false).","Account linked! Loading EMI schedule.","Wait for device heartbeat ACK."],
+  ["Expired QR","warn","22023 expired","TTL elapsed; marked expired.","This QR code expired.","Rotate/re-issue a fresh 24h QR."],
+  ["Invalid QR","err","22023 invalid","Format or origin check failed.","Unrecognized code.","Scan official EMIGuard QR only."],
+  ["Already used","err","23505 replay","Single-use guard blocked replay.","Already used once.","Issue a new session for replacement."],
+  ["Type mismatch","err","22023 mismatch","qr_kind mismatch.","Wrong QR type.","Match QR label to the current step."],
+  ["Network down","warn","Offline","No heartbeat received.","Offline — retrying automatically.","Check Wi-Fi/mobile data."],
+  ["Pending","warn","Pending ACK","verified_device_state is null.","Waiting for first sync.","Never assume QR scan proves management."],
+  ["Verified","ok","200 OK ACK","verified_device_state updated.","Synced! 112/100/108 active.","Commercial locks still disabled pending EMIA-010."]
+];
+const OVERDUE = [
+  ["Upcoming","Before due","ACTIVE_UNRESTRICTED","SIMULATED_UNRESTRICTED","Friendly reminder inside 8 AM–7 PM IST only."],
+  ["Due","Day 0","ACTIVE_UNRESTRICTED","SIMULATED_UNRESTRICTED","Borrower sees UPI instructions & due amount."],
+  ["Overdue 1–29 DPD","1–29 DPD","REMINDER_ONLY","SIMULATED_UNRESTRICTED","DB hard-blocks any restriction before 30 DPD."],
+  ["Notice 30–59 DPD","30–59 DPD","NOTICE_SENT_PARTIAL","SIMULATED_UNRESTRICTED","Formal notice logged before any partial restriction."],
+  ["Dispute raised","Any DPD","UNLOCK_PENDING","SIMULATED_UNRESTRICTED","Escalation pauses immediately; safe restore queued."],
+  ["Payment verified","Staff action","UNLOCK_PENDING","SIMULATED_UNRESTRICTED","Manual bank/UPI check required — never screenshot alone."],
+  ["Restored","1-hr SLA","ACTIVE_UNRESTRICTED","SIMULATED_UNRESTRICTED","72h offline dead-man switch protects essential access."],
+  ["Full payoff","₹0 balance","UNLOCK_PENDING","ACK pending","RELEASE_DEVICE queued automatically."],
+  ["Completed","After ACK","RELEASED_COMPLETED","RELEASED_COMPLETED","Permanent release recorded; ledger stays append-only."]
+];
+const OEMS = ["Samsung","Google Pixel","Motorola","OnePlus","Oppo","Realme","Vivo","iQOO","Nothing","Xiaomi","Redmi","POCO","Infinix","Tecno"];
+const TROUBLE = [
+  ["Unable to sign in","Unverified email, wrong password, or missing AAL2 MFA.","Reset password or verify 6-digit authenticator code."],
+  ["Customer account linking failed","Email mismatch or 24h invite expired.","Re-issue invite or share fresh hash-fragment live link."],
+  ["QR expired","Session TTL elapsed.","Issue a new single-use QR (old auto-revokes)."],
+  ["Duplicate device registration","IMEI/serial already active on a sold loan.","Verify packaging label; never bypass active duplicate check."],
+  ["Android app not connecting","Offline or OEM battery optimization.","Check data & exempt EMIGuard from battery kills."],
+  ["Device status not updating","No heartbeat ACK received yet.","Tap Refresh in app; check verified_device_state."],
+  ["Unsupported manufacturer/model","Pre-API 26 or untested OEM.","Keep simulated mode; track in Physical QA matrix."],
+  ["Incorrect EMI calculation","Flat vs. Reducing or last-EMI rounding.","Verify inputs in EMI Calculator."],
+  ["Payment not reflected","Screenshot sent without staff verification.","Confirm actual bank/UPI credit before posting."],
+  ["Duplicate payment","Double tap or reused reference.","Reverse duplicate with audit reason (idempotency blocks exact refs)."],
+  ["Agreement completion pending","UNLOCK_PENDING awaiting device ACK.","Have borrower open app online and tap Refresh."],
+  ["Network unavailable","Temporary outage.","Retry later; 112/100/108 stay accessible."],
+  ["Customer support & recovery","Dispute or lost device.","Raise dispute to pause escalation; check GRO details."]
+];
+const QUIZ = [
+  ["₹20,000 price, ₹5,000 down, 12% flat, 6 months — monthly EMI?",["₹2,500","₹2,650","₹2,750"],1],
+  ["Does scanning a QR alone prove commercial financing authorization?",["Yes","No — heartbeat ACK & Globetek/Trustonic auth are separate"],1],
+  ["What happens when balance hits ₹0 before RELEASED_COMPLETED?",["Deletes ledger","Enters UNLOCK_PENDING until device ACK"],1]
+];
+
+let state = {
+  sec: "overview",
+  phoneTab: "home",
+  linked: false,
+  dispute: false,
+  closed: false,
+  payments: [],
+  simSteps: [],
+  qrTrack: 0,
+  qrScen: 0,
+  overdueIdx: 0,
+  quizPassed: false,
+  learnerName: ""
+};
+
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+  if (saved) Object.assign(state, saved);
+} catch {}
+
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+  updateProgress();
+}
+function inr(n) { return "₹" + Math.round(n).toLocaleString("en-IN"); }
+function toggleDark() { document.body.classList.toggle("dark"); }
+function resetDemo() {
+  state.linked = false; state.dispute = false; state.closed = false;
+  state.payments = []; state.simSteps = []; state.phoneTab = "home";
+  document.getElementById("pRef").value = "TRN-1001";
+  document.getElementById("payErr").textContent = "";
+  save(); renderAll();
+}
+function calc() {
+  const price = Math.max(0, +document.getElementById("cPrice").value || 0);
+  const down = Math.max(0, Math.min(price, +document.getElementById("cDown").value || 0));
+  const method = document.getElementById("cMethod").value;
+  const rate = method === "Zero" ? 0 : Math.max(0, +document.getElementById("cRate").value || 0);
+  const months = Math.max(1, Math.min(36, Math.round(+document.getElementById("cMonths").value || 6)));
+  const financed = Math.max(0, price - down);
+  const rows = [];
+  let totalInterest = 0;
+  if (method !== "Reducing" || rate === 0) {
+    totalInterest = Math.round((financed * (rate / 100) * months) / 12);
+    const total = financed + totalInterest;
+    const base = Math.floor(total / months);
+    let rem = total;
+    for (let i = 1; i <= months; i++) {
+      const amt = i === months ? rem : base;
+      rem = Math.max(0, rem - amt);
+      rows.push({ seq: i, amt, bal: rem });
+    }
+    return { financed, totalInterest, total, emi: rows[0]?.amt || 0, rows };
+  }
+  const r = rate / 100 / 12;
+  const emi = Math.round((financed * r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1));
+  let pLeft = financed;
+  for (let i = 1; i <= months; i++) {
+    const interest = Math.round(pLeft * r);
+    const princ = i === months ? pLeft : Math.max(0, Math.min(pLeft, emi - interest));
+    pLeft = Math.max(0, pLeft - princ);
+    totalInterest += interest;
+    rows.push({ seq: i, amt: princ + interest, bal: pLeft });
+  }
+  const total = financed + totalInterest;
+  let rem = total;
+  rows.forEach(x => { rem = Math.max(0, rem - x.amt); x.bal = rem; });
+  return { financed, totalInterest, total, emi: rows[0]?.amt || 0, rows };
+}
+function paidSum() { return state.payments.filter(p => !p.rev).reduce((s, p) => s + p.amt, 0); }
+function outstanding() { return Math.max(0, calc().total - paidSum()); }
+function markStep(n) { if (!state.simSteps.includes(n)) { state.simSteps.push(n); save(); renderChecklist(); } }
+function showSec(id) {
+  state.sec = id;
+  document.querySelectorAll("[data-sec]").forEach(el => el.classList.toggle("hidden", el.dataset.sec !== id));
+  renderTabs(); save();
+}
+function updateProgress() {
+  const pct = Math.min(100, Math.round(((state.simSteps.length / 20) * 0.7 + (state.quizPassed ? 0.3 : 0)) * 100));
+  document.getElementById("pctLabel").textContent = pct + "%";
+  document.getElementById("pctBar").style.width = pct + "%";
+}
+function renderTabs() {
+  document.getElementById("tabNav").innerHTML = TABS.map(([id, lbl]) =>
+    `<button class="pill ${state.sec===id?'active':''}" onclick="showSec('${id}')">${lbl}</button>`
+  ).join("");
+  document.getElementById("workflowStrip").innerHTML = WF.map(([lbl, target], i) =>
+    `<button class="wf-btn ${state.simSteps.includes(i+1)?'done':''}" onclick="showSec('${target}')"><strong>${i+1}. ${lbl}</strong><span class="muted">${target}</span></button>`
+  ).join("");
+}
+function renderChecklist() {
+  document.getElementById("simCount").textContent = `${state.simSteps.length} / 20 steps completed`;
+  document.getElementById("simChecklist").innerHTML = SIM_STEPS.map((s, i) => {
+    const done = state.simSteps.includes(i + 1);
+    return `<button style="text-align:left;font-size:12px;border-color:${done?'#2f855a':'var(--border)'}" onclick="markStep(${i+1})">${done?'✓':'○'} ${i+1}. ${s}</button>`;
+  }).join("");
+}
+function renderCalc() {
+  const c = calc();
+  document.getElementById("calcStats").innerHTML = `
+    <div class="stat"><small>Financed</small><strong>${inr(c.financed)}</strong></div>
+    <div class="stat"><small>Monthly EMI</small><strong>${inr(c.emi)}</strong></div>
+    <div class="stat"><small>Total interest</small><strong>${inr(c.totalInterest)}</strong></div>
+    <div class="stat"><small>Total repayment</small><strong>${inr(c.total)}</strong></div>`;
+  document.getElementById("calcTable").innerHTML =
+    `<thead><tr><th>EMI</th><th>Amount</th><th>Balance after</th></tr></thead><tbody>` +
+    c.rows.map(r => `<tr><td>#${r.seq}</td><td><strong>${inr(r.amt)}</strong></td><td>${inr(r.bal)}</td></tr>`).join("") + `</tbody>`;
+  renderPhone(); renderPay();
+}
+function postPay(override) {
+  const errEl = document.getElementById("payErr"); errEl.textContent = "";
+  const amt = Math.round(override ?? (+document.getElementById("pAmt").value || 0));
+  const rem = outstanding();
+  if (amt <= 0) { errEl.textContent = "Enter an amount > ₹0."; return; }
+  if (amt > rem) { errEl.textContent = "Amount exceeds remaining balance " + inr(rem); return; }
+  const ref = (document.getElementById("pRef").value || `TRN-${1001+state.payments.length}`).trim();
+  if (state.payments.some(p => !p.rev && p.ref.toLowerCase() === ref.toLowerCase())) {
+    errEl.textContent = `Duplicate reference "${ref}" blocked.`; return;
+  }
+  state.payments.unshift({ id: Date.now() + Math.random(), ref, amt, method: document.getElementById("pMethod").value, rev: false });
+  document.getElementById("pRef").value = `TRN-${1002 + state.payments.length}`;
+  markStep(amt < calc().emi ? 16 : 15);
+  if (outstanding() === 0) markStep(19);
+  save(); renderPay(); renderPhone();
+}
+function revPay(i) { state.payments[i].rev = true; save(); renderPay(); renderPhone(); }
+function renderPay() {
+  const c = calc(); const p = paidSum(); const r = outstanding();
+  document.getElementById("payStats").innerHTML = `
+    <div class="stat"><small>Total plan</small><strong>${inr(c.total)}</strong></div>
+    <div class="stat"><small>Paid</small><strong>${inr(p)}</strong></div>
+    <div class="stat"><small>Outstanding</small><strong>${inr(r)}</strong></div>`;
+  document.getElementById("payTable").innerHTML = `<thead><tr><th>Ref</th><th>Method</th><th>Amount</th><th>Action</th></tr></thead><tbody>` +
+    (state.payments.length ? state.payments.map((x, i) =>
+      `<tr style="opacity:${x.rev?0.55:1}"><td>${x.ref}</td><td>${x.method}</td><td>${inr(x.amt)}</td><td>${x.rev?'<span class="badge warn">Reversed</span>':`<button onclick="revPay(${i})">Reverse</button>`}</td></tr>`
+    ).join("") : `<tr><td colspan="4" class="muted">No simulated payments recorded.</td></tr>`) + `</tbody>`;
+}
+function renderPhone() {
+  const c = calc(); const p = paidSum(); const r = outstanding();
+  const pct = c.total > 0 ? Math.min(100, Math.round((p / c.total) * 100)) : 0;
+  const shop = document.getElementById("simShop").value;
+  const cust = document.getElementById("simCustomer").value;
+  const dev = document.getElementById("simDevice").value;
+  let body = "";
+  if (state.phoneTab === "home") {
+    body = `<div><strong>Hello, ${(cust.split(" ")[0]||"Customer")}</strong><div style="font-size:10px;color:#64748b">${shop}</div></div>
+      <div class="phone-hero">
+        <div style="display:flex;justify-content:space-between;font-size:10px;opacity:.85"><span>${dev}</span><span>${pct}%</span></div>
+        <div style="font-size:20px;font-weight:800;margin:4px 0">${inr(r)}</div>
+        <div style="height:5px;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden"><div style="height:100%;width:${pct}%;background:${r===0?'#4ade80':'#c4551a'}"></div></div>
+        <div style="font-size:10px;margin-top:4px">${r===0?(state.closed?'RELEASED_COMPLETED':'UNLOCK_PENDING (ACK next)'):`Paid ${inr(p)} of ${inr(c.total)}`}</div>
+      </div>
+      <div class="phone-card"><strong>Protection</strong><div style="font-size:11px">${state.dispute?'Dispute hold — paused':r===0?'Release state':'Unrestricted (simulated)'}</div><div style="font-size:10px;color:#64748b">112 · 100 · 108 always active.</div></div>`;
+  } else if (state.phoneTab === "plan") {
+    body = `<div class="phone-card"><strong>Repayment Plan</strong>` + c.rows.slice(0,6).map(x =>
+      `<div style="display:flex;justify-content:space-between;font-size:11px;padding:4px 0;border-bottom:1px solid #f1f5f9"><span>EMI #${x.seq}</span><strong>${inr(x.amt)}</strong></div>`
+    ).join("") + `</div>`;
+  } else if (state.phoneTab === "payments") {
+    body = `<div class="phone-card"><strong>Payments (${state.payments.length})</strong>` +
+      (state.payments.length ? state.payments.map(x => `<div style="display:flex;justify-content:space-between;font-size:11px;text-decoration:${x.rev?'line-through':'none'}"><span>${x.ref}</span><strong>${inr(x.amt)}</strong></div>`).join("") : `<div style="font-size:11px;color:#64748b">Post a payment to sync live.</div>`) + `</div>`;
+  } else {
+    body = `<div class="phone-card"><strong>GRO Support</strong><div style="font-size:11px">gro@shivam.invalid · 112/100/108</div><div style="font-size:11px;margin-top:4px">Linked: ${state.linked?'Yes':'Pending'}</div></div>`;
+  }
+  const html = `<div class="phone"><div class="phone-top"><span>9:41</span><span>SIMULATED</span></div><div class="phone-body">${body}</div>
+    <div class="phone-tabs">${["home","plan","payments","support"].map(t => `<button class="${state.phoneTab===t?'active':''}" onclick="state.phoneTab='${t}';renderPhone()">${t.toUpperCase()}</button>`).join("")}</div></div>`;
+  document.getElementById("phoneMount1").innerHTML = html;
+  document.getElementById("phoneMount2").innerHTML = html;
+}
+function renderQr() {
+  document.getElementById("qrTrackRow").innerHTML = QR_TRACKS.map((t, i) => `<button class="pill ${state.qrTrack===i?'active':''}" onclick="state.qrTrack=${i};renderQr()">${t}</button>`).join("");
+  document.getElementById("qrScenarioRow").innerHTML = QR_SCEN.map((s, i) => `<button class="pill ${state.qrScen===i?'active':''}" onclick="state.qrScen=${i};renderQr()">${s[0]}</button>`).join("");
+  const s = QR_SCEN[state.qrScen];
+  const b = document.getElementById("qrCodeBadge"); b.className = "badge " + s[1]; b.textContent = s[2];
+  document.getElementById("qrAdminText").textContent = s[3];
+  document.getElementById("qrPhoneTitle").textContent = s[0];
+  document.getElementById("qrPhoneText").textContent = s[4];
+  document.getElementById("qrResText").textContent = s[5];
+  // Deterministic non-operational SVG pattern visually representing a QR
+  let rects = "";
+  const seed = state.qrTrack * 7 + state.qrScen * 13 + 3;
+  for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) {
+    const finder = (x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13);
+    const fOn = finder && (x===0||x===6||x===14||x===20||y===0||y===6||y===14||y===20||((x>=2&&x<=4||x>=16&&x<=18)&&(y>=2&&y<=4||y>=16&&y<=18)));
+    if (fOn || (!finder && ((x*3 + y*5 + seed) % 3 === 0))) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="#111827"/>`;
+  }
+  document.getElementById("demoQrSvg").innerHTML = rects;
+}
+function renderOverdue() {
+  document.getElementById("overdueBtns").innerHTML = OVERDUE.map((o, i) => `<button class="pill ${state.overdueIdx===i?'active':''}" onclick="state.overdueIdx=${i};renderOverdue()">${i+1}. ${o[0]}</button>`).join("");
+  const o = OVERDUE[state.overdueIdx];
+  document.getElementById("overdueDetail").innerHTML = `<h3>${o[0]} (${o[1]})</h3><div class="stats"><div class="stat"><small>Requested state</small><strong style="font-size:13px">${o[2]}</strong></div><div class="stat"><small>Verified state</small><strong style="font-size:13px">${o[3]}</strong></div></div><p class="muted">${o[4]}</p>`;
+  document.getElementById("oemTable").innerHTML = `<thead><tr><th>OEM</th><th>Android</th><th>Status</th></tr></thead><tbody>` + OEMS.map(n => `<tr><td><strong>${n}</strong></td><td>14–16</td><td><span class="badge warn">Untested (hardware QA pending)</span></td></tr>`).join("") + `</tbody>`;
+}
+function renderTrouble() {
+  const q = (document.getElementById("tSearch").value || "").toLowerCase();
+  document.getElementById("troubleList").innerHTML = TROUBLE.filter(t => t.join(" ").toLowerCase().includes(q)).map(t =>
+    `<details><summary>${t[0]}</summary><p class="muted"><strong>Cause:</strong> ${t[1]}</p><p class="muted"><strong>Safe resolution:</strong> ${t[2]}</p></details>`
+  ).join("");
+}
+function renderQuiz() {
+  document.getElementById("quizList").innerHTML = QUIZ.map((q, i) =>
+    `<div class="card" style="margin-top:8px;"><strong>${i+1}. ${q[0]}</strong>` +
+    q[1].map((opt, oi) => `<div style="margin-top:4px;"><label style="flex-direction:row;align-items:center;gap:8px;color:var(--text);"><input type="radio" name="qz${i}" value="${oi}"/>${opt}</label></div>`).join("") + `</div>`
+  ).join("");
+  renderCert();
+}
+function gradeQuiz() {
+  let ok = 0;
+  QUIZ.forEach((q, i) => {
+    const sel = document.querySelector(`input[name="qz${i}"]:checked`);
+    if (sel && +sel.value === q[2]) ok++;
+  });
+  state.quizPassed = ok === QUIZ.length;
+  document.getElementById("quizMsg").textContent = `Score: ${ok}/${QUIZ.length}` + (state.quizPassed ? " — Passed!" : " — Try again.");
+  save(); renderCert();
+}
+function saveName(v) { state.learnerName = v; save(); document.getElementById("certName").textContent = v || "EMIGuard Learner"; }
+function renderCert() {
+  const box = document.getElementById("certBox");
+  box.classList.toggle("hidden", !state.quizPassed);
+  document.getElementById("learnerName").value = state.learnerName || "";
+  document.getElementById("certName").textContent = state.learnerName || "EMIGuard Learner";
+  document.getElementById("certMeta").textContent = `Quiz passed · Simulator steps: ${state.simSteps.length}/20 · ${new Date().toISOString().slice(0,10)}`;
+}
+function renderAll() { renderTabs(); renderChecklist(); renderCalc(); renderQr(); renderOverdue(); renderTrouble(); renderQuiz(); updateProgress(); }
+renderAll();
+showSec(state.sec || "overview");
+</script>
+</body>
+</html>
