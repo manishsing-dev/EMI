@@ -119,6 +119,14 @@ export function hosted(
     signOut,
     changeShop,
     execute,
+    lookupEnrollment: m.role === "owner" ? async (reference) => {
+      const { data, error } = await client.rpc("lookup_device_enrollment", {
+        p_shop: shop,
+        p_reference: reference,
+      });
+      if (error) throw error;
+      return data;
+    } : undefined,
     unlinkCustomer:
       m.role === "owner"
         ? async (customer) => {

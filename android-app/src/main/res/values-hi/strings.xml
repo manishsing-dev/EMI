@@ -90,4 +90,7 @@
     <string name="local_ring_test">इस फ़ोन पर रिंग जाँचें</string>
     <string name="ring_test_unavailable">रिंग जाँच उपलब्ध नहीं है।</string>
     <string name="recovery_back">साइन इन पर लौटें</string>
+    <string name="retail_registration_qr">EMIGuard पंजीकरण QR कोड</string>
+    <string name="retail_registration_qr_help">दुकानदार पोर्टल में इन्वेंटरी से Android पंजीकरण खोलें। यह कोड स्कैन करें या ऊपर दिया संदर्भ डालें।</string>
+    <string name="retail_registration_reference">पंजीकरण संदर्भ</string>
 </resources>

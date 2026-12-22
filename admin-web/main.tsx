@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Staff } from "./staff";
 import { FinancialCopy, KycFiles } from "./documents";
+import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
 import { parseHundredths } from "./money-input";
 import {
   ShieldCheck,
@@ -315,6 +316,33 @@ export function App({
     setBusy(true);
     fail("");
     try {
+      if (modal === "Open Android registration" && workspace.lookupEnrollment) {
+        const reference = enrollmentReference(f.registration);
+        if (!reference) {
+          fail("Enter a valid EMIGuard registration reference.");
+          return;
+        }
+        const registration = await workspace.lookupEnrollment(reference);
+        if (!registration) {
+          fail("Registration not found in the selected shop.");
+          return;
+        }
+        const latest = await snapshot();
+        const device = latest.devices.find((item) => item.id === registration.device);
+        if (branch && device?.branch !== branch) {
+          fail("Select the registered device’s branch or All branches and try again.");
+          return;
+        }
+        if (!device || device.sold || latest.loans.some((l) => l.device === device.id) ||
+            !latest.customers.some((c) => c.id === registration.customer)) {
+          fail("This registration is no longer available for a new sale.");
+          return;
+        }
+        refresh(latest);
+        setQuote({ ...registration, registrationReference: reference });
+        show("New sale");
+        return;
+      }
       let next = "";
       if (modal === "Add customer")
         await execute("customer", [shop, f.name.trim(), f.phone]);
@@ -340,7 +368,16 @@ export function App({
           f.start,
         ];
         const schedule = await execute("quote", args);
-        setQuote({ ...f, args, schedule });
+        setQuote({
+          ...f,
+          ...(quote?.registrationReference ? {
+            customer: quote.customer,
+            device: quote.device,
+            registrationReference: quote.registrationReference,
+          } : {}),
+          args,
+          schedule,
+        });
         next = "Review agreement";
       }
       if (modal === "Review agreement" && quote) {
@@ -398,7 +435,9 @@ export function App({
       }
       show(next);
     } catch (err: any) {
-      fail(
+      fail(modal === "Open Android registration"
+        ? "Could not load the registration. Check your connection and shop access."
+        :
         err.code === "EM001"
           ? "Collection is paused while a dispute is open. Refresh to see the current agreement status."
           : err.code === "23505"
@@ -707,6 +746,15 @@ export function App({
           )}
           {page === 2 && (
             <section>
+              {owner && workspace.lookupEnrollment && (
+                <div className="row pad">
+                  <h2>Device inventory</h2>
+                  <button className="outline" onClick={() => {
+                    setQuote(undefined);
+                    show("Open Android registration");
+                  }}>Open Android registration</button>
+                </div>
+              )}
               {table(
                 ["Model", "Serial", "Branch", "Status"],
                 devices
@@ -1014,8 +1062,20 @@ export function App({
               {button("Add to inventory")}
             </>
           )}
+          {modal === "Open Android registration" && owner && workspace.lookupEnrollment && (
+            <>
+              <EnrollmentScan busy={busy} />
+              {button("Open registration")}
+            </>
+          )}
           {modal === "New sale" && (
             <>
+              {quote?.registrationReference ? (
+                <div>
+                  <strong>{saleCustomer?.name} · {saleDevice?.model}</strong>
+                  <small>{saleDevice?.branch} · Android registration</small>
+                </div>
+              ) : <>
               <label>
                 Customer
                 <select name="customer" defaultValue={quote?.customer} required>
@@ -1036,6 +1096,7 @@ export function App({
                   ))}
                 </select>
               </label>
+              </>}
               <div className="fields">
                 {cash("Sale price", "price", quote?.price || "20000", 1)}
                 {cash("Down payment", "deposit", quote?.deposit || "5000")}

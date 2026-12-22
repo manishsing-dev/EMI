@@ -1,14 +1,21 @@
 package `in`.emiguard.portal
 
 import android.os.Build
+import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -161,8 +168,19 @@ internal fun RetailSetup(onExit: () -> Unit) {
                 }) { Text(stringResource(R.string.retail_submit)) }
             }
             5 -> item {
-                Text(stringResource(R.string.retail_registered, reference))
+                Text(stringResource(R.string.retail_registration_reference))
+                SelectionContainer { Text(reference) }
                 Text(stringResource(R.string.retail_pending))
+                val qr = remember(reference) {
+                    val size = 264
+                    val matrix = QRCodeWriter().encode("EMIGUARD:REG:1:$reference", BarcodeFormat.QR_CODE, size, size)
+                    val pixels = IntArray(size * size) { index ->
+                        if (matrix[index % size, index / size]) Color.BLACK else Color.WHITE
+                    }
+                    Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888).asImageBitmap()
+                }
+                Image(qr, contentDescription = stringResource(R.string.retail_registration_qr), modifier = Modifier.size(224.dp))
+                Text(stringResource(R.string.retail_registration_qr_help))
                 Button(onClick = onExit) { Text(stringResource(R.string.retail_customer_mode)) }
             }
         }

@@ -1,6 +1,6 @@
 # EMIGuard staging APK
 
-The Android project builds a native Kotlin and Compose app with customer sign-in and a separate retailer setup flow. It uses the same Supabase database as the staff portal. The staging build is version 0.8-staging, application ID `in.emiguard.portal`, and requires Android 8.0 or newer.
+The Android project builds a native Kotlin and Compose app with customer sign-in and a separate retailer setup flow. It uses the same Supabase database as the staff portal. The staging build is version 0.9-staging, application ID `in.emiguard.portal`, and requires Android 8.0 or newer.
 
 ## Build and install
 

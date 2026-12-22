@@ -10,8 +10,8 @@ android {
   applicationId 'in.emiguard.portal'
   minSdk 26
   targetSdk 36
-  versionCode 8
-  versionName '0.8-staging'
+  versionCode 9
+  versionName '0.9-staging'
   def configFile = file('../.env.local')
   def config = new Properties()
   if (configFile.exists()) configFile.withReader('UTF-8') { config.load(it) }
@@ -33,4 +33,5 @@ dependencies {
  implementation 'androidx.activity:activity-compose:1.11.0'
  implementation 'androidx.compose.material3:material3:1.3.2'
  implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.3'
+ implementation 'com.google.zxing:core:3.5.4'
 }

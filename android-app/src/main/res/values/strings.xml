@@ -90,4 +90,7 @@
     <string name="local_ring_test">Test ring on this phone</string>
     <string name="ring_test_unavailable">The ring test is unavailable.</string>
     <string name="recovery_back">Back to sign in</string>
+    <string name="retail_registration_qr">EMIGuard registration QR code</string>
+    <string name="retail_registration_qr_help">In the retailer portal, open Inventory → Open Android registration. Scan this code or enter the reference above.</string>
+    <string name="retail_registration_reference">Registration reference</string>
 </resources>

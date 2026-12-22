@@ -66,6 +66,7 @@ try {
   const rows = async (query, params = []) =>
     (await db.query(query, params)).rows;
   const [{ id: shop }] = await rows("select id from shops");
+  const reference = "00000000-0000-4000-8000-000000000333";
   await db.exec("set role authenticated");
   const encode = (data) =>
     Buffer.from(JSON.stringify(data)).toString("base64url");
@@ -166,6 +167,13 @@ try {
           .workspace,
       );
     }
+    if (path.endsWith("/lookup_device_enrollment")) {
+      const { p_shop, p_reference } = request.postDataJSON();
+      const [result] = await rows("select lookup_device_enrollment($1,$2) as registration", [
+        p_shop, p_reference,
+      ]);
+      return send(result.registration);
+    }
     if (path.endsWith("/customers")) {
       const data = request.postDataJSON();
       assert.deepEqual(data, { shop, name: "Test User", phone: "9000000000" });
@@ -256,6 +264,28 @@ try {
   await click("Verify code");
   await page.getByText("Collection trends").waitFor();
   assert.equal((await rows("select role from members"))[0].role, "owner");
+  const [enrollment] = await rows(
+    "select enroll_device($1,'Main',$2,'QR Test Customer','9000000099','QR-TEST-2026','QR Test Device','{}'::jsonb,true) as registration",
+    [shop, reference],
+  );
+  assert.equal(enrollment.registration.reference, reference);
+  assert.equal(
+    (await rows("select lookup_device_enrollment($1,$2) as registration", [shop, reference]))[0].registration.device,
+    enrollment.registration.device,
+  );
+  await db.exec("set test.aal='aal1'");
+  await assert.rejects(rows("select lookup_device_enrollment($1,$2)", [shop, reference]), { code: "42501" });
+  await db.exec("set test.aal='aal2'");
+  await assert.rejects(rows("select lookup_device_enrollment($1,$2)", [user.id, reference]), { code: "42501" });
+  await click("Inventory");
+  await click("Open Android registration");
+  await page.getByLabel("Registration reference").fill("EMIGUARD:REG:1:" + reference);
+  await click("Open registration");
+  await page.getByRole("dialog").getByText("QR Test Customer · QR Test Device").waitFor();
+  assert.equal(await page.getByRole("dialog").locator("select[name=device]").count(), 0);
+  await click("Review agreement");
+  await page.getByRole("dialog").getByText(/QR Test Customer · QR Test Device/).waitFor();
+  await click("Close");
   await click("Sign out");
   await page.getByText("Staff sign in").waitFor();
   access = false;
@@ -341,6 +371,12 @@ try {
       await page.getByText("Test handset", { exact: true }).waitFor();
       await click("Agreements");
       await click("New sale");
+      await form.locator("select[name=customer]").selectOption(
+        await form.locator("select[name=customer] option").filter({ hasText: "Test User" }).getAttribute("value"),
+      );
+      await form.locator("select[name=device]").selectOption(
+        await form.locator("select[name=device] option").filter({ hasText: "Test handset" }).getAttribute("value"),
+      );
       await click("Review agreement");
       await form.getByText(/₹20,900/).waitFor();
       await form.locator("[name=signer]").fill("Test User");
@@ -357,7 +393,7 @@ try {
         agreement.payload.schedule.reduce((sum, item) => sum + item.paise, 0),
         1590000,
       );
-      const [{ id: customer }] = await rows("select id from customers");
+      const [{ id: customer }] = await rows("select id from customers where name='Test User'");
       const key = shop + "/" + customer + "/" + crypto.randomUUID() + ".pdf";
       assert.equal(
         (await rows("select can_access_kyc($1) as allowed", [key]))[0].allowed,

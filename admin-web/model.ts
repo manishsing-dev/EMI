@@ -27,6 +27,7 @@ export type Workspace = {
   execute: (op: Operation, params: any[]) => Promise<Row[]>;
   signOut?: () => void;
   changeShop?: () => void;
+  lookupEnrollment?: (reference: string) => Promise<{ customer: string; device: string } | null>;
   unlinkCustomer?: (customer: string) => Promise<void>;
   linkCustomer?: (
     customer: string,
