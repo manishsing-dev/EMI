@@ -16,12 +16,8 @@ import android.provider.Settings
 import android.provider.Telephony
 
 /**
- * Applies RBI-2026 compliant Device Owner policies on enrolled handsets.
- * - Partial (30-59 DPD): ongoing reminder notification + suspend non-essential user apps,
- *   always preserving Dialer, SMS, UPI apps, Settings, launcher, keyboard, and EMIGuard.
- * - Full (60+ DPD): Lock Task Mode whitelisting EMIGuard, Dialer (emergency/incoming),
- *   SMS, UPI payment apps, and essential Settings.
- * - Release: lifts all restrictions & suspensions and calls clearDeviceOwnerApp.
+ * Applies RBI-2026 compliant Device Owner policies on enrolled handsets and verifies
+ * post-condition OS state before reporting success.
  * Never requests or reads contacts, photos, SMS contents, call logs, or GPS location.
  */
 internal object DeviceControlManager {
@@ -51,13 +47,11 @@ internal object DeviceControlManager {
         pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
             ?.activityInfo?.packageName?.let(packages::add)
         runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()?.let(packages::add)
-        // Always keep the active keyboard (IME) unsuspended so borrowers can type UPI PINs and passwords.
         runCatching {
             Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
                 ?.substringBefore("/")
                 ?.takeIf { it.isNotBlank() }
         }.getOrNull()?.let(packages::add)
-        // Always keep UPI payment apps usable so borrowers can clear overdue dues immediately.
         val upiIntent = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay"))
         pm.queryIntentActivities(upiIntent, 0).forEach { info ->
             info.activityInfo?.packageName?.let(packages::add)
@@ -120,7 +114,7 @@ internal object DeviceControlManager {
         }
     }
 
-    fun forceEmergencyUnlock(context: Context, activity: Activity?): Boolean = applyPlan(
+    fun forceEmergencyUnlock(context: Context, activity: Activity?): Boolean = applyPlanVerified(
         context,
         activity,
         PolicyEnforcementPlan(
@@ -131,22 +125,43 @@ internal object DeviceControlManager {
             disallowAppsControl = false,
             clearDeviceOwner = false,
         ),
-    )
+    ).ok
 
-    @Suppress("DEPRECATION")
     fun applyPlan(
         context: Context,
         activity: Activity?,
         plan: PolicyEnforcementPlan,
-    ): Boolean {
+    ): Boolean = applyPlanVerified(context, activity, plan).ok
+
+    @Suppress("DEPRECATION")
+    fun applyPlanVerified(
+        context: Context,
+        activity: Activity?,
+        plan: PolicyEnforcementPlan,
+    ): PolicyApplyResult {
+        if (plan.simulatedOnly) {
+            return PolicyApplyResult(
+                ok = true,
+                verifiedState = "SIMULATED_UNRESTRICTED",
+                detail = "Real device restrictions disabled by build configuration",
+            )
+        }
         val manager = dpm(context)
-        if (!manager.isDeviceOwnerApp(context.packageName)) return false
+        if (!manager.isDeviceOwnerApp(context.packageName)) {
+            return PolicyApplyResult(
+                ok = false,
+                verifiedState = "UNMANAGED",
+                detail = "App is not Device Owner",
+            )
+        }
         val component = admin(context)
 
-        return runCatching {
+        return try {
             val userPkgs = suspendableUserPackages(context)
             if (plan.clearDeviceOwner) {
-                if (userPkgs.isNotEmpty()) manager.setPackagesSuspended(component, userPkgs, false)
+                val unsuspendFailures = if (userPkgs.isNotEmpty()) {
+                    manager.setPackagesSuspended(component, userPkgs, false)
+                } else emptyArray()
                 setRestriction(manager, component, UserManager.DISALLOW_FACTORY_RESET, false)
                 setRestriction(manager, component, UserManager.DISALLOW_SAFE_BOOT, false)
                 setRestriction(manager, component, UserManager.DISALLOW_APPS_CONTROL, false)
@@ -154,10 +169,25 @@ internal object DeviceControlManager {
                 manager.setLockTaskPackages(component, emptyArray())
                 activity?.runCatching { stopLockTask() }
                 updateReminderNotification(context, false, "")
-                context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
-                    .edit().clear().apply()
                 manager.clearDeviceOwnerApp(context.packageName)
-                return@runCatching true
+
+                // Post-condition verification: confirm OS actually relinquished ownership.
+                val stillOwner = manager.isDeviceOwnerApp(context.packageName)
+                return if (!stillOwner) {
+                    PolicyApplyResult(
+                        ok = true,
+                        verifiedState = "RELEASED_COMPLETED",
+                        detail = if (unsuspendFailures.isNotEmpty()) {
+                            "Released (unsuspend skipped for ${unsuspendFailures.size} pkg(s))"
+                        } else "",
+                    )
+                } else {
+                    PolicyApplyResult(
+                        ok = false,
+                        verifiedState = "RELEASE_FAILED",
+                        detail = "Device Owner remained active after clearDeviceOwnerApp()",
+                    )
+                }
             }
 
             setRestriction(manager, component, UserManager.DISALLOW_FACTORY_RESET, plan.disallowFactoryReset)
@@ -167,21 +197,34 @@ internal object DeviceControlManager {
 
             when (plan.effectiveTier) {
                 PolicyTier.PARTIAL -> {
-                    if (userPkgs.isNotEmpty()) manager.setPackagesSuspended(component, userPkgs, true)
+                    val failedPkgs = if (userPkgs.isNotEmpty()) {
+                        manager.setPackagesSuspended(component, userPkgs, true)
+                    } else emptyArray()
                     activity?.runCatching { stopLockTask() }
                     manager.setLockTaskPackages(component, emptyArray())
-                    updateReminderNotification(
-                        context,
-                        true,
-                        context.getString(R.string.dpc_tier_partial),
+                    updateReminderNotification(context, true, context.getString(R.string.dpc_tier_partial))
+                    val uninstallBlocked = manager.isUninstallBlocked(component, context.packageName)
+                    val ok = uninstallBlocked && (userPkgs.isEmpty() || failedPkgs.size < userPkgs.size)
+                    PolicyApplyResult(
+                        ok = ok,
+                        verifiedState = if (ok) "PARTIAL_RESTRICTED" else "PARTIAL_FAILED",
+                        detail = if (failedPkgs.isNotEmpty()) "Suspend skipped for ${failedPkgs.size} pkg(s)" else "",
                     )
                 }
                 PolicyTier.FULL -> {
                     val allowed = essentialPackages(context)
                     val dialerPkg = context.packageManager
                         .resolveActivity(Intent(Intent.ACTION_DIAL), 0)?.activityInfo?.packageName
+                    val settingsPkg = context.packageManager
+                        .resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName
                     // Pre-lock safety check: abort FULL Lock Task if Dialer or Settings cannot be whitelisted.
-                    if (dialerPkg == null || !allowed.contains(dialerPkg)) return@runCatching false
+                    if (dialerPkg == null || !allowed.contains(dialerPkg) || settingsPkg == null || !allowed.contains(settingsPkg)) {
+                        return PolicyApplyResult(
+                            ok = false,
+                            verifiedState = "ACTIVE_UNRESTRICTED",
+                            detail = "Missing essential Dialer/Settings whitelist; full restriction aborted",
+                        )
+                    }
                     if (userPkgs.isNotEmpty()) manager.setPackagesSuspended(component, userPkgs, false)
                     manager.setLockTaskPackages(component, allowed.toTypedArray())
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -193,21 +236,44 @@ internal object DeviceControlManager {
                                 DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS,
                         )
                     }
+                    val permitted = manager.isLockTaskPermitted(context.packageName)
+                    if (!permitted) {
+                        return PolicyApplyResult(
+                            ok = false,
+                            verifiedState = "FULL_FAILED",
+                            detail = "OS did not confirm Lock Task permission",
+                        )
+                    }
                     activity?.runCatching { startLockTask() }
-                    updateReminderNotification(
-                        context,
-                        true,
-                        context.getString(R.string.dpc_tier_full),
-                    )
+                    updateReminderNotification(context, true, context.getString(R.string.dpc_tier_full))
+                    PolicyApplyResult(ok = true, verifiedState = "FULL_RESTRICTED")
                 }
                 else -> {
-                    if (userPkgs.isNotEmpty()) manager.setPackagesSuspended(component, userPkgs, false)
+                    val failedPkgs = if (userPkgs.isNotEmpty()) {
+                        manager.setPackagesSuspended(component, userPkgs, false)
+                    } else emptyArray()
                     activity?.runCatching { stopLockTask() }
                     manager.setLockTaskPackages(component, emptyArray())
                     updateReminderNotification(context, false, "")
+                    val lockCleared = manager.getLockTaskPackages(component).isEmpty()
+                    val ok = lockCleared && failedPkgs.isEmpty()
+                    PolicyApplyResult(
+                        ok = ok,
+                        verifiedState = if (ok) "ACTIVE_UNRESTRICTED" else "RESTORE_INCOMPLETE",
+                        detail = when {
+                            !lockCleared -> "Lock Task packages remained active"
+                            failedPkgs.isNotEmpty() -> "Failed to unsuspend ${failedPkgs.size} pkg(s)"
+                            else -> ""
+                        },
+                    )
                 }
             }
-            true
-        }.getOrDefault(false)
+        } catch (err: Exception) {
+            PolicyApplyResult(
+                ok = false,
+                verifiedState = "ERROR",
+                detail = err.javaClass.simpleName + ": " + (err.message?.take(120) ?: "Policy call failed"),
+            )
+        }
     }
 }

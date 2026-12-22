@@ -100,6 +100,7 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             balancePaise = active.optLong("balance"),
             dpd = active.optInt("dpd"),
             lockLeaseExpired = expired,
+            realRestrictionsEnabled = BuildConfig.ENABLE_REAL_RESTRICTIONS,
         )
         DeviceControlManager.applyPlan(context, activity, plan)
     }
@@ -158,15 +159,16 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     onHold = policy.optBoolean("on_hold"),
                     balancePaise = policy.optLong("balance"),
                     dpd = policy.optInt("dpd"),
+                    realRestrictionsEnabled = BuildConfig.ENABLE_REAL_RESTRICTIONS,
                 )
                 val applied = if (matchesBoundDevice) {
-                    DeviceControlManager.applyPlan(context, null, plan)
+                    DeviceControlManager.applyPlanVerified(context, null, plan).ok
                 } else {
                     false
                 }
-                if (applied && (plan.effectiveTier == PolicyTier.PARTIAL || plan.effectiveTier == PolicyTier.FULL)) {
+                if (applied && !plan.simulatedOnly && (plan.effectiveTier == PolicyTier.PARTIAL || plan.effectiveTier == PolicyTier.FULL)) {
                     prefs.edit().putLong("last_verified_lock_at", System.currentTimeMillis()).apply()
-                } else if (applied) {
+                } else if (applied && !plan.simulatedOnly) {
                     prefs.edit().remove("last_verified_lock_at").apply()
                 }
                 val mode = DeviceControlManager.enrollmentMode(context, plan.effectiveTier)

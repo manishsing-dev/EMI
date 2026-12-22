@@ -253,6 +253,26 @@ export function hosted(
     },
     compliance: {
       async loadShop() {
+        const full17 = await client
+          .from("shops")
+          .select("gro_name,gro_email,gro_phone,upi_vpa,late_fee_bps,apk_download_url,apk_sha256,api_base_url,shop_address,shop_phone,shop_maps_url")
+          .eq("id", shop)
+          .single();
+        if (!full17.error && full17.data) {
+          return {
+            groName: String(full17.data.gro_name || ""),
+            groEmail: String(full17.data.gro_email || ""),
+            groPhone: String(full17.data.gro_phone || ""),
+            upiVpa: String(full17.data.upi_vpa || ""),
+            lateFeeBps: Number(full17.data.late_fee_bps || 0),
+            apkDownloadUrl: String(full17.data.apk_download_url || ""),
+            apkSha256: String(full17.data.apk_sha256 || ""),
+            apiBaseUrl: String(full17.data.api_base_url || ""),
+            shopAddress: String(full17.data.shop_address || ""),
+            shopPhone: String(full17.data.shop_phone || ""),
+            shopMapsUrl: String(full17.data.shop_maps_url || ""),
+          };
+        }
         const full = await client
           .from("shops")
           .select("gro_name,gro_email,gro_phone,upi_vpa,late_fee_bps,apk_download_url,apk_sha256,api_base_url")
@@ -268,9 +288,12 @@ export function hosted(
             apkDownloadUrl: String(full.data.apk_download_url || ""),
             apkSha256: String(full.data.apk_sha256 || ""),
             apiBaseUrl: String(full.data.api_base_url || ""),
+            shopAddress: "",
+            shopPhone: "",
+            shopMapsUrl: "",
           };
         }
-        // Backwards-compatible fallback before Migration #16 is applied
+        // Backwards-compatible fallback before Migration #16/#17 are applied
         const { data, error } = await client
           .from("shops")
           .select("gro_name,gro_email,gro_phone,upi_vpa,late_fee_bps")
@@ -286,6 +309,9 @@ export function hosted(
           apkDownloadUrl: "",
           apkSha256: "",
           apiBaseUrl: "",
+          shopAddress: "",
+          shopPhone: "",
+          shopMapsUrl: "",
         };
       },
       async updateShop(payload) {
@@ -305,6 +331,15 @@ export function hosted(
           p_apk_download_url: payload.apkDownloadUrl,
           p_apk_sha256: payload.apkSha256,
           p_api_base_url: payload.apiBaseUrl,
+        });
+        if (error) throw error;
+      },
+      async updateSupport(payload) {
+        const { error } = await client.rpc("update_shop_support", {
+          p_shop: shop,
+          p_shop_address: payload.shopAddress,
+          p_shop_phone: payload.shopPhone,
+          p_shop_maps_url: payload.shopMapsUrl,
         });
         if (error) throw error;
       },

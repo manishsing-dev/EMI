@@ -21,7 +21,7 @@ from supabase_migrations.schema_migrations
 order by version;
 ```
 
-Compare your output against the **complete ordered list of 16 migrations**:
+Compare your output against the **complete ordered list of 17 migrations**:
 
 | # | Version | File | Notes |
 | --- | --- | --- | --- |
@@ -40,7 +40,8 @@ Compare your output against the **complete ordered list of 16 migrations**:
 | **13** | **`20261222080000`** | **`supabase/migrations/20261222080000_full_platform_phase1_phase2.sql`** | **GRO/UPI settings, dual-IMEI + handovers/returns, KYC metadata, KFS SHA-256 immutability, payment modes, customer disputes, 8-state machine, 8 AM–7 PM IST guard, `device_commands`, `device_heartbeats`, ₹250/hr SLA report, immutable `compliance_audit_logs`** |
 | **14** | **`20261222103000`** | **`supabase/migrations/20261222103000_guarantors.sql`** | **Guarantors registry (masked phone), multi-device linking, verified Guarantor Dashboard invites & read-only RPCs** |
 | **15** | **`20261222110000`** | **`supabase/migrations/20261222110000_new_sale_ad_hoc.sql`** | **Inventory-independent atomic New Sale RPC, returning customer mobile lookup, IMEI/serial collision pre-check, enrollment status tracking & updated `retail_snapshot`** |
-| **16** | **`20261222120000`** | **`supabase/migrations/20261222120000_enrollment_persistence_and_provisioning.sql`** | **NEW — Shop provisioning defaults (`apk_download_url`, `apk_sha256`, `api_base_url`), persisted `enrollment_reference` + token expiry metadata, anonymous token-auth DPC sync grants, and `borrower_status_by_token` RPC** |
+| **16** | **`20261222120000`** | **`supabase/migrations/20261222120000_enrollment_persistence_and_provisioning.sql`** | **Shop provisioning defaults (`apk_download_url`, `apk_sha256`, `api_base_url`), persisted `enrollment_reference` + token expiry metadata, anonymous token-auth DPC sync grants, and `borrower_status_by_token` RPC** |
+| **17** | **`20261222130000`** | **`supabase/migrations/20261222130000_shop_support_and_safety_audit.sql`** | **NEW — Shop support address, phone, and HTTPS Google Maps link (`update_shop_support`) exposed in `borrower_status_by_token` (zero background GPS)** |
 
 Run **only** the versions missing from `supabase_migrations.schema_migrations` (do not rerun already-applied files).
 
@@ -101,6 +102,16 @@ For each missing migration **in order** (typically **#12** then **#13**):
    -- Paste full contents of supabase/migrations/20261222120000_enrollment_persistence_and_provisioning.sql here
    insert into supabase_migrations.schema_migrations(version, name)
    values ('20261222120000', 'enrollment_persistence_and_provisioning')
+   on conflict (version) do nothing;
+   commit;
+   ```
+
+   **For #17 (`20261222130000_shop_support_and_safety_audit.sql`):**
+   ```sql
+   begin;
+   -- Paste full contents of supabase/migrations/20261222130000_shop_support_and_safety_audit.sql here
+   insert into supabase_migrations.schema_migrations(version, name)
+   values ('20261222130000', 'shop_support_and_safety_audit')
    on conflict (version) do nothing;
    commit;
    ```

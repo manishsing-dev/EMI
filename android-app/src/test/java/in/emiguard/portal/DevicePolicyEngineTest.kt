@@ -2,6 +2,7 @@ package `in`.emiguard.portal
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,6 +15,7 @@ class DevicePolicyEngineTest {
             onHold = false,
             balancePaise = 500_000L,
             dpd = 29,
+            realRestrictionsEnabled = true,
         )
         assertEquals(PolicyTier.UNRESTRICTED, day29.effectiveTier)
         assertFalse(day29.disallowFactoryReset)
@@ -24,6 +26,7 @@ class DevicePolicyEngineTest {
             onHold = false,
             balancePaise = 500_000L,
             dpd = 45,
+            realRestrictionsEnabled = true,
         )
         // Downgrades safely to PARTIAL when DPD < 60
         assertEquals(PolicyTier.PARTIAL, day45FullReq.effectiveTier)
@@ -37,6 +40,7 @@ class DevicePolicyEngineTest {
             onHold = false,
             balancePaise = 500_000L,
             dpd = 60,
+            realRestrictionsEnabled = true,
         )
         assertEquals(PolicyTier.FULL, day60Full.effectiveTier)
         assertTrue(day60Full.lockTaskEnabled)
@@ -51,6 +55,7 @@ class DevicePolicyEngineTest {
             onHold = true,
             balancePaise = 500_000L,
             dpd = 90,
+            realRestrictionsEnabled = true,
         )
         assertEquals(PolicyTier.UNRESTRICTED, holdPlan.effectiveTier)
         assertFalse(holdPlan.lockTaskEnabled)
@@ -67,6 +72,7 @@ class DevicePolicyEngineTest {
             balancePaise = 500_000L,
             dpd = 90,
             lockLeaseExpired = true,
+            realRestrictionsEnabled = true,
         )
         assertEquals(PolicyTier.UNRESTRICTED, expiredPlan.effectiveTier)
         assertFalse(expiredPlan.lockTaskEnabled)
@@ -80,10 +86,56 @@ class DevicePolicyEngineTest {
             onHold = false,
             balancePaise = 0L,
             dpd = 0,
+            realRestrictionsEnabled = false,
         )
         assertEquals(PolicyTier.RELEASED, paid.effectiveTier)
         assertTrue(paid.clearDeviceOwner)
         assertFalse(paid.disallowFactoryReset)
+    }
+
+    @Test
+    fun simulatedModeNeverActivatesDeviceLockEvenAt90Dpd() {
+        val plan = DevicePolicyEngine.evaluateCommandPlan(
+            commandType = "FULL_RESTRICT",
+            isDeviceOwner = true,
+            onHold = false,
+            balancePaise = 500_000L,
+            dpd = 90,
+            realRestrictionsEnabled = false,
+        )!!
+        assertEquals(PolicyTier.UNRESTRICTED, plan.effectiveTier)
+        assertTrue(plan.simulatedOnly)
+        assertFalse(plan.lockTaskEnabled)
+        assertFalse(plan.disallowFactoryReset)
+    }
+
+    @Test
+    fun backgroundCommandEvaluatorEnforcesSafetyAndRejectsUnknownCommands() {
+        assertNull(
+            DevicePolicyEngine.evaluateCommandPlan(
+                commandType = "UNKNOWN_CMD",
+                isDeviceOwner = true,
+                onHold = false,
+                balancePaise = 500_000L,
+                dpd = 90,
+            ),
+        )
+        // Premature FULL_RESTRICT at 15 DPD must be downgraded to UNRESTRICTED
+        val premature = DevicePolicyEngine.evaluateCommandPlan(
+            commandType = "FULL_RESTRICT",
+            isDeviceOwner = true,
+            onHold = false,
+            balancePaise = 500_000L,
+            dpd = 15,
+            realRestrictionsEnabled = true,
+        )!!
+        assertEquals(PolicyTier.UNRESTRICTED, premature.effectiveTier)
+        assertFalse(premature.lockTaskEnabled)
+
+        // Release ACK helper forbids premature ACK while Device Owner is still active
+        assertFalse(DevicePolicyEngine.shouldAckReleaseCompleted(clearAttempted = true, isStillDeviceOwner = true))
+        assertFalse(DevicePolicyEngine.shouldAckReleaseCompleted(clearAttempted = false, isStillDeviceOwner = false))
+        assertTrue(DevicePolicyEngine.shouldAckReleaseCompleted(clearAttempted = true, isStillDeviceOwner = false))
     }
 
     @Test
