@@ -394,6 +394,7 @@ export type Workspace = {
       status: EnrollmentStatus,
       note?: string,
     ) => Promise<void>;
+    voidWrongSale?: (loan: string, reason: string) => Promise<void>;
   };
   compatibility?: {
     list: (params: {

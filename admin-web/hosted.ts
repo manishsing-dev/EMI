@@ -542,6 +542,17 @@ export function hosted(
               if (error) throw error;
             }
           : undefined,
+      voidWrongSale:
+        m.role === "owner"
+          ? async (loan, reason) => {
+              const { error } = await client.rpc("void_wrong_sale", {
+                p_shop: shop,
+                p_loan: loan,
+                p_reason: reason,
+              });
+              if (error) throw error;
+            }
+          : undefined,
     },
     deviceFinancing:
       m.role === "owner" || m.role === "cashier"

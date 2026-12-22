@@ -1559,6 +1559,11 @@ dialog.wizard-dialog {
   border: 1px solid #86efac;
   background: #f0fdf4;
 }
+.returning-card .row > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
 .dark .returning-card {
   border-color: #166534;
   background: #0d2b1c;

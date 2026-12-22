@@ -160,6 +160,16 @@ For each missing migration **in order** (typically **#12** then **#13**):
    commit;
    ```
 
+   **For #22 (`20261222190000_void_wrong_sale.sql`):**
+   ```sql
+   begin;
+   -- Paste full contents of supabase/migrations/20261222190000_void_wrong_sale.sql here
+   insert into supabase_migrations.schema_migrations(version, name)
+   values ('20261222190000', 'void_wrong_sale')
+   on conflict (version) do nothing;
+   commit;
+   ```
+
    **Always finish by reloading PostgREST schema cache:**
    ```sql
    notify pgrst, 'reload schema';

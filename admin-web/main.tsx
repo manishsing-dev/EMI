@@ -131,6 +131,9 @@ export function App({
     [enrollmentStatusEdit, setEnrollmentStatusEdit] = useState<EnrollmentStatus>("qr_generated"),
     [enrollmentNoteEdit, setEnrollmentNoteEdit] = useState(""),
     [enrollmentBusy, setEnrollmentBusy] = useState(false),
+    [voidOpen, setVoidOpen] = useState(false),
+    [voidReason, setVoidReason] = useState(""),
+    [voidBusy, setVoidBusy] = useState(false),
     [count, limit] = useState(12),
     [dark, theme] = useState(localStorage.theme === "dark");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -1847,6 +1850,92 @@ export function App({
                       )}
                     </div>
                   ))}
+                </div>
+              )}
+
+              {owner && workspace.sales?.voidWrongSale && (
+                <div className="agreement-void-panel" style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+                  {!voidOpen ? (
+                    <button
+                      type="button"
+                      className="outline"
+                      disabled={voidBusy}
+                      onClick={() => {
+                        setVoidReason("");
+                        setVoidOpen(true);
+                      }}
+                    >
+                      Void / delete wrong sale
+                    </button>
+                  ) : (
+                    <div className="wizard-panel" role="alertdialog" aria-label="Void wrong sale">
+                      <b>Void / remove this wrong sale?</b>
+                      <small className="wizard-hint">
+                        {current.paid > 0
+                          ? "Reverse all collected payments first before voiding this sale."
+                          : "Hides this agreement from active sales, logs an immutable audit entry, revokes QR/tokens, and frees the phone back to available inventory so you can re-enter the correct sale."}
+                      </small>
+                      {current.paid === 0 && (
+                        <>
+                          <input
+                            type="text"
+                            maxLength={500}
+                            placeholder="Reason (e.g. Entered wrong IMEI / duplicate test sale)"
+                            value={voidReason}
+                            onChange={(e) => setVoidReason(e.target.value)}
+                          />
+                          <div className="wizard-btn-row">
+                            <button
+                              type="button"
+                              className="primary"
+                              disabled={voidBusy || voidReason.trim().length < 5}
+                              onClick={async () => {
+                                setVoidBusy(true);
+                                fail("");
+                                try {
+                                  await workspace.sales!.voidWrongSale!(
+                                    current.id,
+                                    voidReason.trim(),
+                                  );
+                                  refresh(await snapshot());
+                                  setVoidOpen(false);
+                                  setVoidReason("");
+                                  show("");
+                                } catch (err) {
+                                  fail(
+                                    err instanceof Error
+                                      ? err.message
+                                      : "Could not void this sale.",
+                                  );
+                                } finally {
+                                  setVoidBusy(false);
+                                }
+                              }}
+                            >
+                              {voidBusy ? "Voiding…" : "Confirm void sale"}
+                            </button>
+                            <button
+                              type="button"
+                              className="outline"
+                              disabled={voidBusy}
+                              onClick={() => setVoidOpen(false)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </>
+                      )}
+                      {current.paid > 0 && (
+                        <button
+                          type="button"
+                          className="outline"
+                          onClick={() => setVoidOpen(false)}
+                        >
+                          Close
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

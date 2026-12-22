@@ -885,13 +885,17 @@ export function NewSaleWizard({
                       type="button"
                       className={customerMode === "existing" ? "primary" : "outline"}
                       onClick={() => {
+                        if (!lookupResult.id) return;
                         setCustomerMode("existing");
-                        setCustomerId(lookupResult.id ?? null);
+                        setCustomerId(lookupResult.id);
                         setCustomerName(lookupResult.name || "");
                         setCustomerEmail(lookupResult.email || "");
                         setCustomerAddress(lookupResult.address || "");
                         setCustomerNotes(lookupResult.notes || "");
                         setSigner(lookupResult.name || "");
+                        setCustomerConsent(true);
+                        setError("");
+                        setStep(2);
                       }}
                     >
                       Use existing
@@ -900,8 +904,15 @@ export function NewSaleWizard({
                       type="button"
                       className={customerMode === "update_profile" ? "primary" : "outline"}
                       onClick={() => {
+                        if (!lookupResult.id) return;
                         setCustomerMode("update_profile");
-                        setCustomerId(lookupResult.id ?? null);
+                        setCustomerId(lookupResult.id);
+                        setCustomerName(lookupResult.name || "");
+                        setCustomerEmail(lookupResult.email || "");
+                        setCustomerAddress(lookupResult.address || "");
+                        setCustomerNotes(lookupResult.notes || "");
+                        setSigner(lookupResult.name || "");
+                        setError("");
                       }}
                     >
                       Edit profile info
