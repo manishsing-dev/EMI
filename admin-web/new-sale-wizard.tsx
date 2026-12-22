@@ -158,6 +158,11 @@ export function NewSaleWizard({
   const [deviceCheck, setDeviceCheck] = useState<DeviceCheckResult | null>(null);
   const [deviceCheckBusy, setDeviceCheckBusy] = useState(false);
   const [deviceCheckError, setDeviceCheckError] = useState("");
+  const wizardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const dialog = wizardRef.current?.closest("dialog");
+    if (dialog) dialog.scrollTop = 0;
+  }, [step]);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   // Step 3: Enrollment QR state (honestly starts at pending_scan until saved!)
@@ -784,7 +789,7 @@ export function NewSaleWizard({
       : serial.trim().toUpperCase();
 
   return (
-    <div className="wizard-shell">
+    <div ref={wizardRef} className="wizard-shell">
       <nav className="wizard-steps" aria-label="New sale steps">
         {STEP_TITLES.map(({ step: s, label }) => {
           const active = step === s;
@@ -835,7 +840,7 @@ export function NewSaleWizard({
                       name="lookupPhone"
                       type="tel"
                       inputMode="tel"
-                      placeholder="+91 98765 43210 or 10 digits"
+                      placeholder="10-digit mobile number"
                       value={phoneInput}
                       onChange={(e) => {
                         setPhoneInput(e.target.value);
@@ -1113,7 +1118,7 @@ export function NewSaleWizard({
                     <div className="wizard-inline-input">
                       <input
                         name="scanPayload"
-                        placeholder="Paste IMEI, serial, JSON, or brand:Samsung;model:A55;sn:..."
+                        placeholder="Paste IMEI or box data"
                         value={scanText}
                         onChange={(e) => setScanText(e.target.value)}
                       />

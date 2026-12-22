@@ -64,6 +64,8 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./retail.css";
+import {useDirectory} from "./directory";
 import "./learning-center.css";
 import { CashClose } from "./cash-close";
 import { sum, type Row, type Workspace, derive } from "./model";
@@ -344,6 +346,22 @@ export function App({
       "Active",
     ],
   ] as const;
+  const byCustomer = new Map<string,Row[]>();
+  for (const l of list) {
+    if(l.return_closed_at) continue;
+    if(!byCustomer.has(l.customer))byCustomer.set(l.customer,[]);
+    byCustomer.get(l.customer)!.push(l);
+  }
+  const customerDirectory=useDirectory(customers.filter(c=>match(c.name,c.phone.slice(-4))&&(!branch||byCustomer.has(c.id))).map(c=>{
+    const agreements=byCustomer.get(c.id)||[];
+    const outstanding=sum(agreements,"balance");
+    const tags=[!agreements.length?"No agreement":outstanding?"Active":"Completed"];
+    if(agreements.some(l=>l.next?.day<today))tags.push("Overdue");
+    if(agreements.some(l=>l.onHold))tags.push("Disputed");
+    return {...c,outstanding,tags,count:agreements.length};
+  }),true,branch+"|"+search);
+  const availableIds=new Set(stock.map(d=>d.id));
+  const inventoryDirectory=useDirectory(devices.filter(d=>(!branch||branch===d.branch)&&match(d.brand,d.model,d.serial,d.imei1_tail,d.imei2_tail)).map(d=>({...d,tags:[availableIds.has(d.id)?"Available":"Sold"]})).sort((a,b)=>Number(b.tags[0]==="Available")-Number(a.tags[0]==="Available")),false,branch+"|"+search);
   function table(heads: string[], body: React.ReactNode[]) {
     return (
       <div className="scroll">
@@ -840,7 +858,7 @@ export function App({
             {!!alerts.length && <i />}
           </button>
         </header>
-        <article>
+        <article data-page={page}>
           <div className="row title">
             <div>
               <h1>{pages[page]}</h1>
@@ -904,18 +922,19 @@ export function App({
             </>
           )}
           {page === 1 && (
-            <section>
+            <section className={"directory customers "+customerDirectory.view}>{customerDirectory.controls}
               {owner && workspace.archive && <Archive kind="customer" records={data.customers.filter(c=>!loans.some(l=>l.customer===c.id))} save={workspace.archive} reload={async()=>refresh(await snapshot())} />}
               {table(
                 [
                   "Customer",
                   "Phone",
                   "Agreements",
+                  "Balance",
+                  "Status",
                   "Contact consent",
                   ...(owner && workspace.documents ? ["Documents"] : []),
                 ],
-                customers
-                  .filter((c) => match(c.name, c.phone.slice(-4)))
+                customerDirectory.items
                   .map((c) => (
                     <tr key={c.id}>
                       <td>
@@ -926,14 +945,16 @@ export function App({
                             find(c.name);
                           }}
                         >
-                          {c.name}
+                          <span aria-hidden="true" className="avatar">{initials(c.name)}</span><span>{c.name}</span>
                         </button>
                       </td>
-                      <td>{mask(c.phone)}</td>
-                      <td>{list.filter((l) => l.customer === c.id).length}</td>
-                      <td>Recorded</td>
+                      <td data-title="Phone">{mask(c.phone)}</td>
+                      <td data-title="Agreements">{c.count}</td>
+                      <td data-title="Balance">{money(c.outstanding)}</td>
+                      <td data-title="Status"><span className="record-chip" data-status={c.tags.at(-1)}>{c.tags.at(-1)}</span></td>
+                      <td data-title="Consent">Recorded</td>
                       {owner && workspace.documents && (
-                        <td>
+                        <td className="record-actions">
                           <button
                             className="link"
                             onClick={() => {
@@ -972,10 +993,11 @@ export function App({
                     </tr>
                   )),
               )}
+            {customerDirectory.footer}
             </section>
           )}
           {page === 2 && (
-            <section>
+            <section className={"directory devices "+inventoryDirectory.view}>{inventoryDirectory.controls}
               {owner && workspace.archive && <Archive kind="device" records={data.devices.filter(d=>!d.sold&&(!branch||d.branch===branch))} save={workspace.archive} reload={async()=>refresh(await snapshot())} />}
               {owner && workspace.lookupEnrollment && (
                 <div className="row pad">
@@ -988,25 +1010,17 @@ export function App({
               )}
               {table(
                 ["Model", "Serial", "Branch", "Status"],
-                devices
-                  .filter(
-                    (d) =>
-                      (!branch || branch === d.branch) &&
-                      match(d.model, d.serial.slice(-4)),
-                  )
-                  .sort(
-                    (a, b) =>
-                      Number(stock.includes(b)) - Number(stock.includes(a)),
-                  )
+                inventoryDirectory.items
                   .map((d) => (
                     <tr key={d.id}>
-                      <td>{d.model}</td>
-                      <td>{mask(d.serial)}</td>
-                      <td>{d.branch}</td>
-                      <td>{stock.includes(d) ? "Available" : "Sold"}</td>
+                      <td><strong>{d.model}</strong></td>
+                      <td data-title="Serial">{mask(d.serial)}</td>
+                      <td data-title="Branch">{d.branch}</td>
+                      <td data-title="Status"><span className="record-chip" data-status={d.tags[0]}>{d.tags[0]}</span></td>
                     </tr>
                   )),
               )}
+            {inventoryDirectory.footer}
             </section>
           )}
           {[3, 4].includes(page) && (

@@ -1,0 +1,735 @@
+/* Retail workspace */
+@media screen {
+  .app {
+    --nav: 218px;
+    --amber: #ffbd52;
+    --rail: #191a1e;
+    --shadow: 0 3px 5px #25211b04, 0 10px 28px #25211b06;
+    background: var(--rail);
+  }
+  .app:not(.dark) {
+    --bg: #f7f7f6;
+    --border: #e7e6e4;
+    --accent: #ac4906;
+    --soft: #fff0db;
+    --muted: #646972;
+    color: #201f23;
+  }
+  .app aside,
+  .app main > header {
+    --muted: #c5c6cb;
+    --accent: var(--amber);
+    --border: #37383f;
+    --soft: #343439;
+    color: #fafafa;
+    background: var(--rail);
+    border: none;
+  }
+  .app aside {
+    padding-inline: 13px;
+    scrollbar-width: thin;
+    scrollbar-color: #48494d transparent;
+  }
+  .app aside .brand {
+    height: 68px;
+    min-height: 68px;
+    color: #fff;
+    letter-spacing: -1px;
+  }
+  .app aside .brand :is(svg, span),
+  .app aside .shop svg {
+    color: var(--amber);
+  }
+  .app aside .shop,
+  .app aside .profile,
+  .app aside .outline {
+    background: #25262b;
+    color: #fff;
+    border: 1px solid #37383d;
+    border-radius: 13px;
+  }
+  .app aside .shop {
+    padding: 12px;
+    gap: 9px;
+    font-size: 13px;
+  }
+  .app aside nav small {
+    margin: 19px 12px 6px;
+    color: #a5a6b1;
+    font-size: 10px;
+  }
+  .app aside nav button {
+    height: 40px;
+    font-size: 13px;
+    margin: 1px 0;
+    gap: 11px;
+    padding-inline: 12px;
+  }
+  .app aside nav button.active {
+    background: #353436;
+    color: var(--amber);
+    box-shadow: inset 3px 0 var(--amber);
+  }
+  .app aside .profile {
+    margin-top: auto;
+  }
+  .app main {
+    min-width: 0;
+    padding: 0 12px 12px 0;
+  }
+  .app main > header {
+    height: 66px;
+    padding-inline: 20px;
+    gap: 18px;
+  }
+  .app header .search {
+    background: #2a2b30;
+    border: 1px solid #393a40;
+    padding: 0 13px;
+    border-radius: 13px;
+    max-width: 540px;
+    margin-right: auto;
+  }
+  .app header .search input {
+    height: 40px;
+    flex: 1;
+    min-width: 0;
+    color: white;
+    background: transparent;
+  }
+  .app header .search input::placeholder {
+    color: #c1c2c8;
+  }
+  .app header .branch select,
+  .app header .lc-help-btn,
+  .app header .bell {
+    background: transparent;
+    color: white;
+  }
+  .app header option {
+    background: #25262b;
+    color: white;
+  }
+  .app main > article {
+    background: var(--bg);
+    min-height: calc(100dvh - 78px);
+    border-radius: 22px;
+    padding: clamp(16px, 2vw, 32px);
+    gap: 18px;
+    align-content: start;
+    max-width: none;
+  }
+  .app .title h1 {
+    letter-spacing: -0.045em;
+    font-size: clamp(23px, 2vw, 30px);
+    line-height: 1.18;
+  }
+  .app .title > div > small {
+    display: inline-flex;
+    margin: 6px 10px 0 0;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .app .title small svg {
+    width: 14px;
+    height: 14px;
+  }
+  .app .primary {
+    background: #222328;
+    color: #fff;
+    border: 1px solid #222328;
+    border-radius: 12px;
+    padding: 11px 16px;
+    box-shadow: 0 3px 6px #0001;
+  }
+  .app .primary svg {
+    color: var(--amber);
+  }
+  .app.dark .primary,
+  .app dialog .primary {
+    background: var(--amber);
+    color: #211909;
+    border-color: transparent;
+  }
+  .app.dark .primary svg,
+  .app dialog .primary svg {
+    color: inherit;
+  }
+  .app main article > section,
+  .app .charts section,
+  .app .metrics button {
+    border-radius: 17px;
+    box-shadow: var(--shadow);
+  }
+  .app .metrics,
+  .app .charts {
+    gap: 14px;
+  }
+  .app .metrics button {
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .app .metrics button:first-child {
+    background:
+      radial-gradient(ellipse at 112% 115%, #765025 0%, transparent 52%),
+      #222328;
+    color: white;
+    --muted: #e4e3e0;
+    border-color: #222328;
+  }
+  .app .metrics button:first-child em {
+    color: var(--amber);
+    background: #ffffff16;
+  }
+  .app .metrics strong {
+    display: block;
+    font-size: clamp(20px, 1.8vw, 30px);
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .app .pulse,
+  .app .ops {
+    margin-block: 0;
+  }
+  .app .pulse-stats button {
+    padding: 14px;
+    gap: 6px;
+  }
+  .app .pulse-stats button strong {
+    color: var(--ink, inherit);
+  }
+  .app:not(.dark) .pulse-stats strong {
+    color: #222328;
+  }
+  .app .metrics button:hover,
+  .directory.grid tbody tr:hover {
+    border-color: #e9b165;
+  }
+  .app .directory {
+    display: block;
+    padding: 16px;
+    min-width: 0;
+  }
+  .directory-tools,
+  .directory-title,
+  .directory-pages,
+  .view-switch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .directory-tools {
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .directory-title {
+    margin-right: auto;
+    font-size: 15px;
+  }
+  .directory-title svg {
+    color: var(--accent);
+  }
+  .directory-tools select,
+  .directory-pages button {
+    border: 1px solid var(--border);
+    background: var(--card);
+    border-radius: 10px;
+    padding: 9px 11px;
+    min-height: 42px;
+    min-width: 0;
+  }
+  .view-switch {
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    gap: 2px;
+    padding: 3px;
+  }
+  .view-switch button {
+    width: 38px;
+    height: 36px;
+    border-radius: 8px;
+    color: var(--muted);
+  }
+  .view-switch button[aria-pressed="true"] {
+    background: var(--card);
+    color: var(--accent);
+    box-shadow: 0 1px 5px #0002;
+  }
+  .directory-pages {
+    justify-content: center;
+    padding-top: 15px;
+  }
+  .directory-pages button:disabled {
+    opacity: 0.4;
+  }
+  .app .directory .pad {
+    padding: 8px 0 15px;
+  }
+  .app .directory .scroll {
+    max-height: none;
+  }
+  .app .directory .record-actions .link {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: inherit;
+    font-size: 12px;
+    border-radius: 9px;
+    padding: 8px 10px;
+    margin: 3px;
+    min-height: 36px;
+    white-space: normal;
+  }
+  .app .directory .record-actions .link:last-child {
+    color: #be4037;
+  }
+  .app.dark .directory .record-actions .link:last-child {
+    color: #ffaca0;
+  }
+  .directory .record-chip {
+    background: var(--soft);
+    color: var(--accent);
+    padding: 5px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 7px;
+  }
+  .directory
+    .record-chip:is(
+      [data-status="Available"],
+      [data-status="Completed"],
+      [data-status="Active"]
+    ) {
+    background: #dff6eb;
+    color: #14664a;
+  }
+  .directory
+    .record-chip:is([data-status="Overdue"], [data-status="Disputed"]) {
+    background: #ffe9e5;
+    color: #9e3028;
+  }
+  .directory .record-chip[data-status="No agreement"] {
+    background: var(--bg);
+    color: var(--muted);
+  }
+  .app .customers td:first-child button {
+    font-weight: 650;
+    color: inherit;
+    text-align: left;
+  }
+  .app .customers td:first-child .avatar {
+    color: #904602;
+    background: #ffedcf;
+    flex: none;
+  }
+  .directory.grid table,
+  .directory.grid tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .directory.grid thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .directory.grid tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 14px;
+  }
+  .app .directory.grid tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 16px 10px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    background: var(--card);
+    min-width: 0;
+  }
+  .app .directory.grid tbody tr:hover {
+    border-color: #e9b165;
+  }
+  .app .directory.grid td {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    font-size: 14px;
+    text-align: left;
+  }
+  .directory.grid td:first-child,
+  .directory.grid .record-actions {
+    grid-column: 1/-1;
+  }
+  .app .directory.grid td:first-child {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    font-size: 16px;
+  }
+  .directory.grid td[data-title]::before {
+    content: attr(data-title);
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 7px;
+  }
+  .app .directory.grid .record-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .app .directory.grid .record-actions .link {
+    margin: 0;
+  }
+  .app .directory.grid.devices td:last-child {
+    grid-column: 1/-1;
+  }
+  .app .directory.list table {
+    min-width: 630px;
+  }
+  .app .directory.list .record-actions {
+    white-space: normal;
+    min-width: 160px;
+  }
+  .app dialog[open] {
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    box-shadow: 0 30px 100px #12131942;
+    max-height: 92dvh;
+    padding: 22px;
+    scrollbar-width: thin;
+  }
+  .app dialog::backdrop {
+    background: #14151b80;
+    backdrop-filter: blur(5px);
+  }
+  .app dialog > .row:first-child {
+    top: -22px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .app dialog input:not([type="checkbox"], [type="radio"]),
+  .app dialog select,
+  .app dialog textarea {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    min-height: 44px;
+    padding: 11px 12px;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .app dialog :is(input, select, textarea):focus {
+    outline: 2px solid #efa331;
+    outline-offset: 1px;
+  }
+  .app .wizard-shell {
+    margin-top: 16px;
+    gap: 18px;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app .wizard-steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+    gap: 0;
+  }
+  .app .wizard-step {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    position: relative;
+    align-items: center;
+    height: auto;
+    padding: 0 3px;
+    gap: 6px;
+    border: 0;
+    background: none;
+    font-size: 12px;
+    opacity: 1;
+    color: var(--muted);
+    min-width: 0;
+  }
+  .app .wizard-step:not(:last-child):after {
+    content: "";
+    position: absolute;
+    width: calc(100% - 40px);
+    height: 2px;
+    left: calc(50% + 20px);
+    top: 15px;
+    background: var(--border);
+  }
+  .app .wizard-step.done:after {
+    background: var(--amber);
+  }
+  .app .wizard-step-num {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+  }
+  .app .wizard-step.active .wizard-step-num,
+  .app .wizard-step.done .wizard-step-num {
+    background: var(--amber);
+    color: #342108;
+    border-color: transparent;
+    box-shadow: 0 4px 12px #f7a03238;
+  }
+  .app .wizard-panel {
+    padding: 4px;
+    box-shadow: none;
+    border: 0;
+    border-radius: 0;
+    min-width: 0;
+    overflow: visible;
+  }
+  .app .wizard-scan-box {
+    background: var(--bg);
+    border-radius: 14px;
+    padding: 14px;
+  }
+  .app .wizard-footer {
+    position: sticky;
+    bottom: -22px;
+    background: var(--card);
+    z-index: 3;
+    padding-block: 12px;
+  }
+  .app .wizard-toggle-row button {
+    min-height: 40px;
+  }
+  @media (max-width: 1000px) {
+    .app {
+      --nav: 0px;
+    }
+    .app main {
+      padding: 0;
+    }
+    .app main > article {
+      border-radius: 20px 20px 0 0;
+      min-height: calc(100dvh - 64px);
+    }
+    .app aside.visible {
+      width: min(290px, 86vw);
+    }
+  }
+  @media (max-width: 760px) {
+    .app main > header {
+      gap: 9px;
+      padding: 0 12px;
+      height: 62px;
+    }
+    .app header .search {
+      padding: 0 7px;
+      gap: 4px;
+    }
+    .app header .search input {
+      font-size: 16px;
+      width: 0;
+      min-width: 0;
+    }
+    .app header .branch select {
+      max-width: 106px;
+      font-size: 12px;
+    }
+    .app header .bell {
+      padding-left: 3px;
+    }
+    .app main > article {
+      gap: 13px;
+      padding: 16px 12px 36px;
+    }
+    .app .title .primary {
+      font-size: 13px;
+      min-height: 44px;
+      padding: 9px 11px;
+      flex-shrink: 0;
+    }
+    .app .title > div > small {
+      font-size: 11px;
+    }
+    .app .title > div > small:last-child {
+      display: none;
+    }
+    .app .metrics,
+    .app .charts {
+      gap: 10px;
+    }
+    .app .metrics button {
+      padding: 12px;
+    }
+    .app .metrics .row {
+      font-size: 11px;
+      min-height: 28px;
+    }
+    .app .metrics strong {
+      font-size: clamp(16px, 4.7vw, 22px);
+    }
+    .app .directory {
+      padding: 12px;
+    }
+    .directory-tools {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .directory-tools .view-switch {
+      grid-area: 1/2;
+      justify-self: end;
+    }
+    .directory-tools select {
+      width: 100%;
+      font-size: 13px;
+      padding: 7px;
+    }
+    .directory-title {
+      font-size: 13px;
+      gap: 5px;
+    }
+    .app .directory.grid tbody tr {
+      padding: 13px;
+    }
+    .app .directory.grid .record-actions .link {
+      min-height: 44px;
+      flex: auto;
+    }
+    .app dialog[open] {
+      padding: 15px;
+      max-height: 96dvh;
+      border-radius: 18px;
+    }
+    .app dialog > .row:first-child {
+      top: -15px;
+    }
+    .app dialog.wizard-dialog[open] {
+      width: 100vw;
+      max-width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      border: none;
+      border-radius: 0;
+      margin: 0;
+      padding-bottom: calc(15px + env(safe-area-inset-bottom));
+    }
+    .app dialog.wizard-dialog > .row:first-child {
+      padding-block: 9px;
+    }
+    .app dialog.wizard-dialog > .row + small {
+      font-size: 11px;
+    }
+    .app .wizard-step {
+      font-size: 11px;
+      line-height: 1.3;
+      white-space: normal;
+    }
+    .app .wizard-footer {
+      bottom: calc(-15px - env(safe-area-inset-bottom));
+      padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    }
+    .app .wizard-footer button {
+      min-height: 44px;
+      white-space: normal;
+    }
+    .app .wizard-panel .fields {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    .app .wizard-panel .row,
+    .app .wizard-scan-box .row {
+      flex-wrap: wrap;
+    }
+    .app .wizard-toggle-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .app .wizard-toggle-row button {
+      white-space: normal;
+      font-size: 12px;
+      padding: 7px;
+    }
+    .app .wizard-panel :is(label, div) {
+      min-width: 0;
+    }
+    .app dialog :is(input, select, textarea) {
+      font-size: 16px;
+    }
+  }
+}
+@media screen {
+  .app .directory-title strong {
+    font-size: 15px;
+    letter-spacing: 0;
+    margin: 0;
+  }
+  .app .directory td:first-child .link {
+    font-size: 15px;
+    gap: 9px;
+  }
+  .app .directory.grid td[data-title="Consent"] {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .app .directory.grid td[data-title="Consent"]:before {
+    margin: 0;
+  }
+}
+@media screen and (max-width: 760px) {
+  .app main > header {
+    display: grid;
+    grid-template-columns: 40px 1fr auto 40px;
+    gap: 6px;
+    padding: 8px 12px 12px;
+    height: auto;
+  }
+  .app header .mobile,
+  .app header .bell {
+    height: 40px;
+    width: 40px;
+    justify-content: center;
+  }
+  .app header .branch {
+    justify-self: start;
+  }
+  .app header .branch select {
+    max-width: 138px;
+    min-height: 40px;
+  }
+  .app header .search {
+    grid-row: 2;
+    grid-column: 1/-1;
+    width: 100%;
+    max-width: none;
+    padding: 0 12px;
+    gap: 10px;
+  }
+  .app header .search input {
+    font-size: 16px;
+  }
+  .app header .search input::placeholder {
+    font-size: 13px;
+  }
+  .app main > article {
+    min-height: calc(100dvh - 108px);
+  }
+}
+@media screen {
+  .app dialog.wizard-dialog {scroll-padding-block: 84px;}
+  .app .wizard-panel input::placeholder {font-size: 13px;}
+}
