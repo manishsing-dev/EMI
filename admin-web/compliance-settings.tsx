@@ -13,6 +13,9 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
   const [apiBaseUrl, setApiBaseUrl] = useState(
     () => import.meta.env.VITE_SUPABASE_URL || "",
   );
+  const [shopAddress, setShopAddress] = useState("");
+  const [shopPhone, setShopPhone] = useState("");
+  const [shopMapsUrl, setShopMapsUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -31,6 +34,9 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
         if (data.apkDownloadUrl !== undefined) setApkDownloadUrl(data.apkDownloadUrl);
         if (data.apkSha256 !== undefined) setApkSha256(data.apkSha256);
         if (data.apiBaseUrl) setApiBaseUrl(data.apiBaseUrl);
+        if (data.shopAddress !== undefined) setShopAddress(data.shopAddress);
+        if (data.shopPhone !== undefined) setShopPhone(data.shopPhone);
+        if (data.shopMapsUrl !== undefined) setShopMapsUrl(data.shopMapsUrl);
       },
       () => {},
     );
@@ -61,7 +67,14 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
           apiBaseUrl: apiBaseUrl.trim(),
         });
       }
-      setStatus("Saved GRO, UPI, KFS late-fee, and Android provisioning defaults.");
+      if (api!.updateSupport && (shopAddress.trim() || shopPhone.trim() || shopMapsUrl.trim())) {
+        await api!.updateSupport({
+          shopAddress: shopAddress.trim(),
+          shopPhone: shopPhone.trim(),
+          shopMapsUrl: shopMapsUrl.trim(),
+        });
+      }
+      setStatus("Saved GRO, UPI, shop support, KFS late-fee, and provisioning defaults.");
     } catch (err) {
       setError(
         err && typeof err === "object" && "message" in err
@@ -162,6 +175,42 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
               value={apiBaseUrl}
               onChange={(e) => setApiBaseUrl(e.target.value)}
               placeholder="https://your-project.supabase.co"
+            />
+          </label>
+        </div>
+        <h3>Shop Address &amp; Support Contact (Shown to Borrowers)</h3>
+        <p className="wizard-hint">
+          Static contact &amp; Maps link shown on borrower screens for in-person help (zero
+          background GPS tracking).
+        </p>
+        <div className="fields">
+          <label>
+            Shop address
+            <input
+              type="text"
+              maxLength={400}
+              value={shopAddress}
+              onChange={(e) => setShopAddress(e.target.value)}
+              placeholder="Shop no., street, city, PIN"
+            />
+          </label>
+          <label>
+            Shop support phone
+            <input
+              type="text"
+              maxLength={20}
+              value={shopPhone}
+              onChange={(e) => setShopPhone(e.target.value)}
+              placeholder="+91 9876543210"
+            />
+          </label>
+          <label>
+            Google Maps HTTPS link
+            <input
+              type="url"
+              value={shopMapsUrl}
+              onChange={(e) => setShopMapsUrl(e.target.value)}
+              placeholder="https://maps.google.com/?q=..."
             />
           </label>
         </div>

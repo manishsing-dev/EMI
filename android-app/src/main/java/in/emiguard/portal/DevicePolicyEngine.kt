@@ -14,13 +14,21 @@ internal data class PolicyEnforcementPlan(
     val disallowSafeBoot: Boolean,
     val disallowAppsControl: Boolean,
     val clearDeviceOwner: Boolean,
+    val simulatedOnly: Boolean = false,
     val emergencyNumbers: List<String> = listOf("112", "100", "108"),
     val keepIncomingCallsAndSms: Boolean = true,
+)
+
+internal data class PolicyApplyResult(
+    val ok: Boolean,
+    val verifiedState: String,
+    val detail: String = "",
 )
 
 /**
  * Pure RBI-2026 compliance policy evaluator.
  * Provides defense-in-depth on the handset even if a backend response were stale or misconfigured:
+ * - Real restrictions stay disabled by default (`realRestrictionsEnabled = false`) until authorized.
  * - No restrictions when unenrolled, on dispute hold, or fully paid.
  * - No partial restriction before 30 days past due.
  * - No full restriction before 60 days past due.
@@ -30,6 +38,21 @@ internal data class PolicyEnforcementPlan(
 internal object DevicePolicyEngine {
     fun parseTier(raw: String?): PolicyTier =
         PolicyTier.entries.firstOrNull { it.wire == raw } ?: PolicyTier.UNRESTRICTED
+
+    fun tierFromCommand(commandType: String?): PolicyTier? = when (commandType) {
+        "PARTIAL_RESTRICT" -> PolicyTier.PARTIAL
+        "FULL_RESTRICT" -> PolicyTier.FULL
+        "UNLOCK" -> PolicyTier.UNRESTRICTED
+        "RELEASE_DEVICE" -> PolicyTier.RELEASED
+        else -> null
+    }
+
+    /**
+     * Prevents premature RELEASE_DEVICE acknowledgment:
+     * ACK "ACKED" ONLY after the OS confirms Device Owner ownership has been cleared.
+     */
+    fun shouldAckReleaseCompleted(clearAttempted: Boolean, isStillDeviceOwner: Boolean): Boolean =
+        clearAttempted && !isStillDeviceOwner
 
     private const val MAX_UNVERIFIED_LOCK_MS = 72L * 60L * 60L * 1000L
 
@@ -42,7 +65,6 @@ internal object DevicePolicyEngine {
     /**
      * Generates/verifies a per-device, daily-rotating offline emergency unlock code
      * derived from the loan's QR enrollment token (never a hardcoded master password).
-     * Allows immediate unlock at the shop counter even if internet or Supabase is down.
      */
     fun computeEmergencyUnlockCode(enrollmentToken: String, loanId: String, utcDate: String): String {
         val mac = javax.crypto.Mac.getInstance("HmacSHA256")
@@ -68,6 +90,30 @@ internal object DevicePolicyEngine {
             )
     }
 
+    /**
+     * Central evaluator used by BOTH foreground UI and background DeviceSyncJobService.
+     */
+    fun evaluateCommandPlan(
+        commandType: String?,
+        isDeviceOwner: Boolean,
+        onHold: Boolean,
+        balancePaise: Long,
+        dpd: Int,
+        lockLeaseExpired: Boolean = false,
+        realRestrictionsEnabled: Boolean = false,
+    ): PolicyEnforcementPlan? {
+        val requested = tierFromCommand(commandType) ?: return null
+        return buildEnforcementPlan(
+            requestedTier = requested,
+            isDeviceOwner = isDeviceOwner,
+            onHold = onHold,
+            balancePaise = balancePaise,
+            dpd = dpd,
+            lockLeaseExpired = lockLeaseExpired,
+            realRestrictionsEnabled = realRestrictionsEnabled,
+        )
+    }
+
     fun buildEnforcementPlan(
         requestedTier: PolicyTier,
         isDeviceOwner: Boolean,
@@ -75,6 +121,7 @@ internal object DevicePolicyEngine {
         balancePaise: Long,
         dpd: Int,
         lockLeaseExpired: Boolean = false,
+        realRestrictionsEnabled: Boolean = true,
     ): PolicyEnforcementPlan {
         if (!isDeviceOwner) {
             return PolicyEnforcementPlan(
@@ -84,9 +131,11 @@ internal object DevicePolicyEngine {
                 disallowSafeBoot = false,
                 disallowAppsControl = false,
                 clearDeviceOwner = false,
+                simulatedOnly = !realRestrictionsEnabled,
             )
         }
 
+        // Safe unlock/release always takes precedence — even when real restrictions are disabled!
         if (requestedTier == PolicyTier.RELEASED || balancePaise <= 0L) {
             return PolicyEnforcementPlan(
                 effectiveTier = PolicyTier.RELEASED,
@@ -95,11 +144,12 @@ internal object DevicePolicyEngine {
                 disallowSafeBoot = false,
                 disallowAppsControl = false,
                 clearDeviceOwner = true,
+                simulatedOnly = false,
             )
         }
 
-        // Dead-man's switch: never leave a borrower trapped if backend verification lapses > 72 hrs.
-        if (onHold || lockLeaseExpired) {
+        // Dead-man's switch & dispute hold: never leave a borrower restricted.
+        if (onHold || lockLeaseExpired || requestedTier == PolicyTier.UNRESTRICTED) {
             return PolicyEnforcementPlan(
                 effectiveTier = PolicyTier.UNRESTRICTED,
                 lockTaskEnabled = false,
@@ -107,6 +157,20 @@ internal object DevicePolicyEngine {
                 disallowSafeBoot = false,
                 disallowAppsControl = false,
                 clearDeviceOwner = false,
+                simulatedOnly = false,
+            )
+        }
+
+        // Development / staging safety gate: do not apply real device locks unless explicitly authorized.
+        if (!realRestrictionsEnabled) {
+            return PolicyEnforcementPlan(
+                effectiveTier = PolicyTier.UNRESTRICTED,
+                lockTaskEnabled = false,
+                disallowFactoryReset = false,
+                disallowSafeBoot = false,
+                disallowAppsControl = false,
+                clearDeviceOwner = false,
+                simulatedOnly = true,
             )
         }
 

@@ -47,6 +47,7 @@ set test.aal='aal2';` +
         sql("20261222103000_guarantors") +
         sql("20261222110000_new_sale_ad_hoc") +
         sql("20261222120000_enrollment_persistence_and_provisioning") +
+        sql("20261222130000_shop_support_and_safety_audit") +
         session,
     );
 
@@ -289,6 +290,27 @@ set test.aal='aal2';` +
       assert.equal(status.enrollment_reference, "ENROLL-PERSIST-01");
       assert.equal(status.serial_tail, "SN01");
       assert.equal(status.phone, undefined);
+
+      // EMIA-022: anon cannot call staff RPCs or read private tables
+      await assert.rejects(q(`select public.lookup_customer_by_phone('${shop}','9870011223')`), { code: "42501" });
+      await assert.rejects(q(`select public.retail_snapshot('${shop}')`), { code: "42501" });
+      await assert.rejects(q(`select public.update_shop_support('${shop}','addr','9999999999','https://maps.google.com/?q=1')`), { code: "42501" });
+      await assert.rejects(q(`select * from emilock_private.device_enrollment_tokens`), { code: "42501" });
+      await assert.rejects(q(`select * from public.agreements`), { code: "42501" });
+      await db.exec("set role authenticated");
+
+      // Migration #17: owner updates shop support info; borrower sees it via token
+      await assert.rejects(
+        q(`select public.update_shop_support('${shop}','x','9999999999','http://insecure.maps')`),
+        { code: "22023" },
+      );
+      await q(`select public.update_shop_support('${shop}','12 CG Road, Ahmedabad','+91 98250 11111','https://maps.google.com/?q=23.03,72.56')`);
+      await db.exec("set role anon");
+      const status2 = (
+        await q(`select public.borrower_status_by_token('${sale.agreement_id}','${sale.enrollment_token}') as s`)
+      )[0].s;
+      assert.equal(status2.shop_address, "12 CG Road, Ahmedabad");
+      assert.equal(status2.shop_maps_url, "https://maps.google.com/?q=23.03,72.56");
       await db.exec("set role authenticated");
     });
   } finally {

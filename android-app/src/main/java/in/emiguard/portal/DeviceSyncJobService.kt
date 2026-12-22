@@ -11,17 +11,21 @@ import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Periodic background heartbeat & command-poll job using Android's built-in JobScheduler
- * (zero third-party background libraries required).
- * Reports ONLY applied state, app version, battery %, and network type — ZERO location/PII.
+ * Periodic background heartbeat & command-poll job using Android's built-in JobScheduler.
+ * - Routes every command through central DevicePolicyEngine safety checks (no bypass).
+ * - Verifies OS post-conditions before ACKing UNLOCK / RELEASE_DEVICE.
+ * - Retries transient failures and records last sync status instead of swallowing errors.
+ * - Uses per-execution Job handle so cancellation never permanently kills subsequent runs.
  */
 class DeviceSyncJobService : JobService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var serviceScope: CoroutineScope? = null
+    private var activeJob: Job? = null
 
     override fun onStartJob(params: JobParameters?): Boolean {
         val prefs = getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
@@ -30,110 +34,160 @@ class DeviceSyncJobService : JobService() {
         val apiBase = prefs.getString("api_base_url", null)
         if (loanId.isNullOrBlank() || token.isNullOrBlank()) return false
 
-        scope.launch {
-            runCatching {
+        val scope = serviceScope ?: CoroutineScope(SupervisorJob() + Dispatchers.IO).also {
+            serviceScope = it
+        }
+        activeJob?.cancel()
+        activeJob = scope.launch {
+            var needsReschedule = false
+            try {
                 val repo = PortalRepository(apiBase)
                 val battery = batteryPercent(this@DeviceSyncJobService)
                 val network = networkType(this@DeviceSyncJobService)
                 var appliedState = prefs.getString("applied_state", "ACTIVE_UNRESTRICTED") ?: "ACTIVE_UNRESTRICTED"
                 val isOwner = DeviceControlManager.isDeviceOwner(this@DeviceSyncJobService)
 
-                // Dead-man's switch: auto-unlock if a lock lease lapsed > 72 hrs without backend refresh.
-                val lastVerified = prefs.getLong("last_verified_lock_at", 0L)
-                if (isOwner && DevicePolicyEngine.isLockLeaseExpired(lastVerified, System.currentTimeMillis())) {
-                    DeviceControlManager.forceEmergencyUnlock(this@DeviceSyncJobService, null)
-                    prefs.edit()
-                        .remove("last_verified_lock_at")
-                        .putString("applied_state", "ACTIVE_UNRESTRICTED")
-                        .apply()
-                    appliedState = "ACTIVE_UNRESTRICTED"
+                // Flush any deferred release ACK ONLY if OS truly cleared Device Owner!
+                val deferredReleaseId = prefs.getString("pending_release_ack_cmd_id", null)
+                if (!deferredReleaseId.isNullOrBlank() && !isOwner) {
+                    repo.ackCommand(loanId, deferredReleaseId, "ACKED", null, token)
+                    prefs.edit().clear().apply()
+                    jobFinished(params, false)
+                    return@launch
                 }
 
-                // Autonomous token-backed heartbeat (works before any customer signs in).
+                // Dead-man's switch: auto-unlock if lock lease lapsed > 72 hrs without backend refresh.
+                val lastVerified = prefs.getLong("last_verified_lock_at", 0L)
+                val leaseExpired = DevicePolicyEngine.isLockLeaseExpired(lastVerified, System.currentTimeMillis())
+                if (isOwner && leaseExpired) {
+                    val unlockRes = DeviceControlManager.applyPlanVerified(
+                        this@DeviceSyncJobService,
+                        null,
+                        DevicePolicyEngine.buildEnforcementPlan(
+                            requestedTier = PolicyTier.UNRESTRICTED,
+                            isDeviceOwner = true,
+                            onHold = false,
+                            balancePaise = 1L,
+                            dpd = 0,
+                            lockLeaseExpired = true,
+                            realRestrictionsEnabled = BuildConfig.ENABLE_REAL_RESTRICTIONS,
+                        ),
+                    )
+                    if (unlockRes.ok) {
+                        appliedState = unlockRes.verifiedState
+                        prefs.edit()
+                            .remove("last_verified_lock_at")
+                            .putString("applied_state", appliedState)
+                            .apply()
+                    }
+                }
+
+                // Fetch live server state so background commands NEVER bypass 30/60 DPD, hold, or balance checks.
+                val liveStatus = repo.borrowerStatusByToken(loanId, token)
+                val balancePaise = liveStatus.optLong("balance", 0L)
+                val dpd = liveStatus.optInt("dpd", 0)
+                val onHold = liveStatus.optBoolean("on_hold", false)
+
                 repo.sendHeartbeat(loanId, appliedState, battery, network, token)
                 val commands = repo.pollCommands(loanId, token)
                 for (i in 0 until commands.length()) {
                     val cmd = commands.getJSONObject(i)
                     val id = cmd.getString("id")
                     val type = cmd.getString("command_type")
-                    val plan = when (type) {
-                        "PARTIAL_RESTRICT" -> PolicyEnforcementPlan(
-                            effectiveTier = PolicyTier.PARTIAL,
-                            lockTaskEnabled = false,
-                            disallowFactoryReset = true,
-                            disallowSafeBoot = true,
-                            disallowAppsControl = true,
-                            clearDeviceOwner = false,
-                        )
-                        "FULL_RESTRICT" -> PolicyEnforcementPlan(
-                            effectiveTier = PolicyTier.FULL,
-                            lockTaskEnabled = true,
-                            disallowFactoryReset = true,
-                            disallowSafeBoot = true,
-                            disallowAppsControl = true,
-                            clearDeviceOwner = false,
-                        )
-                        "UNLOCK" -> PolicyEnforcementPlan(
-                            effectiveTier = PolicyTier.UNRESTRICTED,
-                            lockTaskEnabled = false,
-                            disallowFactoryReset = false,
-                            disallowSafeBoot = false,
-                            disallowAppsControl = false,
-                            clearDeviceOwner = false,
-                        )
-                        "RELEASE_DEVICE" -> PolicyEnforcementPlan(
-                            effectiveTier = PolicyTier.RELEASED,
-                            lockTaskEnabled = false,
-                            disallowFactoryReset = false,
-                            disallowSafeBoot = false,
-                            disallowAppsControl = false,
-                            clearDeviceOwner = true,
-                        )
-                        else -> null
+                    val plan = DevicePolicyEngine.evaluateCommandPlan(
+                        commandType = type,
+                        isDeviceOwner = isOwner,
+                        onHold = onHold,
+                        balancePaise = balancePaise,
+                        dpd = dpd,
+                        lockLeaseExpired = false,
+                        realRestrictionsEnabled = BuildConfig.ENABLE_REAL_RESTRICTIONS,
+                    )
+                    if (plan == null) {
+                        repo.ackCommand(loanId, id, "FAILED", "Unsupported command type", token)
+                        continue
                     }
-                    if (plan != null && isOwner) {
-                        if (plan.clearDeviceOwner) {
-                            // ACK before releasing ownership so SLA timestamp is recorded reliably.
-                            runCatching { repo.ackCommand(loanId, id, "ACKED", null, token) }
-                            DeviceControlManager.applyPlan(this@DeviceSyncJobService, null, plan)
+
+                    if (plan.clearDeviceOwner) {
+                        // Store command ID before relinquishing ownership; ACK ONLY after verifying !isDeviceOwner.
+                        prefs.edit().putString("pending_release_ack_cmd_id", id).apply()
+                        val res = DeviceControlManager.applyPlanVerified(this@DeviceSyncJobService, null, plan)
+                        val stillOwner = DeviceControlManager.isDeviceOwner(this@DeviceSyncJobService)
+                        if (DevicePolicyEngine.shouldAckReleaseCompleted(res.ok, stillOwner)) {
+                            val ackOk = runCatching {
+                                repo.ackCommand(loanId, id, "ACKED", null, token)
+                            }.isSuccess
+                            if (ackOk) {
+                                prefs.edit().clear().apply()
+                            } else {
+                                needsReschedule = true
+                            }
                             appliedState = "RELEASED_COMPLETED"
                         } else {
-                            val ok = DeviceControlManager.applyPlan(this@DeviceSyncJobService, null, plan)
-                            if (ok) {
-                                val nextState = when (plan.effectiveTier) {
-                                    PolicyTier.PARTIAL -> "PARTIAL_RESTRICTED"
-                                    PolicyTier.FULL -> "FULL_RESTRICTED"
-                                    PolicyTier.RELEASED -> "RELEASED_COMPLETED"
-                                    PolicyTier.UNRESTRICTED -> "ACTIVE_UNRESTRICTED"
-                                }
-                                appliedState = nextState
-                                val editor = prefs.edit().putString("applied_state", nextState)
-                                if (plan.effectiveTier == PolicyTier.PARTIAL || plan.effectiveTier == PolicyTier.FULL) {
-                                    editor.putLong("last_verified_lock_at", System.currentTimeMillis())
-                                } else {
-                                    editor.remove("last_verified_lock_at")
-                                }
-                                editor.apply()
-                            }
+                            prefs.edit().remove("pending_release_ack_cmd_id").apply()
                             repo.ackCommand(
                                 loanId,
                                 id,
-                                if (ok) "ACKED" else "FAILED",
-                                if (ok) null else "Policy application failed",
+                                "FAILED",
+                                res.detail.ifBlank { "Release verification failed" },
+                                token,
+                            )
+                        }
+                    } else {
+                        val res = DeviceControlManager.applyPlanVerified(this@DeviceSyncJobService, null, plan)
+                        if (res.ok) {
+                            appliedState = res.verifiedState
+                            val editor = prefs.edit().putString("applied_state", appliedState)
+                            if (plan.effectiveTier == PolicyTier.PARTIAL || plan.effectiveTier == PolicyTier.FULL) {
+                                if (!plan.simulatedOnly) {
+                                    editor.putLong("last_verified_lock_at", System.currentTimeMillis())
+                                }
+                            } else {
+                                editor.remove("last_verified_lock_at")
+                            }
+                            editor.apply()
+                            repo.ackCommand(loanId, id, "ACKED", null, token)
+                        } else {
+                            repo.ackCommand(
+                                loanId,
+                                id,
+                                "FAILED",
+                                res.detail.ifBlank { "Policy verification failed" },
                                 token,
                             )
                         }
                     }
                 }
+                prefs.edit()
+                    .putLong("last_bg_sync_at", System.currentTimeMillis())
+                    .remove("last_bg_sync_error")
+                    .apply()
+            } catch (err: Exception) {
+                needsReschedule = true
+                prefs.edit()
+                    .putLong("last_bg_sync_at", System.currentTimeMillis())
+                    .putString(
+                        "last_bg_sync_error",
+                        (err.javaClass.simpleName + ": " + (err.message ?: "Sync failed")).take(160),
+                    )
+                    .apply()
+            } finally {
+                jobFinished(params, needsReschedule)
             }
-            jobFinished(params, false)
         }
         return true
     }
 
     override fun onStopJob(params: JobParameters?): Boolean {
-        scope.cancel()
+        activeJob?.cancel()
+        activeJob = null
         return true
+    }
+
+    override fun onDestroy() {
+        serviceScope?.cancel()
+        serviceScope = null
+        super.onDestroy()
     }
 
     companion object {

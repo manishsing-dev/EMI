@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["dev/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  web-and-db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+      - run: npm ci
+      - name: Secret pattern scan
+        run: |
+          if grep -rnE "sb_secret_|service_role.*eyJ|[0-9]{8,12}:AA[A-Za-z0-9_-]{30,}" admin-web customer-web android-app/src scripts supabase/migrations; then
+            echo "Potential secret detected!"
+            exit 1
+          fi
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Unit & PGlite migration tests
+        run: npm test
+      - name: Web production build
+        run: npm run build
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run Android unit tests & debug build
+        working-directory: android-app
+        env:
+          EMIGUARD_BACKEND_URL: "https://ci-fixture.supabase.co"
+          EMIGUARD_PUBLISHABLE_KEY: "sb_publishable_ci_fixture_key"
+          EMIGUARD_ENABLE_REAL_RESTRICTIONS: "false"
+        run: ./gradlew testDebugUnitTest assembleDebug

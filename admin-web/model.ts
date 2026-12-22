@@ -259,6 +259,9 @@ export type Workspace = {
       apkDownloadUrl?: string;
       apkSha256?: string;
       apiBaseUrl?: string;
+      shopAddress?: string;
+      shopPhone?: string;
+      shopMapsUrl?: string;
     }>;
     updateShop: (payload: {
       groName: string;
@@ -271,6 +274,11 @@ export type Workspace = {
       apkDownloadUrl: string;
       apkSha256: string;
       apiBaseUrl: string;
+    }) => Promise<void>;
+    updateSupport?: (payload: {
+      shopAddress: string;
+      shopPhone: string;
+      shopMapsUrl: string;
     }) => Promise<void>;
     registerDevice: (payload: {
       brand: string;

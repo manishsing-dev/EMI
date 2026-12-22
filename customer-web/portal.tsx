@@ -25,6 +25,9 @@ type LiveBorrowerStatus = {
   enrollment_reference: string | null;
   enrollment_status: string;
   shop_name: string;
+  shop_address?: string;
+  shop_phone?: string;
+  shop_maps_url?: string;
   upi_vpa: string;
   gro_name: string;
   gro_email: string;
@@ -299,6 +302,24 @@ function Portal() {
                     </p>
                   ))}
                 </section>
+
+                {(live.shop_address || live.shop_phone || live.shop_maps_url) && (
+                  <section className="panel">
+                    <h2>Shop Support &amp; Location</h2>
+                    {live.shop_address && <p>{live.shop_address}</p>}
+                    <p>
+                      {live.shop_phone ? `Support: ${live.shop_phone}` : ""}
+                      {live.shop_maps_url && (
+                        <>
+                          {live.shop_phone ? " · " : ""}
+                          <a href={live.shop_maps_url} target="_blank" rel="noreferrer">
+                            Open in Google Maps
+                          </a>
+                        </>
+                      )}
+                    </p>
+                  </section>
+                )}
 
                 {(live.gro_name || live.gro_phone || live.gro_email) && (
                   <section className="panel">
