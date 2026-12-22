@@ -1258,7 +1258,7 @@ export function NewSaleWizard({
                     <div className="wizard-error-banner" role="alert">
                       <TriangleAlert size={15} /> Duplicate active IMEI or serial found on sold
                       device ({deviceCheck.model} · •••• {deviceCheck.serial_tail}). Checkout is
-                      blocked to prevent double financing.
+                      blocked to prevent double financing. {workspace.role === "owner" && "For a test sale, open Settings → Reuse test device."}
                     </div>
                   )}
                   {deviceCheck?.match === "available_inventory" && (

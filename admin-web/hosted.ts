@@ -610,7 +610,7 @@ export function hosted(
                 p_loan: loan,
                 p_reason: reason,
               });
-              if (error) throw error;
+              if (error) throw new Error(error.message);
             }
           : undefined,
     },

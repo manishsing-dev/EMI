@@ -519,7 +519,7 @@ export function App({
           fail("Select the registered device’s branch or All branches and try again.");
           return;
         }
-        if (!device || device.sold || latest.loans.some((l) => l.device === device.id) ||
+        if (!device || device.sold || latest.loans.some((l) => l.device === device.id && !l.return_closed_at) ||
             !latest.customers.some((c) => c.id === registration.customer)) {
           fail("This registration is no longer available for a new sale.");
           return;
@@ -1164,7 +1164,7 @@ export function App({
           )}
           {page === 7 && workspace.integrations && <Integrations key={shop} api={workspace.integrations}/>}
           {page === 7 && workspace.branchAdmin && <BranchAdmin api={workspace.branchAdmin} branches={branches} revision={staffRevision} />}
-          {page === 7 && workspace.staff && <Staff revision={staffRevision} workspace={workspace} />}
+          {page === 7 && workspace.staff && <Staff key={shop+"-"+branch} revision={staffRevision} workspace={workspace} loans={list} reload={async()=>refresh(await snapshot())} inventory={()=>{find("");setPage(2)}} />}
           {page === 7 && <ComplianceSettings workspace={workspace} />}
           {page === 8 && !clerk && (
             <DeviceFinancing revision={deviceRevision}
@@ -1988,7 +1988,7 @@ export function App({
                 </div>
               )}
 
-              {owner && workspace.sales?.voidWrongSale && (
+              {owner && !current.return_closed_at && workspace.sales?.voidWrongSale && (
                 <div className="agreement-void-panel">
                   {!voidOpen ? (
                     <div className="row">

@@ -143,6 +143,13 @@ try {
     if (!access) throw Error("Data requested before MFA");
     if (path.endsWith("/claim_owner"))
       return send((await rows("select claim_owner() as ok"))[0].ok);
+    if(path.endsWith("/device_control_overview"))
+      return send((await rows("select public.device_control_overview($1) as state",[request.postDataJSON().p_shop]))[0].state);
+    if(path.endsWith("/void_wrong_sale")){
+      const d=request.postDataJSON();
+      await rows("select public.void_wrong_sale($1,$2,$3)",[d.p_shop,d.p_loan,d.p_reason]);
+      return send(null);
+    }
     if (path.endsWith("/staff_list"))
       return send(await rows("select * from staff_list($1)", [shop]));
     if (path.endsWith("/set_staff")) {
@@ -564,8 +571,23 @@ try {
       await click("Test User");
       await form.getByText(/Outstanding ₹15,800/).waitFor();
       await click("Close");
+      const [{sale:trial}]=await rows("select public.complete_new_sale($1,$2,'existing','Test User','9000000000',null,null,null,'ad_hoc_sale',null,'Lab','Reuse handset','TRIAL-8899',null,null,'Main',null,2000000,500000,0,1200,6,'Flat',current_date+30,'Test User','pending_scan',null,true,'LAB-TRIAL-001') as sale",[shop,customer]);
       await page.reload();
       await page.getByText("Collection trends").waitFor();
+      await click("Settings");
+      const panel=page.locator(".test-device");
+      await panel.getByLabel("Find a sold device").fill("Test handset");
+      await panel.getByLabel("Test sale",{exact:true}).selectOption({index:1});
+      await panel.getByText(/recorded payments/).waitFor();
+      await panel.getByLabel("Find a sold device").fill("8899");
+      await panel.getByLabel("Test sale",{exact:true}).selectOption(trial.agreement_id);
+      await panel.getByLabel("Archive reason").fill("Repeat enrollment on the test phone");
+      await panel.getByRole("checkbox").check();
+      await panel.getByRole("button",{name:/Archive test sale/}).click();
+      await panel.getByText(/test sale archived/).waitFor();
+      assert.equal((await rows("select sold from devices where id=$1",[trial.device_id]))[0].sold,false);
+      await click("View inventory");
+      await page.getByRole("row").filter({hasText:"Reuse handset"}).getByText("Available").waitFor();
       await click("Settings");
       await page.getByLabel("Firebase project ID").fill("shivam-test");
       assert.equal(await page.getByLabel("Merchant account ID").count(),0);
