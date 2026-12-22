@@ -194,7 +194,7 @@ try {
       const [result] = await rows(
         `select complete_new_sale(
           $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
-          $18,$19,$20,$21,$22,$23,$24::date,$25,$26,$27,$28
+          $18,$19,$20,$21,$22,$23,$24::date,$25,$26,$27,$28,$29
         ) as data`,
         [
           d.p_shop, d.p_customer_id, d.p_customer_mode, d.p_customer_name,
@@ -204,6 +204,7 @@ try {
           d.p_imei_override_reason, d.p_price, d.p_deposit, d.p_fee, d.p_bps,
           d.p_months, d.p_method, d.p_first_due, d.p_signer,
           d.p_enrollment_status, d.p_enrollment_note, d.p_issue_token,
+          d.p_enrollment_reference ?? null,
         ],
       );
       return send(result.data);
@@ -280,7 +281,7 @@ try {
       return send(
         (
           await rows(
-            "select gro_name,gro_email,gro_phone,upi_vpa,late_fee_bps from shops where id=$1",
+            "select gro_name,gro_email,gro_phone,upi_vpa,late_fee_bps,apk_download_url,apk_sha256,api_base_url from shops where id=$1",
             [id],
           )
         )[0],

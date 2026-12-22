@@ -21,7 +21,7 @@ from supabase_migrations.schema_migrations
 order by version;
 ```
 
-Compare your output against the **complete ordered list of 15 migrations**:
+Compare your output against the **complete ordered list of 16 migrations**:
 
 | # | Version | File | Notes |
 | --- | --- | --- | --- |
@@ -36,10 +36,11 @@ Compare your output against the **complete ordered list of 15 migrations**:
 | 9 | `20261220161400` | `supabase/migrations/20261220161400_retail_enrollment.sql` | Retailer Android enrollment & invites |
 | 10 | `20261220161500` | `supabase/migrations/20261220161500_customer_downloads.sql` | Customer agreement & receipt downloads |
 | 11 | `20261220161600` | `supabase/migrations/20261220161600_enrollment_lookup.sql` | QR enrollment lookup RPC |
-| **12** | **`20261222070000`** | **`supabase/migrations/20261222070000_device_financing_controls.sql`** | **NEW — RBI-2026 30/60 DPD rules, notices, 1-hr SLA commands, auto-restore triggers** |
-| **13** | **`20261222080000`** | **`supabase/migrations/20261222080000_full_platform_phase1_phase2.sql`** | **NEW — GRO/UPI settings, dual-IMEI + handovers/returns, KYC metadata, KFS SHA-256 immutability, payment modes, customer disputes, 8-state machine, 8 AM–7 PM IST guard, `device_commands`, `device_heartbeats`, ₹250/hr SLA report, immutable `compliance_audit_logs`** |
-| **14** | **`20261222103000`** | **`supabase/migrations/20261222103000_guarantors.sql`** | **NEW — Guarantors registry (masked phone), multi-device linking, verified Guarantor Dashboard invites & read-only RPCs** |
-| **15** | **`20261222110000`** | **`supabase/migrations/20261222110000_new_sale_ad_hoc.sql`** | **NEW — Inventory-independent atomic New Sale RPC, returning customer mobile lookup, IMEI/serial collision pre-check, enrollment status tracking & updated `retail_snapshot`** |
+| **12** | **`20261222070000`** | **`supabase/migrations/20261222070000_device_financing_controls.sql`** | **RBI-2026 30/60 DPD rules, notices, 1-hr SLA commands, auto-restore triggers** |
+| **13** | **`20261222080000`** | **`supabase/migrations/20261222080000_full_platform_phase1_phase2.sql`** | **GRO/UPI settings, dual-IMEI + handovers/returns, KYC metadata, KFS SHA-256 immutability, payment modes, customer disputes, 8-state machine, 8 AM–7 PM IST guard, `device_commands`, `device_heartbeats`, ₹250/hr SLA report, immutable `compliance_audit_logs`** |
+| **14** | **`20261222103000`** | **`supabase/migrations/20261222103000_guarantors.sql`** | **Guarantors registry (masked phone), multi-device linking, verified Guarantor Dashboard invites & read-only RPCs** |
+| **15** | **`20261222110000`** | **`supabase/migrations/20261222110000_new_sale_ad_hoc.sql`** | **Inventory-independent atomic New Sale RPC, returning customer mobile lookup, IMEI/serial collision pre-check, enrollment status tracking & updated `retail_snapshot`** |
+| **16** | **`20261222120000`** | **`supabase/migrations/20261222120000_enrollment_persistence_and_provisioning.sql`** | **NEW — Shop provisioning defaults (`apk_download_url`, `apk_sha256`, `api_base_url`), persisted `enrollment_reference` + token expiry metadata, anonymous token-auth DPC sync grants, and `borrower_status_by_token` RPC** |
 
 Run **only** the versions missing from `supabase_migrations.schema_migrations` (do not rerun already-applied files).
 
@@ -72,6 +73,41 @@ For each missing migration **in order** (typically **#12** then **#13**):
    values ('20261222080000', 'full_platform_phase1_phase2')
    on conflict (version) do nothing;
    commit;
+   ```
+
+   **For #14 (`20261222103000_guarantors.sql`):**
+   ```sql
+   begin;
+   -- Paste full contents of supabase/migrations/20261222103000_guarantors.sql here
+   insert into supabase_migrations.schema_migrations(version, name)
+   values ('20261222103000', 'guarantors')
+   on conflict (version) do nothing;
+   commit;
+   ```
+
+   **For #15 (`20261222110000_new_sale_ad_hoc.sql`):**
+   ```sql
+   begin;
+   -- Paste full contents of supabase/migrations/20261222110000_new_sale_ad_hoc.sql here
+   insert into supabase_migrations.schema_migrations(version, name)
+   values ('20261222110000', 'new_sale_ad_hoc')
+   on conflict (version) do nothing;
+   commit;
+   ```
+
+   **For #16 (`20261222120000_enrollment_persistence_and_provisioning.sql`):**
+   ```sql
+   begin;
+   -- Paste full contents of supabase/migrations/20261222120000_enrollment_persistence_and_provisioning.sql here
+   insert into supabase_migrations.schema_migrations(version, name)
+   values ('20261222120000', 'enrollment_persistence_and_provisioning')
+   on conflict (version) do nothing;
+   commit;
+   ```
+
+   **Always finish by reloading PostgREST schema cache:**
+   ```sql
+   notify pgrst, 'reload schema';
    ```
 
 3. If any statement fails, the transaction rolls back automatically — stop and inspect the error before proceeding.

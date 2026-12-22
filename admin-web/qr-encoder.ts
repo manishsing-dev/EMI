@@ -49,7 +49,8 @@ function rsEncode(data: Uint8Array, ecCount: number): Uint8Array {
   return msg.slice(data.length);
 }
 
-// Version specs for ECC Level L (totalDataBytes, ecBytesPerBlock, numBlocks, alignCoords)
+// Version specs for ECC Level L, Versions 1..20 (totalDataBytes, ecBytesPerBlock, numBlocks, alignCoords)
+// Capacity up to ~858 bytes — enough for full Android Enterprise EXTRA_PROVISIONING_* JSON payloads.
 const SPECS: Array<[number, number, number, number[]]> = [
   [19, 7, 1, []],
   [34, 10, 1, [6, 18]],
@@ -61,6 +62,16 @@ const SPECS: Array<[number, number, number, number[]]> = [
   [194, 24, 2, [6, 24, 42]],
   [232, 30, 2, [6, 26, 46]],
   [274, 18, 4, [6, 28, 50]],
+  [324, 20, 4, [6, 30, 54]],
+  [370, 24, 4, [6, 32, 58]],
+  [428, 26, 4, [6, 34, 62]],
+  [461, 30, 4, [6, 26, 46, 66]],
+  [523, 22, 6, [6, 26, 48, 70]],
+  [589, 24, 6, [6, 26, 50, 74]],
+  [647, 28, 6, [6, 30, 54, 78]],
+  [721, 30, 6, [6, 30, 56, 82]],
+  [795, 28, 7, [6, 30, 58, 86]],
+  [861, 28, 8, [6, 34, 62, 90]],
 ];
 
 function computeFormatBits(mask: number): number {
@@ -91,7 +102,7 @@ export function encodeQrMatrix(text: string): boolean[][] {
     version++;
   }
   if (version > SPECS.length) {
-    throw new Error("QR payload is too long for inline QR encoding (max ~271 bytes).");
+    throw new Error("QR payload is too long for inline QR encoding (max ~858 bytes).");
   }
 
   const [totalData, ecPerBlock, numBlocks, align] = SPECS[version - 1];

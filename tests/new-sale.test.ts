@@ -46,6 +46,7 @@ set test.aal='aal2';` +
         sql("20261222080000_full_platform_phase1_phase2") +
         sql("20261222103000_guarantors") +
         sql("20261222110000_new_sale_ad_hoc") +
+        sql("20261222120000_enrollment_persistence_and_provisioning") +
         session,
     );
 
@@ -237,6 +238,58 @@ set test.aal='aal2';` +
         { code: "42501" },
       );
       await db.exec(`set demo.uid='${ownerId}'`);
+    });
+
+    await t.test("shop provisioning defaults and anonymous token-backed DPC sync", async () => {
+      await assert.rejects(
+        q(`select public.update_shop_provisioning('${shop}','http://insecure/a.apk','bad','https://x.supabase.co')`),
+        { code: "22023" },
+      );
+      await q(`select public.update_shop_provisioning('${shop}','https://downloads.example.com/EMIGuard.apk','c5L1YX_BBlMNYdYhTjp234OvLya4WqV40RCRwBec_7w','https://proj.supabase.co')`);
+      const [shopRow] = await q(`select apk_download_url, apk_sha256, api_base_url from public.shops where id='${shop}'`);
+      assert.equal(shopRow.apk_download_url, "https://downloads.example.com/EMIGuard.apk");
+      assert.equal(shopRow.api_base_url, "https://proj.supabase.co");
+
+      // Issue sale with persisted enrollment_reference and one-time token (zero email/auth.users!)
+      const sale = (
+        await q(`select public.complete_new_sale(
+          '${shop}', null, 'new', 'Phone Only Buyer', '9870011223',
+          null, null, null,
+          'ad_hoc_sale', null, 'Vivo', 'V30', 'ANON-DPC-SN01',
+          null, null, '${branch}', null,
+          2000000, 400000, 0, 1200, 6, 'Flat', '${futureDue}'::date,
+          'Phone Only Buyer', 'qr_generated', null, true, 'ENROLL-PERSIST-01'
+        ) as data`)
+      )[0].data;
+      assert.equal(sale.enrollment_reference, "ENROLL-PERSIST-01");
+      assert.ok(sale.enrollment_token);
+      assert.ok(sale.enrollment_token_expires_at);
+
+      const snap = (await q(`select public.retail_snapshot('${shop}') as s`))[0].s;
+      const loanRow = snap.loans.find((l: any) => l.id === sale.agreement_id);
+      assert.equal(loanRow.enrollment_reference, "ENROLL-PERSIST-01");
+      assert.equal(loanRow.has_active_token, true);
+
+      // Switch to anonymous caller (un-signed-in QR-provisioned Android phone!)
+      await db.exec("set role anon");
+      await assert.rejects(
+        q(`select public.device_poll_commands('${sale.agreement_id}','wrong-token')`),
+        { code: "42501" },
+      );
+      await q(`select public.device_send_heartbeat('${sale.agreement_id}','ACTIVE_UNRESTRICTED','0.9-staging',88,'wifi','${sale.enrollment_token}')`);
+      const cmds = (
+        await q(`select public.device_poll_commands('${sale.agreement_id}','${sale.enrollment_token}') as c`)
+      )[0].c;
+      assert.ok(Array.isArray(cmds));
+
+      const status = (
+        await q(`select public.borrower_status_by_token('${sale.agreement_id}','${sale.enrollment_token}') as s`)
+      )[0].s;
+      assert.equal(status.customer_name, "Phone Only Buyer");
+      assert.equal(status.enrollment_reference, "ENROLL-PERSIST-01");
+      assert.equal(status.serial_tail, "SN01");
+      assert.equal(status.phone, undefined);
+      await db.exec("set role authenticated");
     });
   } finally {
     await db.close();

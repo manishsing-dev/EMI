@@ -4,7 +4,11 @@ import jsQR from "jsqr";
 import { encodeQrMatrix } from "../admin-web/qr-encoder.ts";
 import {
   buildEnrollmentReferenceCode,
+  buildProvisioningPayload,
   canTransitionEnrollment,
+  isValidApiBaseUrl,
+  isValidApkSha256,
+  isValidHttpsUrl,
   isValidImeiLuhn,
   normalizeIndianPhone,
   parseDeviceScanPayload,
@@ -118,21 +122,66 @@ test("enrollment status transitions enforce retry path and prevent verified regr
   assert.equal(canTransitionEnrollment("verified", "qr_generated"), false);
 });
 
-test("encodeQrMatrix round-trips cleanly via jsQR across Versions 1 through 10", () => {
+test("buildProvisioningPayload validates HTTPS URLs and 43-char Base64URL checksum", () => {
+  const checksum = "c5L1YX_BBlMNYdYhTjp234OvLya4WqV40RCRwBec_7w";
+  assert.equal(isValidHttpsUrl("https://downloads.example.com/EMIGuard.apk"), true);
+  assert.equal(isValidHttpsUrl("http://downloads.example.com/EMIGuard.apk"), false);
+  assert.equal(isValidApiBaseUrl("https://proj.supabase.co"), true);
+  assert.equal(isValidApkSha256(checksum), true);
+  assert.equal(isValidApkSha256("short"), false);
+
+  const payload = buildProvisioningPayload({
+    apkDownloadUrl: "https://downloads.example.com/EMIGuard.apk",
+    apkSha256: checksum,
+    apiBaseUrl: "https://proj.supabase.co/",
+    loanId: "00000000-0000-4000-8000-000000000042",
+    enrollmentToken: "tok_test_1234567890",
+    enrollmentReference: "ENROLL-ABC123",
+  });
+  assert.ok(payload);
+  assert.equal(
+    (payload["android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE"] as Record<string, string>)
+      .api_base_url,
+    "https://proj.supabase.co",
+  );
+  assert.equal(
+    buildProvisioningPayload({
+      apkDownloadUrl: "http://insecure.example/a.apk",
+      apkSha256: checksum,
+      apiBaseUrl: "https://proj.supabase.co",
+    }),
+    null,
+  );
+});
+
+test("encodeQrMatrix round-trips cleanly via jsQR across Versions 1 through 18 (incl. Android Enterprise JSON)", () => {
+  const provJson = JSON.stringify(
+    buildProvisioningPayload({
+      apkDownloadUrl: "https://downloads.example.com/releases/EMIGuard-signed.apk",
+      apkSha256: "c5L1YX_BBlMNYdYhTjp234OvLya4WqV40RCRwBec_7w",
+      apiBaseUrl: "https://zemqoiraiiuchmfukirf.supabase.co",
+      loanId: "00000000-0000-4000-8000-000000000042",
+      enrollmentToken: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+      enrollmentReference: "ENROLL-ABC12345",
+    }),
+  );
   const samples = [
-    "HELLO", // v1 (5 bytes)
-    buildEnrollmentReferenceCode("a1b2c3d4-5678"), // v2/v3 (~30 bytes)
-    "EMIGUARD:ENROLL:1:00000000-0000-4000-8000-000000000333", // v3/v4 (54 bytes)
-    "https://manishsing-dev.github.io/EMI/?enroll=00000000-0000-4000-8000-000000000333&src=ad_hoc_sale", // v5 (94 bytes)
-    "X".repeat(120), // v6 (2 RS blocks)
-    "EMIGUARD-" + "0123456789ABCDEF".repeat(9), // v7/v8 (153 bytes, 2 RS blocks)
-    "B".repeat(210), // v9 (2 RS blocks)
-    "C".repeat(250), // v10 (4 RS blocks)
+    "HELLO", // v1
+    buildEnrollmentReferenceCode("a1b2c3d4-5678"), // v2/v3
+    "EMIGUARD:ENROLL:1:00000000-0000-4000-8000-000000000333", // v3/v4
+    "https://manishsing-dev.github.io/EMI/?enroll=00000000-0000-4000-8000-000000000333&src=ad_hoc_sale", // v5
+    "X".repeat(120), // v6
+    "EMIGUARD-" + "0123456789ABCDEF".repeat(9), // v7/v8
+    "B".repeat(210), // v9
+    "C".repeat(250), // v10
+    "D".repeat(380), // v13
+    provJson, // v14..v16 full Android Enterprise provisioning JSON
+    "E".repeat(660), // v18 (6 RS blocks)
   ];
   for (const sample of samples) {
     const matrix = encodeQrMatrix(sample);
     const decoded = decodeMatrixWithJsQr(matrix);
     assert.equal(decoded, sample);
   }
-  assert.throws(() => encodeQrMatrix("Z".repeat(300)), /too long/);
+  assert.throws(() => encodeQrMatrix("Z".repeat(900)), /too long/);
 });

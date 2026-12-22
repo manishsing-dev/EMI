@@ -8,6 +8,11 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
   const [groPhone, setGroPhone] = useState("");
   const [upiVpa, setUpiVpa] = useState("");
   const [lateFeeBps, setLateFeeBps] = useState("0");
+  const [apkDownloadUrl, setApkDownloadUrl] = useState("");
+  const [apkSha256, setApkSha256] = useState("");
+  const [apiBaseUrl, setApiBaseUrl] = useState(
+    () => import.meta.env.VITE_SUPABASE_URL || "",
+  );
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -23,6 +28,9 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
         setGroPhone(data.groPhone);
         setUpiVpa(data.upiVpa);
         setLateFeeBps(String(data.lateFeeBps));
+        if (data.apkDownloadUrl !== undefined) setApkDownloadUrl(data.apkDownloadUrl);
+        if (data.apkSha256 !== undefined) setApkSha256(data.apkSha256);
+        if (data.apiBaseUrl) setApiBaseUrl(data.apiBaseUrl);
       },
       () => {},
     );
@@ -46,7 +54,14 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
         upiVpa: upiVpa.trim(),
         lateFeeBps: Math.max(0, Math.min(500, Number(lateFeeBps) || 0)),
       });
-      setStatus("Saved GRO, UPI, and KFS late-fee settings.");
+      if (api!.updateProvisioning && (apkDownloadUrl.trim() || apkSha256.trim() || apiBaseUrl.trim())) {
+        await api!.updateProvisioning({
+          apkDownloadUrl: apkDownloadUrl.trim(),
+          apkSha256: apkSha256.trim(),
+          apiBaseUrl: apiBaseUrl.trim(),
+        });
+      }
+      setStatus("Saved GRO, UPI, KFS late-fee, and Android provisioning defaults.");
     } catch (err) {
       setError(
         err && typeof err === "object" && "message" in err
@@ -112,6 +127,41 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
               max={500}
               value={lateFeeBps}
               onChange={(e) => setLateFeeBps(e.target.value)}
+            />
+          </label>
+        </div>
+        <h3>Android Enterprise QR Provisioning Defaults</h3>
+        <p className="wizard-hint">
+          Used automatically in New Sale Step 3 and Agreement details to render a scannable
+          factory-reset provisioning QR code.
+        </p>
+        <div className="fields">
+          <label>
+            Signed APK HTTPS URL
+            <input
+              type="url"
+              value={apkDownloadUrl}
+              onChange={(e) => setApkDownloadUrl(e.target.value)}
+              placeholder="https://downloads.example.com/EMIGuard.apk"
+            />
+          </label>
+          <label>
+            APK SHA-256 checksum (43-char Base64URL)
+            <input
+              type="text"
+              maxLength={43}
+              value={apkSha256}
+              onChange={(e) => setApkSha256(e.target.value)}
+              placeholder="From scripts/compute-apk-checksum.mjs"
+            />
+          </label>
+          <label>
+            API base URL (HTTPS)
+            <input
+              type="url"
+              value={apiBaseUrl}
+              onChange={(e) => setApiBaseUrl(e.target.value)}
+              placeholder="https://your-project.supabase.co"
             />
           </label>
         </div>

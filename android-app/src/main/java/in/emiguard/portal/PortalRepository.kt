@@ -7,9 +7,14 @@ import org.json.JSONObject
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
-internal class PortalRepository {
+internal class PortalRepository(private val customBaseUrl: String? = null) {
     private data class Session(val access: String, val refresh: String)
     private var session: Session? = null
+    private val baseUrl: String = customBaseUrl
+        ?.trim()
+        ?.trimEnd('/')
+        ?.takeIf { it.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?")) }
+        ?: BuildConfig.BACKEND_URL
 
     suspend fun signIn(email: String, password: String) = withContext(Dispatchers.IO) {
         session = null
@@ -46,26 +51,29 @@ internal class PortalRepository {
         networkType: String,
         enrollmentToken: String? = null,
     ) = withContext(Dispatchers.IO) {
+        val cleanToken = enrollmentToken?.trim()?.takeIf { it.isNotEmpty() }
+        val bearer = session?.access
+        if (bearer == null && cleanToken == null) return@withContext
         val body = JSONObject()
             .put("p_agreement", agreementId)
             .put("p_applied_state", appliedState)
             .put("p_app_version", BuildConfig.VERSION_NAME)
             .put("p_battery_pct", batteryPct ?: JSONObject.NULL)
             .put("p_network_type", networkType)
-            .put("p_enrollment_token", enrollmentToken ?: JSONObject.NULL)
-        session?.access?.let { token ->
-            request("/rest/v1/rpc/device_send_heartbeat", body, token)
-        }
+            .put("p_enrollment_token", cleanToken ?: JSONObject.NULL)
+        request("/rest/v1/rpc/device_send_heartbeat", body, bearer)
         Unit
     }
 
     suspend fun pollCommands(agreementId: String, enrollmentToken: String? = null): JSONArray =
         withContext(Dispatchers.IO) {
-            val token = session?.access ?: return@withContext JSONArray()
+            val cleanToken = enrollmentToken?.trim()?.takeIf { it.isNotEmpty() }
+            val bearer = session?.access
+            if (bearer == null && cleanToken == null) return@withContext JSONArray()
             val body = JSONObject()
                 .put("p_agreement", agreementId)
-                .put("p_enrollment_token", enrollmentToken ?: JSONObject.NULL)
-            JSONArray(request("/rest/v1/rpc/device_poll_commands", body, token))
+                .put("p_enrollment_token", cleanToken ?: JSONObject.NULL)
+            JSONArray(request("/rest/v1/rpc/device_poll_commands", body, bearer))
         }
 
     suspend fun ackCommand(
@@ -75,15 +83,27 @@ internal class PortalRepository {
         failedReason: String? = null,
         enrollmentToken: String? = null,
     ) = withContext(Dispatchers.IO) {
-        val token = session?.access ?: return@withContext
+        val cleanToken = enrollmentToken?.trim()?.takeIf { it.isNotEmpty() }
+        val bearer = session?.access
+        if (bearer == null && cleanToken == null) return@withContext
         val body = JSONObject()
             .put("p_agreement", agreementId)
             .put("p_command_id", commandId)
             .put("p_status", status)
             .put("p_failed_reason", failedReason ?: JSONObject.NULL)
-            .put("p_enrollment_token", enrollmentToken ?: JSONObject.NULL)
-        request("/rest/v1/rpc/device_ack_command", body, token)
+            .put("p_enrollment_token", cleanToken ?: JSONObject.NULL)
+        request("/rest/v1/rpc/device_ack_command", body, bearer)
         Unit
+    }
+
+    suspend fun borrowerStatusByToken(
+        agreementId: String,
+        enrollmentToken: String,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("p_agreement", agreementId)
+            .put("p_enrollment_token", enrollmentToken.trim())
+        JSONObject(request("/rest/v1/rpc/borrower_status_by_token", body, session?.access))
     }
 
     suspend fun devicePolicies(): JSONArray = withContext(Dispatchers.IO) {
@@ -210,7 +230,7 @@ internal class PortalRepository {
         token: String? = null,
         method: String = if (body == null) "GET" else "POST",
     ): String {
-        val connection = URL(BuildConfig.BACKEND_URL + path).openConnection() as HttpsURLConnection
+        val connection = URL(baseUrl + path).openConnection() as HttpsURLConnection
         return try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 10000

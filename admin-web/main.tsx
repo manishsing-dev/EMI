@@ -7,7 +7,13 @@ import { Guarantors } from "./guarantors";
 import { FinancialCopy, KycFiles } from "./documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
 import { NewSaleWizard, type RegistrationPrefill } from "./new-sale-wizard";
-import { ENROLLMENT_LABELS, type EnrollmentStatus } from "./sale-utils";
+import { QrCodeSvg } from "./qr-code";
+import {
+  ENROLLMENT_LABELS,
+  buildEnrollmentReferenceCode,
+  buildProvisioningPayload,
+  type EnrollmentStatus,
+} from "./sale-utils";
 import { parseHundredths } from "./money-input";
 import {
   ShieldCheck,
@@ -101,9 +107,13 @@ export function App({
     [menu, toggle] = useState(false),
     [error, fail] = useState(""),
     [busy, setBusy] = useState(false),
-    [quote, setQuote] = useState<Row>(),
     [registrationPrefill, setRegistrationPrefill] = useState<RegistrationPrefill | undefined>(),
     [issuedToken, setIssuedToken] = useState(""),
+    [shopProv, setShopProv] = useState({
+      apkDownloadUrl: "",
+      apkSha256: "",
+      apiBaseUrl: (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "",
+    }),
     [enrollmentEdit, setEnrollmentEdit] = useState(false),
     [enrollmentStatusEdit, setEnrollmentStatusEdit] = useState<EnrollmentStatus>("qr_generated"),
     [enrollmentNoteEdit, setEnrollmentNoteEdit] = useState(""),
@@ -115,6 +125,18 @@ export function App({
     if (modal) {
       dialog.current?.showModal();
       dialog.current?.scrollTo(0, 0);
+      if (modal === "Agreement details" && owner && workspace.compliance) {
+        workspace.compliance.loadShop().then(
+          (s) =>
+            setShopProv({
+              apkDownloadUrl: s.apkDownloadUrl || "",
+              apkSha256: s.apkSha256 || "",
+              apiBaseUrl:
+                s.apiBaseUrl || (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "",
+            }),
+          () => {},
+        );
+      }
     } else dialog.current?.close();
     fail("");
   }, [modal]);
@@ -362,7 +384,6 @@ export function App({
           : "New sale";
   const launch = () => {
     pick("");
-    setQuote(undefined);
     setRegistrationPrefill(undefined);
     setIssuedToken("");
     setEnrollmentEdit(false);
@@ -406,7 +427,6 @@ export function App({
           deviceId: registration.device,
           reference,
         });
-        setQuote({ ...registration, registrationReference: reference });
         show("New sale");
         return;
       }
@@ -439,43 +459,6 @@ export function App({
             f.branch,
           ]);
         }
-      }
-      if (modal === "New sale") {
-        const args = [
-          parseHundredths(f.price),
-          parseHundredths(f.deposit),
-          parseHundredths(f.fee),
-          parseHundredths(f.rate),
-          Number(f.months),
-          f.method,
-          f.start,
-        ];
-        const schedule = await execute("quote", args);
-        setQuote({
-          ...f,
-          ...(quote?.registrationReference ? {
-            customer: quote.customer,
-            device: quote.device,
-            registrationReference: quote.registrationReference,
-          } : {}),
-          args,
-          schedule,
-        });
-        next = "Review agreement";
-      }
-      if (modal === "Review agreement" && quote) {
-        const name = customers.find((c) => c.id === quote.customer)!.name;
-        if (f.signer.trim() !== name)
-          throw Error("Enter the customer’s full name exactly as shown.");
-        const [sale] = await execute("sale", [
-          shop,
-          quote.customer,
-          quote.device,
-          ...quote.args,
-          name,
-        ]);
-        pick(sale.id);
-        next = "Agreement details";
       }
       if (modal === "Record payment") {
         if (!current || current.onHold) {
@@ -598,8 +581,6 @@ export function App({
       Print / Save PDF
     </button>
   );
-  const saleCustomer = customers.find((c) => c.id === quote?.customer);
-  const saleDevice = devices.find((d) => d.id === quote?.device);
   const alerts = list.filter((l) => l.late || l.due);
 
   if (stale)
@@ -862,7 +843,7 @@ export function App({
                 <div className="row pad">
                   <h2>Device inventory</h2>
                   <button className="outline" onClick={() => {
-                    setQuote(undefined);
+                    setRegistrationPrefill(undefined);
                     show("Open Android registration");
                   }}>Open Android registration</button>
                 </div>
@@ -1473,7 +1454,7 @@ export function App({
                       <small className="agreement-kicker">{current.enrollment_note}</small>
                     )}
                   </div>
-                  {owner && workspace.sales && (
+                  {owner && workspace.sales?.updateEnrollmentStatus && (
                     <button
                       type="button"
                       className="outline"
@@ -1489,15 +1470,102 @@ export function App({
                     </button>
                   )}
                 </div>
-                {issuedToken && (
-                  <div className="wizard-info-banner" role="status">
-                    <div>
-                      <b>One-time provisioning token (copy now):</b>{" "}
-                      <code className="token-inline">{issuedToken}</code>
+                {(() => {
+                  const persistedRef = String(
+                    current.enrollment_reference || current.id.slice(0, 8),
+                  );
+                  const provPayload =
+                    issuedToken && shopProv.apkDownloadUrl && shopProv.apkSha256
+                      ? buildProvisioningPayload({
+                          ...shopProv,
+                          loanId: current.id,
+                          enrollmentToken: issuedToken,
+                          enrollmentReference: persistedRef,
+                        })
+                      : null;
+                  const qrValue = provPayload
+                    ? JSON.stringify(provPayload)
+                    : buildEnrollmentReferenceCode(persistedRef);
+                  return (
+                    <div className="qr-layout">
+                      <div className="qr-box">
+                        <QrCodeSvg
+                          value={qrValue}
+                          size={provPayload ? 200 : 148}
+                          label={
+                            provPayload
+                              ? "Android Enterprise provisioning QR code"
+                              : "Persisted enrollment reference QR code"
+                          }
+                        />
+                        <div className="qr-code-text">
+                          <code>
+                            {provPayload
+                              ? "Full Android Enterprise QR"
+                              : buildEnrollmentReferenceCode(persistedRef)}
+                          </code>
+                        </div>
+                      </div>
+                      <div className="qr-instructions">
+                        <small>
+                          Persisted ref: <code>{persistedRef}</code>
+                          {current.has_active_token && current.enrollment_token_expires_at
+                            ? ` · Token active until ${new Date(
+                                current.enrollment_token_expires_at,
+                              ).toLocaleDateString("en-IN")}`
+                            : " · No active token yet"}
+                        </small>
+                        {issuedToken && (
+                          <div className="wizard-info-banner" role="status">
+                            <div>
+                              <b>One-time provisioning token (copy now):</b>{" "}
+                              <code className="token-inline">{issuedToken}</code>
+                            </div>
+                          </div>
+                        )}
+                        {owner && workspace.deviceFinancing && (
+                          <div className="wizard-btn-row">
+                            <button
+                              type="button"
+                              className="outline"
+                              disabled={enrollmentBusy}
+                              onClick={async () => {
+                                setEnrollmentBusy(true);
+                                fail("");
+                                try {
+                                  const tok =
+                                    await workspace.deviceFinancing!.issueEnrollmentToken(
+                                      current.id,
+                                    );
+                                  setIssuedToken(tok);
+                                  refresh(await snapshot());
+                                } catch (err) {
+                                  fail(
+                                    err instanceof Error
+                                      ? err.message
+                                      : "Could not issue enrollment token.",
+                                  );
+                                } finally {
+                                  setEnrollmentBusy(false);
+                                }
+                              }}
+                            >
+                              {current.has_active_token
+                                ? "Rotate provisioning token"
+                                : "Issue provisioning token"}
+                            </button>
+                          </div>
+                        )}
+                        <small className="wizard-hint">
+                          {provPayload
+                            ? "Scan directly on a factory-reset Android Welcome screen (tap 6 times)."
+                            : "Configure APK URL & SHA-256 in Settings, then issue/rotate token to render the full Android Enterprise QR here."}
+                        </small>
+                      </div>
                     </div>
-                  </div>
-                )}
-                {enrollmentEdit && owner && workspace.sales && (
+                  );
+                })()}
+                {enrollmentEdit && owner && workspace.sales?.updateEnrollmentStatus && (
                   <div className="agreement-enroll-edit">
                     <select
                       aria-label="Enrollment status"
@@ -1526,7 +1594,7 @@ export function App({
                         setEnrollmentBusy(true);
                         fail("");
                         try {
-                          await workspace.sales!.updateEnrollmentStatus(
+                          await workspace.sales!.updateEnrollmentStatus!(
                             current.id,
                             enrollmentStatusEdit,
                             enrollmentNoteEdit.trim(),

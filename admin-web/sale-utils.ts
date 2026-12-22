@@ -122,6 +122,59 @@ export function buildEnrollmentReferenceCode(sessionRef: string): string {
   return `EMIGUARD:ENROLL:1:${sessionRef}`;
 }
 
+export function isValidHttpsUrl(raw: string): boolean {
+  return /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?\/.+/.test(raw.trim());
+}
+
+export function isValidApiBaseUrl(raw: string): boolean {
+  return /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?\/?$/.test(raw.trim());
+}
+
+export function isValidApkSha256(raw: string): boolean {
+  return /^[A-Za-z0-9_-]{43}$/.test(raw.trim());
+}
+
+export type ProvisioningConfig = {
+  apkDownloadUrl: string;
+  apkSha256: string;
+  apiBaseUrl: string;
+  loanId?: string;
+  enrollmentToken?: string;
+  enrollmentReference?: string;
+};
+
+/**
+ * Builds an Android Enterprise Device Owner QR JSON payload when shop defaults are configured.
+ * Returns null if required HTTPS APK URL or 43-char URL-safe Base64 checksum is missing/invalid.
+ */
+export function buildProvisioningPayload(
+  config: ProvisioningConfig,
+): Record<string, unknown> | null {
+  const apkUrl = config.apkDownloadUrl.trim();
+  const checksum = config.apkSha256.trim();
+  const apiBase = config.apiBaseUrl.trim().replace(/\/+$/, "");
+  if (!isValidHttpsUrl(apkUrl) || !isValidApkSha256(checksum)) return null;
+
+  const payload: Record<string, unknown> = {
+    "android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME":
+      "in.emiguard.portal/.EmiguardDeviceAdminReceiver",
+    "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION": apkUrl,
+    "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_CHECKSUM": checksum,
+    "android.app.extra.PROVISIONING_LEAVE_ALL_SYSTEM_APPS_ENABLED": true,
+    "android.app.extra.PROVISIONING_SKIP_ENCRYPTION": false,
+  };
+
+  if (config.loanId && config.enrollmentToken && isValidApiBaseUrl(apiBase)) {
+    payload["android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE"] = {
+      loan_id: config.loanId,
+      enrollment_token: config.enrollmentToken,
+      api_base_url: apiBase,
+      ...(config.enrollmentReference ? { enrollment_ref: config.enrollmentReference } : {}),
+    };
+  }
+  return payload;
+}
+
 export function canTransitionEnrollment(
   from: EnrollmentStatus,
   to: EnrollmentStatus,

@@ -21,6 +21,7 @@ import type {
 } from "./model";
 import { date, money } from "./charts";
 import { buildPdfBlob, downloadBlob } from "./pdf";
+import { QrCodeSvg } from "./qr-code";
 
 const NOTICE_LABELS: Record<DeviceNoticeType, string> = {
   reminder: "Payment reminder (0–29 DPD)",
@@ -196,6 +197,16 @@ export function DeviceFinancing({
 
   useEffect(() => {
     void reload();
+    if (workspace.compliance && owner) {
+      workspace.compliance.loadShop().then(
+        (s) => {
+          if (s.apkDownloadUrl) setApkUrl(s.apkDownloadUrl);
+          if (s.apkSha256) setChecksum(s.apkSha256);
+          if (s.apiBaseUrl) setApiBaseUrl(s.apiBaseUrl);
+        },
+        () => {},
+      );
+    }
   }, [api, workspace.shop, loans, today]);
 
   useEffect(() => {
@@ -627,23 +638,33 @@ export function DeviceFinancing({
             </div>
           )}
           {provisioningJson ? (
-            <>
-              <pre className="financing-code">{provisioningJson}</pre>
-              <div className="financing-hero-actions">
-                <button
-                  type="button"
-                  className="outline"
-                  onClick={() =>
-                    downloadBlob(
-                      new Blob([provisioningJson], { type: "application/json" }),
-                      "emiguard-qr-provisioning.json",
-                    )
-                  }
-                >
-                  Download QR JSON
-                </button>
+            <div className="qr-layout">
+              <div className="qr-box">
+                <QrCodeSvg
+                  value={JSON.stringify(provisioningPayload)}
+                  size={216}
+                  label="Android Enterprise provisioning QR code"
+                />
+                <small>Tap factory-reset Welcome screen 6× to scan</small>
               </div>
-            </>
+              <div className="qr-instructions">
+                <pre className="financing-code">{provisioningJson}</pre>
+                <div className="financing-hero-actions">
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() =>
+                      downloadBlob(
+                        new Blob([provisioningJson], { type: "application/json" }),
+                        "emiguard-qr-provisioning.json",
+                      )
+                    }
+                  >
+                    Download QR JSON
+                  </button>
+                </div>
+              </div>
+            </div>
           ) : (
             <small>Enter a valid HTTPS .apk URL and 43-character URL-safe Base64 SHA-256 checksum.</small>
           )}
@@ -661,16 +682,20 @@ export function DeviceFinancing({
             {counts.slaBreached}
           </strong>
         </div>
-        <div><span>Liability (₹250/hr)</span><strong>₹{counts.liabilityInr}</strong></div>
+        <div>
+          <span>Statutory SLA tracker</span>
+          <strong>₹{counts.liabilityInr}</strong>
+        </div>
       </div>
 
       {slaRows.length > 0 && (
         <section className="panel">
           <div className="financing-panel-title">
-            <h2>1-Hour Unlock SLA Watchdog</h2>
+            <h2>1-Hour Unlock SLA Watchdog (Manual UPI / Cash Verification)</h2>
             <p>
-              Automatically tracks payment realisation / dispute freeze through device ACK.
-              Delays over 60 minutes accrue ₹250/hour compensation (capped at disbursed principal).
+              No payment gateway is integrated — staff verify UPI or cash receipts manually.
+              Once recorded (or a dispute freeze opens), this RBI-2026 statutory tracker monitors
+              time to device unlock ACK (₹250/hr beyond 60 min, capped at principal).
             </p>
           </div>
           <div className="scroll">

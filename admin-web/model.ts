@@ -51,6 +51,7 @@ export type CompleteNewSalePayload = {
   signer: string;
   enrollmentStatus: EnrollmentStatus;
   enrollmentNote: string;
+  enrollmentReference?: string;
   issueToken: boolean;
 };
 export type CompleteNewSaleResult = {
@@ -59,7 +60,9 @@ export type CompleteNewSaleResult = {
   device_id: string;
   device_source: "inventory" | "ad_hoc_sale";
   enrollment_status: EnrollmentStatus;
+  enrollment_reference?: string;
   enrollment_token: string | null;
+  enrollment_token_expires_at?: string | null;
 };
 export type Raw = {
   customers: Row[];
@@ -253,6 +256,9 @@ export type Workspace = {
       groPhone: string;
       upiVpa: string;
       lateFeeBps: number;
+      apkDownloadUrl?: string;
+      apkSha256?: string;
+      apiBaseUrl?: string;
     }>;
     updateShop: (payload: {
       groName: string;
@@ -260,6 +266,11 @@ export type Workspace = {
       groPhone: string;
       upiVpa: string;
       lateFeeBps: number;
+    }) => Promise<void>;
+    updateProvisioning?: (payload: {
+      apkDownloadUrl: string;
+      apkSha256: string;
+      apiBaseUrl: string;
     }) => Promise<void>;
     registerDevice: (payload: {
       brand: string;
@@ -301,16 +312,16 @@ export type Workspace = {
     unlinkAccount: (guarantor: string) => Promise<void>;
   };
   sales?: {
-    lookupCustomer: (phone: string) => Promise<CustomerLookupResult>;
+    lookupCustomer?: (phone: string) => Promise<CustomerLookupResult>;
     checkDevice: (payload: {
       serial: string;
       imei1?: string;
       imei2?: string;
     }) => Promise<DeviceCheckResult>;
-    completeNewSale: (
+    completeNewSale?: (
       payload: CompleteNewSalePayload,
     ) => Promise<CompleteNewSaleResult>;
-    updateEnrollmentStatus: (
+    updateEnrollmentStatus?: (
       loan: string,
       status: EnrollmentStatus,
       note?: string,

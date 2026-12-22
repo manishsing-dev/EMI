@@ -26,6 +26,7 @@ import { QrCodeSvg } from "./qr-code";
 import {
   ENROLLMENT_LABELS,
   buildEnrollmentReferenceCode,
+  buildProvisioningPayload,
   canTransitionEnrollment,
   isValidImeiLuhn,
   normalizeIndianPhone,
@@ -163,8 +164,32 @@ export function NewSaleWizard({
     registration ? "device_enrolled" : "qr_generated",
   );
   const [enrollmentNote, setEnrollmentNote] = useState("");
-  const [issueToken, setIssueToken] = useState(Boolean(workspace.sales));
+  const [issueToken, setIssueToken] = useState(Boolean(workspace.sales?.completeNewSale));
   const [copiedCode, setCopiedCode] = useState(false);
+  const [shopProv, setShopProv] = useState({
+    apkDownloadUrl: "",
+    apkSha256: "",
+    apiBaseUrl: (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "",
+  });
+
+  useEffect(() => {
+    if (!workspace.compliance || workspace.role !== "owner") return;
+    let active = true;
+    workspace.compliance.loadShop().then(
+      (s) => {
+        if (!active) return;
+        setShopProv({
+          apkDownloadUrl: s.apkDownloadUrl || "",
+          apkSha256: s.apkSha256 || "",
+          apiBaseUrl: s.apiBaseUrl || (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "",
+        });
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [workspace.compliance, workspace.role, workspace.shop]);
 
   // Step 4: Terms & Quote state
   const [price, setPrice] = useState("20000");
@@ -204,7 +229,7 @@ export function NewSaleWizard({
     setLookupBusy(true);
     setLookupError("");
     try {
-      if (workspace.sales) {
+      if (workspace.sales?.lookupCustomer) {
         const res = await workspace.sales.lookupCustomer(raw);
         setLookupResult(res);
         if (res.found && res.id) {
@@ -613,7 +638,7 @@ export function NewSaleWizard({
       const pBps = parseHundredths(rate);
       const pMonths = Number(months);
 
-      if (workspace.sales) {
+      if (workspace.sales?.completeNewSale) {
         const res = await workspace.sales.completeNewSale({
           customerId:
             customerMode === "existing" || customerMode === "update_profile"
@@ -646,6 +671,7 @@ export function NewSaleWizard({
           signer: expectedName,
           enrollmentStatus,
           enrollmentNote: enrollmentNote.trim(),
+          enrollmentReference: sessionRef,
           issueToken,
         });
         await onCompleted({
@@ -1304,7 +1330,7 @@ export function NewSaleWizard({
                 </li>
               </ol>
 
-              {workspace.sales && (
+              {workspace.sales?.completeNewSale && (
                 <label className="check">
                   <input
                     type="checkbox"
@@ -1313,6 +1339,18 @@ export function NewSaleWizard({
                   />
                   Generate one-time provisioning token (valid 7 days) on save
                 </label>
+              )}
+              {buildProvisioningPayload(shopProv) ? (
+                <small className="wizard-hint">
+                  Shop APK provisioning defaults are configured — after activating, Agreement
+                  details immediately renders the full scannable Android Enterprise QR with the
+                  persisted loan ID and token.
+                </small>
+              ) : (
+                <small className="wizard-hint">
+                  Tip: configure APK URL &amp; SHA-256 checksum in <b>Settings</b> to generate a
+                  one-scan factory-reset Android Enterprise QR right after sale completion.
+                </small>
               )}
 
               <div className="wizard-status-grid" role="group" aria-label="Update enrollment status">

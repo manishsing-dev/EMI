@@ -27,19 +27,30 @@ class DeviceSyncJobService : JobService() {
         val prefs = getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
         val loanId = prefs.getString("loan_id", null)
         val token = prefs.getString("enrollment_token", null)
+        val apiBase = prefs.getString("api_base_url", null)
         if (loanId.isNullOrBlank() || token.isNullOrBlank()) return false
 
         scope.launch {
             runCatching {
-                val repo = PortalRepository()
+                val repo = PortalRepository(apiBase)
                 val battery = batteryPercent(this@DeviceSyncJobService)
                 val network = networkType(this@DeviceSyncJobService)
-                val currentMode = if (DeviceControlManager.isDeviceOwner(this@DeviceSyncJobService)) {
-                    "device_owner_dpc"
-                } else {
-                    "unmanaged"
+                var appliedState = prefs.getString("applied_state", "ACTIVE_UNRESTRICTED") ?: "ACTIVE_UNRESTRICTED"
+                val isOwner = DeviceControlManager.isDeviceOwner(this@DeviceSyncJobService)
+
+                // Dead-man's switch: auto-unlock if a lock lease lapsed > 72 hrs without backend refresh.
+                val lastVerified = prefs.getLong("last_verified_lock_at", 0L)
+                if (isOwner && DevicePolicyEngine.isLockLeaseExpired(lastVerified, System.currentTimeMillis())) {
+                    DeviceControlManager.forceEmergencyUnlock(this@DeviceSyncJobService, null)
+                    prefs.edit()
+                        .remove("last_verified_lock_at")
+                        .putString("applied_state", "ACTIVE_UNRESTRICTED")
+                        .apply()
+                    appliedState = "ACTIVE_UNRESTRICTED"
                 }
-                repo.sendHeartbeat(loanId, currentMode, battery, network, token)
+
+                // Autonomous token-backed heartbeat (works before any customer signs in).
+                repo.sendHeartbeat(loanId, appliedState, battery, network, token)
                 val commands = repo.pollCommands(loanId, token)
                 for (i in 0 until commands.length()) {
                     val cmd = commands.getJSONObject(i)
@@ -80,13 +91,30 @@ class DeviceSyncJobService : JobService() {
                         )
                         else -> null
                     }
-                    if (plan != null && DeviceControlManager.isDeviceOwner(this@DeviceSyncJobService)) {
+                    if (plan != null && isOwner) {
                         if (plan.clearDeviceOwner) {
                             // ACK before releasing ownership so SLA timestamp is recorded reliably.
                             runCatching { repo.ackCommand(loanId, id, "ACKED", null, token) }
                             DeviceControlManager.applyPlan(this@DeviceSyncJobService, null, plan)
+                            appliedState = "RELEASED_COMPLETED"
                         } else {
                             val ok = DeviceControlManager.applyPlan(this@DeviceSyncJobService, null, plan)
+                            if (ok) {
+                                val nextState = when (plan.effectiveTier) {
+                                    PolicyTier.PARTIAL -> "PARTIAL_RESTRICTED"
+                                    PolicyTier.FULL -> "FULL_RESTRICTED"
+                                    PolicyTier.RELEASED -> "RELEASED_COMPLETED"
+                                    PolicyTier.UNRESTRICTED -> "ACTIVE_UNRESTRICTED"
+                                }
+                                appliedState = nextState
+                                val editor = prefs.edit().putString("applied_state", nextState)
+                                if (plan.effectiveTier == PolicyTier.PARTIAL || plan.effectiveTier == PolicyTier.FULL) {
+                                    editor.putLong("last_verified_lock_at", System.currentTimeMillis())
+                                } else {
+                                    editor.remove("last_verified_lock_at")
+                                }
+                                editor.apply()
+                            }
                             repo.ackCommand(
                                 loanId,
                                 id,
