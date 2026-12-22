@@ -15,32 +15,7 @@ import android.os.PersistableBundle
 class EmiguardDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onProfileProvisioningComplete(context: Context, intent: Intent) {
         super.onProfileProvisioningComplete(context, intent)
-        val extras: PersistableBundle? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(
-                DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE,
-                PersistableBundle::class.java,
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE)
-        }
-        if (extras != null) {
-            val loanId = extras.getString("loan_id")?.trim().orEmpty()
-            val token = extras.getString("enrollment_token")?.trim().orEmpty()
-            val apiBase = extras.getString("api_base_url")?.trim().orEmpty()
-            if (loanId.isNotEmpty() || token.isNotEmpty() || apiBase.isNotEmpty()) {
-                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                prefs.edit().apply {
-                    if (loanId.isNotEmpty()) putString("loan_id", loanId)
-                    if (apiBase.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?/?"))) {
-                        putString("api_base_url", apiBase.trimEnd('/'))
-                    }
-                }.apply()
-                if (token.isNotEmpty()) {
-                    SecureDpcStore.from(context).saveEnrollmentToken(token)
-                }
-            }
-        }
+        saveProvisioningExtras(context, intent)
         DeviceSyncJobService.schedule(context)
         val launch = Intent(context, CustomerActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -50,5 +25,34 @@ class EmiguardDeviceAdminReceiver : DeviceAdminReceiver() {
 
     companion object {
         internal const val PREFS_NAME = "emiguard_dpc"
+
+        internal fun saveProvisioningExtras(context: Context, intent: Intent) {
+            val extras: PersistableBundle? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(
+                    DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE,
+                    PersistableBundle::class.java,
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE)
+            }
+            if (extras != null) {
+                val loanId = extras.getString("loan_id")?.trim().orEmpty()
+                val token = extras.getString("enrollment_token")?.trim().orEmpty()
+                val apiBase = extras.getString("api_base_url")?.trim().orEmpty()
+                if (loanId.isNotEmpty() || token.isNotEmpty() || apiBase.isNotEmpty()) {
+                    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    prefs.edit().apply {
+                        if (loanId.isNotEmpty()) putString("loan_id", loanId)
+                        if (apiBase.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?/?"))) {
+                            putString("api_base_url", apiBase.trimEnd('/'))
+                        }
+                    }.apply()
+                    if (token.isNotEmpty()) {
+                        SecureDpcStore.from(context).saveEnrollmentToken(token)
+                    }
+                }
+            }
+        }
     }
 }
