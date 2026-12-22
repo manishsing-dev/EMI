@@ -136,6 +136,7 @@ try {
   await form.getByText(/Review hold/).waitFor();
   await page.reload();
   await page.getByText("Collection trends").waitFor();
+  await page.getByText("More tools", {exact:true}).click();
   await click("Disputes");
   await page.getByText("Test case").waitFor();
   // Keep an older balance unpaid and place the next installment on today.
@@ -161,9 +162,10 @@ try {
   );
   await dueRow.getByRole("button", { name: "View" }).click();
   await form.getByText(/Test case/).waitFor();
-  await click("Device controls");
+  await click("Release device…");
   await page.getByRole("heading", {name:/Galaxy A55.*Wizard QA Buyer/}).waitFor({timeout:5000});
   await form.getByRole("button", { name: "Hide device controls" }).waitFor();
+  await form.getByRole("button", { name: "Request permanent release" }).waitFor();
   if (process.env.AGREEMENT_PREVIEW) {
     for (const width of [390,1440]) {
       await page.setViewportSize({width,height:900});

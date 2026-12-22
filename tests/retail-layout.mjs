@@ -34,6 +34,10 @@ try {
   };
   await snap("overview", 1440);
   await snap("overview", 390);
+  await page.setViewportSize({ width: 1440, height: 870 });
+  await click("Sales");
+  await page.locator(".records-grid tbody tr").first().waitFor();
+  for (const width of [360, 390, 768, 1024, 1440, 1920]) await snap("sales-workspace", width);
   for (const module of ["Customers", "Inventory"]) {
     await page.setViewportSize({ width: 1440, height: 870 });
     await click(module);
