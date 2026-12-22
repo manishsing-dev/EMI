@@ -1520,6 +1520,24 @@ export function App({
                             <div>
                               <b>One-time provisioning token (copy now):</b>{" "}
                               <code className="token-inline">{issuedToken}</code>
+                              <div style={{ marginTop: 6 }}>
+                                <button
+                                  type="button"
+                                  className="outline"
+                                  onClick={() => {
+                                    const link =
+                                      location.origin +
+                                      import.meta.env.BASE_URL +
+                                      "customer-web/#loan=" +
+                                      encodeURIComponent(current.id) +
+                                      "&token=" +
+                                      encodeURIComponent(issuedToken);
+                                    void navigator.clipboard?.writeText(link);
+                                  }}
+                                >
+                                  Copy borrower live link
+                                </button>
+                              </div>
                             </div>
                           </div>
                         )}

@@ -32,9 +32,13 @@ class EmiguardDeviceAdminReceiver : DeviceAdminReceiver() {
                 val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 prefs.edit().apply {
                     if (loanId.isNotEmpty()) putString("loan_id", loanId)
-                    if (token.isNotEmpty()) putString("enrollment_token", token)
-                    if (apiBase.startsWith("https://")) putString("api_base_url", apiBase.trimEnd('/'))
+                    if (apiBase.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?/?"))) {
+                        putString("api_base_url", apiBase.trimEnd('/'))
+                    }
                 }.apply()
+                if (token.isNotEmpty()) {
+                    SecureDpcStore.from(context).saveEnrollmentToken(token)
+                }
             }
         }
         DeviceSyncJobService.schedule(context)

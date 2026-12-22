@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: ["main"]
   push:
-    branches: ["dev/**"]
+    branches: ["main", "dev/**"]
 
 permissions:
   contents: read
@@ -47,4 +47,4 @@ jobs:
           EMIGUARD_BACKEND_URL: "https://ci-fixture.supabase.co"
           EMIGUARD_PUBLISHABLE_KEY: "sb_publishable_ci_fixture_key"
           EMIGUARD_ENABLE_REAL_RESTRICTIONS: "false"
-        run: ./gradlew testDebugUnitTest assembleDebug
+        run: ./gradlew testDebugUnitTest assembleDebug lintDebug

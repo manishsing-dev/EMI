@@ -1,0 +1,151 @@
+package `in`.emiguard.portal
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import java.security.KeyStore
+import java.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Pure encryption interface so JVM unit tests can verify migration, tamper rejection,
+ * and wipe semantics without requiring Robolectric or an Android emulator.
+ */
+internal interface TokenCipher {
+    fun encrypt(plaintext: String): String
+    fun decrypt(ciphertext: String): String?
+}
+
+/**
+ * Hardware/OS-backed AES-256-GCM cipher stored in AndroidKeyStore.
+ * Never logs raw tokens or key material.
+ */
+internal class AndroidKeystoreCipher(
+    private val alias: String = "emiguard_dpc_token_key_v1",
+) : TokenCipher {
+    private fun getOrCreateKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(alias, null) as? SecretKey)?.let { return it }
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        val spec = KeyGenParameterSpec.Builder(
+            alias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        gen.init(spec)
+        return gen.generateKey()
+    }
+
+    override fun encrypt(plaintext: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val iv = cipher.iv
+        val enc = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+        val packed = ByteArray(1 + iv.size + enc.size)
+        packed[0] = iv.size.toByte()
+        System.arraycopy(iv, 0, packed, 1, iv.size)
+        System.arraycopy(enc, 0, packed, 1 + iv.size, enc.size)
+        return "v1:" + Base64.getEncoder().encodeToString(packed)
+    }
+
+    override fun decrypt(ciphertext: String): String? = runCatching {
+        if (!ciphertext.startsWith("v1:")) return@runCatching null
+        val packed = Base64.getDecoder().decode(ciphertext.removePrefix("v1:"))
+        if (packed.size < 14) return@runCatching null
+        val ivLen = packed[0].toInt() and 0xff
+        if (ivLen < 12 || packed.size <= 1 + ivLen) return@runCatching null
+        val iv = packed.copyOfRange(1, 1 + ivLen)
+        val enc = packed.copyOfRange(1 + ivLen, packed.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+        String(cipher.doFinal(enc), Charsets.UTF_8)
+    }.getOrNull()
+}
+
+/**
+ * Pure key/value adapter so SecureDpcStore logic is directly unit-testable on the JVM.
+ */
+internal interface DpcKv {
+    fun get(key: String): String?
+    fun put(key: String, value: String)
+    fun remove(key: String)
+    fun clear()
+}
+
+internal class SharedPrefsKv(private val prefs: SharedPreferences) : DpcKv {
+    override fun get(key: String): String? = prefs.getString(key, null)
+    override fun put(key: String, value: String) {
+        prefs.edit().putString(key, value).apply()
+    }
+    override fun remove(key: String) {
+        prefs.edit().remove(key).apply()
+    }
+    override fun clear() {
+        prefs.edit().clear().apply()
+    }
+}
+
+/**
+ * Manages sensitive enrollment token storage using AndroidKeyStore AES-256-GCM:
+ * - Encrypts new tokens under `enc_enrollment_token_v1`.
+ * - Automatically migrates any legacy plaintext `enrollment_token` once and deletes it.
+ * - Fails safely (`null`) on corrupted/tampered ciphertext without crashing.
+ */
+internal class SecureDpcStore(
+    private val kv: DpcKv,
+    private val cipher: TokenCipher,
+) {
+    fun saveEnrollmentToken(rawToken: String) {
+        val clean = rawToken.trim()
+        if (clean.isEmpty()) {
+            clearEnrollmentToken()
+            return
+        }
+        kv.put(KEY_ENCRYPTED_TOKEN, cipher.encrypt(clean))
+        kv.remove(KEY_LEGACY_TOKEN)
+    }
+
+    fun readEnrollmentToken(): String? {
+        val encrypted = kv.get(KEY_ENCRYPTED_TOKEN)
+        if (!encrypted.isNullOrBlank()) {
+            return cipher.decrypt(encrypted)?.takeIf { it.isNotBlank() }
+        }
+        // Safe one-time migration from legacy plaintext storage
+        val legacy = kv.get(KEY_LEGACY_TOKEN)?.trim()
+        if (!legacy.isNullOrBlank()) {
+            val sealed = runCatching { cipher.encrypt(legacy) }.getOrNull()
+            if (sealed != null) {
+                kv.put(KEY_ENCRYPTED_TOKEN, sealed)
+                kv.remove(KEY_LEGACY_TOKEN)
+            }
+            return legacy
+        }
+        return null
+    }
+
+    fun clearEnrollmentToken() {
+        kv.remove(KEY_ENCRYPTED_TOKEN)
+        kv.remove(KEY_LEGACY_TOKEN)
+    }
+
+    fun clearAll() {
+        kv.clear()
+    }
+
+    companion object {
+        internal const val KEY_ENCRYPTED_TOKEN = "enc_enrollment_token_v1"
+        internal const val KEY_LEGACY_TOKEN = "enrollment_token"
+
+        fun from(context: Context): SecureDpcStore = SecureDpcStore(
+            SharedPrefsKv(context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)),
+            AndroidKeystoreCipher(),
+        )
+    }
+}

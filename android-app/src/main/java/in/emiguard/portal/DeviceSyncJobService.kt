@@ -30,7 +30,7 @@ class DeviceSyncJobService : JobService() {
     override fun onStartJob(params: JobParameters?): Boolean {
         val prefs = getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
         val loanId = prefs.getString("loan_id", null)
-        val token = prefs.getString("enrollment_token", null)
+        val token = SecureDpcStore.from(this).readEnrollmentToken()
         val apiBase = prefs.getString("api_base_url", null)
         if (loanId.isNullOrBlank() || token.isNullOrBlank()) return false
 
