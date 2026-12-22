@@ -126,4 +126,23 @@
     <string name="permission_battery_settings">Battery settings</string>
     <string name="permission_notifications_on">Notifications: Allowed</string>
     <string name="permission_notifications_off">Notifications: Not allowed</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_plan">Plan</string>
+    <string name="tab_payments">Payments</string>
+    <string name="tab_support">Support</string>
+    <string name="greeting_hello">Hello, %1$s</string>
+    <string name="quick_pay">Pay UPI</string>
+    <string name="quick_plan">Schedule</string>
+    <string name="quick_agreement">Agreement</string>
+    <string name="quick_dispute">Dispute</string>
+    <string name="plan_title">Repayment Plan</string>
+    <string name="plan_progress_count">%1$d of %2$d paid</string>
+    <string name="installment_paid">Paid</string>
+    <string name="installment_next">Next due</string>
+    <string name="installment_upcoming">Upcoming</string>
+    <string name="all_paid_badge">Paid in full</string>
+    <string name="emergency_quick_title">Always-on emergency access</string>
+    <string name="payments_summary_paid">Total paid</string>
+    <string name="payments_summary_count">Receipts</string>
+    <string name="loan_count_badge">%1$d EMIs</string>
 </resources>
