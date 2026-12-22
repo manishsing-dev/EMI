@@ -1,10 +1,13 @@
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import { useState, useEffect, useRef, lazy, Suspense, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Staff } from "./staff";
 import { ComplianceSettings } from "./compliance-settings";
 import { DeviceFinancing } from "./device-financing";
 import { Guarantors } from "./guarantors";
 import { DeviceCompatibility } from "./compatibility";
+import { GuidedTour } from "./guided-tour";
+import { ADMIN_GUIDED_TOURS } from "./learning-data";
+const LearningCenter = lazy(() => import("./learning-center"));
 import { FinancialCopy, KycFiles } from "./documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
 import { NewSaleWizard, type RegistrationPrefill } from "./new-sale-wizard";
@@ -46,9 +49,12 @@ import {
   ChevronDown,
   ReceiptText,
   UserCheck,
+  BookOpen,
+  HelpCircle,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./learning-center.css";
 import { sum, type Row, type Workspace, derive } from "./model";
 import { money, date, Trend, Breakdown, statuses } from "./charts";
 type Data = ReturnType<typeof derive>;
@@ -64,6 +70,7 @@ const pages = [
   "Device financing",
   "Guarantors",
   "Compatibility",
+  "Learning Center",
 ];
 const icons = [
   LayoutDashboard,
@@ -77,6 +84,7 @@ const icons = [
   Shield,
   UserCheck,
   Smartphone,
+  BookOpen,
 ];
 
 const mask = (s: string) => "•••• " + s.slice(-4);
@@ -108,6 +116,7 @@ export function App({
     [id, pick] = useState(""),
     [receipt, setReceipt] = useState(""),
     [menu, toggle] = useState(false),
+    [tourOpen, setTourOpen] = useState(false),
     [error, fail] = useState(""),
     [busy, setBusy] = useState(false),
     [registrationPrefill, setRegistrationPrefill] = useState<RegistrationPrefill | undefined>(),
@@ -616,8 +625,16 @@ export function App({
         </div>
         <nav>
           {pages.map((p, i) => {
-            if (clerk && i !== 2 && i !== 7) return null;
+            if (clerk && i !== 2 && i !== 7 && i !== 11) return null;
             const Icon = icons[i];
+            const tourAttr =
+              i === 0
+                ? "nav-dashboard"
+                : i === 10
+                  ? "nav-compatibility"
+                  : i === 11
+                    ? "nav-learning"
+                    : undefined;
             return (
               <div key={p}>
                 {[0, 3, 6].includes(i) && (
@@ -626,6 +643,7 @@ export function App({
                   </small>
                 )}
                 <button
+                  data-tour={tourAttr}
                   aria-current={page === i ? "page" : undefined}
                   className={page === i ? "active" : ""}
                   onClick={() => go(i)}
@@ -665,7 +683,7 @@ export function App({
           >
             <Menu />
           </button>
-          <div className="search">
+          <div className="search" data-tour="global-search">
             <Search />
             <input
               aria-label="Search records"
@@ -690,7 +708,7 @@ export function App({
               </button>
             )}
           </div>
-          <label className="branch">
+          <label className="branch" data-tour="branch-filter">
             <MapPin />
             <select
               value={branch}
@@ -704,6 +722,15 @@ export function App({
             </select>
             <ChevronDown />
           </label>
+          <button
+            className="lc-help-btn"
+            aria-label="Help and product tour"
+            title="Show me how"
+            onClick={() => (page === 11 ? setTourOpen(true) : go(11))}
+          >
+            <HelpCircle />
+            <span>Help</span>
+          </button>
           <button
             className="bell"
             aria-label="Collection alerts"
@@ -728,7 +755,7 @@ export function App({
               </small>
             </div>
             {page < 5 && (owner || page === 4 || (clerk && page === 2)) && (
-              <button className="primary" onClick={launch}>
+              <button className="primary" data-tour="primary-action" onClick={launch}>
                 <Plus />
                 {action}
               </button>
@@ -1037,6 +1064,14 @@ export function App({
           {page === 10 && !clerk && (
             <DeviceCompatibility workspace={workspace} />
           )}
+          {page === 11 && (
+            <Suspense fallback={<div className="loading">Loading Learning Center…</div>}>
+              <LearningCenter
+                onLaunchTour={() => setTourOpen(true)}
+                onNavigate={(idx) => go(idx)}
+              />
+            </Suspense>
+          )}
           {page === 7 && (
             <section className="panel">
               <h2>{workspace.name}</h2>
@@ -1071,6 +1106,12 @@ export function App({
           )}
         </article>
       </main>
+      <GuidedTour
+        title={ADMIN_GUIDED_TOURS.overview.label}
+        steps={ADMIN_GUIDED_TOURS.overview.steps}
+        active={tourOpen}
+        onClose={() => setTourOpen(false)}
+      />
       <dialog
         ref={dialog}
         className={modal === "New sale" ? "wizard-dialog" : undefined}
