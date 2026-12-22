@@ -524,6 +524,7 @@ try {
       await form.getByText(/Outstanding ₹15,900/).waitFor();
       // EMIA-034: Agreement MUST stay Pending Scan until a real post-save QR session is issued.
       await form.getByText("Pending Scan").waitFor();
+      await form.locator(".enrollment-tools summary").click();
       await click("Replace borrower link (24h)");
       const link = await form.locator("input[aria-label='Read-only borrower link']").inputValue();
       assert.match(link, /#loan=[a-f0-9-]+&token=view_[a-f0-9]{64}$/);

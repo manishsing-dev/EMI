@@ -257,7 +257,9 @@ export function App({
   );
   const current = loans.find((x) => x.id === id);
   const entry = payments.find((x) => x.id === receipt);
+  const [controlLoan, setControlLoan] = useState("");
   const go = (i: number, f = "", monthly = false) => {
+    setControlLoan("");
     setPage(i);
     find("");
     select(f);
@@ -1181,7 +1183,7 @@ export function App({
           {page === 7 && workspace.staff && <Staff key={shop+"-"+branch} revision={staffRevision} workspace={workspace} loans={list} reload={async()=>refresh(await snapshot())} inventory={()=>{find("");setPage(2)}} />}
           {page === 7 && <ComplianceSettings workspace={workspace} />}
           {page === 8 && !clerk && (
-            <DeviceFinancing revision={deviceRevision}
+            <DeviceFinancing key={controlLoan} initialLoan={controlLoan} revision={deviceRevision}
               workspace={workspace}
               loans={rows}
               today={today}
@@ -1626,6 +1628,14 @@ export function App({
                 </div>
               )}
 
+              {!clerk && (
+                <div className="control-entry">
+                  <div><strong>Device access</strong>
+                    <small>Restriction requests are simulated in staging. Check device reports for confirmed access.</small>
+                  </div>
+                  <button type="button" className="primary" onClick={() => { go(8); setControlLoan(current.id); }}>Device controls</button>
+                </div>
+              )}
               <div className="agreement-enroll-bar">
                 <div className="row">
                   <div>
@@ -1683,6 +1693,8 @@ export function App({
                     ? JSON.stringify(provPayload)
                     : buildEnrollmentReferenceCode(persistedRef);
                   return (
+                    <details className="enrollment-tools">
+                      <summary>Enrollment QR &amp; borrower links</summary>
                     <div className="qr-layout">
                       <div className="qr-box">
                         <QrCodeSvg
@@ -1817,6 +1829,7 @@ export function App({
                         </small>
                       </div>
                     </div>
+                    </details>
                   );
                 })()}
                 {enrollmentEdit && owner && workspace.sales?.updateEnrollmentStatus && (
@@ -1889,7 +1902,7 @@ export function App({
                 )}
               </div>
 
-              {plan(current.plan)}
+              <div className="agreement-schedule"><h3>Payment schedule</h3>{plan(current.plan)}</div>
 
               <div className="agreement-actions">
                 {print}

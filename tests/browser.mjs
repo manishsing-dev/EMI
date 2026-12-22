@@ -84,6 +84,15 @@ try {
   for (const x of await form.getByRole("checkbox").all()) await x.check();
   await click("Activate agreement");
   await form.getByText(/Outstanding ₹15,900/).waitFor();
+  const originalSize = page.viewportSize();
+  for (const width of [360,390,768,1024,1440,1920]) {
+    await page.setViewportSize({width,height:840});
+    const modal = page.locator("dialog[open]");
+    assert.ok(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "Agreement overflow " + width);
+    if (process.env.AGREEMENT_PREVIEW && [390,1440].includes(width))
+      await modal.screenshot({path:"docs/agreement-"+width+".png"});
+  }
+  if (originalSize) await page.setViewportSize(originalSize);
   const download = page.waitForEvent("download");
   await click("Export statement");
   const statement = JSON.parse(
@@ -150,6 +159,9 @@ try {
   );
   await dueRow.getByRole("button", { name: "View" }).click();
   await form.getByText(/Test case/).waitFor();
+  await click("Device controls");
+  await page.getByRole("heading", {name:/Galaxy A55.*Wizard QA Buyer/}).waitFor({timeout:5000});
+  await click("Open agreement");
   console.log("Browser scenarios passed");
 } finally {
   await browser.close();

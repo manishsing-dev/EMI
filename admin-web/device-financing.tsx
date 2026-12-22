@@ -127,6 +127,7 @@ function isIstContactWindow(nowMs: number): boolean {
 }
 
 export function DeviceFinancing({
+  initialLoan = "",
   revision,
   workspace,
   loans,
@@ -135,6 +136,7 @@ export function DeviceFinancing({
   search,
   onOpenAgreement,
 }: {
+  initialLoan?: string;
   revision: number;
   workspace: Workspace;
   loans: Row[];
@@ -152,7 +154,7 @@ export function DeviceFinancing({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedId, setSelectedId] = useState(initialLoan);
   const [visibleCount, setVisibleCount] = useState(12);
   const detailRef = useRef<HTMLElement>(null);
   const [showQr, setShowQr] = useState(false);
