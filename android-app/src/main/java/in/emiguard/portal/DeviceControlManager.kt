@@ -51,6 +51,12 @@ internal object DeviceControlManager {
         pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
             ?.activityInfo?.packageName?.let(packages::add)
         runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()?.let(packages::add)
+        // Always keep the active keyboard (IME) unsuspended so borrowers can type UPI PINs and passwords.
+        runCatching {
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+                ?.substringBefore("/")
+                ?.takeIf { it.isNotBlank() }
+        }.getOrNull()?.let(packages::add)
         // Always keep UPI payment apps usable so borrowers can clear overdue dues immediately.
         val upiIntent = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay"))
         pm.queryIntentActivities(upiIntent, 0).forEach { info ->
@@ -114,6 +120,19 @@ internal object DeviceControlManager {
         }
     }
 
+    fun forceEmergencyUnlock(context: Context, activity: Activity?): Boolean = applyPlan(
+        context,
+        activity,
+        PolicyEnforcementPlan(
+            effectiveTier = PolicyTier.UNRESTRICTED,
+            lockTaskEnabled = false,
+            disallowFactoryReset = false,
+            disallowSafeBoot = false,
+            disallowAppsControl = false,
+            clearDeviceOwner = false,
+        ),
+    )
+
     @Suppress("DEPRECATION")
     fun applyPlan(
         context: Context,
@@ -158,8 +177,13 @@ internal object DeviceControlManager {
                     )
                 }
                 PolicyTier.FULL -> {
+                    val allowed = essentialPackages(context)
+                    val dialerPkg = context.packageManager
+                        .resolveActivity(Intent(Intent.ACTION_DIAL), 0)?.activityInfo?.packageName
+                    // Pre-lock safety check: abort FULL Lock Task if Dialer or Settings cannot be whitelisted.
+                    if (dialerPkg == null || !allowed.contains(dialerPkg)) return@runCatching false
                     if (userPkgs.isNotEmpty()) manager.setPackagesSuspended(component, userPkgs, false)
-                    manager.setLockTaskPackages(component, essentialPackages(context).toTypedArray())
+                    manager.setLockTaskPackages(component, allowed.toTypedArray())
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                         manager.setLockTaskFeatures(
                             component,

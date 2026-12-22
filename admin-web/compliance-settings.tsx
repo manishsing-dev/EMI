@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { Workspace } from "./model";
 
 export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
@@ -11,6 +11,25 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!api || workspace.role !== "owner") return;
+    let active = true;
+    api.loadShop().then(
+      (data) => {
+        if (!active) return;
+        setGroName(data.groName);
+        setGroEmail(data.groEmail);
+        setGroPhone(data.groPhone);
+        setUpiVpa(data.upiVpa);
+        setLateFeeBps(String(data.lateFeeBps));
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [api, workspace.shop, workspace.role]);
 
   if (!api || workspace.role !== "owner") return null;
 

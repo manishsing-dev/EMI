@@ -113,4 +113,17 @@
     <string name="submit_dispute">Submit dispute (pauses restriction)</string>
     <string name="dispute_submitted">Dispute submitted. Escalation is paused and unlock SLA started.</string>
     <string name="dispute_failed">Could not submit dispute. Enter at least 5 characters and check connection.</string>
+    <string name="active_notices_title">Recent notices</string>
+    <string name="emergency_unlock_toggle">Have an offline emergency unlock code?</string>
+    <string name="emergency_unlock_code">8-character unlock code</string>
+    <string name="emergency_unlock_submit">Unlock device now</string>
+    <string name="emergency_unlock_done">Emergency unlock applied. All restrictions cleared.</string>
+    <string name="emergency_unlock_invalid">Invalid or expired emergency unlock code.</string>
+    <string name="permission_notifications_title">Enable EMI reminders</string>
+    <string name="permission_notifications_help">Allow notifications to receive payment reminders, dispute updates, and unlock SLA confirmations.</string>
+    <string name="permission_allow_notifications">Allow notifications</string>
+    <string name="permission_open_settings">App settings</string>
+    <string name="permission_battery_settings">Battery settings</string>
+    <string name="permission_notifications_on">Notifications: Allowed</string>
+    <string name="permission_notifications_off">Notifications: Not allowed</string>
 </resources>

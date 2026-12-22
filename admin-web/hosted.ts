@@ -248,6 +248,21 @@ export function hosted(
       },
     },
     compliance: {
+      async loadShop() {
+        const { data, error } = await client
+          .from("shops")
+          .select("gro_name,gro_email,gro_phone,upi_vpa,late_fee_bps")
+          .eq("id", shop)
+          .single();
+        if (error) throw error;
+        return {
+          groName: String(data?.gro_name || ""),
+          groEmail: String(data?.gro_email || ""),
+          groPhone: String(data?.gro_phone || ""),
+          upiVpa: String(data?.upi_vpa || ""),
+          lateFeeBps: Number(data?.late_fee_bps || 0),
+        };
+      },
       async updateShop(payload) {
         const { error } = await client.rpc("update_shop_compliance", {
           p_shop: shop,

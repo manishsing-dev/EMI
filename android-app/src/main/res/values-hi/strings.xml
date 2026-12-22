@@ -113,4 +113,17 @@
     <string name="submit_dispute">विवाद भेजें (प्रतिबंध रुकेगा)</string>
     <string name="dispute_submitted">विवाद दर्ज हुआ। कार्रवाई रोक दी गई है और अनलॉक SLA शुरू हो गया है।</string>
     <string name="dispute_failed">विवाद दर्ज नहीं हो सका। कम से कम 5 अक्षर लिखें और कनेक्शन जाँचें।</string>
+    <string name="active_notices_title">हाल की सूचनाएँ</string>
+    <string name="emergency_unlock_toggle">क्या आपके पास ऑफ़लाइन आपातकालीन अनलॉक कोड है?</string>
+    <string name="emergency_unlock_code">8-अक्षरों का अनलॉक कोड</string>
+    <string name="emergency_unlock_submit">डिवाइस अभी अनलॉक करें</string>
+    <string name="emergency_unlock_done">आपातकालीन अनलॉक लागू हुआ। सभी प्रतिबंध हटा दिए गए।</string>
+    <string name="emergency_unlock_invalid">अनलॉक कोड गलत या समाप्त हो चुका है।</string>
+    <string name="permission_notifications_title">EMI रिमाइंडर चालू करें</string>
+    <string name="permission_notifications_help">भुगतान रिमाइंडर, विवाद अपडेट और अनलॉक SLA पुष्टि पाने के लिए सूचनाओं की अनुमति दें।</string>
+    <string name="permission_allow_notifications">सूचनाएँ चालू करें</string>
+    <string name="permission_open_settings">ऐप सेटिंग्स</string>
+    <string name="permission_battery_settings">बैटरी सेटिंग्स</string>
+    <string name="permission_notifications_on">सूचनाएँ: अनुमति है</string>
+    <string name="permission_notifications_off">सूचनाएँ: बंद हैं</string>
 </resources>

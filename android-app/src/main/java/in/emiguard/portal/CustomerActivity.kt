@@ -40,11 +40,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
+import android.Manifest
 import android.app.Activity
 import android.app.Application
+import android.app.NotificationManager
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 
 internal data class PortalState(
@@ -83,17 +86,39 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val current = mutable.value
         val context = getApplication<Application>()
         if (!DeviceControlManager.isDeviceOwner(context)) return
-        val active = current.policies.values.firstOrNull {
-            DevicePolicyEngine.parseTier(it.optString("policy_tier")) == PolicyTier.FULL
-        } ?: current.policies.values.firstOrNull() ?: return
+        val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
+        val boundLoanId = prefs.getString("loan_id", null)
+        // Strict loan binding: never apply another device's policy on multi-loan accounts.
+        val active = if (!boundLoanId.isNullOrBlank()) current.policies[boundLoanId] else return
+        if (active == null) return
+        val lastVerified = prefs.getLong("last_verified_lock_at", 0L)
+        val expired = DevicePolicyEngine.isLockLeaseExpired(lastVerified, System.currentTimeMillis())
         val plan = DevicePolicyEngine.buildEnforcementPlan(
             requestedTier = DevicePolicyEngine.parseTier(active.optString("policy_tier")),
             isDeviceOwner = true,
             onHold = active.optBoolean("on_hold"),
             balancePaise = active.optLong("balance"),
             dpd = active.optInt("dpd"),
+            lockLeaseExpired = expired,
         )
         DeviceControlManager.applyPlan(context, activity, plan)
+    }
+
+    fun tryEmergencyUnlock(activity: Activity?, code: String): Boolean {
+        val context = getApplication<Application>()
+        val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
+        val token = prefs.getString("enrollment_token", null)
+        val loanId = prefs.getString("loan_id", null)
+        if (!DevicePolicyEngine.verifyEmergencyUnlockCode(token, loanId, code)) {
+            mutable.value = mutable.value.copy(error = R.string.emergency_unlock_invalid)
+            return false
+        }
+        val ok = DeviceControlManager.forceEmergencyUnlock(context, activity)
+        if (ok) {
+            prefs.edit().remove("last_verified_lock_at").apply()
+            mutable.value = mutable.value.copy(notice = R.string.emergency_unlock_done, error = null)
+        }
+        return ok
     }
     fun download(agreement: String, reference: String?, destination: Uri, resolver: ContentResolver) =
         launch(R.string.document_failed) {
@@ -116,6 +141,8 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun sync() {
         val context = getApplication<Application>()
         val isOwner = DeviceControlManager.isDeviceOwner(context)
+        val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
+        val boundLoanId = prefs.getString("loan_id", null)
         val records = repository.statements()
         val policyMap = mutableMapOf<String, JSONObject>()
         runCatching { repository.devicePolicies() }.getOrNull()?.let { rows ->
@@ -123,14 +150,25 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 val policy = rows.getJSONObject(index)
                 val id = policy.getString("agreement_id")
                 policyMap[id] = policy
+                // Only apply Device Owner enforcement for the exact loan bound during QR provisioning.
+                val matchesBoundDevice = !boundLoanId.isNullOrBlank() && id == boundLoanId
                 val plan = DevicePolicyEngine.buildEnforcementPlan(
                     requestedTier = DevicePolicyEngine.parseTier(policy.optString("policy_tier")),
-                    isDeviceOwner = isOwner,
+                    isDeviceOwner = isOwner && matchesBoundDevice,
                     onHold = policy.optBoolean("on_hold"),
                     balancePaise = policy.optLong("balance"),
                     dpd = policy.optInt("dpd"),
                 )
-                val applied = DeviceControlManager.applyPlan(context, null, plan)
+                val applied = if (matchesBoundDevice) {
+                    DeviceControlManager.applyPlan(context, null, plan)
+                } else {
+                    false
+                }
+                if (applied && (plan.effectiveTier == PolicyTier.PARTIAL || plan.effectiveTier == PolicyTier.FULL)) {
+                    prefs.edit().putLong("last_verified_lock_at", System.currentTimeMillis()).apply()
+                } else if (applied) {
+                    prefs.edit().remove("last_verified_lock_at").apply()
+                }
                 val mode = DeviceControlManager.enrollmentMode(context, plan.effectiveTier)
                 val pendingId = policy.optJSONObject("pending_command")?.optString("id")?.takeIf { it.isNotBlank() }
                 val completedCommand = if (applied && pendingId != null) pendingId else null
@@ -215,6 +253,18 @@ private fun Portal(model: CustomerViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resolver = context.contentResolver
+    var notificationsGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notificationsGranted = granted ||
+            (context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true)
+    }
     LaunchedEffect(state.policies, state.deviceOwner) {
         val host = context as? Activity
         if (host != null && state.deviceOwner && state.policies.isNotEmpty()) {
@@ -330,6 +380,28 @@ private fun Portal(model: CustomerViewModel) {
                     }
                 }
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationsGranted) {
+                item {
+                    OutlinedCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.permission_notifications_title), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.permission_notifications_help), style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }) { Text(stringResource(R.string.permission_allow_notifications)) }
+                                OutlinedButton(onClick = {
+                                    runCatching {
+                                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                        context.startActivity(intent)
+                                    }
+                                }) { Text(stringResource(R.string.permission_open_settings)) }
+                            }
+                        }
+                    }
+                }
+            }
             if (state.agreements.length() == 0 && !state.busy && state.error == null) {
                 item { Text(stringResource(R.string.no_agreements)) }
             }
@@ -356,7 +428,33 @@ private fun Portal(model: CustomerViewModel) {
                     TextButton(onClick = { diagnostics = !diagnostics }) {
                         Text(stringResource(if (diagnostics) R.string.hide_device_diagnostics else R.string.device_diagnostics))
                     }
-                    if (diagnostics) DeviceDiagnostics()
+                    var showEmergency by remember { mutableStateOf(false) }
+    var emergencyCode by remember { mutableStateOf("") }
+    if (diagnostics) DeviceDiagnostics()
+                    if (state.deviceOwner) {
+                        TextButton(onClick = { showEmergency = !showEmergency }) {
+                            Text(stringResource(R.string.emergency_unlock_toggle))
+                        }
+                        if (showEmergency) {
+                            OutlinedTextField(
+                                emergencyCode,
+                                { emergencyCode = it.take(16) },
+                                Modifier.fillMaxWidth(),
+                                label = { Text(stringResource(R.string.emergency_unlock_code)) },
+                                singleLine = true,
+                            )
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = emergencyCode.trim().length == 8,
+                                onClick = {
+                                    if (model.tryEmergencyUnlock(context as? Activity, emergencyCode)) {
+                                        emergencyCode = ""
+                                        showEmergency = false
+                                    }
+                                },
+                            ) { Text(stringResource(R.string.emergency_unlock_submit)) }
+                        }
+                    }
                 }
             }
         }
@@ -367,6 +465,8 @@ private fun Portal(model: CustomerViewModel) {
 private fun DeviceDiagnostics() {
     val context = LocalContext.current
     val isDeviceOwner = DeviceControlManager.isDeviceOwner(context)
+    val notificationsEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     val supportsAndroidLock = Build.VERSION.SDK_INT >= 34 &&
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_DEVICE_LOCK)
     val permissionGranted = supportsAndroidLock && context.checkSelfPermission(
@@ -382,6 +482,21 @@ private fun DeviceDiagnostics() {
         Text(stringResource(R.string.detected_model, Build.MANUFACTURER, Build.MODEL))
         Text(stringResource(R.string.detected_android, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.VERSION.SECURITY_PATCH))
         Text(stringResource(if (isDeviceOwner) R.string.dpc_mode_owner else R.string.dpc_mode_standard))
+        Text(stringResource(if (notificationsEnabled) R.string.permission_notifications_on else R.string.permission_notifications_off))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                runCatching {
+                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    context.startActivity(intent)
+                }
+            }) { Text(stringResource(R.string.permission_open_settings)) }
+            OutlinedButton(onClick = {
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+            }) { Text(stringResource(R.string.permission_battery_settings)) }
+        }
         Text(stringResource(
             when {
                 !supportsAndroidLock -> R.string.device_lock_unavailable
@@ -462,6 +577,18 @@ private fun Agreement(
                         Text(stringResource(R.string.dpc_dpd_label, activePolicy.optInt("dpd")), style = MaterialTheme.typography.bodySmall)
                         if (slaDue != null) {
                             Text(stringResource(R.string.dpc_unlock_sla), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                        val notices = activePolicy.optJSONArray("recent_notices")
+                        if (notices != null && notices.length() > 0) {
+                            Text(stringResource(R.string.active_notices_title), style = MaterialTheme.typography.labelMedium)
+                            for (ni in 0 until notices.length()) {
+                                val n = notices.getJSONObject(ni)
+                                val sentDate = n.optString("sent_at").take(10)
+                                Text(
+                                    "• ${n.optString("notice_type").replace('_', ' ')} ($sentDate)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                         }
                         Text(stringResource(R.string.dpc_privacy_notice), style = MaterialTheme.typography.bodySmall)
                         if (upiVpa.isNotEmpty() && balancePaise > 0L) {

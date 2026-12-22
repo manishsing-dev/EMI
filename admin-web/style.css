@@ -213,7 +213,7 @@ small,
   padding: 14px 18px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--surface);
+  background: var(--card);
 }
 .financing-rules p {
   margin: 0;
@@ -222,20 +222,68 @@ small,
   line-height: 1.5;
   color: var(--muted);
 }
+.financing-center strong,
+section[aria-label="Issued financial record"] strong {
+  display: inline;
+  font-size: inherit;
+  font-weight: 650;
+  letter-spacing: 0;
+  margin: 0;
+}
+.financing-center table th,
+.financing-center table td {
+  padding: 11px 12px;
+}
+.financing-center td strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.financing-center td small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.financing-center label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.financing-center input,
+.financing-center select {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-weight: 450;
+}
 .financing-hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  align-items: center;
+}
+.financing-row-actions {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  white-space: nowrap;
 }
 .financing-kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
 }
 .financing-kpis > div {
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--surface);
+  background: var(--card);
   padding: 14px 16px;
   display: grid;
   gap: 4px;
@@ -245,12 +293,37 @@ small,
   color: var(--muted);
 }
 .financing-kpis strong {
-  font-size: 22px;
+  display: block;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0;
 }
 .financing-qr-panel,
 .financing-detail {
   display: grid;
   gap: 14px;
+  padding: 20px;
+}
+.financing-qr-panel h3,
+.financing-qr-panel p,
+.financing-detail h2,
+.financing-detail h3 {
+  margin: 0;
+}
+.financing-qr-panel p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.financing-qr-panel code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg);
+  border: 1px solid var(--border);
 }
 .financing-code {
   margin: 0;
@@ -260,6 +333,60 @@ small,
   background: var(--bg);
   font-size: 12px;
   overflow-x: auto;
+  max-width: 100%;
+}
+.financing-state-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.financing-state-pill.st-active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+.financing-state-pill.st-reminder {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #c2410c;
+}
+.financing-state-pill.st-restricted {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+.financing-state-pill.st-released {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+.dark .financing-state-pill.st-active {
+  background: #1e2d4a;
+  border-color: #2f4d7f;
+  color: #93c5fd;
+}
+.dark .financing-state-pill.st-reminder {
+  background: #3d2817;
+  border-color: #6b4120;
+  color: #fdba74;
+}
+.dark .financing-state-pill.st-restricted {
+  background: #421c1c;
+  border-color: #7a2d2d;
+  color: #fca5a5;
+}
+.dark .financing-state-pill.st-released {
+  background: #12332a;
+  border-color: #1f5c4a;
+  color: #6ee7b7;
 }
 .financing-alert,
 .financing-notice {
@@ -279,6 +406,16 @@ small,
   border: 1px solid #2b8a5a;
   color: #165e39;
   background: #e9f8ef;
+}
+.dark .financing-alert {
+  background: #3f1c1c;
+  border-color: #8f3535;
+  color: #fecaca;
+}
+.dark .financing-notice {
+  background: #143629;
+  border-color: #2c7a57;
+  color: #a7f3d0;
 }
 .financing-selected {
   background: color-mix(in srgb, var(--accent, #c44808) 8%, transparent);
@@ -305,10 +442,11 @@ small,
 }
 .financing-card {
   display: grid;
-  gap: 10px;
-  padding: 14px;
+  gap: 12px;
+  padding: 16px;
   border: 1px solid var(--border);
   border-radius: 10px;
+  align-content: start;
 }
 .financing-card h3 {
   margin: 0;
@@ -316,12 +454,18 @@ small,
 }
 .financing-buttons {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
   gap: 10px;
 }
 .financing-buttons > div {
   display: grid;
   gap: 4px;
+  align-content: start;
+}
+.financing-buttons small {
+  font-size: 11.5px;
+  color: var(--muted);
+  display: block;
 }
 .financing-log {
   margin: 8px 0 0;
@@ -335,6 +479,9 @@ small,
   color: var(--muted);
 }
 .financing-breach {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: #a82020;
   background: #fdecec;
   border-radius: 6px;
@@ -343,12 +490,41 @@ small,
   font-weight: 650;
 }
 .financing-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: #165e39;
   background: #e9f8ef;
   border-radius: 6px;
   padding: 2px 8px;
   font-size: 12px;
   font-weight: 650;
+}
+.dark .financing-breach {
+  background: #421c1c;
+  color: #fca5a5;
+}
+.dark .financing-ok {
+  background: #12332a;
+  color: #6ee7b7;
+}
+.financing-more {
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 660px) {
+  .financing-center .fields,
+  .staff .fields {
+    grid-template-columns: 1fr;
+  }
+  .financing-qr-panel,
+  .financing-detail {
+    padding: 14px;
+  }
 }
 .shop,
 .profile {

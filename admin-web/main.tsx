@@ -1055,28 +1055,34 @@ export function App({
           {modal === "Add device" && (
             <>
               <div className="fields">
-                <label>
-                  Brand (optional)
-                  <input name="brand" maxLength={60} placeholder="e.g. Samsung" />
-                </label>
+                {workspace.compliance && (
+                  <label>
+                    Brand (optional)
+                    <input name="brand" maxLength={60} placeholder="e.g. Samsung" />
+                  </label>
+                )}
                 {field("Model", "model")}
                 {field("Serial number", "serial", "", "text", { minLength: 5 })}
-                <label>
-                  IMEI-1 (15 digits, optional)
-                  <input name="imei1" pattern="[0-9]{15}" maxLength={15} inputMode="numeric" />
-                </label>
-                <label>
-                  IMEI-2 (15 digits, optional)
-                  <input name="imei2" pattern="[0-9]{15}" maxLength={15} inputMode="numeric" />
-                </label>
-                <label>
-                  Purchase price (optional)
-                  <input name="purchasePrice" type="number" min="0" step="0.01" />
-                </label>
-                <label>
-                  Default down payment (optional)
-                  <input name="downPayment" type="number" min="0" step="0.01" />
-                </label>
+                {workspace.compliance && (
+                  <>
+                    <label>
+                      IMEI-1 (15 digits, optional)
+                      <input name="imei1" pattern="[0-9]{15}" maxLength={15} inputMode="numeric" />
+                    </label>
+                    <label>
+                      IMEI-2 (15 digits, optional)
+                      <input name="imei2" pattern="[0-9]{15}" maxLength={15} inputMode="numeric" />
+                    </label>
+                    <label>
+                      Purchase price (optional)
+                      <input name="purchasePrice" type="number" min="0" step="0.01" />
+                    </label>
+                    <label>
+                      Default down payment (optional)
+                      <input name="downPayment" type="number" min="0" step="0.01" />
+                    </label>
+                  </>
+                )}
                 <label>
                   Branch
                   <select name="branch" defaultValue={branch || branches[0]}>
@@ -1244,14 +1250,16 @@ export function App({
                   )}
                 </div>
               )}
-              <label>
-                Payment mode
-                <select name="paymentMode" defaultValue="cash">
-                  <option value="cash">Cash</option>
-                  <option value="upi">UPI</option>
-                  <option value="bank_transfer">Bank transfer</option>
-                </select>
-              </label>
+              {workspace.compliance && (
+                <label>
+                  Payment mode
+                  <select name="paymentMode" defaultValue="cash">
+                    <option value="cash">Cash</option>
+                    <option value="upi">UPI</option>
+                    <option value="bank_transfer">Bank transfer</option>
+                  </select>
+                </label>
+              )}
               {field("Unique payment reference", "ref")}
               {confirm("I confirm receipt of this payment")}
               {button("Post payment")}

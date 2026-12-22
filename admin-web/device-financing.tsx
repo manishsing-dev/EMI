@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Shield,
   LockKeyhole,
@@ -147,6 +147,8 @@ export function DeviceFinancing({
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [selectedId, setSelectedId] = useState("");
+  const [visibleCount, setVisibleCount] = useState(12);
+  const detailRef = useRef<HTMLElement>(null);
   const [showQr, setShowQr] = useState(false);
   const [apkUrl, setApkUrl] = useState("");
   const [checksum, setChecksum] = useState("");
@@ -195,6 +197,12 @@ export function DeviceFinancing({
   useEffect(() => {
     void reload();
   }, [api, workspace.shop, loans, today]);
+
+  useEffect(() => {
+    if (selectedId) {
+      detailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [selectedId]);
 
   const query = search.trim().toLowerCase();
   const visible = rows.filter((item) => {
@@ -708,95 +716,8 @@ export function DeviceFinancing({
       {error && <div className="financing-alert" role="alert">{error}</div>}
       {feedback && <div className="financing-notice" role="status"><CheckCircle2 size={16} />{feedback}</div>}
 
-      <section className="panel">
-        <div className="financing-panel-title">
-          <h2>Financed devices</h2>
-          <p>Select an agreement to log formal notices, send IST-guarded reminders, or issue DPC commands.</p>
-        </div>
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Device</th>
-                <th>Customer</th>
-                <th>Outstanding</th>
-                <th>DPD</th>
-                <th>State</th>
-                <th>Policy / Heartbeat</th>
-                <th>Unlock SLA</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((item) => (
-                <tr key={item.loan} className={selectedId === item.loan ? "financing-selected" : ""}>
-                  <td>
-                    <strong>{item.brand ? `${item.brand} ` : ""}{item.model}</strong>
-                    <small>
-                      S/N ••••{item.serial_tail}
-                      {item.imei1_tail ? ` · IMEI1 ••••${item.imei1_tail}` : ""}
-                      {item.imei2_tail ? ` · IMEI2 ••••${item.imei2_tail}` : ""}
-                      {` · ${item.branch}`}
-                    </small>
-                  </td>
-                  <td>{item.customer_name}</td>
-                  <td>{money(item.balance)}</td>
-                  <td>{item.dpd}</td>
-                  <td>
-                    <strong>{item.compliance_state || STAGE_LABELS[item.eligible_stage]}</strong>
-                    <small>{STAGE_LABELS[item.eligible_stage]}</small>
-                  </td>
-                  <td>
-                    <strong>{TIER_LABELS[item.active_tier]}</strong>
-                    <small>
-                      {item.latest_heartbeat
-                        ? `${item.latest_heartbeat.network_type}${item.latest_heartbeat.battery_pct != null ? ` · ${item.latest_heartbeat.battery_pct}%` : ""}`
-                        : item.dpc_status
-                          ? item.dpc_status.enrollment_mode
-                          : "No heartbeat"}
-                    </small>
-                  </td>
-                  <td>
-                    {item.pending_command?.sla_due_at
-                      ? formatSla(item.pending_command.sla_due_at, nowMs)
-                      : "—"}
-                  </td>
-                  <td>
-                    <div className="financing-hero-actions">
-                      <button
-                        type="button"
-                        className="link"
-                        onClick={() => {
-                          setSelectedId(item.loan);
-                          setError("");
-                          setFeedback("");
-                        }}
-                      >
-                        Manage
-                      </button>
-                      {loans.find((loan) => loan.id === item.loan) && (
-                        <button
-                          type="button"
-                          className="link"
-                          onClick={() =>
-                            onOpenAgreement(loans.find((loan) => loan.id === item.loan)!)
-                          }
-                        >
-                          View agreement
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!loading && !visible.length && <p className="empty">No financed devices match this filter.</p>}
-        </div>
-      </section>
-
       {selected && (
-        <section className="panel financing-detail">
+        <section ref={detailRef} className="panel financing-detail">
           <div className="row">
             <div>
               <h2>{selected.model} · {selected.customer_name}</h2>
@@ -1000,6 +921,120 @@ export function DeviceFinancing({
           </div>
         </section>
       )}
+
+      <section className="panel">
+        <div className="financing-panel-title">
+          <h2>Financed devices</h2>
+          <p>Select an agreement to log formal notices, send IST-guarded reminders, or issue DPC commands.</p>
+        </div>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Device</th>
+                <th>Customer</th>
+                <th>Outstanding</th>
+                <th>DPD</th>
+                <th>State</th>
+                <th>Policy / Heartbeat</th>
+                <th>Unlock SLA</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.slice(0, visibleCount).map((item) => {
+                const stateCode = item.compliance_state || "ACTIVE_UNRESTRICTED";
+                const stateClass =
+                  stateCode === "RELEASED_COMPLETED"
+                    ? "st-released"
+                    : stateCode === "PARTIAL_RESTRICTED" ||
+                        stateCode === "FULL_RESTRICTED" ||
+                        stateCode === "UNLOCK_PENDING"
+                      ? "st-restricted"
+                      : stateCode === "REMINDER_ONLY" || stateCode.startsWith("NOTICE_")
+                        ? "st-reminder"
+                        : "st-active";
+                return (
+                  <tr key={item.loan} className={selectedId === item.loan ? "financing-selected" : ""}>
+                    <td>
+                      <strong>{item.brand ? `${item.brand} ` : ""}{item.model}</strong>
+                      <small>
+                        S/N ••••{item.serial_tail}
+                        {item.imei1_tail ? ` · IMEI1 ••••${item.imei1_tail}` : ""}
+                        {item.imei2_tail ? ` · IMEI2 ••••${item.imei2_tail}` : ""}
+                        {` · ${item.branch}`}
+                      </small>
+                    </td>
+                    <td>{item.customer_name}</td>
+                    <td>{money(item.balance)}</td>
+                    <td>{item.dpd}</td>
+                    <td>
+                      <span className={`financing-state-pill ${stateClass}`}>
+                        {stateCode}
+                      </span>
+                      <small>{STAGE_LABELS[item.eligible_stage]}</small>
+                    </td>
+                    <td>
+                      <strong>{TIER_LABELS[item.active_tier]}</strong>
+                      <small>
+                        {item.latest_heartbeat
+                          ? `${item.latest_heartbeat.network_type}${item.latest_heartbeat.battery_pct != null ? ` · ${item.latest_heartbeat.battery_pct}%` : ""}`
+                          : item.dpc_status
+                            ? item.dpc_status.enrollment_mode
+                            : "No heartbeat"}
+                      </small>
+                    </td>
+                    <td>
+                      {item.pending_command?.sla_due_at
+                        ? formatSla(item.pending_command.sla_due_at, nowMs)
+                        : "—"}
+                    </td>
+                    <td>
+                      <div className="financing-row-actions">
+                        <button
+                          type="button"
+                          className="link"
+                          onClick={() => {
+                            setSelectedId(item.loan);
+                            setError("");
+                            setFeedback("");
+                          }}
+                        >
+                          Manage
+                        </button>
+                        {loans.find((loan) => loan.id === item.loan) && (
+                          <button
+                            type="button"
+                            className="link"
+                            onClick={() =>
+                              onOpenAgreement(loans.find((loan) => loan.id === item.loan)!)
+                            }
+                          >
+                            View agreement
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!loading && !visible.length && <p className="empty">No financed devices match this filter.</p>}
+        </div>
+        {visible.length > visibleCount && (
+          <div className="financing-more">
+            <small>Showing {visibleCount} of {visible.length} financed devices</small>
+            <button
+              type="button"
+              className="outline"
+              onClick={() => setVisibleCount((n) => n + 20)}
+            >
+              Show more
+            </button>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -31,12 +31,50 @@ internal object DevicePolicyEngine {
     fun parseTier(raw: String?): PolicyTier =
         PolicyTier.entries.firstOrNull { it.wire == raw } ?: PolicyTier.UNRESTRICTED
 
+    private const val MAX_UNVERIFIED_LOCK_MS = 72L * 60L * 60L * 1000L
+
+    fun isLockLeaseExpired(
+        lastVerifiedLockAtMs: Long,
+        nowMs: Long,
+        maxOfflineMs: Long = MAX_UNVERIFIED_LOCK_MS,
+    ): Boolean = lastVerifiedLockAtMs > 0L && (nowMs - lastVerifiedLockAtMs) > maxOfflineMs
+
+    /**
+     * Generates/verifies a per-device, daily-rotating offline emergency unlock code
+     * derived from the loan's QR enrollment token (never a hardcoded master password).
+     * Allows immediate unlock at the shop counter even if internet or Supabase is down.
+     */
+    fun computeEmergencyUnlockCode(enrollmentToken: String, loanId: String, utcDate: String): String {
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(javax.crypto.spec.SecretKeySpec(enrollmentToken.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        val digest = mac.doFinal("EMERGENCY_UNLOCK:$loanId:$utcDate".toByteArray(Charsets.UTF_8))
+        val hex = digest.joinToString("") { "%02x".format(it) }
+        return hex.take(8).uppercase()
+    }
+
+    fun verifyEmergencyUnlockCode(
+        enrollmentToken: String?,
+        loanId: String?,
+        inputCode: String,
+        utcDate: String = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString(),
+    ): Boolean {
+        if (enrollmentToken.isNullOrBlank() || loanId.isNullOrBlank()) return false
+        val expected = computeEmergencyUnlockCode(enrollmentToken.trim(), loanId.trim(), utcDate)
+        val provided = inputCode.trim().uppercase()
+        return expected.length == provided.length &&
+            java.security.MessageDigest.isEqual(
+                expected.toByteArray(Charsets.UTF_8),
+                provided.toByteArray(Charsets.UTF_8),
+            )
+    }
+
     fun buildEnforcementPlan(
         requestedTier: PolicyTier,
         isDeviceOwner: Boolean,
         onHold: Boolean,
         balancePaise: Long,
         dpd: Int,
+        lockLeaseExpired: Boolean = false,
     ): PolicyEnforcementPlan {
         if (!isDeviceOwner) {
             return PolicyEnforcementPlan(
@@ -60,7 +98,8 @@ internal object DevicePolicyEngine {
             )
         }
 
-        if (onHold) {
+        // Dead-man's switch: never leave a borrower trapped if backend verification lapses > 72 hrs.
+        if (onHold || lockLeaseExpired) {
             return PolicyEnforcementPlan(
                 effectiveTier = PolicyTier.UNRESTRICTED,
                 lockTaskEnabled = false,

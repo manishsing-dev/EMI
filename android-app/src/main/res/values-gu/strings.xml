@@ -113,4 +113,17 @@
     <string name="submit_dispute">વિવાદ મોકલો (પ્રતિબંધ અટકશે)</string>
     <string name="dispute_submitted">વિવાદ નોંધાયો. કાર્યવાહી અટકાવવામાં આવી છે અને અનલોક SLA શરૂ થયો છે.</string>
     <string name="dispute_failed">વિવાદ મોકલી શકાયો નથી. ઓછામાં ઓછા 5 અક્ષરો લખો અને કનેક્શન તપાસો.</string>
+    <string name="active_notices_title">તાજેતરની સૂચનાઓ</string>
+    <string name="emergency_unlock_toggle">શું તમારી પાસે ઓફલાઇન ઇમરજન્સી અનલોક કોડ છે?</string>
+    <string name="emergency_unlock_code">8-અક્ષરનો અનલોક કોડ</string>
+    <string name="emergency_unlock_submit">ડિવાઇસ હમણાં અનલોક કરો</string>
+    <string name="emergency_unlock_done">ઇમરજન્સી અનલોક લાગુ થયું. બધા પ્રતિબંધો દૂર થયા.</string>
+    <string name="emergency_unlock_invalid">અનલોક કોડ ખોટો અથવા પૂરો થઈ ગયો છે.</string>
+    <string name="permission_notifications_title">EMI રિમાઇન્ડર ચાલુ કરો</string>
+    <string name="permission_notifications_help">ચુકવણી રિમાઇન્ડર, વિવાદ અપડેટ અને અનલોક SLA પુષ્ટિ માટે સૂચનાઓની પરવાનગી આપો.</string>
+    <string name="permission_allow_notifications">સૂચનાઓ ચાલુ કરો</string>
+    <string name="permission_open_settings">એપ સેટિંગ્સ</string>
+    <string name="permission_battery_settings">બેટરી સેટિંગ્સ</string>
+    <string name="permission_notifications_on">સૂચનાઓ: મંજૂરી છે</string>
+    <string name="permission_notifications_off">સૂચનાઓ: બંધ છે</string>
 </resources>

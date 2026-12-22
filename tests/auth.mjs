@@ -234,6 +234,17 @@ try {
       ]);
       return send(result.id);
     }
+    if (path === "/rest/v1/shops") {
+      const id = new URL(request.url()).searchParams.get("id").slice(3);
+      return send(
+        (
+          await rows(
+            "select gro_name,gro_email,gro_phone,upi_vpa,late_fee_bps from shops where id=$1",
+            [id],
+          )
+        )[0],
+      );
+    }
     if (path.endsWith("/entries")) {
       const e = request.postDataJSON();
       return send(

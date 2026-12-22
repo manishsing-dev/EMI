@@ -149,6 +149,13 @@ export type Workspace = {
     set: (id: string, role: string) => Promise<void>;
   };
   compliance?: {
+    loadShop: () => Promise<{
+      groName: string;
+      groEmail: string;
+      groPhone: string;
+      upiVpa: string;
+      lateFeeBps: number;
+    }>;
     updateShop: (payload: {
       groName: string;
       groEmail: string;
