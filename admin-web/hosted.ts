@@ -1,3 +1,4 @@
+import { watchShop } from "./realtime";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   derive,
@@ -35,6 +36,7 @@ export function connect() {
     removeItem: (k: string) => target(k).removeItem(k),
   };
   return createClient(url, key, {
+    realtime: { reconnectAfterMs: attempt => Math.min(30000, 500 * 2 ** Math.min(6, attempt)) + Math.random() * 400 },
     auth: {
       flowType: "pkce",
       storage,
@@ -130,10 +132,79 @@ export function hosted(
   }
   return {
     ...m,
+    integrations:m.role==="owner"?{
+      async targets(values){
+        const {data,error}=await client.rpc("integration_targets",{p_shop:shop,p_firebase:values?.firebase??null,p_merchant:values?.merchant??null});
+        if(error||!data)throw Error("Unable to access provider settings. Verify owner MFA and migration 34.");
+        return data;
+      },
+      async check(){
+        const {data,error}=await client.functions.invoke("integration-health",{body:{shop},timeout:20000});
+        if(error||!data?.auth)throw Error("Health check failed. Verify deployment, shop ID, staff origin and MFA.");
+        return data;
+      },
+      async revoke(){
+        const {error}=await client.auth.signOut({scope:"others"});
+        if(error)throw Error("Session revocation failed. Sign in again and retry.");
+      }
+    }:undefined,
+    watch: watchShop(client, shop),
+    branchAdmin:m.role==="owner"?async(action,args)=>{
+      const {data,error}=await client.rpc("branch_admin",{p_shop:shop,p_action:action,p_data:args});
+      if(error) throw new Error(error.message);
+      return data;
+    }:undefined,
+    returns:m.role==="clerk"?undefined:async(action,args)=>{
+      const {data,error}=await client.rpc("return_console",{p_shop:shop,p_action:action,p_data:args});
+      if(error)throw new Error(error.message);
+      return data;
+    },
+    paymentsApi:m.role==="owner"?{
+      async list(){
+        const {data,error}=await client.rpc("payment_link_console",{p_shop:shop});
+        if(error)throw error;
+        return data;
+      },
+      async create(id,loan,amount){
+        const {data,error}=await client.functions.invoke("razorpay-sandbox",{body:{shop,id,loan,amount}});
+        if(error||data?.status!=="issued")throw Error("Link unconfirmed. Check sandbox configuration and existing orders before retrying.");
+      }
+    }:undefined,
+    push: m.role==="owner" ? async loan=>{
+      const {data,error}=await client.rpc("push_console",{p_shop:shop,p_request:loan??null});
+      if(error) throw new Error(error.message);
+      return data;
+    }:undefined,
+    summary: m.role==="owner" ? async (branch,signal)=>{
+      const {data,error}=await client.rpc("operations_summary",{p_shop:shop,p_branch:branch||null}).abortSignal(signal);
+      if(error)throw error;
+      return data;
+    }:undefined,
     user,
     signOut,
     changeShop,
     execute,
+    archive: async (kind,ids,archive,reason) => {
+      const {error} = await client.rpc("archive_records", {
+        p_shop:shop,p_kind:kind,p_ids:ids,p_archive:archive,p_reason:reason
+      });
+      if(error) throw new Error(error.message);
+    },
+    manageBorrowerLink: async (loan, revoke) => {
+      const {data,error} = await client.rpc("manage_borrower_link",{p_shop:shop,p_loan:loan,p_revoke:revoke});
+      if(error) throw error;
+      return data;
+    },
+    shift: async (args) => {
+      const { data, error } = await client.rpc("cash_shift", { ...args, p_shop: shop });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    cashClose: async (args) => {
+      const { data, error } = await client.rpc("cash_close", { p_shop: shop, ...args });
+      if (error) throw new Error(error.message);
+      return data;
+    },
     lookupEnrollment: m.role === "owner" ? async (reference) => {
       const { data, error } = await client.rpc("lookup_device_enrollment", {
         p_shop: shop,
@@ -557,6 +628,18 @@ export function hosted(
     deviceFinancing:
       m.role === "owner" || m.role === "cashier"
         ? {
+            restore:m.role==="owner"?async (loan,reason)=>{
+              const {data,error}=await client.rpc("restoration_console",{p_shop:shop,p_loan:loan,p_reason:reason??null});
+              if(error)throw new Error(error.message);
+              return data;
+            }:undefined,
+            async commandHistory(loan) {
+              const { data, error } = await client.from("device_commands")
+                .select("id,command_type,status,queued_at,delivered_at,acked_at,failed_reason")
+                .eq("shop", shop).eq("loan", loan).order("seq", { ascending: false }).limit(30);
+              if (error) throw error;
+              return data;
+            },
             async overview() {
               const { data, error } = await client.rpc(
                 "device_control_overview",
@@ -744,7 +827,7 @@ export function hosted(
         p_shop: shop,
       });
       if (error) throw error;
-      if (data.role !== m.role) throw Error("Membership changed");
+      if (data.role !== m.role) throw Object.assign(Error("Membership changed"), {code:"42501"});
       return derive(data);
     },
   };

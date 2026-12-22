@@ -60,6 +60,7 @@ type NewSaleWizardProps = {
     enrollmentStatus: EnrollmentStatus;
     deviceSource: DeviceSource;
   }) => Promise<void>;
+  onSaving: (value:boolean) => void;
   onCancel: () => void;
 };
 
@@ -103,6 +104,7 @@ export function NewSaleWizard({
   today,
   registration,
   onCompleted,
+  onSaving,
   onCancel,
 }: NewSaleWizardProps) {
   const prefillCustomer = registration
@@ -334,7 +336,7 @@ export function NewSaleWizard({
             setDeviceCheck({ match: "none" });
           } else {
             const sold =
-              Boolean(hit.sold) || loans.some((l) => l.device === hit.id);
+              Boolean(hit.sold) || loans.some((l) => l.device === hit.id && !l.return_closed_at);
             setDeviceCheck({
               match: sold ? "duplicate_sold" : "available_inventory",
               device_id: hit.id,
@@ -630,6 +632,7 @@ export function NewSaleWizard({
       return;
     }
 
+    onSaving(true);
     setSaving(true);
     try {
       const pPrice = parseHundredths(price);
@@ -740,6 +743,7 @@ export function NewSaleWizard({
           : "Sale could not be saved. Review the details and retry.",
       );
     } finally {
+      onSaving(false);
       setSaving(false);
     }
   }

@@ -1,0 +1,108 @@
+import { useEffect, useState } from "react";
+export type Summary = {
+  enrolled: number;
+  recent: number;
+  stale: number;
+  noSignal: number;
+  released: number;
+  pending: number;
+  failed: number;
+  openShifts: number;
+  asOf: string;
+  nextChange: string | null;
+};
+export type LoadSummary = (
+  branch: string,
+  signal: AbortSignal,
+) => Promise<Summary>;
+export function Operations({
+  branch,
+  revision,
+  load,
+  go,
+}: {
+  branch: string;
+  revision: string;
+  load: LoadSummary;
+  go: (i: number) => void;
+}) {
+  const [data, set] = useState<Summary>();
+  const [error, fail] = useState(false);
+  const [retry, refresh] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number | undefined;
+    fail(false);
+    load(branch, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        set(result);
+        if (result.nextChange)
+          timer = window.setTimeout(
+            () => refresh((v) => v + 1),
+            Math.max(
+              1000,
+              Date.parse(result.nextChange) - Date.parse(result.asOf) + 500,
+            ),
+          );
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) fail(true);
+      });
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [branch, revision, load, retry]);
+  if (error)
+    return (
+      <section className="panel" role="alert">
+        Operations unavailable.{" "}
+        <button className="outline" onClick={() => refresh((v) => v + 1)}>
+          Retry
+        </button>
+      </section>
+    );
+  if (!data)
+    return (
+      <section className="panel ops-skeleton" role="status">
+        Loading device and till activity…
+      </section>
+    );
+  const metrics: [string, number, number][] = [
+    ["Enrolled", data.enrolled, 8],
+    ["Seen in 30 min", data.recent, 8],
+    ["Last seen over 30 min", data.stale, 8],
+    ["No heartbeat", data.noSignal, 8],
+    ["Pending commands", data.pending, 8],
+    ["Failed requests · 24h", data.failed, 8],
+    ["Release receipts", data.released, 8],
+    ["Open tills", data.openShifts, 12],
+  ];
+  return (
+    <section className="pulse ops">
+      <div className="row pad">
+        <h2>Device and till activity</h2>
+        <small>
+          {branch || "All branches"} ·{" "}
+          {new Date(data.asOf).toLocaleTimeString("en-IN", {
+            timeZone: "Asia/Kolkata",
+          })}{" "}
+          IST
+        </small>
+      </div>
+      <div className="pulse-stats">
+        {metrics.map(([name, n, target]) => (
+          <button key={name} onClick={() => go(target)}>
+            {name}
+            <strong>{n}</strong>
+          </button>
+        ))}
+      </div>
+      <small className="ops-note">
+        Enrollment reflects recorded status. Missing heartbeats do not establish
+        a restriction. Commercial controls are disabled.
+      </small>
+    </section>
+  );
+}

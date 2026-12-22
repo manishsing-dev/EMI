@@ -1,3 +1,4 @@
+import {BranchWorkspace,type BranchChoice} from "./branches";
 import {
   useEffect,
   useRef,
@@ -38,6 +39,8 @@ export function Auth({
     [notice, notify] = useState(""),
     [error, fail] = useState(""),
     [busy, lock] = useState(false);
+  const [branches,scopes]=useState<BranchChoice[]>([]);
+  const [scope,selectScope]=useState<BranchChoice>();
   const [items, list] = useState<Membership[]>([]),
     [guarantorShops, setGuarantorShops] = useState<GuarantorDashboardShop[]>([]),
     [view, display] = useState<DashboardProps>();
@@ -77,6 +80,7 @@ export function Auth({
     version.current++;
     display(undefined);
     list([]);
+    scopes([]);selectScope(undefined);
     challenge({ id: "", qr: "" });
     identity.current = "";
     recovery.current = false;
@@ -149,8 +153,15 @@ export function Auth({
     if (claim.error) throw claim.error;
     const all = await memberships(client!);
     if (v !== version.current) return;
+    const branchResult=await client!.rpc("my_branches");
+    if (v!==version.current)return;
+    if(branchResult.error&&branchResult.error.code!=="PGRST202")throw branchResult.error;
+    const assigned:BranchChoice[]=branchResult.data||[];
+    scopes(assigned);
     list(all);
-    if (all.length === 1) await load(all[0], all, v);
+    if(assigned.length&&all.length===0&&assigned.length===1){selectScope(assigned[0]);set("ready");}
+    else if(assigned.length)set("shops");
+    else if (all.length === 1) await load(all[0], all, v);
     else if (all.length) set("shops");
     else {
       // Check if this verified user is an invited/linked Guarantor (read-only dashboard).
@@ -344,6 +355,7 @@ export function Auth({
       lock(false);
     }
   }
+  if(step==="ready"&&scope&&client)return <BranchWorkspace client={client} choice={scope} logout={logout}/>;
   if (step === "ready" && view) return <Dashboard {...view} />;
   if (step === "ready" && guarantorShops.length > 0) {
     return (
@@ -393,6 +405,7 @@ export function Auth({
                 .
               </p>
             )}
+            {step==="shops"&&branches.map(b=><button key={b.shop} className="outline" onClick={()=>{selectScope(b);set("ready")}}>{b.name} · {b.branch} · {b.job}</button>)}
             {step === "shops" &&
               items.map((m) => (
                 <button

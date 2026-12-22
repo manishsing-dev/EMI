@@ -43,12 +43,9 @@ try {
     .waitFor();
   await click("Dashboard");
   await page.evaluate(() => document.fonts.ready);
-  for (const width of [390, 768, 1440]) {
+  for (const width of [360, 390, 768, 1024, 1920, 1440]) {
     await page.setViewportSize({ width, height: 940 });
-    await page.screenshot({
-      path: "docs/dashboard-" + width + ".png",
-      fullPage: true,
-    });
+    if (process.env.SAVE_SCREENSHOTS) await page.screenshot({ path: "docs/dashboard-" + width + ".png", fullPage:true });
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth),
       width,
@@ -56,6 +53,16 @@ try {
   }
   await click("New sale");
   const form = page.locator("dialog");
+  await form.waitFor();
+  for (const width of [360,390,768,1024,1440,1920]) {
+    await page.setViewportSize({width,height:800});
+    assert.ok(await form.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().bottom<=innerHeight+1));
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).overflowY),"hidden");
+  }
+  await page.keyboard.press("Escape");
+  await form.waitFor({state:"hidden"});
+  await page.setViewportSize({width:1440,height:940});
+  await click("New sale");
   // Step 1: New customer entry (unlisted device ad-hoc flow tested too!)
   await form.locator("[name=lookupPhone]").fill("+91 98111 22334");
   await form.getByText(/No returning record/).waitFor();

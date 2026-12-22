@@ -1,3 +1,4 @@
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { createServer } from "vite";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
@@ -22,7 +23,7 @@ const browser = await chromium.launch(
     ? { executablePath: process.env.TEST_BROWSER_PATH }
     : { channel: "msedge" },
 );
-const db = new PGlite();
+const db = new PGlite({ extensions: { pgcrypto } });
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(15000);
@@ -153,12 +154,51 @@ try {
       await rows("select set_staff($1,$2,$3)", [shop, factor.id, "cashier"]);
       return send(null);
     }
+    if(path.endsWith("/my_branches"))return send((await rows("select public.my_branches() as data"))[0].data);
+    if(path.endsWith("/branch_admin")){
+      const d=request.postDataJSON();
+      return send((await rows("select public.branch_admin($1,$2,$3) as data",[d.p_shop,d.p_action,JSON.stringify(d.p_data)]))[0].data);
+    }
     if (path.endsWith("/members"))
       return send(
         await rows(
           "select shop,role,jsonb_build_object('name',name,'branches',branches) shops from members join shops on shop=id",
         ),
       );
+    if(path.endsWith("/return_console")){
+      const d=request.postDataJSON();
+      return send((await rows("select public.return_console($1,$2,$3) as data",[d.p_shop,d.p_action,JSON.stringify(d.p_data)]))[0].data);
+    }
+    if(path.endsWith("/payment_link_console")){
+      return send((await rows("select public.payment_link_console($1) as data",[request.postDataJSON().p_shop]))[0].data);
+    }
+    if(path.endsWith("/integration_targets")){
+      const d=request.postDataJSON();
+      return send((await rows("select public.integration_targets($1,$2,$3) as data",[d.p_shop,d.p_firebase,d.p_merchant]))[0].data);
+    }
+    if (path.endsWith("/push_console")) {
+      const d=request.postDataJSON();
+      return send((await rows("select public.push_console($1,$2) as info",[d.p_shop,d.p_request]))[0].info);
+    }
+    if (path.endsWith("/operations_summary")) {
+      const d=request.postDataJSON();
+      return send((await rows("select public.operations_summary($1,$2) as info",[d.p_shop,d.p_branch]))[0].info);
+    }
+    if (path.endsWith("/archive_records")) {
+      const d=request.postDataJSON();
+      await rows("select public.archive_records($1,$2,$3,$4,$5)",[d.p_shop,d.p_kind,d.p_ids,d.p_archive,d.p_reason]);
+      return send(null);
+    }
+    if (path.endsWith("/manage_borrower_link")) {
+      const d=request.postDataJSON();
+      return send((await rows("select public.manage_borrower_link($1,$2,$3) as code",[d.p_shop,d.p_loan,d.p_revoke]))[0].code);
+    }
+    if (path.endsWith("/cash_shift")) {
+      const d=request.postDataJSON();
+      const [result]=await rows("select public.cash_shift($1,$2,$3,$4,$5,$6,$7) as data",
+        [d.p_shop,d.p_branch,d.p_action,d.p_id??null,d.p_revision??null,d.p_amount??null,d.p_note??""]);
+      return send(result.data);
+    }
     if (path.endsWith("/retail_snapshot")) {
       assert.equal(request.postDataJSON().p_shop, shop);
       reads++;
@@ -416,17 +456,42 @@ try {
         throw err;
       });
     if (role === "owner") {
+      await page.getByText("Device and till activity").waitFor();
+      await click("Returns & refunds");
+      await page.getByText("No matching records").waitFor();
+      await click("Payments");
+      await page.getByText("No matching records").waitFor();
+      await click("Push diagnostics");
+      await page.getByText(/No active push tokens/).waitFor();
+      await click("Cash management");
+      await click("Load shifts");
+      await page.getByText("No shifts for this branch.").waitFor();
+      await page.getByLabel("Amount (₹)", {exact:true}).fill("123.45");
+      await click("Save operation");
+      await page.getByText("Expected ₹123.45").waitFor();
+      await page.getByLabel("Amount (₹)", {exact:true}).fill("123.45");
+      await click("Save operation");
+      await page.getByRole("heading", {name:/· submitted/}).waitFor();
       await click("Customers");
       await click("Add customer");
       await page.getByLabel("Full name").fill("Test User");
       await page.getByLabel("Mobile number").fill("9000000000");
       await page.getByRole("checkbox").check();
       await click("Save customer");
-      await page.getByText("Test User").waitFor();
+      await page.getByText("Test User",{exact:true}).waitFor();
       assert.equal(reads, 2);
+      for(const action of ["Archive","Restore"]){
+        await click("Archive or restore");
+        const modal=page.getByRole("dialog");
+        await modal.getByLabel("Action").selectOption(String(action==="Restore"));
+        await modal.getByRole("checkbox",{name:/Test User/}).check();
+        await modal.getByLabel("Reason").fill("Correct customer record");
+        await click(action+" selected (1)");
+        await page.getByText(action+" completed for 1 record(s).").waitFor();
+      }
       await click("Inventory");
       await click("Add device");
-      const form = page.locator("dialog");
+      const form = page.getByRole("dialog");
       await form.getByLabel("Model").fill("Test handset");
       await form.getByLabel("Serial number").fill("STAGING-12345");
       await click("Add to inventory");
@@ -451,6 +516,11 @@ try {
       await form.getByText(/Outstanding ₹15,900/).waitFor();
       // EMIA-034: Agreement MUST stay Pending Scan until a real post-save QR session is issued.
       await form.getByText("Pending Scan").waitFor();
+      await click("Replace borrower link (24h)");
+      const link = await form.locator("input[aria-label='Read-only borrower link']").inputValue();
+      assert.match(link, /#loan=[a-f0-9-]+&token=view_[a-f0-9]{64}$/);
+      await click("Revoke borrower link");
+      await form.getByText("Borrower link revoked.").waitFor();
       const [agreement] = await rows(
         "select payload from financial_documents where kind='agreement'",
       );
@@ -496,6 +566,11 @@ try {
       await page.reload();
       await page.getByText("Collection trends").waitFor();
       await click("Settings");
+      await page.getByLabel("Firebase project ID").fill("shivam-test");
+      await page.getByLabel("Merchant account ID").fill("acc_123456");
+      await click("Save identifiers");
+      await page.getByText("Provider identifiers saved").waitFor();
+      assert.equal((await rows("select public.integration_targets($1) as targets",[shop]))[0].targets.firebase,"shivam-test");
       await page.getByLabel("Verified staff account ID").fill(factor.id);
       await page.getByLabel(/I verified the account/).check();
       await click("Update access");

@@ -1,3 +1,5 @@
+import { RestorePanel } from "./restoration";
+import { CommandHistory } from "./command-history";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Shield,
@@ -38,10 +40,10 @@ const ACTION_LABELS: Record<DeviceControlAction, string> = {
 };
 
 const TIER_LABELS: Record<DeviceFinancingRow["active_tier"], string> = {
-  unrestricted: "Unrestricted",
+  unrestricted: "Standard access",
   partial: "Partial restriction",
   full: "Full restriction",
-  released: "Released",
+  released: "Permanent release",
 };
 
 const STAGE_LABELS: Record<DeviceFinancingRow["eligible_stage"], string> = {
@@ -125,6 +127,7 @@ function isIstContactWindow(nowMs: number): boolean {
 }
 
 export function DeviceFinancing({
+  revision,
   workspace,
   loans,
   today,
@@ -132,6 +135,7 @@ export function DeviceFinancing({
   search,
   onOpenAgreement,
 }: {
+  revision: number;
   workspace: Workspace;
   loans: Row[];
   today: string;
@@ -202,6 +206,9 @@ export function DeviceFinancing({
 
   useEffect(() => {
     void reload();
+  }, [api, workspace.shop, revision, today]);
+
+  useEffect(() => {
     if (workspace.compliance && owner) {
       workspace.compliance.loadShop().then(
         (s) => {
@@ -212,7 +219,7 @@ export function DeviceFinancing({
         () => {},
       );
     }
-  }, [api, workspace.shop, loans, today]);
+  }, [workspace.compliance, owner]);
 
   useEffect(() => {
     if (selectedId) {
@@ -397,7 +404,7 @@ export function DeviceFinancing({
           ),
         );
       }
-      setFeedback("Command marked completed.");
+      setFeedback("Request closed by staff. Device action remains unconfirmed.");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -419,7 +426,7 @@ export function DeviceFinancing({
       } else {
         setEnrollmentToken(crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", ""));
       }
-      setFeedback("One-time enrollment token issued (stored hashed server-side).");
+      setFeedback("Provisioning credential issued. Keep it private and use it only on the assigned device.");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -465,8 +472,8 @@ export function DeviceFinancing({
 
   const partialDisabledReason = !selected
     ? ""
-    : selected.active_tier === "released"
-      ? "Device is permanently released."
+    : selected.compliance_state === "RELEASED_COMPLETED"
+      ? "Device confirmed release."
       : selected.on_hold
         ? "Blocked while a dispute hold is open."
         : selected.balance <= 0
@@ -479,8 +486,8 @@ export function DeviceFinancing({
 
   const fullDisabledReason = !selected
     ? ""
-    : selected.active_tier === "released"
-      ? "Device is permanently released."
+    : selected.compliance_state === "RELEASED_COMPLETED"
+      ? "Device confirmed release."
       : selected.on_hold
         ? "Blocked while a dispute hold is open."
         : selected.balance <= 0
@@ -495,8 +502,10 @@ export function DeviceFinancing({
 
   const releaseDisabledReason = !selected
     ? ""
-    : selected.active_tier === "released"
-      ? "Already released."
+    : selected.compliance_state === "RELEASED_COMPLETED"
+      ? "Device confirmed release."
+      : selected.pending_command?.action === "release_permanently"
+      ? "Release pending device confirmation."
       : selected.balance > 0
         ? "Requires ₹0.00 remaining balance."
         : "";
@@ -638,7 +647,7 @@ export function DeviceFinancing({
                 disabled={busy}
                 onClick={() => void generateEnrollmentToken()}
               >
-                Issue one-time enrollment token
+                Issue provisioning credential
               </button>
             </div>
           )}
@@ -753,7 +762,7 @@ export function DeviceFinancing({
               <h2>{selected.model} · {selected.customer_name}</h2>
               <small>
                 {selected.branch} · Balance {money(selected.balance)} · {selected.dpd} DPD ·{" "}
-                {selected.compliance_state || TIER_LABELS[selected.active_tier]}
+                {selected.compliance_state || "Unconfirmed"}
                 {selected.handover_signed ? " · Handover signed" : " · Handover pending"}
               </small>
             </div>
@@ -773,6 +782,8 @@ export function DeviceFinancing({
             </div>
           </div>
 
+          {owner && api?.restore && <RestorePanel key={"restore-"+selected.loan} item={selected} load={api.restore} />}
+          {api && <CommandHistory key={selected.loan} loan={selected.loan} load={api.commandHistory} loading={loading} />}
           {selected.pending_command && (
             <div className="financing-pending">
               <div>
@@ -972,7 +983,7 @@ export function DeviceFinancing({
                     <button
                       type="button"
                       className="primary"
-                      disabled={busy || selected.active_tier === "released"}
+                      disabled={busy || selected.compliance_state === "RELEASED_COMPLETED"}
                       onClick={() => setConfirmAction("restore_access")}
                     >
                       Restore access (1-hr SLA)
@@ -1052,7 +1063,7 @@ export function DeviceFinancing({
             </thead>
             <tbody>
               {visible.slice(0, visibleCount).map((item) => {
-                const stateCode = item.compliance_state || "ACTIVE_UNRESTRICTED";
+                const stateCode = item.compliance_state || "UNCONFIRMED";
                 const stateClass =
                   stateCode === "RELEASED_COMPLETED"
                     ? "st-released"
@@ -1081,10 +1092,10 @@ export function DeviceFinancing({
                       <span className={`financing-state-pill ${stateClass}`}>
                         {stateCode}
                       </span>
-                      <small>{STAGE_LABELS[item.eligible_stage]}</small>
+                      <small>{item.eligible_stage === "released" && stateCode !== "RELEASED_COMPLETED" ? "Release unconfirmed" : STAGE_LABELS[item.eligible_stage]}</small>
                     </td>
                     <td>
-                      <strong>{TIER_LABELS[item.active_tier]}</strong>
+                      <strong>Requested · {TIER_LABELS[item.active_tier]}</strong>
                       <small>
                         {item.latest_heartbeat
                           ? `${item.latest_heartbeat.network_type}${item.latest_heartbeat.battery_pct != null ? ` · ${item.latest_heartbeat.battery_pct}%` : ""}`

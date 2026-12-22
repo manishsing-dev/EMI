@@ -1,3 +1,4 @@
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -5,7 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { bootstrap } from "../admin-web/demo.ts";
 
 test("Migration #19 QR enrollment sessions, single-use validation & registered devices overview", async () => {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { pgcrypto } });
   const ownerId = "30000000-0000-4000-8000-000000000001";
   const otherOwnerId = "30000000-0000-4000-8000-000000000002";
 
@@ -27,7 +28,7 @@ set demo.uid='${ownerId}';`,
     );
 
     const files = readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")).sort();
-    assert.equal(files.length, 22);
+    assert.equal(files.length, 34);
     for (const file of files) {
       await db.transaction((tx) => tx.exec(readFileSync("supabase/migrations/" + file, "utf8")));
     }

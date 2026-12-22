@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { Workspace, Row } from "./model";
-export function Staff({ workspace }: { workspace: Workspace }) {
+export function Staff({ workspace, revision }: { workspace: Workspace; revision:number }) {
   const [people, show] = useState<Row[]>([]),
     [error, fail] = useState(""),
     [busy, lock] = useState(false);
@@ -18,7 +18,7 @@ export function Staff({ workspace }: { workspace: Workspace }) {
   }
   useEffect(() => {
     void reload();
-  }, []);
+  }, [revision, api]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     lock(true);

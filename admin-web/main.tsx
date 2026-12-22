@@ -1,3 +1,9 @@
+import {Integrations} from "./integrations";
+import {BranchAdmin} from "./branches";
+import { Operations } from "./operations";
+import { Archive } from "./archive";
+import { Shifts } from "./shifts";
+import { PortfolioPulse } from "./portfolio-pulse";
 import { useState, useEffect, useRef, lazy, Suspense, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Staff } from "./staff";
@@ -7,6 +13,9 @@ import { Guarantors } from "./guarantors";
 import { DeviceCompatibility } from "./compatibility";
 import { GuidedTour } from "./guided-tour";
 import { ADMIN_GUIDED_TOURS } from "./learning-data";
+const Returns = lazy(()=>import("./returns").then(m=>({default:m.Returns})));
+const Payments = lazy(()=>import("./payments").then(m=>({default:m.Payments})));
+const PushConsole = lazy(()=>import("./push-console").then(m=>({default:m.PushConsole})));
 const LearningCenter = lazy(() => import("./learning-center"));
 import { FinancialCopy, KycFiles } from "./documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
@@ -56,6 +65,7 @@ import {
 import "@fontsource-variable/inter";
 import "./style.css";
 import "./learning-center.css";
+import { CashClose } from "./cash-close";
 import { sum, type Row, type Workspace, derive } from "./model";
 import { money, date, Trend, Breakdown, statuses } from "./charts";
 type Data = ReturnType<typeof derive>;
@@ -72,6 +82,10 @@ const pages = [
   "Guarantors",
   "Compatibility",
   "Learning Center",
+  "Cash management",
+  "Push diagnostics",
+  "Payments",
+  "Returns & refunds",
 ];
 const icons = [
   LayoutDashboard,
@@ -86,6 +100,10 @@ const icons = [
   UserCheck,
   Smartphone,
   BookOpen,
+  Wallet,
+  Bell,
+  HandCoins,
+  Files,
 ];
 
 const mask = (s: string) => "•••• " + s.slice(-4);
@@ -121,6 +139,9 @@ export function App({
     [error, fail] = useState(""),
     [busy, setBusy] = useState(false),
     [registrationPrefill, setRegistrationPrefill] = useState<RegistrationPrefill | undefined>(),
+    [customerCode, setCustomerCode] = useState(""),
+    [portalLink, setPortalLink] = useState(""),
+    [linkNotice,setLinkNotice] = useState(""),
     [issuedToken, setIssuedToken] = useState(""),
     [shopProv, setShopProv] = useState({
       apkDownloadUrl: "",
@@ -136,6 +157,69 @@ export function App({
     [voidBusy, setVoidBusy] = useState(false),
     [count, limit] = useState(12),
     [dark, theme] = useState(localStorage.theme === "dark");
+  const [compact, setCompact] = useState(localStorage.navCompact === "yes");
+  const [savingSale, setSavingSale] = useState(false);
+  const working = busy || savingSale || enrollmentBusy || voidBusy;
+  const [syncError, setSyncError] = useState(false);
+  const [connection, setConnection] = useState<import("./realtime").Connection>("Connecting");
+  const [deviceRevision, deviceChanged] = useState(0);
+  const [staffRevision, staffChanged] = useState(0);
+  const [cashRevision, cashChanged] = useState(0);
+  const holdRefresh = useRef(false);
+  holdRefresh.current = Boolean(working || modal);
+  const resync = useRef<()=>void>(()=>{});
+  useEffect(() => {
+    if (!workspace.watch) return;
+    const pending = new Set<import("./realtime").Topic>();
+    let active = true, fetching = false, attempts = 0;
+    let timer: number | undefined;
+    function schedule(delay = 200) {
+      if (!active || fetching || timer !== undefined || !pending.size) return;
+      timer = window.setTimeout(() => {timer = undefined; void flush()}, delay);
+    }
+    async function flush() {
+      if (!active || fetching || !navigator.onLine || !pending.size) return;
+      if ((document.hidden || holdRefresh.current) && !pending.has("access")) return;
+      const batch=new Set(pending);
+      pending.clear();
+      const has=(topic:import("./realtime").Topic)=>batch.has("all")||batch.has(topic);
+      fetching=true;
+      try {
+        if(has("access") || has("portfolio") || has("inventory")){
+          const next=await snapshot();
+          if(!active)return;
+          if(holdRefresh.current && !batch.has("access"))pending.add("portfolio");
+          else refresh(next);
+          setSyncError(false);
+        }
+        if(has("devices") || has("inventory") || has("portfolio"))deviceChanged(v=>v+1);
+        if(has("staff"))staffChanged(v=>v+1);
+        if(has("cash") || has("portfolio"))cashChanged(v=>v+1);
+        attempts=0;
+      } catch(err) {
+        if(!active)return;
+        if((err as {code?:string})?.code==="42501"){signOut?.();return;}
+        setSyncError(true);
+        batch.forEach(topic=>pending.add(topic));
+        attempts++;
+      } finally {
+        fetching=false;
+        schedule(attempts?Math.min(30000,500*2**Math.min(6,attempts)):200);
+      }
+    }
+    resync.current=()=>schedule();
+    const unsubscribe=workspace.watch(topic=>{
+      pending.add(topic);
+      if(topic==="access"){clearTimeout(timer);timer=undefined;}
+      schedule(topic==="access"?0:200);
+    },setConnection);
+    return ()=>{active=false;clearTimeout(timer);unsubscribe();resync.current=()=>{}};
+  },[workspace,snapshot,signOut]);
+  useEffect(()=>{if(!modal&&!working)resync.current()},[modal,working]);
+  useEffect(() => {
+    setCustomerCode(""); setPortalLink(""); setLinkNotice("");
+    if (modal !== "Agreement details") setIssuedToken("");
+  }, [modal,id]);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (modal) {
@@ -156,15 +240,18 @@ export function App({
     } else dialog.current?.close();
     fail("");
   }, [modal]);
-  const { loans, customers, devices, payments, cases, today } = data;
+  const { loans, payments, cases, today } = data;
+  const customers = data.customers.filter(c => !c.archived_at);
+  const devices = data.devices.filter(d => !d.archived_at);
   const list = loans.filter((l) => !branch || l.branch === branch);
-  const ledger = payments.filter((p) => list.some((l) => l.id === p.loan));
+  const loanIds = new Set(list.map(l => l.id));
+  const ledger = payments.filter((p) => loanIds.has(p.loan));
   const recent = ledger.filter((p) => p.day.slice(0, 7) === today.slice(0, 7));
   const stock = devices.filter(
     (d) =>
       !d.sold &&
       (!branch || d.branch === branch) &&
-      !loans.some((l) => l.device === d.id),
+      !loans.some((l) => l.device === d.id && !l.return_closed_at),
   );
   const current = loans.find((x) => x.id === id);
   const entry = payments.find((x) => x.id === receipt);
@@ -588,7 +675,7 @@ export function App({
   );
   const button = (s: string) => (
     <button disabled={busy} className="primary">
-      {s}
+      {busy ? "Saving…" : s}
     </button>
   );
   const print = (
@@ -607,7 +694,7 @@ export function App({
       </div>
     );
   return (
-    <div className={dark ? "app dark" : "app"}>
+    <div className={dark ? "app dark" : "app"} data-compact={compact} onKeyDown={e => { if (e.key === "Escape" && menu) toggle(false); }}>
       {menu && (
         <button
           className="shade"
@@ -629,6 +716,10 @@ export function App({
         </div>
         <nav>
           {pages.map((p, i) => {
+            if (i === 15 && !workspace.returns) return null;
+            if (i === 14 && !workspace.paymentsApi) return null;
+            if (i === 13 && !workspace.push) return null;
+            if (i === 12 && !workspace.shift) return null;
             if (clerk && i !== 2 && i !== 7 && i !== 11) return null;
             const Icon = icons[i];
             const tourAttr =
@@ -680,6 +771,11 @@ export function App({
       </aside>
       <main>
         <header>
+          <button className="nav-collapse" aria-expanded={!compact} aria-label={compact ? "Expand navigation" : "Collapse navigation"}
+            title={compact ? "Expand navigation" : "Collapse navigation"}
+            onClick={() => { localStorage.navCompact = compact ? "no" : "yes"; setCompact(!compact); }}>
+            <Menu />
+          </button>
           <button
             className="mobile"
             aria-label="Navigation"
@@ -748,6 +844,9 @@ export function App({
           <div className="row title">
             <div>
               <h1>{pages[page]}</h1>
+              {workspace.watch && <small className="sync-state" role="status" data-live={connection==="Live"&&!syncError}>
+                {syncError ? "Refresh failed · Retrying" : connection}
+              </small>}
               <small>
                 <CalendarDays />
                 {new Date(today + "T12:00:00").toLocaleDateString("en-IN", {
@@ -784,6 +883,9 @@ export function App({
                   </button>
                 ))}
               </div>
+
+              <PortfolioPulse loans={list} ledger={ledger} today={today} customers={branch ? new Set(list.map(l=>l.customer)).size : customers.length} go={go} />
+              {owner && workspace.summary && <Operations key={branch} branch={branch} revision={deviceRevision+"-"+cashRevision} load={workspace.summary} go={go} />}
               <div className="charts">
                 <Trend entries={ledger} today={today} />
                 <Breakdown loans={list} open={(s) => go(3, s)} />
@@ -803,6 +905,7 @@ export function App({
           )}
           {page === 1 && (
             <section>
+              {owner && workspace.archive && <Archive kind="customer" records={data.customers.filter(c=>!loans.some(l=>l.customer===c.id))} save={workspace.archive} reload={async()=>refresh(await snapshot())} />}
               {table(
                 [
                   "Customer",
@@ -873,6 +976,7 @@ export function App({
           )}
           {page === 2 && (
             <section>
+              {owner && workspace.archive && <Archive kind="device" records={data.devices.filter(d=>!d.sold&&(!branch||d.branch===branch))} save={workspace.archive} reload={async()=>refresh(await snapshot())} />}
               {owner && workspace.lookupEnrollment && (
                 <div className="row pad">
                   <h2>Device inventory</h2>
@@ -991,6 +1095,21 @@ export function App({
               </div>
             </section>
           )}
+          {page === 15 && workspace.returns && <Suspense fallback={<p role="status">Loading returns…</p>}>
+            <Returns key={branch} shopName={workspace.name} owner={owner} api={workspace.returns} loans={list} stock={stock} revision={deviceRevision} reload={async()=>refresh(await snapshot())}/>
+          </Suspense>}
+          {page === 14 && workspace.paymentsApi && <Suspense fallback={<p role="status">Loading reconciliation…</p>}>
+            <Payments api={workspace.paymentsApi} loans={list} revision={cashRevision} />
+          </Suspense>}
+          {page === 13 && workspace.push && <Suspense fallback={<p role="status">Loading diagnostics…</p>}>
+            <PushConsole load={workspace.push} loans={list} branch={branch} revision={deviceRevision} />
+          </Suspense>}
+          {page === 12 && !clerk && workspace.shift && (
+            <Shifts revision={cashRevision} key={"shift-"+shop} owner={owner} branches={branches} api={workspace.shift} />
+          )}
+          {[6,12].includes(page) && !clerk && workspace.cashClose && (
+            <CashClose revision={cashRevision} key={shop} api={workspace.cashClose} />
+          )}
           {page === 6 && (
             <section className="panel">
               <h2>Portfolio summary · {branch || "All branches"}</h2>
@@ -1045,10 +1164,12 @@ export function App({
               </button>
             </section>
           )}
-          {page === 7 && workspace.staff && <Staff workspace={workspace} />}
+          {page === 7 && workspace.integrations && <Integrations key={shop} api={workspace.integrations}/>}
+          {page === 7 && workspace.branchAdmin && <BranchAdmin api={workspace.branchAdmin} branches={branches} revision={staffRevision} />}
+          {page === 7 && workspace.staff && <Staff revision={staffRevision} workspace={workspace} />}
           {page === 7 && <ComplianceSettings workspace={workspace} />}
           {page === 8 && !clerk && (
-            <DeviceFinancing
+            <DeviceFinancing revision={deviceRevision}
               workspace={workspace}
               loans={rows}
               today={today}
@@ -1124,7 +1245,9 @@ export function App({
             : undefined
         }
         aria-labelledby="heading"
-        onCancel={() => {
+        aria-busy={working}
+        onCancel={(event) => {
+          if (working) { event.preventDefault(); return; }
           setIssuedToken("");
           setEnrollmentEdit(false);
           setVoidOpen(false);
@@ -1137,6 +1260,7 @@ export function App({
           <h2 id="heading">{modal}</h2>
           <button
             aria-label="Close"
+            disabled={working}
             onClick={() => {
               setIssuedToken("");
               setEnrollmentEdit(false);
@@ -1163,6 +1287,7 @@ export function App({
             branches={branches}
             defaultBranch={branch || branches[0] || ""}
             today={today}
+            onSaving={setSavingSale}
             registration={registrationPrefill}
             onCancel={() => {
               setRegistrationPrefill(undefined);
@@ -1346,7 +1471,7 @@ export function App({
                     <button
                       type="button"
                       className="outline"
-                      onClick={() => show("Record device return")}
+                      onClick={() => workspace.returns ? go(15) : show("Record device return")}
                     >
                       Record device return
                     </button>
@@ -1579,29 +1704,35 @@ export function App({
                               ).toLocaleDateString("en-IN")}`
                             : " · No active token yet"}
                         </small>
-                        {issuedToken && (
-                          <div className="agreement-token-box" role="status">
-                            <b>Customer Account-Linking Token (copy now):</b>
-                            <code className="token-inline">{issuedToken}</code>
-                            <div className="wizard-btn-row">
-                              <button
-                                type="button"
-                                className="outline"
-                                onClick={() => {
-                                  const link = buildCustomerLinkUrl(
-                                    location.origin,
-                                    import.meta.env.BASE_URL,
-                                    current.id,
-                                    issuedToken,
-                                  );
-                                  void navigator.clipboard?.writeText(link);
-                                }}
-                              >
-                                Copy borrower live link
-                              </button>
-                            </div>
+                        {issuedToken && <p role="status">Provisioning credential issued. Keep the setup QR private.</p>}
+                        {customerCode && <div className="agreement-token-box">
+                          <b>Single-use Android account link</b>
+                          <QrCodeSvg value={customerCode} size={148} label="Customer account link" />
+                          <code className="token-inline">{customerCode}</code>
+                        </div>}
+                        {owner && workspace.manageBorrowerLink && <>
+                          <div className="wizard-btn-row">
+                            {[false,true].map(revoke=><button type="button" className="outline" key={String(revoke)} disabled={enrollmentBusy}
+                              onClick={async()=>{
+                                setEnrollmentBusy(true); fail(""); setLinkNotice(""); setPortalLink("");
+                                try {
+                                  const code=await workspace.manageBorrowerLink!(current.id,revoke);
+                                  if(code) setPortalLink(buildCustomerLinkUrl(location.origin,import.meta.env.BASE_URL,current.id,code));
+                                  setLinkNotice(revoke?"Borrower link revoked.":"Read-only link valid for 24 hours. Previous link invalidated.");
+                                }catch{fail("Could not verify link change. Retry before sharing.");}
+                                finally{setEnrollmentBusy(false)}
+                              }}>{revoke?"Revoke borrower link":"Replace borrower link (24h)"}</button>)}
                           </div>
-                        )}
+                          {linkNotice&&<p role="status">{linkNotice}</p>}
+                          {portalLink&&<div className="agreement-token-box">
+                            <QrCodeSvg value={portalLink} size={160} label="Read-only borrower link"/>
+                            <input readOnly aria-label="Read-only borrower link" value={portalLink} onFocus={e=>e.target.select()}/>
+                            <button type="button" className="outline" onClick={async()=>{
+                              try {await navigator.clipboard.writeText(portalLink);setLinkNotice("Read-only link copied. Share only with the verified customer.");}
+                              catch{setLinkNotice("Clipboard unavailable. Select the link to copy manually.");}
+                            }}>Copy borrower live link</button>
+                          </div>}
+                        </>}
                         {owner && workspace.deviceRegistry?.issueQrSession && (
                           <div className="wizard-btn-row" style={{ marginTop: 6 }}>
                             <button
@@ -1617,7 +1748,7 @@ export function App({
                                     "customer_link",
                                     1440,
                                   );
-                                  setIssuedToken(qs.code);
+                                  setCustomerCode(qs.code);
                                   refresh(await snapshot());
                                 } catch (err) {
                                   fail(

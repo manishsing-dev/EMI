@@ -274,6 +274,17 @@ export type DeviceFinancingRow = {
   }>;
 };
 export type Workspace = {
+  branchAdmin?:import("./branches").BranchAdminApi;
+  returns?:import("./returns").ReturnApi;
+  paymentsApi?:import("./payments").PaymentsApi;
+  integrations?:import("./integrations").IntegrationApi;
+  push?:import("./push-console").PushApi;
+  summary?:import("./operations").LoadSummary;
+  watch?: import("./realtime").Watch;
+  archive?: import("./archive").ArchiveApi;
+  manageBorrowerLink?: (loan:string,revoke:boolean)=>Promise<string|null>;
+  shift?: import("./shifts").ShiftApi;
+  cashClose?: import("./cash-close").CloseApi;
   shop: string;
   name: string;
   user: string;
@@ -439,6 +450,8 @@ export type Workspace = {
     ) => Promise<{ session_id: string; loan_id: string; device_id: string; note: string }>;
   };
   deviceFinancing?: {
+    restore?:import('./restoration').RestoreApi;
+    commandHistory: (loan:string) => Promise<import("./command-history").Delivery[]>;
     overview: () => Promise<DeviceFinancingRow[]>;
     slaReport: () => Promise<DeviceSlaEvent[]>;
     auditLogs: () => Promise<ComplianceAuditLog[]>;
@@ -473,14 +486,23 @@ export function derive({
   cases,
   today,
 }: Raw) {
+  const group = (rows: Row[]) => {
+    const byLoan = new Map<string, Row[]>();
+    for (const row of rows) {
+      const items = byLoan.get(row.loan);
+      if (items) items.push(row);
+      else byLoan.set(row.loan, [row]);
+    }
+    return byLoan;
+  };
+  const receipts = group(payments), disputes = group(cases), schedule = group(plan);
   for (const l of loans) {
-    l.entries = payments.filter((x) => x.loan === l.id);
-    l.cases = cases.filter((x) => x.loan === l.id);
+    l.entries = receipts.get(l.id) ?? [];
+    l.cases = disputes.get(l.id) ?? [];
     l.onHold = l.cases.some((item: Row) => item.resolution === null);
     l.paid = sum(l.entries);
     let left = l.paid;
-    l.plan = plan
-      .filter((x) => x.loan === l.id)
+    l.plan = (schedule.get(l.id) ?? [])
       .map((x) => {
         const paid = Math.min(left, x.amount);
         left -= paid;

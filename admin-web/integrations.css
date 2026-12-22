@@ -1,0 +1,52 @@
+.integrations {
+  padding: 1rem;
+  border: 1px solid #8294ab55;
+  border-radius: 16px;
+  margin-block: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.integrations fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.integrations :is(h2, h3) {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.integrations p {
+  font-size: 0.875rem;
+  margin: 0.6rem 0;
+}
+.integrations a {
+  color: inherit;
+  text-decoration: underline;
+}
+.provider-list {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+}
+.provider-list article {
+  background: #8294ab10;
+  border-radius: 12px;
+  padding: 1rem;
+  font-size: 0.85rem;
+}
+.provider-list input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 0.35rem;
+}
+.integrations button {
+  margin: 0.6rem 0.4rem 0 0;
+}
+.integrations summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.integrations [role="status"] {
+  margin-top: 0.5rem;
+}

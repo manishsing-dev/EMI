@@ -47,6 +47,7 @@ type LiveBorrowerStatus = {
   on_hold: boolean;
   policy_tier: string;
   compliance_state: string;
+  release_receipt?: {reference:string;confirmed_at:string};
   schedule: Array<{ seq: number; day: string; amount: number }>;
   entries: Array<{ reference: string; amount: number; day: string; mode?: string }>;
 };
@@ -120,10 +121,10 @@ function Portal() {
 
   useEffect(() => {
     const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
-    const queryParams = new URLSearchParams(location.search);
-    const loan = hashParams.get("loan") || queryParams.get("loan") || "";
-    const tok = hashParams.get("token") || queryParams.get("token") || "";
-    if (loan || tok) {
+
+    const loan = hashParams.get("loan") || "";
+    const tok = hashParams.get("token") || "";
+    if (loan || tok || location.search) {
       if (loan) setAgreementId(loan);
       if (tok) setEnrollmentToken(tok);
       // Immediately scrub sensitive token/loan values from the URL bar & history.
@@ -138,9 +139,9 @@ function Portal() {
     setLiveError("");
     setLive(null);
     try {
-      const { data: res, error: rpcErr } = await supabase.rpc("borrower_status_by_token", {
+      const { data: res, error: rpcErr } = await supabase.rpc("read_borrower_link", {
         p_agreement: agreementId.trim(),
-        p_enrollment_token: enrollmentToken.trim(),
+        p_access_code: enrollmentToken.trim(),
       });
       if (rpcErr) throw rpcErr;
       if (!res) throw new Error("No matching agreement found for that token.");
@@ -149,7 +150,7 @@ function Portal() {
       setLiveError(
         err && typeof err === "object" && "message" in err
           ? String((err as { message: unknown }).message)
-          : "Invalid agreement ID or expired enrollment token.",
+          : "Invalid agreement ID or expired read-only access code.",
       );
     } finally {
       setLiveBusy(false);
@@ -188,7 +189,7 @@ function Portal() {
             <section className="panel">
               <h1>My EMI &amp; Device Status</h1>
               <p>
-                Enter the Agreement ID and enrollment token provided by your shop (no email or
+                Enter the Agreement ID and read-only access code provided by your shop (no email or
                 password required).
               </p>
               <form className="staff" onSubmit={(e) => void lookupLive(e)}>
@@ -203,12 +204,12 @@ function Portal() {
                   />
                 </label>
                 <label>
-                  Enrollment token
+                  Read-only access code
                   <input
                     required
                     value={enrollmentToken}
                     onChange={(e) => setEnrollmentToken(e.target.value)}
-                    placeholder="One-time token from shop receipt / QR"
+                    type="password" autoComplete="off" placeholder="24-hour code from your shop"
                     spellCheck={false}
                   />
                 </label>
@@ -232,7 +233,7 @@ function Portal() {
                     </div>
                     <span
                       className={`financing-state-pill ${
-                        live.policy_tier === "released" || live.balance === 0
+                        live.compliance_state === "RELEASED_COMPLETED"
                           ? "st-released"
                           : live.on_hold
                             ? "st-reminder"
@@ -242,9 +243,9 @@ function Portal() {
                       }`}
                     >
                       {live.on_hold
-                        ? "Dispute hold (unlocked)"
+                        ? "Dispute hold"
                         : live.balance === 0
-                          ? "Released / Paid"
+                          ? live.compliance_state === "RELEASED_COMPLETED" ? "Paid · Device confirmed release" : "Paid · Release unconfirmed"
                           : live.compliance_state}
                     </span>
                   </div>
@@ -255,6 +256,14 @@ function Portal() {
                   </small>
                 </section>
 
+                {live.release_receipt && <section className="panel">
+                  <h2>Device release acknowledgment</h2>
+                  <p>{live.shop_name} · {live.device_model} · {live.serial_tail}</p>
+                  <p>Recorded {new Date(live.release_receipt.confirmed_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>
+                  <p>Reference {live.release_receipt.reference}</p>
+                  <p>This records the enrolled client's acknowledgment. Independent provider verification is unavailable.</p>
+                  <button className="outline" onClick={()=>window.print()}>Print or save receipt</button>
+                </section>}
                 {live.upi_vpa && live.balance > 0 && (() => {
                   const uri = buildUpiUri(
                     live.upi_vpa,
