@@ -243,3 +243,258 @@ export function canTransitionEnrollment(
   };
   return allowed[from].includes(to);
 }
+
+/**
+ * Manual UI enrollment updates must NEVER forge technical verification ('verified').
+ * Only confirmed device telemetry may mark an agreement as Verified.
+ */
+export const MANUAL_ENROLLMENT_STATUS_OPTIONS: Array<{
+  value: Exclude<EnrollmentStatus, "verified">;
+  label: string;
+}> = [
+  { value: "pending_scan", label: "Not enrolled" },
+  { value: "qr_generated", label: "Invitation issued" },
+  { value: "device_enrolled", label: "Verification pending" },
+  { value: "failed_or_skipped_with_reason", label: "Enrollment failed / skipped" },
+];
+
+export type EnrollmentLifecycleKey =
+  | "not_enrolled"
+  | "invitation_issued"
+  | "awaiting_activation"
+  | "activation_in_progress"
+  | "verification_pending"
+  | "verified"
+  | "enrollment_failed"
+  | "invitation_expired"
+  | "released";
+
+export type EnrollmentLifecycleInfo = {
+  key: EnrollmentLifecycleKey;
+  label: string;
+  tone: "neutral" | "info" | "warning" | "success" | "danger";
+  summary: string;
+  step: 1 | 2 | 3 | 4;
+  needsQr: boolean;
+};
+
+export function deriveEnrollmentLifecycle(input: {
+  enrollmentStatus?: string | null;
+  hasActiveToken?: boolean | null;
+  tokenExpiresAt?: string | null;
+  hasHeartbeat?: boolean | null;
+  complianceState?: string | null;
+  returnClosedAt?: string | null;
+  nowMs?: number;
+}): EnrollmentLifecycleInfo {
+  const now = input.nowMs ?? Date.now();
+  const status = String(input.enrollmentStatus || "pending_scan");
+  const expiresMs = input.tokenExpiresAt ? Date.parse(input.tokenExpiresAt) : NaN;
+  const tokenExpired = Number.isFinite(expiresMs) && expiresMs <= now;
+  const isConfirmedReleased =
+    input.complianceState === "RELEASED_COMPLETED" || Boolean(input.returnClosedAt);
+
+  if (isConfirmedReleased) {
+    return {
+      key: "released",
+      label: "Released",
+      tone: "success",
+      summary: "Device released and management policies cleared.",
+      step: 4,
+      needsQr: false,
+    };
+  }
+
+  if (status === "failed_or_skipped_with_reason") {
+    return {
+      key: "enrollment_failed",
+      label: "Enrollment failed",
+      tone: "danger",
+      summary: "Activation did not complete. Issue a new QR when ready.",
+      step: 1,
+      needsQr: true,
+    };
+  }
+
+  if (status === "verified" && input.hasHeartbeat !== false) {
+    return {
+      key: "verified",
+      label: "Verified",
+      tone: "success",
+      summary: "Device check-in confirmed. No new QR needed.",
+      step: 4,
+      needsQr: false,
+    };
+  }
+
+  if (status === "verified" && input.hasHeartbeat === false) {
+    return {
+      key: "verification_pending",
+      label: "Verification pending",
+      tone: "warning",
+      summary: "Marked enrolled; awaiting first device check-in to verify.",
+      step: 3,
+      needsQr: false,
+    };
+  }
+
+  if (status === "device_enrolled") {
+    return input.hasHeartbeat
+      ? {
+          key: "activation_in_progress",
+          label: "Activation in progress",
+          tone: "info",
+          summary: "App connected; finishing device verification.",
+          step: 3,
+          needsQr: false,
+        }
+      : {
+          key: "verification_pending",
+          label: "Verification pending",
+          tone: "warning",
+          summary: "Awaiting confirmation from the EMIGuard Android app.",
+          step: 3,
+          needsQr: false,
+        };
+  }
+
+  if (tokenExpired && status === "qr_generated") {
+    return {
+      key: "invitation_expired",
+      label: "Invitation expired",
+      tone: "warning",
+      summary: "Previous QR expired. Issue a fresh invitation to continue.",
+      step: 1,
+      needsQr: true,
+    };
+  }
+
+  if (status === "qr_generated") {
+    if (input.hasActiveToken) {
+      return {
+        key: "awaiting_activation",
+        label: "Awaiting activation",
+        tone: "info",
+        summary: "Invitation active. Scan the QR in the EMIGuard Android app.",
+        step: 2,
+        needsQr: false,
+      };
+    }
+    return {
+      key: "invitation_issued",
+      label: "Invitation issued",
+      tone: "info",
+      summary: "Enrollment not started yet. Show or regenerate QR to pair.",
+      step: 2,
+      needsQr: true,
+    };
+  }
+
+  return {
+    key: "not_enrolled",
+    label: "Not enrolled",
+    tone: "neutral",
+    summary: "Enrollment not started.",
+    step: 1,
+    needsQr: true,
+  };
+}
+
+export function maskCredential(raw: string, visibleTail = 4): string {
+  const clean = raw.trim();
+  if (!clean) return "—";
+  if (clean.length <= visibleTail) return "•".repeat(clean.length);
+  return `${"•".repeat(Math.min(12, clean.length - visibleTail))}${clean.slice(-visibleTail)}`;
+}
+
+export type NormalizedCommandStatus =
+  | "requested"
+  | "pending"
+  | "acknowledged"
+  | "completed"
+  | "failed"
+  | "expired"
+  | "cancelled";
+
+export const COMMAND_STATUS_LABELS: Record<NormalizedCommandStatus, string> = {
+  requested: "Requested",
+  pending: "Pending",
+  acknowledged: "Acknowledged",
+  completed: "Completed",
+  failed: "Failed",
+  expired: "Expired",
+  cancelled: "Cancelled",
+};
+
+export function normalizeCommandStatus(
+  rawStatus: string | null | undefined,
+  opts?: { hasAck?: boolean; expired?: boolean },
+): NormalizedCommandStatus {
+  const s = String(rawStatus || "").toLowerCase();
+  if (s === "completed" || s === "acked" || s === "confirmed") return "completed";
+  if (s === "cancelled" || s === "canceled" || s === "dismissed") return "cancelled";
+  if (s === "failed" || s === "error") return "failed";
+  if (s === "expired" || opts?.expired) return "expired";
+  if (s === "acknowledged" || opts?.hasAck) return "acknowledged";
+  if (s === "requested" || s === "queued") return "requested";
+  return "pending";
+}
+
+export type FinancialBreakdown = {
+  salePrice: number;
+  downPayment: number;
+  processingFee: number;
+  financedPrincipal: number;
+  totalRepayment: number;
+  interestTotal: number;
+  paidTotal: number;
+  outstanding: number;
+  overdueAmount: number;
+  dueTodayAmount: number;
+  progressPct: number;
+};
+
+/**
+ * Fixed-precision integer-paise financial breakdown distinguishing
+ * financed principal, disclosed fees, interest, and total repayment.
+ */
+export function computeFinancialBreakdown(loan: {
+  price?: number;
+  deposit?: number;
+  fee?: number;
+  total?: number;
+  paid?: number;
+  balance?: number;
+  late?: number;
+  due?: number;
+}): FinancialBreakdown {
+  const salePrice = Math.round(Number(loan.price || 0));
+  const downPayment = Math.round(Number(loan.deposit || 0));
+  const processingFee = Math.round(Number(loan.fee || 0));
+  const financedPrincipal = Math.max(0, salePrice - downPayment);
+  const totalRepayment = Math.round(Number(loan.total || 0));
+  const interestTotal = Math.max(0, totalRepayment - financedPrincipal - processingFee);
+  const paidTotal = Math.round(Number(loan.paid || 0));
+  const outstanding = Math.max(0, Math.round(Number(loan.balance ?? totalRepayment - paidTotal)));
+  const overdueAmount = Math.max(0, Math.round(Number(loan.late || 0)));
+  const dueTodayAmount = Math.max(0, Math.round(Number(loan.due || 0)));
+  const progressPct =
+    totalRepayment > 0
+      ? Math.max(0, Math.min(100, Math.round((paidTotal / totalRepayment) * 100)))
+      : 100;
+
+  return {
+    salePrice,
+    downPayment,
+    processingFee,
+    financedPrincipal,
+    totalRepayment,
+    interestTotal,
+    paidTotal,
+    outstanding,
+    overdueAmount,
+    dueTodayAmount,
+    progressPct,
+  };
+}
+

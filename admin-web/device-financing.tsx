@@ -32,7 +32,12 @@ import type {
 import { date, money } from "./charts";
 import { buildPdfBlob, downloadBlob } from "./pdf";
 import { QrCodeSvg } from "./qr-code";
-import { isValidApiBaseUrl, isValidHttpsUrl } from "./sale-utils";
+import {
+  COMMAND_STATUS_LABELS,
+  isValidApiBaseUrl,
+  isValidHttpsUrl,
+  normalizeCommandStatus,
+} from "./sale-utils";
 
 const NOTICE_LABELS: Record<DeviceNoticeType, string> = {
   reminder: "Payment reminder (0–29 DPD)",
@@ -217,6 +222,7 @@ export function DeviceFinancing({
   branch,
   search,
   onOpenAgreement,
+  onOpenReleaseWizard,
 }: {
   initialLoan?: string;
   embedded?: boolean;
@@ -228,6 +234,7 @@ export function DeviceFinancing({
   branch: string;
   search: string;
   onOpenAgreement: (loan: Row) => void;
+  onOpenReleaseWizard?: () => void;
 }) {
   const api = workspace.deviceFinancing;
   const owner = workspace.role === "owner";
@@ -1157,7 +1164,7 @@ export function DeviceFinancing({
                 <small>
                   {selected.pending_command.reason} ·{" "}
                   {api
-                    ? "Waiting for phone to sync and confirm."
+                    ? "Awaiting confirmation from phone."
                     : "Local simulation — tap Simulate ACK to confirm."}
                 </small>
               </div>
@@ -1234,19 +1241,20 @@ export function DeviceFinancing({
                 )}
               </>
             ) : (
-              <p className="location-empty-note u-m-0">
-                No location received yet. Tap <strong>Live location</strong> above to request the phone&apos;s current coordinates.
-              </p>
+            <p className="location-empty-note u-m-0">
+              No location received yet. Location is shared only with device permission when you request{" "}
+              <strong>Live location</strong>.
+            </p>
             )}
           </div>
 
           <div className="compact-status-grid">
             <div>
-              <span>Last phone sync</span>
-              <strong>{selected.latest_heartbeat ? date(selected.latest_heartbeat.recorded_at, true) : "Not synced yet"}</strong>
+              <span>Connection</span>
+              <strong>{selected.latest_heartbeat ? `Last sync ${date(selected.latest_heartbeat.recorded_at, true)}` : "Not synced"}</strong>
             </div>
             <div>
-              <span>Phone state</span>
+              <span>Verified state</span>
               <strong>{selected.latest_heartbeat?.applied_state || selected.compliance_state || "Unconfirmed"}</strong>
             </div>
             <div>
@@ -1404,14 +1412,24 @@ export function DeviceFinancing({
                         placeholder="Enter reason for lock or release"
                       />
                     </label>
-                    <button
-                      type="button"
-                      className="outline"
-                      disabled={busy || Boolean(releaseDisabledReason)}
-                      onClick={() => setConfirmAction("release_permanently")}
-                    >
-                      Release device permanently
-                    </button>
+                    {onOpenReleaseWizard ? (
+                      <button
+                        type="button"
+                        className="primary"
+                        onClick={onOpenReleaseWizard}
+                      >
+                        Open 5-stage release wizard
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="outline"
+                        disabled={busy || Boolean(releaseDisabledReason)}
+                        onClick={() => setConfirmAction("release_permanently")}
+                      >
+                        Release device permanently
+                      </button>
+                    )}
                     <span className="location-empty-note">
                       {releaseDisabledReason || "Removes EMI management after the phone confirms."}
                     </span>
@@ -1444,12 +1462,17 @@ export function DeviceFinancing({
                     <h3>Command history ({selected.commands.length})</h3>
                     {selected.commands.length ? (
                       <ul className="financing-log">
-                        {selected.commands.map((c) => (
-                          <li key={c.id}>
-                            <strong>{ACTION_LABELS[c.action]}</strong> · {c.status} · {date(c.requested_at, true)}
-                            <small>{c.reason}</small>
-                          </li>
-                        ))}
+                        {selected.commands.map((c) => {
+                          const norm = normalizeCommandStatus(c.status);
+                          return (
+                            <li key={c.id}>
+                              <strong>{ACTION_LABELS[c.action]}</strong> ·{" "}
+                              <span className={`cmd-status-chip st-${norm}`}>{COMMAND_STATUS_LABELS[norm]}</span>{" "}
+                              · {date(c.requested_at, true)}
+                              <small>{c.reason}</small>
+                            </li>
+                          );
+                        })}
                       </ul>
                     ) : (
                       <p className="location-empty-note u-m-0">No device commands issued yet.</p>

@@ -25,16 +25,21 @@ import {
   type DensityMode,
   type ThemeMode,
 } from "./design-system";
-import { buildSaleTimeline, enrollmentStepIndex } from "./sale-timeline";
+import { buildSaleTimeline } from "./sale-timeline";
 import { FinancialCopy, KycFiles } from "./documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
 import { NewSaleWizard, type RegistrationPrefill } from "./new-sale-wizard";
 import { QrCodeSvg } from "./qr-code";
+import { ReleaseWizard } from "./release-wizard";
 import {
   ENROLLMENT_LABELS,
+  MANUAL_ENROLLMENT_STATUS_OPTIONS,
   buildCustomerLinkUrl,
   buildEnrollmentReferenceCode,
   buildProvisioningPayload,
+  computeFinancialBreakdown,
+  deriveEnrollmentLifecycle,
+  maskCredential,
   type EnrollmentStatus,
 } from "./sale-utils";
 import { parseHundredths } from "./money-input";
@@ -275,7 +280,10 @@ export function App({
   const current = loans.find((x) => x.id === id);
   const entry = payments.find((x) => x.id === receipt);
   const [saleView, setSaleView] = useState<"sales" | "incidents" | "returns">("sales");
-  const [saleTab, setSaleTab] = useState<"overview" | "payments" | "schedule" | "device" | "customer" | "activity">("overview");
+  const [saleTab, setSaleTab] = useState<"overview" | "payments" | "device" | "customer" | "actions" | "activity">("overview");
+  const [paymentsView, setPaymentsView] = useState<"schedule" | "history">("schedule");
+  const [releaseWizardOpen, setReleaseWizardOpen] = useState(false);
+  const [revealToken, setRevealToken] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"general" | "staff" | "branches" | "integrations">("general");
   const [enrollFilter, setEnrollFilter] = useState("");
   const [showSaleDevice, setShowSaleDevice] = useState(true);
@@ -286,11 +294,14 @@ export function App({
       const pathMatch = location.pathname.match(/\/sales\/([^/]+)/);
       const params = new URLSearchParams(location.search);
       const deepSale = pathMatch?.[1] || params.get("sale");
-      const deepTab = params.get("tab") as typeof saleTab | null;
+      const deepTab = params.get("tab");
       if (deepSale && data.loans.some((l) => l.id === deepSale)) {
         pick(deepSale);
-        if (deepTab && ["overview", "payments", "schedule", "device", "customer", "activity"].includes(deepTab)) {
-          setSaleTab(deepTab);
+        if (deepTab === "schedule") {
+          setSaleTab("payments");
+          setPaymentsView("schedule");
+        } else if (deepTab && ["overview", "payments", "device", "customer", "actions", "activity"].includes(deepTab)) {
+          setSaleTab(deepTab as typeof saleTab);
         }
         show("Agreement details");
       }
@@ -312,6 +323,8 @@ export function App({
   const open = (l: Row, m = "Agreement details", tab: typeof saleTab = "overview") => {
     setShowSaleDevice(true);
     setReleaseShortcut(false);
+    setReleaseWizardOpen(false);
+    setRevealToken(false);
     setSaleTab(tab);
     pick(l.id);
     show(m);
@@ -1789,67 +1802,147 @@ export function App({
               {button("Confirm return")}
             </>
           )}
-          {modal === "Agreement details" && current && (
+          {modal === "Agreement details" && current && (() => {
+            const breakdown = computeFinancialBreakdown(current);
+            const lifecycle = deriveEnrollmentLifecycle({
+              enrollmentStatus: current.enrollment_status,
+              hasActiveToken: Boolean(current.has_active_token),
+              tokenExpiresAt: current.enrollment_token_expires_at,
+              hasHeartbeat: current.enrollment_status === "verified" ? undefined : false,
+              returnClosedAt: current.return_closed_at,
+            });
+            const exportStatement = () => {
+              const statement = {
+                format: "EMIGuard-demo-1",
+                asOf: today,
+                model: current.model,
+                agreement: current.id.slice(0, 8),
+                price: current.price,
+                deposit: current.deposit,
+                fee: current.fee,
+                rate: current.bps / 100 + "% " + current.method,
+                schedule: current.plan.map(
+                  ({ day, amount, paid }: Row) => ({ day, amount, paid }),
+                ),
+                receipts: current.entries.map(
+                  ({ day, amount, id }: Row) => ({
+                    day,
+                    amount,
+                    number: id.slice(0, 8),
+                  }),
+                ),
+              };
+              const link = document.createElement("a");
+              link.href = URL.createObjectURL(
+                new Blob([JSON.stringify(statement)], {
+                  type: "application/json",
+                }),
+              );
+              link.download = "EMIGuard-" + statement.agreement + ".json";
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+            };
+            const shareAgreementUrl = () => {
+              const shareUrl = `${location.origin}${location.pathname}?sale=${current.id}&tab=${saleTab}`;
+              void navigator.clipboard?.writeText(shareUrl)
+                .then(() => setLinkNotice("Agreement link copied."))
+                .catch(() => setLinkNotice("Copy failed — copy the address bar URL."));
+            };
+            const persistedRef = String(current.enrollment_reference || current.id.slice(0, 8));
+            const activationCode = issuedToken ? `${current.id}:${issuedToken}` : "";
+            const provPayload =
+              issuedToken && shopProv.apkDownloadUrl && shopProv.apkSha256
+                ? buildProvisioningPayload({
+                    ...shopProv,
+                    loanId: current.id,
+                    enrollmentToken: issuedToken,
+                    enrollmentReference: persistedRef,
+                  })
+                : null;
+            const primaryQrValue = provPayload ? JSON.stringify(provPayload) : activationCode;
+            const isAlreadyEnrolled =
+              lifecycle.key === "verified" || lifecycle.key === "released";
+
+            return (
             <div className="agreement-modal">
               <div className="agreement-hero">
                 <div className="row">
                   <div>
-                    <small className="agreement-kicker">
+                    <p className="agreement-kicker u-m-0">
                       {current.name} · {mask(current.phone)} · {current.branch}
-                    </small>
+                    </p>
                     <div className="agreement-device">
                       {current.model} · {mask(current.serial)} · #{current.id.slice(0, 8)}
                     </div>
                   </div>
                   <span
                     className={`financing-state-pill ${
-                      current.status === "Completed"
-                        ? "st-released"
-                        : current.status === "Overdue"
-                          ? "st-restricted"
-                          : current.status === "Due today"
-                            ? "st-reminder"
-                            : "st-active"
+                      current.onHold
+                        ? "st-reminder"
+                        : current.status === "Completed"
+                          ? "st-released"
+                          : current.status === "Overdue"
+                            ? "st-restricted"
+                            : current.status === "Due today"
+                              ? "st-reminder"
+                              : "st-active"
                     }`}
                   >
                     {current.onHold ? "Hold" : current.status}
                   </span>
                 </div>
+
                 <div className="agreement-balance-row">
                   <div className="agreement-balance-wrap">
-                    <small>Outstanding </small>
-                    <span className="agreement-balance">{money(current.balance)}</span>
+                    <span className="agreement-hero-label">Outstanding</span>
+                    <span className="agreement-balance">{money(breakdown.outstanding)}</span>
                   </div>
                   <div className="agreement-progress-meta">
-                    <small>
-                      Paid {money(current.paid)} of {money(current.total)} (
-                      {current.total > 0
-                        ? Math.min(100, Math.round((current.paid / current.total) * 100))
-                        : 100}
-                      %)
-                    </small>
+                    <span>
+                      Paid {money(breakdown.paidTotal)} of {money(breakdown.totalRepayment)} ({breakdown.progressPct}%)
+                    </span>
                   </div>
                 </div>
                 <div className="progress-mini lg">
-                  <div
-                    style={{
-                      width: `${
-                        current.total > 0
-                          ? Math.min(100, Math.round((current.paid / current.total) * 100))
-                          : 100
-                      }%`,
-                    }}
-                  />
+                  <div style={{ width: `${breakdown.progressPct}%` }} />
+                </div>
+
+                <div className="agreement-hero-stats">
+                  <div>
+                    <span>Next due</span>
+                    <strong>{current.next ? date(current.next.day, true) : "Paid in full"}</strong>
+                  </div>
+                  <div>
+                    <span>Next amount</span>
+                    <strong>{current.next ? money(current.next.remaining) : "₹0"}</strong>
+                  </div>
+                  <div>
+                    <span>Enrollment</span>
+                    <strong>{lifecycle.label}</strong>
+                  </div>
                 </div>
               </div>
 
-              <nav className="ds-tabs ds-tabs-pills sale-workspace-tabs" aria-label="Sale workspace sections">
+              {current.balance > 0 && !current.onHold && saleTab !== "payments" && !releaseWizardOpen && (
+                <div className="agreement-sticky-pay">
+                  <span>
+                    {current.next
+                      ? `Next: ${money(current.next.remaining)} due ${date(current.next.day, true)}`
+                      : `Balance: ${money(current.balance)}`}
+                  </span>
+                  <button type="button" className="primary" onClick={() => show("Record payment")}>
+                    Collect payment
+                  </button>
+                </div>
+              )}
+
+              <nav className="ds-tabs ds-tabs-pills sale-workspace-tabs" aria-label="Agreement sections">
                 {([
                   ["overview", "Overview"],
-                  ["payments", `Payments (${current.entries.length})`],
-                  ["schedule", `Schedule (${current.plan.length})`],
+                  ["payments", "Payments"],
                   ["device", "Device"],
                   ["customer", "Customer"],
+                  ["actions", "Actions"],
                   ["activity", "Activity"],
                 ] as const).map(([key, label]) => (
                   <button
@@ -1860,7 +1953,8 @@ export function App({
                     className={saleTab === key ? "ds-tab is-active" : "ds-tab"}
                     onClick={() => {
                       setSaleTab(key);
-                      if (key === "device" || key === "overview") setShowSaleDevice(true);
+                      setReleaseWizardOpen(false);
+                      if (key === "device") setShowSaleDevice(true);
                     }}
                   >
                     {label}
@@ -1868,168 +1962,247 @@ export function App({
                 ))}
               </nav>
 
-              {(saleTab === "overview") && (
-              <>
-              <div id="sale-terms" className="terms-grid sale-section-block">
-                <div><small>Sale price</small><span>{money(current.price)}</span></div>
-                <div><small>Down payment</small><span>{money(current.deposit)}</span></div>
-                <div><small>Interest</small><span>{current.method} {current.bps / 100}%</span></div>
-                <div>
-                  <small>Fees / Source</small>
-                  <span>
-                    {money(current.fee)} ·{" "}
-                    {current.device_source === "ad_hoc_sale" ? "Ad-hoc sale" : "Inventory"}
-                  </span>
-                </div>
-              </div>
-
-              {(current.imei1_tail || current.imei2_tail) && (
-                <div className="agreement-meta-line">
-                  <small>
-                    {current.imei1_tail ? `IMEI-1 •••• ${current.imei1_tail}` : ""}
-                    {current.imei1_tail && current.imei2_tail ? " · " : ""}
-                    {current.imei2_tail ? `IMEI-2 •••• ${current.imei2_tail}` : ""}
-                  </small>
-                </div>
+              {linkNotice && (
+                <p role="status" className="settings-alert ok u-m-0">
+                  {linkNotice}
+                </p>
               )}
-              <div className="agreement-enroll-bar">
-                <div className="u-flex-between">
-                  <small className="agreement-kicker">
-                    Enrollment progress · Step {enrollmentStepIndex(current.enrollment_status)} of 3
-                  </small>
-                </div>
-                <div className="wizard-steps wizard-steps-3" aria-label="Enrollment progress">
-                  {["1. Sale created", "2. QR / token", "3. Enrolled"].map((label, idx) => {
-                    const step = enrollmentStepIndex(current.enrollment_status);
-                    return (
-                      <div key={label} className={idx + 1 < step ? "wizard-step done" : idx + 1 === step ? "wizard-step active" : "wizard-step"}>
-                        <span className="wizard-step-num">{idx + 1}</span>
-                        <span>{label.slice(3)}</span>
+
+              {releaseWizardOpen ? (
+                <ReleaseWizard
+                  loan={current}
+                  workspace={workspace}
+                  shopName={workspace.name}
+                  complianceState={current.return_closed_at ? "RELEASED_COMPLETED" : null}
+                  onClose={() => setReleaseWizardOpen(false)}
+                  onCompleted={async () => {
+                    refresh(await snapshot());
+                    deviceChanged((v) => v + 1);
+                  }}
+                />
+              ) : (
+                <>
+                  {/* 1. OVERVIEW — Clean financial summary + status snapshot, no duplicate buttons */}
+                  {saleTab === "overview" && (
+                    <div className="sale-module-stack">
+                      <div id="sale-terms" className="terms-grid sale-section-block">
+                        <div><small>Sale price</small><span>{money(breakdown.salePrice)}</span></div>
+                        <div><small>Down payment</small><span>{money(breakdown.downPayment)}</span></div>
+                        <div><small>Financed principal</small><span>{money(breakdown.financedPrincipal)}</span></div>
+                        <div><small>Interest ({current.method} {current.bps / 100}%)</small><span>{money(breakdown.interestTotal)}</span></div>
+                        <div><small>Disclosed fees</small><span>{money(breakdown.processingFee)}</span></div>
+                        <div><small>Total repayment</small><span>{money(breakdown.totalRepayment)}</span></div>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-              </>
-              )}
 
-              {(saleTab === "overview" || saleTab === "device") && !clerk && showSaleDevice && (
-                <div id="sale-device" className="sale-section-block">
-                  <DeviceFinancing key={current.id} embedded initialLoan={current.id}
-                    workspace={workspace} loans={[current]} revision={deviceRevision} focusRelease={releaseShortcut}
-                    today={today} branch="" search="" onOpenAgreement={open} />
-                  {saleTab === "device" && workspace.returns && (
-                    <div className="sale-secondary-actions u-mt-2">
-                      <button type="button" className="outline" onClick={() => show("Return or replace device")}>
-                        Return or replace device
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
+                      <div className="agreement-enroll-bar">
+                        <div className="row">
+                          <div>
+                            <span className="agreement-hero-label">Enrollment status</span>
+                            <span className={`lifecycle-pill tone-${lifecycle.tone}`}>
+                              {lifecycle.label}
+                            </span>
+                          </div>
+                          <button type="button" className="outline" onClick={() => setSaleTab("device")}>
+                            Open device
+                          </button>
+                        </div>
+                        <p className="location-empty-note u-m-0">{lifecycle.summary}</p>
+                        <div className="wizard-steps wizard-steps-3" aria-label="Enrollment progress">
+                          {["Sale created", "Invitation", "Verified"].map((label, idx) => {
+                            const activeStep = Math.min(3, lifecycle.step);
+                            return (
+                              <div
+                                key={label}
+                                className={
+                                  idx + 1 < activeStep
+                                    ? "wizard-step done"
+                                    : idx + 1 === activeStep
+                                      ? "wizard-step active"
+                                      : "wizard-step"
+                                }
+                              >
+                                <span className="wizard-step-num">{idx + 1}</span>
+                                <span>{label}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
 
-              {(saleTab === "overview" || saleTab === "device") && (
-              <div id="sale-enrollment" className="agreement-enroll-bar sale-section-block">
-                <div className="row">
-                  <div>
-                    <small className="agreement-kicker">Enrollment status</small>
-                    <span
-                      className={`financing-state-pill ${
-                        current.enrollment_status === "verified" ||
-                        current.enrollment_status === "device_enrolled"
-                          ? "st-released"
-                          : current.enrollment_status === "qr_generated"
-                            ? "st-active"
-                            : current.enrollment_status === "failed_or_skipped_with_reason"
-                              ? "st-reminder"
-                              : "st-restricted"
-                      }`}
-                    >
-                      {ENROLLMENT_LABELS[
-                        (current.enrollment_status as EnrollmentStatus) || "pending_scan"
-                      ] ?? "Pending Scan"}
-                    </span>
-                    {current.enrollment_note && (
-                      <small className="agreement-kicker">{current.enrollment_note}</small>
-                    )}
-                  </div>
-                  {owner && workspace.sales?.updateEnrollmentStatus && (
-                    <button
-                      type="button"
-                      className="outline"
-                      onClick={() => {
-                        setEnrollmentStatusEdit(
-                          (current.enrollment_status as EnrollmentStatus) || "qr_generated",
-                        );
-                        setEnrollmentNoteEdit(String(current.enrollment_note || ""));
-                        setEnrollmentEdit((v) => !v);
-                      }}
-                    >
-                      {enrollmentEdit ? "Cancel" : "Update status"}
-                    </button>
-                  )}
-                </div>
-                {(() => {
-                  const persistedRef = String(
-                    current.enrollment_reference || current.id.slice(0, 8),
-                  );
-                  const activationCode = issuedToken ? `${current.id}:${issuedToken}` : "";
-                  const provPayload =
-                    issuedToken && shopProv.apkDownloadUrl && shopProv.apkSha256
-                      ? buildProvisioningPayload({
-                          ...shopProv,
-                          loanId: current.id,
-                          enrollmentToken: issuedToken,
-                          enrollmentReference: persistedRef,
-                        })
-                      : null;
-                  const primaryQrValue = provPayload
-                    ? JSON.stringify(provPayload)
-                    : activationCode;
-                  const isAlreadyEnrolled =
-                    current.enrollment_status === "verified" ||
-                    current.enrollment_status === "device_enrolled";
-                  return (
-                    <details
-                      className="enrollment-tools"
-                      open={Boolean(issuedToken) || (!isAlreadyEnrolled && saleTab === "device") || undefined}
-                    >
-                      <summary>Enrollment QR &amp; pairing links</summary>
-                    <div className="qr-layout">
-                      {primaryQrValue ? (
-                        <div className="qr-box">
-                          <QrCodeSvg
-                            value={primaryQrValue}
-                            size={provPayload ? 208 : 196}
-                            label={
-                              provPayload
-                                ? "Android Enterprise provisioning QR code"
-                                : "EMIGuard Android app activation QR code"
-                            }
-                          />
-                          <div className="qr-code-text">
-                            <code>
-                              {provPayload
-                                ? "Android Enterprise Device Owner QR"
-                                : "EMIGuard App Activation QR"}
-                            </code>
+                      {(breakdown.overdueAmount > 0 || current.onHold) && (
+                        <div className="financing-alert">
+                          <div>
+                            <strong>
+                              {current.onHold
+                                ? "Dispute hold active"
+                                : `Overdue: ${money(breakdown.overdueAmount)}`}
+                            </strong>
+                            <p className="location-empty-note u-m-0">
+                              {current.onHold
+                                ? "Enforcement is paused while the open dispute is reviewed."
+                                : "Check Payments for overdue instalments or open Actions to log a notice."}
+                            </p>
                           </div>
                         </div>
-                      ) : (
-                        <div className="qr-box">
-                          <p className="u-m-0">
-                            <b>
-                              {current.has_active_token
-                                ? "Pairing token is active"
-                                : "No pairing QR generated yet"}
-                            </b>
-                          </p>
+                      )}
+
+                      <p className="location-empty-note u-m-0">
+                        Signed by {current.signer} · {new Date(current.accepted_at).toLocaleDateString("en-IN")}
+                        {current.imei1_tail ? ` · IMEI-1 •••• ${current.imei1_tail}` : ""}
+                        {current.imei2_tail ? ` · IMEI-2 •••• ${current.imei2_tail}` : ""}
+                        {" · "}
+                        {current.device_source === "ad_hoc_sale" ? "Ad-hoc sale" : "Inventory"}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* 2. PAYMENTS — Combined Schedule & Payment History */}
+                  {saleTab === "payments" && (
+                    <div id="sale-payments" className="sale-module-stack">
+                      <div className="u-flex-between">
+                        <div className="ds-tabs ds-tabs-segmented" role="group" aria-label="Payments view">
+                          <button
+                            type="button"
+                            className={paymentsView === "schedule" ? "ds-tab is-active" : "ds-tab"}
+                            onClick={() => setPaymentsView("schedule")}
+                          >
+                            Schedule ({current.plan.length})
+                          </button>
+                          <button
+                            type="button"
+                            className={paymentsView === "history" ? "ds-tab is-active" : "ds-tab"}
+                            onClick={() => setPaymentsView("history")}
+                          >
+                            History ({current.entries.length})
+                          </button>
+                        </div>
+                        {current.balance > 0 && !current.onHold && (
+                          <button type="button" className="primary" onClick={() => show("Record payment")}>
+                            Collect payment
+                          </button>
+                        )}
+                      </div>
+
+                      {paymentsView === "schedule" ? (
+                        <div id="sale-schedule" className="agreement-schedule">
+                          {plan(current.plan)}
+                        </div>
+                      ) : current.entries.length === 0 ? (
+                        <div className="sale-empty-card">
+                          <ReceiptText size={24} aria-hidden="true" />
+                          <strong>No payments yet</strong>
                           <p className="location-empty-note u-m-0">
-                            {current.has_active_token && current.enrollment_token_expires_at
-                              ? `Valid until ${new Date(current.enrollment_token_expires_at).toLocaleDateString("en-IN")}. Generate a new QR only if re-pairing the phone.`
-                              : "Generate a one-time QR code to scan inside the EMIGuard Android app."}
+                            Cash, UPI, and bank receipts appear here automatically.
                           </p>
-                          {owner && (
+                        </div>
+                      ) : (
+                        <Grid<Row & { id: string }>
+                          name="Sale payments"
+                          allowExport={owner}
+                          items={(current.entries as Row[]).map((e) => ({ ...e, id: e.id }))}
+                          columns={[
+                            { label: "Reference", value: (e) => e.ref, priority: 1 },
+                            { label: "Date", value: (e) => e.day, render: (e) => date(e.day, true), priority: 1 },
+                            { label: "Amount", value: (e) => Number(e.amount), render: (e) => money(e.amount), numeric: true, priority: 1 },
+                            { label: "Type", value: (e) => e.undo ? "Reversal" : "Payment", render: (e) => <StatusBadge status={e.undo ? "Rejected" : "Paid"} label={e.undo ? "Reversal" : "Recorded"} />, priority: 2 },
+                            { label: "Actions", action: true, value: () => "", render: (e) => (
+                              <div className="sale-row-actions">
+                                <button type="button" className="link" onClick={() => { pick(e.loan); setReceipt(e.id); show("Cash receipt"); }}>
+                                  Receipt
+                                </button>
+                                {owner && !e.undo && !payments.some((p) => p.undo === e.id) && (
+                                  <button type="button" className="link" onClick={() => { pick(e.loan); setReceipt(e.id); show("Reverse payment"); }}>
+                                    Reverse
+                                  </button>
+                                )}
+                              </div>
+                            ) },
+                          ]}
+                        />
+                      )}
+                    </div>
+                  )}
+
+                  {/* 3. DEVICE — Controls, connection, single Enrollment Lifecycle panel, Release Wizard launcher */}
+                  {saleTab === "device" && (
+                    <div className="sale-module-stack">
+                      {!clerk && showSaleDevice && (
+                        <div id="sale-device">
+                          <DeviceFinancing
+                            key={current.id}
+                            embedded
+                            initialLoan={current.id}
+                            workspace={workspace}
+                            loans={[current]}
+                            revision={deviceRevision}
+                            focusRelease={releaseShortcut}
+                            today={today}
+                            branch=""
+                            search=""
+                            onOpenAgreement={open}
+                            onOpenReleaseWizard={() => setReleaseWizardOpen(true)}
+                          />
+                        </div>
+                      )}
+
+                      <div id="sale-enrollment" className="agreement-enroll-bar">
+                        <div className="row">
+                          <div>
+                            <span className="agreement-hero-label">Enrollment</span>
+                            <div className="wizard-btn-row">
+                              <span className={`lifecycle-pill tone-${lifecycle.tone}`}>
+                                {lifecycle.label}
+                              </span>
+                              {current.has_active_token && current.enrollment_token_expires_at && (
+                                <span className="location-empty-note">
+                                  Expires {new Date(current.enrollment_token_expires_at).toLocaleDateString("en-IN")}
+                                </span>
+                              )}
+                            </div>
+                            <p className="location-empty-note u-m-0">
+                              {current.enrollment_note || lifecycle.summary}
+                            </p>
+                          </div>
+                          {owner && workspace.sales?.updateEnrollmentStatus && lifecycle.key !== "released" && (
+                            <button
+                              type="button"
+                              className="outline"
+                              onClick={() => {
+                                const safeInitial =
+                                  current.enrollment_status === "verified"
+                                    ? "device_enrolled"
+                                    : ((current.enrollment_status as Exclude<EnrollmentStatus, "verified">) || "qr_generated");
+                                setEnrollmentStatusEdit(safeInitial);
+                                setEnrollmentNoteEdit(String(current.enrollment_note || ""));
+                                setEnrollmentEdit((v) => !v);
+                              }}
+                            >
+                              {enrollmentEdit ? "Cancel" : "Log status"}
+                            </button>
+                          )}
+                        </div>
+
+                        {enrollmentEdit && owner && workspace.sales?.updateEnrollmentStatus && (
+                          <div className="agreement-enroll-edit">
+                            <select
+                              aria-label="Enrollment status"
+                              value={enrollmentStatusEdit}
+                              onChange={(e) =>
+                                setEnrollmentStatusEdit(e.target.value as EnrollmentStatus)
+                              }
+                            >
+                              {MANUAL_ENROLLMENT_STATUS_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              placeholder="Reason or note (required if failed/skipped)"
+                              value={enrollmentNoteEdit}
+                              onChange={(e) => setEnrollmentNoteEdit(e.target.value)}
+                              maxLength={500}
+                            />
                             <button
                               type="button"
                               className="primary"
@@ -2038,604 +2211,544 @@ export function App({
                                 setEnrollmentBusy(true);
                                 fail("");
                                 try {
-                                  const tok = workspace.deviceFinancing
-                                    ? await workspace.deviceFinancing.issueEnrollmentToken(
-                                        current.id,
-                                      )
-                                    : crypto.randomUUID().replaceAll("-", "") +
-                                      crypto.randomUUID().replaceAll("-", "").slice(0, 16);
-                                  setIssuedToken(tok);
-                                  if (workspace.deviceFinancing) refresh(await snapshot());
-                                } catch (err) {
-                                  fail(
-                                    err instanceof Error
-                                      ? err.message
-                                      : "Could not issue enrollment token.",
+                                  await workspace.sales!.updateEnrollmentStatus!(
+                                    current.id,
+                                    enrollmentStatusEdit,
+                                    enrollmentNoteEdit.trim(),
                                   );
-                                } finally {
-                                  setEnrollmentBusy(false);
-                                }
-                              }}
-                            >
-                              {current.has_active_token
-                                ? "Generate new QR"
-                                : "Generate enrollment QR"}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      <div className="qr-instructions">
-                        {issuedToken && (
-                          <div className="agreement-token-box">
-                            <b>
-                              {provPayload
-                                ? "Installed app activation QR & code"
-                                : "Scan in EMIGuard Android app"}
-                            </b>
-                            {provPayload && (
-                              <QrCodeSvg
-                                value={activationCode}
-                                size={156}
-                                label="EMIGuard Android app activation QR code"
-                              />
-                            )}
-                            <code className="token-inline">{activationCode}</code>
-                            <button
-                              type="button"
-                              className="outline"
-                              onClick={async () => {
-                                try {
-                                  await navigator.clipboard.writeText(activationCode);
-                                  setLinkNotice("Activation code copied.");
-                                } catch {
-                                  setLinkNotice("Select the activation code to copy manually.");
-                                }
-                              }}
-                            >
-                              Copy activation code
-                            </button>
-                          </div>
-                        )}
-                        <p className="location-empty-note u-m-0">
-                          Sale ref: <code>{persistedRef}</code>
-                          {current.has_active_token && current.enrollment_token_expires_at
-                            ? ` · Active until ${new Date(
-                                current.enrollment_token_expires_at,
-                              ).toLocaleDateString("en-IN")}`
-                            : ""}
-                        </p>
-                        {customerCode && <div className="agreement-token-box">
-                          <b>Single-use Android account link</b>
-                          <QrCodeSvg value={customerCode} size={148} label="Customer account link" />
-                          <code className="token-inline">{customerCode}</code>
-                        </div>}
-                        {issuedToken && owner && workspace.deviceFinancing && (
-                          <div className="wizard-btn-row">
-                            <button
-                              type="button"
-                              className="outline"
-                              disabled={enrollmentBusy}
-                              onClick={async () => {
-                                setEnrollmentBusy(true);
-                                fail("");
-                                try {
-                                  const tok =
-                                    await workspace.deviceFinancing!.issueEnrollmentToken(
-                                      current.id,
-                                    );
-                                  setIssuedToken(tok);
                                   refresh(await snapshot());
+                                  setEnrollmentEdit(false);
                                 } catch (err) {
                                   fail(
                                     err instanceof Error
                                       ? err.message
-                                      : "Could not issue enrollment token.",
+                                      : "Could not update enrollment status.",
                                   );
                                 } finally {
                                   setEnrollmentBusy(false);
                                 }
                               }}
                             >
-                              Rotate token
+                              {enrollmentBusy ? "Saving…" : "Save"}
                             </button>
                           </div>
                         )}
-                        {(owner && (workspace.manageBorrowerLink || workspace.deviceRegistry?.issueQrSession)) && (
-                          <details className="sale-sub-group">
-                            <summary>Share customer statement link</summary>
-                            <div className="u-stack-sm u-mt-2">
-                              <p className="location-empty-note u-m-0">
-                                Temporary 24-hour read-only link for viewing the EMI statement without installing the app.
-                              </p>
-                              <div className="sale-btn-grid">
-                                {workspace.manageBorrowerLink && [false, true].map((revoke) => (
-                                  <button
-                                    type="button"
-                                    className="outline"
-                                    key={String(revoke)}
-                                    disabled={enrollmentBusy}
-                                    onClick={async () => {
-                                      setEnrollmentBusy(true); fail(""); setLinkNotice(""); setPortalLink("");
-                                      try {
-                                        const code = await workspace.manageBorrowerLink!(current.id, revoke);
-                                        if (code) setPortalLink(buildCustomerLinkUrl(location.origin, import.meta.env.BASE_URL, current.id, code));
-                                        setLinkNotice(revoke ? "Borrower link revoked." : "Read-only link valid for 24 hours.");
-                                      } catch { fail("Could not verify link change. Retry before sharing."); }
-                                      finally { setEnrollmentBusy(false); }
-                                    }}
-                                  >
-                                    {revoke ? "Revoke link" : "Create 24h link"}
-                                  </button>
-                                ))}
-                                {workspace.deviceRegistry?.issueQrSession && (
-                                  <button
-                                    type="button"
-                                    className="outline sale-btn-span-2"
-                                    disabled={enrollmentBusy}
-                                    onClick={async () => {
-                                      setEnrollmentBusy(true);
-                                      fail("");
-                                      try {
-                                        const qs = await workspace.deviceRegistry!.issueQrSession!(
-                                          current.id,
-                                          "customer_link",
-                                          1440,
-                                        );
-                                        setCustomerCode(qs.code);
-                                        refresh(await snapshot());
-                                      } catch (err) {
-                                        fail(
-                                          err instanceof Error
-                                            ? err.message
-                                            : "Could not issue single-use QR session.",
-                                        );
-                                      } finally {
-                                        setEnrollmentBusy(false);
-                                      }
-                                    }}
-                                  >
-                                    Single-use link code (24h)
-                                  </button>
-                                )}
-                              </div>
-                              {linkNotice && <p role="status" className="u-m-0">{linkNotice}</p>}
-                              {portalLink && (
-                                <div className="agreement-token-box">
-                                  <QrCodeSvg value={portalLink} size={160} label="Read-only borrower link" />
-                                  <input readOnly aria-label="Read-only borrower link" value={portalLink} onFocus={(e) => e.target.select()} />
-                                  <button
-                                    type="button"
-                                    className="outline"
-                                    onClick={async () => {
-                                      try {
-                                        await navigator.clipboard.writeText(portalLink);
-                                        setLinkNotice("Link copied.");
-                                      } catch {
-                                        setLinkNotice("Select the link to copy manually.");
-                                      }
-                                    }}
-                                  >
-                                    Copy link
-                                  </button>
+
+                        {lifecycle.key !== "released" && (
+                          <details
+                            className="enrollment-tools"
+                            open={Boolean(issuedToken) || !isAlreadyEnrolled || undefined}
+                          >
+                            <summary>
+                              {isAlreadyEnrolled ? "Re-pair or share link" : "Enrollment QR & pairing"}
+                            </summary>
+                            <div className="qr-layout">
+                              {primaryQrValue ? (
+                                <div className="qr-box">
+                                  <QrCodeSvg
+                                    value={primaryQrValue}
+                                    size={provPayload ? 200 : 188}
+                                    label={
+                                      provPayload
+                                        ? "Android Enterprise provisioning QR code"
+                                        : "EMIGuard Android app activation QR code"
+                                    }
+                                  />
+                                  <span className="location-empty-note">
+                                    {provPayload ? "Device Owner QR" : "App activation QR"}
+                                  </span>
+                                </div>
+                              ) : (
+                                <div className="qr-box">
+                                  <p className="u-m-0">
+                                    <b>
+                                      {current.has_active_token
+                                        ? "Invitation active"
+                                        : "Enrollment not started"}
+                                    </b>
+                                  </p>
+                                  <p className="location-empty-note u-m-0">
+                                    {current.has_active_token && current.enrollment_token_expires_at
+                                      ? `Expires ${new Date(current.enrollment_token_expires_at).toLocaleDateString("en-IN")}.`
+                                      : "Generate a one-time QR to pair the phone."}
+                                  </p>
+                                  {owner && (
+                                    <button
+                                      type="button"
+                                      className="primary"
+                                      disabled={enrollmentBusy}
+                                      onClick={async () => {
+                                        setEnrollmentBusy(true);
+                                        fail("");
+                                        try {
+                                          const tok = workspace.deviceFinancing
+                                            ? await workspace.deviceFinancing.issueEnrollmentToken(current.id)
+                                            : crypto.randomUUID().replaceAll("-", "") +
+                                              crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+                                          setIssuedToken(tok);
+                                          setRevealToken(false);
+                                          if (workspace.deviceFinancing) refresh(await snapshot());
+                                        } catch (err) {
+                                          fail(
+                                            err instanceof Error
+                                              ? err.message
+                                              : "Could not issue enrollment token.",
+                                          );
+                                        } finally {
+                                          setEnrollmentBusy(false);
+                                        }
+                                      }}
+                                    >
+                                      {current.has_active_token ? "Regenerate QR" : "Generate QR"}
+                                    </button>
+                                  )}
                                 </div>
                               )}
+                              <div className="qr-instructions">
+                                {issuedToken && (
+                                  <div className="agreement-token-box">
+                                    <b>Activation credential (masked)</b>
+                                    <code className="token-inline">
+                                      {revealToken ? activationCode : `${current.id.slice(0, 8)}:${maskCredential(issuedToken, 4)}`}
+                                    </code>
+                                    <div className="wizard-btn-row">
+                                      <button
+                                        type="button"
+                                        className="outline"
+                                        onClick={() => setRevealToken((v) => !v)}
+                                      >
+                                        {revealToken ? "Hide" : "Reveal"}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="outline"
+                                        onClick={async () => {
+                                          try {
+                                            await navigator.clipboard.writeText(activationCode);
+                                            setLinkNotice("Activation code copied.");
+                                          } catch {
+                                            setLinkNotice("Reveal and copy manually.");
+                                          }
+                                        }}
+                                      >
+                                        Copy code
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {owner && (workspace.manageBorrowerLink || workspace.deviceRegistry?.issueQrSession) && (
+                                  <details className="sale-sub-group">
+                                    <summary>Customer statement link (24h)</summary>
+                                    <div className="u-stack-sm u-mt-2">
+                                      <div className="sale-btn-grid">
+                                        {workspace.manageBorrowerLink && [false, true].map((revoke) => (
+                                          <button
+                                            type="button"
+                                            className="outline"
+                                            key={String(revoke)}
+                                            disabled={enrollmentBusy}
+                                            onClick={async () => {
+                                              setEnrollmentBusy(true); fail(""); setLinkNotice(""); setPortalLink("");
+                                              try {
+                                                const code = await workspace.manageBorrowerLink!(current.id, revoke);
+                                                if (code) setPortalLink(buildCustomerLinkUrl(location.origin, import.meta.env.BASE_URL, current.id, code));
+                                                setLinkNotice(revoke ? "Link revoked." : "24h link ready.");
+                                              } catch { fail("Could not update link. Retry."); }
+                                              finally { setEnrollmentBusy(false); }
+                                            }}
+                                          >
+                                            {revoke ? "Revoke link" : "Create 24h link"}
+                                          </button>
+                                        ))}
+                                      </div>
+                                      {portalLink && (
+                                        <div className="agreement-token-box">
+                                          <QrCodeSvg value={portalLink} size={156} label="Read-only borrower link" />
+                                          <input readOnly aria-label="Read-only borrower link" value={portalLink} onFocus={(e) => e.target.select()} />
+                                        </div>
+                                      )}
+                                    </div>
+                                  </details>
+                                )}
+
+                                <details className="u-mt-2">
+                                  <summary className="wizard-hint">Advanced details</summary>
+                                  <div className="u-stack-sm u-mt-2">
+                                    <p className="location-empty-note u-m-0">
+                                      Sale ref: <code>{persistedRef}</code>
+                                    </p>
+                                    <p className="location-empty-note u-m-0">
+                                      Internal code: <code>{maskCredential(buildEnrollmentReferenceCode(persistedRef), 6)}</code>
+                                    </p>
+                                    <p className="location-empty-note u-m-0">
+                                      For authorized staff diagnostics only.
+                                    </p>
+                                  </div>
+                                </details>
+                              </div>
                             </div>
                           </details>
                         )}
-                        <details className="u-mt-2">
-                          <summary className="wizard-hint">Internal reference code</summary>
-                          <div className="u-stack-sm u-mt-2">
-                            <code className="token-inline">{buildEnrollmentReferenceCode(persistedRef)}</code>
-                            <p className="location-empty-note u-m-0">
-                              For shop lookup only — do not scan on a customer phone.
-                            </p>
-                          </div>
-                        </details>
                       </div>
                     </div>
-                    </details>
-                  );
-                })()}
-                {enrollmentEdit && owner && workspace.sales?.updateEnrollmentStatus && (
-                  <div className="agreement-enroll-edit">
-                    <select
-                      aria-label="Enrollment status"
-                      value={enrollmentStatusEdit}
-                      onChange={(e) =>
-                        setEnrollmentStatusEdit(e.target.value as EnrollmentStatus)
-                      }
-                    >
-                      {(Object.keys(ENROLLMENT_LABELS) as EnrollmentStatus[]).map((st) => (
-                        <option key={st} value={st}>
-                          {ENROLLMENT_LABELS[st]}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      placeholder="Note / reason (required if skipped or failed)"
-                      value={enrollmentNoteEdit}
-                      onChange={(e) => setEnrollmentNoteEdit(e.target.value)}
-                      maxLength={500}
-                    />
-                    <button
-                      type="button"
-                      className="primary"
-                      disabled={enrollmentBusy}
-                      onClick={async () => {
-                        setEnrollmentBusy(true);
-                        fail("");
-                        try {
-                          await workspace.sales!.updateEnrollmentStatus!(
-                            current.id,
-                            enrollmentStatusEdit,
-                            enrollmentNoteEdit.trim(),
-                          );
-                          refresh(await snapshot());
-                          setEnrollmentEdit(false);
-                        } catch (err) {
-                          fail(
-                            err instanceof Error
-                              ? err.message
-                              : "Could not update enrollment status.",
-                          );
-                        } finally {
-                          setEnrollmentBusy(false);
-                        }
-                      }}
-                    >
-                      {enrollmentBusy ? "Saving…" : "Save status"}
-                    </button>
-                  </div>
-                )}
-              </div>
-              )}
-              {workspace.securityIncidents && (saleTab === "overview" || saleTab === "device" || saleTab === "activity") && (
-                <SaleSecurityIncidents key={current.id} loan={current.id} api={workspace.securityIncidents} />
-              )}
+                  )}
 
-              {saleTab === "overview" && (
-              <div className="agreement-meta-line">
-                <small>
-                  Signed by {current.signer} ·{" "}
-                  {new Date(current.accepted_at).toLocaleDateString("en-IN")} · Oldest due first ·
-                  Self-managed DPC
-                </small>
-                {!clerk && (
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => go(9)}
-                  >
-                    Manage guarantor
-                  </button>
-                )}
-              </div>
-              )}
-
-              {saleTab === "schedule" && (
-              <div id="sale-schedule" className="agreement-schedule sale-section-block">
-                <div className="u-flex-between">
-                  <h3>Payment schedule</h3>
-                  {current.balance > 0 && !current.onHold && (
-                    <button type="button" className="link" onClick={() => show("Record payment")}>
-                      Collect next installment
-                    </button>
-                  )}
-                </div>
-                {plan(current.plan)}
-              </div>
-              )}
-
-              {saleTab === "overview" && (
-              <div className="agreement-actions-group">
-                {current.balance > 0 && !current.onHold && (
-                  <button type="button" className="primary u-w-full" onClick={() => show("Record payment")}>
-                    Collect payment
-                  </button>
-                )}
-                <div className="sale-btn-grid">
-                  {workspace.returns && (
-                    <button type="button" className="outline" onClick={() => show("Return or replace device")}>
-                      Return or replace device
-                    </button>
-                  )}
-                  {print}
-                  <button
-                    type="button"
-                    className="outline"
-                    onClick={() => {
-                      const shareUrl = `${location.origin}${location.pathname}?sale=${current.id}&tab=${saleTab}`;
-                      void navigator.clipboard?.writeText(shareUrl).catch(() => {});
-                    }}
-                  >
-                    Copy sale link
-                  </button>
-                  {owner && workspace.compliance && (
-                    <>
-                      <button
-                        type="button"
-                        className="outline"
-                        onClick={() => show("Signed handover")}
-                      >
-                        Record signed handover
-                      </button>
-                      {current.balance === 0 && (
-                        <button
-                          type="button"
-                          className="outline"
-                          onClick={() => show("Record device return")}
-                        >
-                          Record device return
-                        </button>
-                      )}
-                    </>
-                  )}
-                  {owner && (
-                    <button
-                      type="button"
-                      className="outline"
-                      onClick={() => show("Open dispute")}
-                    >
-                      Open dispute
-                    </button>
-                  )}
-                  {!signOut && (
-                    <button
-                      type="button"
-                      className="outline"
-                      onClick={() => {
-                        const statement = {
-                          format: "EMIGuard-demo-1",
-                          asOf: today,
-                          model: current.model,
-                          agreement: current.id.slice(0, 8),
-                          price: current.price,
-                          deposit: current.deposit,
-                          fee: current.fee,
-                          rate: current.bps / 100 + "% " + current.method,
-                          schedule: current.plan.map(
-                            ({ day, amount, paid }: Row) => ({ day, amount, paid }),
-                          ),
-                          receipts: current.entries.map(
-                            ({ day, amount, id }: Row) => ({
-                              day,
-                              amount,
-                              number: id.slice(0, 8),
-                            }),
-                          ),
-                        };
-                        const link = document.createElement("a");
-                        link.href = URL.createObjectURL(
-                          new Blob([JSON.stringify(statement)], {
-                            type: "application/json",
-                          }),
-                        );
-                        link.download = "EMIGuard-" + statement.agreement + ".json";
-                        link.click();
-                        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-                      }}
-                    >
-                      <Download />
-                      Export statement
-                    </button>
-                  )}
-                </div>
-              </div>
-              )}
-
-              {saleTab === "customer" && workspace.documents && (
-                <div className="agreement-enroll-bar sale-section-block">
-                  <h3>Agreement copy</h3>
-                  <FinancialCopy
-                    api={workspace.documents}
-                    kind="agreement"
-                    source={current.id}
-                  />
-                </div>
-              )}
-
-              {saleTab === "customer" && (
-                <div className="agreement-enroll-bar sale-section-block">
-                  <h3>Customer &amp; verification</h3>
-                  <div className="terms-grid">
-                    <div><small>Name</small><span>{current.name}</span></div>
-                    <div><small>Mobile</small><span>{mask(current.phone)}</span></div>
-                    <div><small>Branch</small><span>{current.branch}</span></div>
-                    <div><small>Signed by</small><span>{current.signer}</span></div>
-                  </div>
-                  {owner && workspace.documents && (
-                    <KycFiles key={current.customer} customer={current.customer} api={workspace.documents} />
-                  )}
-                </div>
-              )}
-
-              {saleTab === "payments" && (
-              <div id="sale-payments" className="sale-section-block">
-                <div className="u-flex-between">
-                  <div className="agreement-subhead">Payments &amp; receipts ({current.entries.length})</div>
-                  {current.balance > 0 && !current.onHold && (
-                    <button type="button" className="primary" onClick={() => show("Record payment")}>
-                      Collect payment
-                    </button>
-                  )}
-                </div>
-                {current.entries.length === 0 ? (
-                  <div className="sale-empty-card">
-                    <ReceiptText size={24} aria-hidden="true" />
-                    <strong>No payments recorded yet</strong>
-                    <small>Collect cash, UPI, or bank transfer payments — receipts appear here automatically.</small>
-                  </div>
-                ) : (
-                  <Grid<Row & { id: string }>
-                    name="Sale payments"
-                    allowExport={owner}
-                    items={(current.entries as Row[]).map((e) => ({ ...e, id: e.id }))}
-                    columns={[
-                      { label: "Reference", value: (e) => e.ref, priority: 1 },
-                      { label: "Date", value: (e) => e.day, render: (e) => date(e.day, true), priority: 1 },
-                      { label: "Amount", value: (e) => Number(e.amount), render: (e) => money(e.amount), numeric: true, priority: 1 },
-                      { label: "Type", value: (e) => e.undo ? "Reversal" : "Payment", render: (e) => <StatusBadge status={e.undo ? "Rejected" : "Paid"} label={e.undo ? "Reversal" : "Recorded"} />, priority: 2 },
-                      { label: "Actions", action: true, value: () => "", render: (e) => (
-                        <div className="sale-row-actions">
-                          <button type="button" className="link" onClick={() => { pick(e.loan); setReceipt(e.id); show("Cash receipt"); }}>
-                            View receipt
+                  {/* 4. CUSTOMER — Profile, documents, signed agreement & KYC */}
+                  {saleTab === "customer" && (
+                    <div className="sale-module-stack">
+                      <div className="agreement-enroll-bar">
+                        <h3>Customer &amp; verification</h3>
+                        <div className="terms-grid">
+                          <div><small>Name</small><span>{current.name}</span></div>
+                          <div><small>Mobile</small><span>{mask(current.phone)}</span></div>
+                          <div><small>Branch</small><span>{current.branch}</span></div>
+                          <div><small>Signed by</small><span>{current.signer}</span></div>
+                        </div>
+                        {!clerk && (
+                          <button type="button" className="outline" onClick={() => go(9)}>
+                            Manage guarantor
                           </button>
-                          {owner && !e.undo && !payments.some((p) => p.undo === e.id) && (
-                            <button type="button" className="link" onClick={() => { pick(e.loan); setReceipt(e.id); show("Reverse payment"); }}>
-                              Reverse
+                        )}
+                      </div>
+
+                      {workspace.documents && (
+                        <div className="agreement-enroll-bar">
+                          <h3>Agreement copy</h3>
+                          <FinancialCopy
+                            api={workspace.documents}
+                            kind="agreement"
+                            source={current.id}
+                          />
+                        </div>
+                      )}
+
+                      {owner && workspace.documents && (
+                        <div className="agreement-enroll-bar">
+                          <h3>KYC documents</h3>
+                          <KycFiles key={current.customer} customer={current.customer} api={workspace.documents} />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 5. ACTIONS — Centralized Action centre (zero duplicate buttons scattered across tabs) */}
+                  {saleTab === "actions" && (
+                    <div className="sale-module-stack action-centre">
+                      <div className="action-centre-group">
+                        <h3>Financial operations</h3>
+                        <div className="action-centre-grid">
+                          <button
+                            type="button"
+                            className="action-centre-item is-primary"
+                            disabled={current.balance <= 0 || Boolean(current.onHold)}
+                            onClick={() => show("Record payment")}
+                          >
+                            <strong>Collect payment</strong>
+                            <span>
+                              {current.balance <= 0
+                                ? "Paid in full"
+                                : current.onHold
+                                  ? "Paused by dispute hold"
+                                  : `Balance ${money(current.balance)}`}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className="action-centre-item"
+                            onClick={() => { setSaleTab("payments"); setPaymentsView("history"); }}
+                          >
+                            <strong>Payment history</strong>
+                            <span>{current.entries.length} receipts recorded</span>
+                          </button>
+                          <div className="action-centre-item action-centre-print">
+                            {print}
+                            <span>Download or print agreement</span>
+                          </div>
+                          {!signOut && (
+                            <button
+                              type="button"
+                              className="action-centre-item"
+                              onClick={exportStatement}
+                            >
+                              <strong>Export statement</strong>
+                              <span>Download JSON ledger copy</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="action-centre-item"
+                            onClick={shareAgreementUrl}
+                          >
+                            <strong>Share agreement link</strong>
+                            <span>Copy direct staff URL</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="action-centre-group">
+                        <h3>Device operations</h3>
+                        <div className="action-centre-grid">
+                          <button
+                            type="button"
+                            className="action-centre-item"
+                            onClick={() => setSaleTab("device")}
+                          >
+                            <strong>Enrollment &amp; QR</strong>
+                            <span>Status: {lifecycle.label}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="action-centre-item"
+                            onClick={() => setSaleTab("device")}
+                          >
+                            <strong>Connection &amp; support</strong>
+                            <span>Ring, locate, lock, or unlock</span>
+                          </button>
+                          {owner && (
+                            <button
+                              type="button"
+                              className="action-centre-item"
+                              onClick={() => setReleaseWizardOpen(true)}
+                            >
+                              <strong>Release device</strong>
+                              <span>5-stage guided release wizard</span>
+                            </button>
+                          )}
+                          {workspace.returns && (
+                            <button
+                              type="button"
+                              className="action-centre-item"
+                              onClick={() => show("Return or replace device")}
+                            >
+                              <strong>Return or replace</strong>
+                              <span>Exchange or close handset</span>
                             </button>
                           )}
                         </div>
-                      ) },
-                    ]}
-                  />
-                )}
-              </div>
-              )}
-
-              {saleTab === "activity" && (
-                <div className="agreement-enroll-bar sale-section-block">
-                  <h3>Activity timeline</h3>
-                  <ul className="sale-timeline">
-                    {buildSaleTimeline(current).map((ev) => (
-                      <li key={ev.id}>
-                        <span className="sale-timeline-dot" aria-hidden="true" />
-                        <div className="sale-timeline-body">
-                          <strong>{ev.title}</strong>
-                          <small>
-                            {ev.at ? new Date(ev.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "—"} · {ev.actor}
-                            {ev.reference ? ` · Ref ${ev.reference}` : ""}
-                          </small>
-                          <p>{ev.detail}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {current.cases.length > 0 && (saleTab === "overview" || saleTab === "activity") && (
-                <div className="agreement-cases">
-                  <div className="agreement-subhead">Disputes ({current.cases.length})</div>
-                  {current.cases.map((c: Row) => (
-                    <div key={c.id} className="agreement-case-row">
-                      <span>{c.reason}</span>
-                      {c.resolution ? (
-                        <span className="financing-state-pill st-released">{c.resolution}</span>
-                      ) : !owner ? (
-                        <span className="financing-state-pill st-reminder">Review hold</span>
-                      ) : (
-                        <button
-                          className="link"
-                          type="button"
-                          onClick={() => {
-                            setReceipt(c.id);
-                            show("Resolve dispute");
-                          }}
-                        >
-                          Review hold · Resolve
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {saleTab === "overview" && owner && !current.return_closed_at && workspace.sales?.voidWrongSale && (
-                <div className="agreement-void-panel">
-                  {!voidOpen ? (
-                    <div className="row">
-                      <div>
-                        <small className="agreement-kicker">Mistake in this agreement?</small>
-                        <small>Voiding frees the phone back to available inventory (requires ₹0 net paid).</small>
                       </div>
-                      <button
-                        type="button"
-                        className="outline agreement-danger-btn"
-                        disabled={voidBusy}
-                        onClick={() => {
-                          setVoidReason("");
-                          setVoidOpen(true);
-                        }}
-                      >
-                        Void / delete wrong sale
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="agreement-void-confirm" role="alertdialog" aria-label="Void wrong sale">
-                      <b>Void / remove this wrong sale?</b>
-                      <small className="wizard-hint">
-                        {current.paid > 0
-                          ? "Reverse all collected payments first before voiding this sale."
-                          : "Hides this agreement from active sales, logs an immutable audit entry, revokes QR/tokens, and frees the phone back to available inventory so you can re-enter the correct sale."}
-                      </small>
-                      {current.paid === 0 && (
-                        <>
-                          <input
-                            type="text"
-                            maxLength={500}
-                            placeholder="Reason (e.g. Entered wrong IMEI / duplicate test sale)"
-                            value={voidReason}
-                            onChange={(e) => setVoidReason(e.target.value)}
-                          />
-                          <div className="wizard-btn-row">
+
+                      <div className="action-centre-group">
+                        <h3>Customer operations</h3>
+                        <div className="action-centre-grid">
+                          {!clerk && (
                             <button
                               type="button"
-                              className="primary agreement-danger-solid"
-                              disabled={voidBusy || voidReason.trim().length < 5}
-                              onClick={async () => {
-                                setVoidBusy(true);
-                                fail("");
-                                try {
-                                  await workspace.sales!.voidWrongSale!(
-                                    current.id,
-                                    voidReason.trim(),
-                                  );
-                                  refresh(await snapshot());
-                                  setVoidOpen(false);
-                                  setVoidReason("");
-                                  show("");
-                                } catch (err) {
-                                  fail(
-                                    err instanceof Error
-                                      ? err.message
-                                      : "Could not void this sale.",
-                                  );
-                                } finally {
-                                  setVoidBusy(false);
-                                }
-                              }}
+                              className="action-centre-item"
+                              onClick={() => go(9)}
                             >
-                              {voidBusy ? "Voiding…" : "Confirm void sale"}
+                              <strong>Manage guarantor</strong>
+                              <span>Link or review co-signer</span>
                             </button>
+                          )}
+                          {owner && workspace.compliance && (
                             <button
                               type="button"
-                              className="outline"
-                              disabled={voidBusy}
-                              onClick={() => setVoidOpen(false)}
+                              className="action-centre-item"
+                              onClick={() => show("Signed handover")}
                             >
-                              Cancel
+                              <strong>Record signed handover</strong>
+                              <span>Verify IMEI, box seal &amp; consent</span>
                             </button>
-                          </div>
-                        </>
-                      )}
-                      {current.paid > 0 && (
-                        <div className="wizard-btn-row">
+                          )}
                           <button
                             type="button"
-                            className="outline"
-                            onClick={() => setVoidOpen(false)}
+                            className="action-centre-item"
+                            onClick={() => setSaleTab("customer")}
                           >
-                            Close
+                            <strong>Manage documents</strong>
+                            <span>Agreement copy &amp; KYC files</span>
                           </button>
+                          {owner && (
+                            <button
+                              type="button"
+                              className="action-centre-item"
+                              onClick={() => show("Open dispute")}
+                            >
+                              <strong>Open dispute</strong>
+                              <span>Pause enforcement for review</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {owner && (
+                        <div className="action-centre-group">
+                          <h3>Administrative operations</h3>
+                          <div className="action-centre-grid">
+                            <button
+                              type="button"
+                              className="action-centre-item"
+                              onClick={() => setSaleTab("activity")}
+                            >
+                              <strong>Review audit records</strong>
+                              <span>Timeline, notices &amp; commands</span>
+                            </button>
+                            {owner && workspace.compliance && current.balance === 0 && (
+                              <button
+                                type="button"
+                                className="action-centre-item"
+                                onClick={() => show("Record device return")}
+                              >
+                                <strong>Record device return</strong>
+                                <span>Requires ₹0 balance</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {!current.return_closed_at && workspace.sales?.voidWrongSale && (
+                            <div className="agreement-void-panel u-mt-2">
+                              {!voidOpen ? (
+                                <div className="row">
+                                  <div>
+                                    <span className="agreement-hero-label">Mistake in this agreement?</span>
+                                    <p className="location-empty-note u-m-0">
+                                      Voiding returns the phone to inventory (requires ₹0 paid).
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="outline agreement-danger-btn"
+                                    disabled={voidBusy}
+                                    onClick={() => {
+                                      setVoidReason("");
+                                      setVoidOpen(true);
+                                    }}
+                                  >
+                                    Void agreement
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="agreement-void-confirm" role="alertdialog" aria-label="Void agreement">
+                                  <b>Void this agreement?</b>
+                                  <p className="location-empty-note u-m-0">
+                                    {current.paid > 0
+                                      ? "Reverse all collected payments first before voiding."
+                                      : "Removes this agreement from active sales, logs an audit entry, revokes QR tokens, and returns the device to inventory."}
+                                  </p>
+                                  {current.paid === 0 && (
+                                    <>
+                                      <input
+                                        type="text"
+                                        maxLength={500}
+                                        placeholder="Reason (e.g. Wrong IMEI / duplicate sale)"
+                                        value={voidReason}
+                                        onChange={(e) => setVoidReason(e.target.value)}
+                                      />
+                                      <div className="wizard-btn-row">
+                                        <button
+                                          type="button"
+                                          className="primary agreement-danger-solid"
+                                          disabled={voidBusy || voidReason.trim().length < 5}
+                                          onClick={async () => {
+                                            setVoidBusy(true);
+                                            fail("");
+                                            try {
+                                              await workspace.sales!.voidWrongSale!(
+                                                current.id,
+                                                voidReason.trim(),
+                                              );
+                                              refresh(await snapshot());
+                                              setVoidOpen(false);
+                                              setVoidReason("");
+                                              show("");
+                                            } catch (err) {
+                                              fail(
+                                                err instanceof Error
+                                                  ? err.message
+                                                  : "Could not void this agreement.",
+                                              );
+                                            } finally {
+                                              setVoidBusy(false);
+                                            }
+                                          }}
+                                        >
+                                          {voidBusy ? "Voiding…" : "Confirm void"}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="outline"
+                                          disabled={voidBusy}
+                                          onClick={() => setVoidOpen(false)}
+                                        >
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    </>
+                                  )}
+                                  {current.paid > 0 && (
+                                    <button type="button" className="outline" onClick={() => setVoidOpen(false)}>
+                                      Close
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
                   )}
-                </div>
+
+                  {/* 6. ACTIVITY — Unified timeline, disputes & security incidents */}
+                  {saleTab === "activity" && (
+                    <div className="sale-module-stack">
+                      {current.cases.length > 0 && (
+                        <div className="agreement-cases">
+                          <div className="agreement-subhead">Disputes ({current.cases.length})</div>
+                          {current.cases.map((c: Row) => (
+                            <div key={c.id} className="agreement-case-row">
+                              <span>{c.reason}</span>
+                              {c.resolution ? (
+                                <span className="financing-state-pill st-released">{c.resolution}</span>
+                              ) : !owner ? (
+                                <span className="financing-state-pill st-reminder">Review hold</span>
+                              ) : (
+                                <button
+                                  className="link"
+                                  type="button"
+                                  onClick={() => {
+                                    setReceipt(c.id);
+                                    show("Resolve dispute");
+                                  }}
+                                >
+                                  Resolve
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {workspace.securityIncidents && (
+                        <SaleSecurityIncidents key={current.id} loan={current.id} api={workspace.securityIncidents} />
+                      )}
+
+                      <div className="agreement-enroll-bar">
+                        <h3>Activity timeline</h3>
+                        <ul className="sale-timeline">
+                          {buildSaleTimeline(current).map((ev) => (
+                            <li key={ev.id}>
+                              <span className="sale-timeline-dot" aria-hidden="true" />
+                              <div className="sale-timeline-body">
+                                <strong>{ev.title}</strong>
+                                <small>
+                                  {ev.at ? new Date(ev.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "—"} · {ev.actor}
+                                  {ev.reference ? ` · Ref ${ev.reference}` : ""}
+                                </small>
+                                <p>{ev.detail}</p>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
-          )}
+            );
+          })()}
           {error && <div role="alert">{error}</div>}
         </form>
         )}
