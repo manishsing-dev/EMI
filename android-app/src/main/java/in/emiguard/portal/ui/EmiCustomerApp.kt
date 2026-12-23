@@ -583,6 +583,7 @@ internal fun EmiCustomerApp(
                     EmiNavTab.SUPPORT -> {
                         item { ShopHeader() }
                         item { EmiSectionHeader("Shop support & account") }
+                        item { CustomerAssistance(onRequestNotifications) }
                         item {
                             EmiSupportCard(
                                 groName = groName, groPhone = groPhone, groEmail = groEmail, tokens = tokens,

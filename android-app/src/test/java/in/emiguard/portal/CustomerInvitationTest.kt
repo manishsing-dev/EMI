@@ -5,6 +5,15 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CustomerInvitationTest {
+    @Test fun assistanceCooldownAndFixAgeUseElapsedTime() {
+        assertEquals(true, AssistanceRules.canStart(null, 0))
+        assertEquals(false, AssistanceRules.canStart(1000, 60999))
+        assertEquals(true, AssistanceRules.canStart(1000, 61000))
+        assertEquals(false, AssistanceRules.recent(-1))
+        assertEquals(false, AssistanceRules.recent(60001))
+        assertEquals(true, AssistanceRules.recent(0))
+    }
+
     @Test fun selectionFollowsRedeemedIdAndNeverSubstitutesAnotherStatement() {
         assertEquals(1, CustomerInvitation.statementIndex(listOf("a", "b"), "b"))
         assertEquals(0, CustomerInvitation.statementIndex(listOf("b", "a"), "b"))

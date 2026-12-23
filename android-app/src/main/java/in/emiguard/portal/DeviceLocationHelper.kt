@@ -13,6 +13,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 internal data class DeviceLocationFix(
+    val time: Long,
+    val elapsedMs: Long,
     val lat: Double,
     val lng: Double,
     val accuracyM: Float?,
@@ -42,43 +44,18 @@ internal object DeviceLocationHelper {
             }
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && providers.isNotEmpty()) {
-            for (provider in providers) {
-                val loc = withTimeoutOrNull(8_000L) {
-                    requestCurrentLocation(lm, provider, context)
-                }
-                if (loc != null) {
-                    return DeviceLocationFix(
-                        lat = loc.latitude,
-                        lng = loc.longitude,
-                        accuracyM = if (loc.hasAccuracy()) loc.accuracy else null,
-                        source = if (provider == LocationManager.GPS_PROVIDER) "gps" else "network",
-                    )
-                }
-            }
-        }
-
-        val fallback = listOf(
-            LocationManager.GPS_PROVIDER,
-            LocationManager.NETWORK_PROVIDER,
-            LocationManager.PASSIVE_PROVIDER,
-        )
-            .mapNotNull { provider -> runCatching { lm.getLastKnownLocation(provider) }.getOrNull() }
-            .maxByOrNull { it.time }
-
-        return fallback?.let { loc ->
-            val src = when (loc.provider) {
-                LocationManager.GPS_PROVIDER -> "gps"
-                LocationManager.NETWORK_PROVIDER -> "network"
-                else -> "fused"
-            }
-            DeviceLocationFix(
-                lat = loc.latitude,
-                lng = loc.longitude,
-                accuracyM = if (loc.hasAccuracy()) loc.accuracy else null,
-                source = src,
+        for (provider in providers) {
+            val loc = withTimeoutOrNull(8_000L) {
+                requestCurrentLocation(lm, provider, context)
+            } ?: continue
+            val elapsed = loc.elapsedRealtimeNanos / 1_000_000
+            if (!AssistanceRules.recent(android.os.SystemClock.elapsedRealtime() - elapsed)) continue
+            return DeviceLocationFix(
+                loc.time, elapsed, loc.latitude, loc.longitude,
+                if (loc.hasAccuracy()) loc.accuracy else null, provider
             )
         }
+        return null
     }
 
     @SuppressLint("MissingPermission")
@@ -88,14 +65,25 @@ internal object DeviceLocationHelper {
         context: Context,
     ): Location? = suspendCancellableCoroutine { cont ->
         val signal = CancellationSignal()
-        cont.invokeOnCancellation { signal.cancel() }
+
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                cont.invokeOnCancellation { signal.cancel() }
                 lm.getCurrentLocation(provider, signal, context.mainExecutor) { location ->
                     if (cont.isActive) cont.resume(location)
                 }
             } else {
-                if (cont.isActive) cont.resume(null)
+                val listener = object : android.location.LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        if (cont.isActive) cont.resume(location)
+                    }
+                    override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) {}
+                }
+                @Suppress("DEPRECATION")
+                lm.requestSingleUpdate(provider, listener, android.os.Looper.getMainLooper())
+                cont.invokeOnCancellation { lm.removeUpdates(listener) }
             }
         }.onFailure {
             if (cont.isActive) cont.resume(null)
