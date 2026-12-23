@@ -31,14 +31,14 @@ class StopRingReceiver : BroadcastReceiver() {
 
 /**
  * Loud alarm-stream phone ringer for EMIGuard (uses the configured device volume).
- * Auto-stops after 60 seconds and always shows a clear ongoing notification with
+ * Auto-stops after 30 seconds and always shows a clear ongoing notification with
  * a one-tap "Stop Ringing" action so the user stays in full control.
  */
 internal object DeviceRingManager {
     const val ACTION_STOP_RING = "in.emiguard.portal.ACTION_STOP_RING"
-    private const val CHANNEL_ID = "emiguard_phone_ring"
+    private const val CHANNEL_ID = "emiguard_local_ring"
     private const val NOTIFICATION_ID = 202607
-    private const val AUTO_STOP_MS = 60_000L
+    private const val AUTO_STOP_MS = 30_000L
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var mediaPlayer: MediaPlayer? = null
@@ -48,54 +48,60 @@ internal object DeviceRingManager {
     private val _isRinging = MutableStateFlow(false)
     val isRinging = _isRinging.asStateFlow()
 
+    private var lastStart: Long? = null
+    private val _status = MutableStateFlow("")
+    val status = _status.asStateFlow()
+
     @Synchronized
-    fun start(context: Context, message: String = "EMIGuard alert from your shop"): Boolean {
-        val appContext = context.applicationContext
-        if (_isRinging.value) return false
-
-        return try {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-
-            val attrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-
+    fun start(context: Context) {
+        if (mediaPlayer != null) return
+        val app = context.applicationContext
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!AssistanceRules.canStart(lastStart, now)) {
+            _status.value = "Wait one minute between alerts."
+            return
+        }
+        val nm = app.getSystemService(NotificationManager::class.java)
+        if (!nm.areNotificationsEnabled() ||
+            nm.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE) {
+            _status.value = "Enable phone alert notifications first."
+            return
+        }
+        try {
             val player = MediaPlayer()
             mediaPlayer = player
-            player.apply {
-                setAudioAttributes(attrs)
-                setDataSource(appContext, uri)
-                isLooping = true
-                prepare()
-                start()
+            player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            player.setDataSource(app, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+            player.isLooping = true
+            player.setOnErrorListener { current, _, _ ->
+                if (mediaPlayer === current) failed(app)
+                true
             }
-
-            val vib = getVibrator(appContext)
-            vibrator = vib
-            runCatching {
-                val pattern = longArrayOf(0, 600, 350, 600, 350)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vib?.vibrate(VibrationEffect.createWaveform(pattern, 0))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vib?.vibrate(pattern, 0)
-                }
+            player.setOnPreparedListener { current ->
+                if (mediaPlayer !== current) return@setOnPreparedListener
+                try {
+                    showNotification(app, "Started on this phone. Stops automatically after 30 seconds.")
+                    current.start()
+                    check(current.isPlaying)
+                    _isRinging.value = true
+                    _status.value = "Playing at your current alarm volume."
+                    vibrator = getVibrator(app)
+                    runCatching {
+                        vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 400, 800), 0))
+                    }
+                } catch (_: Exception) { failed(app) }
             }
+            lastStart = now
+            _status.value = "Preparing alert…"
+            stopRunnable = Runnable { stop(app) }.also { mainHandler.postDelayed(it, AUTO_STOP_MS) }
+            player.prepareAsync()
+        } catch (_: Exception) { failed(app) }
+    }
 
-            showNotification(appContext, message)
-            _isRinging.value = true
-
-            val stopper = Runnable { stop(appContext) }
-            stopRunnable = stopper
-            mainHandler.postDelayed(stopper, AUTO_STOP_MS)
-            true
-        } catch (_: Exception) {
-            if (_isRinging.value) return false
-            false
-        }
+    private fun failed(context: Context) {
+        stop(context)
+        _status.value = "Unable to play the alarm. Check notification and audio settings."
     }
 
     @Synchronized
@@ -106,7 +112,7 @@ internal object DeviceRingManager {
 
         runCatching {
             mediaPlayer?.let { p ->
-                if (p.isPlaying) p.stop()
+                p.setOnPreparedListener(null)
                 p.release()
             }
         }
@@ -120,6 +126,7 @@ internal object DeviceRingManager {
             nm.cancel(NOTIFICATION_ID)
         }
         _isRinging.value = false
+        _status.value = ""
     }
 
     private fun getVibrator(context: Context): Vibrator? = runCatching {
@@ -133,14 +140,14 @@ internal object DeviceRingManager {
     }.getOrNull()
 
     private fun showNotification(context: Context, message: String) {
-        runCatching {
+        run {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "Phone Ring Alert",
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = "Plays a loud ring alert when requested by your shop"
+                description = "Alerts you start on this phone"
                 setSound(null, null)
             }
             nm.createNotificationChannel(channel)

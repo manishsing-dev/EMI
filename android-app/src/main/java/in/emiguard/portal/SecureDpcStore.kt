@@ -203,7 +203,6 @@ internal class SecureDpcStore(
         kv.remove(KEY_ENCRYPTED_SNAPSHOT)
         kv.remove(KEY_KEY_FINGERPRINT)
         clearEnrollmentToken()
-        clearSession()
     }
 
     fun clearAll() {
@@ -211,6 +210,9 @@ internal class SecureDpcStore(
     }
 
     companion object {
+        internal fun isManagementKey(key: String): Boolean =
+            key != KEY_ENCRYPTED_ACCESS && key != KEY_ENCRYPTED_REFRESH && key != "push_enabled"
+
         internal const val KEY_ENCRYPTED_TOKEN = "enc_enrollment_token_v1"
         internal const val KEY_LEGACY_TOKEN = "enrollment_token"
         internal const val KEY_ENCRYPTED_ACCESS = "enc_session_access_v1"

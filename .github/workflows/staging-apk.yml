@@ -37,12 +37,12 @@ jobs:
           distribution: "temurin"
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build staging APK (commercial restrictions disabled)
+      - name: Build staging APK (commercial restrictions enabled)
         working-directory: android-app
         env:
           EMIGUARD_BACKEND_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://staging-placeholder.supabase.co' }}
           EMIGUARD_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_staging_placeholder' }}
-          EMIGUARD_ENABLE_REAL_RESTRICTIONS: "false"
+          EMIGUARD_ENABLE_REAL_RESTRICTIONS: "true"
           EMIGUARD_ANDROID_ENV: staging
         run: |
           chmod +x ./gradlew

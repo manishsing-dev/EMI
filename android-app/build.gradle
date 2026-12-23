@@ -77,8 +77,8 @@ android {
   }
   buildConfigField 'String', 'BACKEND_URL', '"' + backend.replaceAll('/$', '') + '"'
   buildConfigField 'String', 'PUBLISHABLE_KEY', '"' + publicKey + '"'
-  // Device restrictions are disabled by default in local and staging builds.
-  def realRestrictions = providers.environmentVariable('EMIGUARD_ENABLE_REAL_RESTRICTIONS').orElse('false').get().toBoolean()
+  // Device restrictions are enabled by default unless overridden via EMIGUARD_ENABLE_REAL_RESTRICTIONS.
+  def realRestrictions = providers.environmentVariable('EMIGUARD_ENABLE_REAL_RESTRICTIONS').orElse('true').get().toBoolean()
   buildConfigField 'boolean', 'ENABLE_REAL_RESTRICTIONS', realRestrictions ? 'true' : 'false'
  }
  buildFeatures { compose true; buildConfig true }

@@ -51,7 +51,7 @@ jobs:
         env:
           EMIGUARD_BACKEND_URL: "https://ci-fixture.supabase.co"
           EMIGUARD_PUBLISHABLE_KEY: "sb_publishable_ci_fixture_key"
-          EMIGUARD_ENABLE_REAL_RESTRICTIONS: "false"
+          EMIGUARD_ENABLE_REAL_RESTRICTIONS: "true"
         run: ./gradlew testDebugUnitTest assembleDebug lintDebug --stacktrace
       - name: Stage downloadable APK artifact
         run: |

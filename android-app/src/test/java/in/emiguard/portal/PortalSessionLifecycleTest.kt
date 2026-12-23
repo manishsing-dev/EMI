@@ -11,6 +11,22 @@ import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 
 class PortalSessionLifecycleTest {
+    @Test fun releaseRetiresManagementWithoutSigningCustomerOut() {
+        val kv = MemoryKv()
+        val store = SecureDpcStore(kv, ReversibleTestCipher())
+        store.saveSession("account", "refresh")
+        store.saveEnrolledAgreement("loan", "credential")
+        kv.map["pending_release_ack_cmd_id"] = "ack"
+        kv.map["push_enabled"] = "false"
+        kv.map.keys.removeAll { SecureDpcStore.isManagementKey(it) }
+        assertNull(store.readEnrolledAgreement())
+        assertFalse(kv.map.containsKey("pending_release_ack_cmd_id"))
+        assertEquals("false", kv.map["push_enabled"])
+        assertEquals("account" to "refresh", store.readSession())
+        store.clearEnrolledState()
+        assertEquals("account" to "refresh", store.readSession())
+    }
+
     private class MemoryKv : DpcKv {
         val map = mutableMapOf<String, String>()
         override fun get(key: String): String? = map[key]

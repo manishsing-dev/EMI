@@ -526,7 +526,7 @@ private fun Portal(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Phone is ringing (shop alert)", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                        Text("Phone is ringing", color = Color.White, style = MaterialTheme.typography.titleSmall)
                         Button(
                             onClick = { DeviceRingManager.stop(context) },
                             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFFDC2626)),

@@ -60,10 +60,7 @@ class DeviceSyncJobService : JobService() {
                 val deferredReleaseId = prefs.getString("pending_release_ack_cmd_id", null)
                 if (!deferredReleaseId.isNullOrBlank() && !isOwner) {
                     repo.ackCommand(loanId, deferredReleaseId, "ACKED", null, token)
-                    getSystemService(JobScheduler::class.java).cancel(JOB_ID)
-                    SecureDpcStore.from(this@DeviceSyncJobService).clearEnrolledState()
-                    DeviceIdentity.deleteKeyPair()
-                    prefs.edit().clear().apply()
+                    retireManagement(this@DeviceSyncJobService)
                     return@launch
                 }
 
@@ -153,10 +150,7 @@ class DeviceSyncJobService : JobService() {
                                 repo.ackCommand(loanId, id, "ACKED", null, token)
                             }.isSuccess
                             if (ackOk) {
-                                getSystemService(JobScheduler::class.java).cancel(JOB_ID)
-                                SecureDpcStore.from(this@DeviceSyncJobService).clearEnrolledState()
-                                DeviceIdentity.deleteKeyPair()
-                                prefs.edit().clear().apply()
+                                retireManagement(this@DeviceSyncJobService)
                             } else {
                                 needsReschedule = true
                             }
@@ -244,8 +238,18 @@ class DeviceSyncJobService : JobService() {
 
         fun cancelAll(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
-            scheduler.cancel(JOB_ID)
-            scheduler.cancel(JOB_ID + 1)
+            val component = ComponentName(context, DeviceSyncJobService::class.java)
+            scheduler.allPendingJobs.filter { it.service == component }.forEach { scheduler.cancel(it.id) }
+        }
+
+        private fun retireManagement(context: Context) {
+            val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+            // One commit retires management and deferred ACK state together. Never erase the customer session.
+            val edit = prefs.edit()
+            prefs.all.keys.filter(SecureDpcStore::isManagementKey).forEach { edit.remove(it) }
+            check(edit.commit())
+            DeviceIdentity.deleteKeyPair()
+            cancelAll(context)
         }
 
         fun wake(context: Context, delivery: String? = null): Boolean {
@@ -266,6 +270,7 @@ class DeviceSyncJobService : JobService() {
         }
 
         fun schedule(context: Context) {
+            if (EmiguardDeviceAdminReceiver.enrolledAgreement(context) == null) return
             wake(context)
             val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
             val info = JobInfo.Builder(
