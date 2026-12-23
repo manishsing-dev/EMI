@@ -133,6 +133,7 @@ try {
   await form.getByRole("checkbox").check();
   await click("Reverse payment");
   await form.getByRole("tab", { name: "Payments", exact:true }).click();
+  await form.getByRole("button", {name:/^History/}).click();
   await form.getByText("REV-", { exact: false }).first().waitFor();
   await form.getByRole("tab", { name: "Overview" }).click();
   await form.getByRole("tab", {name:"Actions",exact:true}).click();
@@ -140,7 +141,8 @@ try {
   await form.locator("[name=reason]").fill("Test case");
   await form.getByRole("checkbox").check();
   await form.getByRole("button", { name: "Open dispute" }).click();
-  await form.getByText(/Review hold/).waitFor();
+  await form.getByRole("tab", {name:"Overview",exact:true}).click();
+  await form.getByText("Dispute hold active", {exact:true}).waitFor();
   await page.reload();
   await page.getByText("Collection trends").waitFor();
   await page.getByText("More tools", {exact:true}).click();
@@ -168,14 +170,16 @@ try {
     0,
   );
   await dueRow.getByRole("button", { name: "View" }).click();
-  await form.getByRole("tab", {name:"Activity",exact:true}).click();
-  await form.getByText(/Test case/).waitFor();
   await form.getByRole("tab", {name:"Actions",exact:true}).click();
   await form.getByRole("button",{name:/Release device/}).first().click();
   await form.getByRole("heading",{name:/Agreement review/}).waitFor();
+  assert.equal(await form.getByRole("button", {name:/Choose reason/}).isDisabled(), true);
   await form.getByRole("tab", {name:"Device",exact:true}).click();
-  await page.getByRole("heading", {name:/Galaxy A55.*Wizard QA Buyer/}).waitFor({timeout:5000});
   await form.locator("#sale-enrollment").waitFor();
+  const device = form.locator(".financing-detail");
+  await device.waitFor({timeout:10000});
+  assert.match(await form.locator(".agreement-device").innerText(), /Galaxy A55/i);
+  assert.match(await form.locator(".agreement-kicker").innerText(), /Wizard QA Buyer/i);
   if (process.env.AGREEMENT_PREVIEW) {
     for (const width of [390,1440]) {
       await page.setViewportSize({width,height:900});

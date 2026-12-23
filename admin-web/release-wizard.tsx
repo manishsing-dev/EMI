@@ -31,11 +31,11 @@ export function evaluateReleaseEligibility(
   const balanceZero = Number(loan.balance || 0) <= 0;
   const noOpenDisputes = !loan.onHold;
   const notAlreadyReleased =
-    opts.complianceState !== "RELEASED_COMPLETED" && !loan.return_closed_at;
+    opts.complianceState !== "RELEASED_COMPLETED";
   const blockers: string[] = [];
 
   if (!opts.isOwner) blockers.push("Only the shop owner can authorize device release.");
-  if (!balanceZero) blockers.push(`Outstanding balance of ${money(Number(loan.balance || 0))} must be settled first (or select an administrative override reason).`);
+  if (!balanceZero) blockers.push(`Outstanding balance of ${money(Number(loan.balance || 0))} must be settled first. For cancellations or corrections, use the corresponding agreement action.`);
   if (!noOpenDisputes) blockers.push("Resolve open disputes before releasing the device.");
   if (!notAlreadyReleased) blockers.push("Device release is already confirmed.");
 
@@ -162,14 +162,8 @@ export function ReleaseWizard({
       setBusy(false);
     }
   }
-  const allowNonZeroReason =
-    reason === "Incorrect agreement" ||
-    reason === "Authorized contract cancellation" ||
-    reason === "Device replacement" ||
-    reason === "Device return" ||
-    reason === "Administrative correction" ||
-    reason === "Other authorized reason";
-  const canProceedStage2 = isOwner && !loan.onHold && (eligibility.balanceZero || allowNonZeroReason);
+  const canProceedStage2 = eligibility.isOwner && eligibility.noOpenDisputes &&
+    eligibility.balanceZero && eligibility.notAlreadyReleased && !releaseVerified && !pendingRelease;
 
   async function executeRelease() {
     setBusy(true);
@@ -323,7 +317,7 @@ export function ReleaseWizard({
             <button
               type="button"
               className="primary"
-              disabled={!isOwner || !eligibility.noOpenDisputes || !eligibility.notAlreadyReleased}
+              disabled={!canProceedStage2 || busy}
               onClick={() => setStage(2)}
             >
               Choose reason <ArrowRight size={15} />
@@ -353,9 +347,9 @@ export function ReleaseWizard({
               onChange={(e) => setCustomNote(e.target.value)}
             />
           </label>
-          {!eligibility.balanceZero && !allowNonZeroReason && (
+          {!eligibility.balanceZero && (
             <p className="location-empty-note u-m-0">
-              Clear remaining balance or choose an administrative / correction reason.
+              Settle the remaining balance before requesting permanent release here.
             </p>
           )}
           <div className="release-wizard-footer">

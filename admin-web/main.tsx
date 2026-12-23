@@ -1843,7 +1843,6 @@ export function App({
               hasActiveToken: Boolean(current.has_active_token),
               tokenExpiresAt: current.enrollment_token_expires_at,
               hasHeartbeat: current.enrollment_status === "verified" ? undefined : false,
-              returnClosedAt: current.return_closed_at,
             });
             const exportStatement = () => {
               const statement = {

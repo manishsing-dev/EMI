@@ -284,7 +284,6 @@ export function deriveEnrollmentLifecycle(input: {
   tokenExpiresAt?: string | null;
   hasHeartbeat?: boolean | null;
   complianceState?: string | null;
-  returnClosedAt?: string | null;
   nowMs?: number;
 }): EnrollmentLifecycleInfo {
   const now = input.nowMs ?? Date.now();

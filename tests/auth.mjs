@@ -202,6 +202,12 @@ try {
       await rows("select public.archive_records($1,$2,$3,$4,$5)",[d.p_shop,d.p_kind,d.p_ids,d.p_archive,d.p_reason]);
       return send(null);
     }
+    if (path.endsWith("/issue_qr_session")) {
+      const args = request.postDataJSON();
+      const [{ value }] = await rows("select public.issue_qr_session($1,$2,$3,$4) as value",
+        [args.p_shop, args.p_loan, args.p_qr_kind, args.p_ttl_minutes]);
+      return send(value);
+    }
     if (path.endsWith("/manage_borrower_link")) {
       const d=request.postDataJSON();
       return send((await rows("select public.manage_borrower_link($1,$2,$3) as code",[d.p_shop,d.p_loan,d.p_revoke]))[0].code);
@@ -579,6 +585,9 @@ try {
       await click("Open sale");
       await form.getByRole("tab", {name:"Device",exact:true}).click();
       await form.getByText("Customer QR and statement link", {exact:true}).click();
+      await click("Create app agreement QR");
+      await form.getByText("Show code for manual entry", {exact:true}).click();
+      assert.match(await form.getByLabel("Customer agreement code").inputValue(), /^[a-f0-9]{64}$/);
       await click("Create 24h link");
       const link = await form.locator("input[aria-label='Read-only borrower link']").inputValue();
       assert.match(link, /#loan=[a-f0-9-]+&token=view_[a-f0-9]{64}$/);

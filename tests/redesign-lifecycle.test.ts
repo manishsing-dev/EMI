@@ -61,6 +61,8 @@ test("deriveEnrollmentLifecycle covers all 9 authoritative states cleanly", () =
     deriveEnrollmentLifecycle({ enrollmentStatus: "verified", complianceState: "RELEASED_COMPLETED", nowMs: now }).key,
     "released",
   );
+  const closedReturn = { enrollmentStatus: "pending_scan", returnClosedAt: "2026-12-23T00:00:00Z" };
+  assert.equal(deriveEnrollmentLifecycle(closedReturn).key, "not_enrolled");
 });
 
 test("maskCredential hides prefix and preserves only tail", () => {

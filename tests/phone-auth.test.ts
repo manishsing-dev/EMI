@@ -112,7 +112,9 @@ set demo.uid='${ownerId}';`,
     )).rows[0].session;
     const revoked = await issue();
     const expired = await issue();
+    await db.exec("reset role");
     await db.query("update emilock_private.enrollment_qr_sessions set expires_at=now()-interval '1 minute' where id=$1", [expired.session_id]);
+    await db.exec("set role authenticated");
     await db.query("select set_config('demo.uid', $1, false)", [buyerPhoneId]);
     for (const [invitation, message] of [[revoked, /revoked/], [expired, /expired/]] as const) {
       await assert.rejects(db.query("select public.redeem_customer_qr_link($1)", [invitation.code]), message);
