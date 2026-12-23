@@ -2018,7 +2018,6 @@ export function App({
                   loan={current}
                   workspace={workspace}
                   shopName={workspace.name}
-                  complianceState={current.return_closed_at ? "RELEASED_COMPLETED" : null}
                   pendingRelease={current.release_status === "pending"}
                   onClose={() => setReleaseWizardOpen(false)}
                   onCompleted={async () => {
