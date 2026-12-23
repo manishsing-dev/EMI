@@ -6,7 +6,7 @@ $remote='--remote=zemqoiraiiuchmfukirf'
 $cli=(Resolve-Path 'node_modules/.bin/supabase.cmd').Path
 function Invoke-EmiStagingCli {
     param([string[]]$Arguments)
-    $output = & $cli @Arguments 2>&1
+    $ErrorActionPreference = 'Continue'; $output = & $cli @Arguments 2>&1
     if ($LASTEXITCODE -ne 0) { throw "Supabase CLI failed for $($Arguments[0]) $($Arguments[1]). Check CLI login and project permissions." }
     return ($output -join [Environment]::NewLine)
 }
