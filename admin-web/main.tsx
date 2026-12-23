@@ -276,6 +276,7 @@ export function App({
   const entry = payments.find((x) => x.id === receipt);
   const [saleView, setSaleView] = useState<"sales" | "incidents" | "returns">("sales");
   const [saleTab, setSaleTab] = useState<"overview" | "payments" | "schedule" | "device" | "customer" | "activity">("overview");
+  const [settingsTab, setSettingsTab] = useState<"general" | "staff" | "branches" | "integrations">("general");
   const [enrollFilter, setEnrollFilter] = useState("");
   const [showSaleDevice, setShowSaleDevice] = useState(false);
   const [releaseShortcut, setReleaseShortcut] = useState(false);
@@ -826,10 +827,8 @@ export function App({
                   <button
                     type="button"
                     onClick={() => {
+                      setSettingsTab(workspace.staff ? "staff" : workspace.branchAdmin ? "branches" : "general");
                       go(7);
-                      window.setTimeout(() => {
-                        document.getElementById("staff-branches-anchor")?.scrollIntoView({ behavior: "smooth" });
-                      }, 120);
                     }}
                   >
                     <UserCheck />
@@ -1108,10 +1107,10 @@ export function App({
             </section>
           )}
           {page === 3 && (workspace.securityIncidentIndex || workspace.returns) && (
-            <div className="filter-pills" role="group" aria-label="Sales view">
-              <button type="button" aria-pressed={saleView === "sales"} onClick={() => setSaleView("sales")}>All sales</button>
-              {workspace.securityIncidentIndex && <button type="button" aria-pressed={saleView === "incidents"} onClick={() => setSaleView("incidents")}>Security incidents</button>}
-              {workspace.returns && <button type="button" aria-pressed={saleView === "returns"} onClick={() => setSaleView("returns")}>Returns &amp; replacements</button>}
+            <div className="ds-tabs ds-tabs-segmented sale-view-tabs" role="group" aria-label="Sales view">
+              <button type="button" className={saleView === "sales" ? "ds-tab is-active" : "ds-tab"} aria-pressed={saleView === "sales"} onClick={() => setSaleView("sales")}>All sales</button>
+              {workspace.securityIncidentIndex && <button type="button" className={saleView === "incidents" ? "ds-tab is-active" : "ds-tab"} aria-pressed={saleView === "incidents"} onClick={() => setSaleView("incidents")}>Security incidents</button>}
+              {workspace.returns && <button type="button" className={saleView === "returns" ? "ds-tab is-active" : "ds-tab"} aria-pressed={saleView === "returns"} onClick={() => setSaleView("returns")}>Returns &amp; replacements</button>}
             </div>
           )}
           {(page === 4 || (page === 3 && saleView === "sales")) && (
@@ -1140,7 +1139,26 @@ export function App({
                 </div>
               </div>
               {page === 3 ? (
-                <Grid<Row & { id: string }> name="Sales" items={rows.map((sale) => ({ ...sale, id: sale.id }))} allowExport={owner} columns={[
+                <Grid<Row & { id: string }>
+                  name="Sales"
+                  items={rows.map((sale) => ({ ...sale, id: sale.id }))}
+                  allowExport={owner}
+                  toolbarExtra={
+                    <select
+                      className="ds-select ds-select-sm"
+                      aria-label="Filter sales by enrollment status"
+                      value={enrollFilter}
+                      onChange={(e) => setEnrollFilter(e.target.value)}
+                    >
+                      <option value="">All enrollment states</option>
+                      {(Object.keys(ENROLLMENT_LABELS) as EnrollmentStatus[]).map((st) => (
+                        <option key={st} value={st}>
+                          {ENROLLMENT_LABELS[st]}
+                        </option>
+                      ))}
+                    </select>
+                  }
+                  columns={[
                   { label: "Sale ID", value: (sale) => sale.id.slice(0, 8), priority: 1, render: (sale) => (
                     <button type="button" className="link ds-mono" onClick={() => open(sale)}>{sale.id.slice(0, 8)}</button>
                   ) },
@@ -1293,31 +1311,32 @@ export function App({
               </button>
             </section>
           )}
-          {page === 3 && (
-            <div className="ds-filter-bar u-mb-3">
-              <label className="ds-label">
-                Enrollment filter{" "}
-                <select
-                  className="ds-select ds-select-sm"
-                  aria-label="Filter sales by enrollment status"
-                  value={enrollFilter}
-                  onChange={(e) => setEnrollFilter(e.target.value)}
-                >
-                  <option value="">All enrollment states</option>
-                  {(Object.keys(ENROLLMENT_LABELS) as EnrollmentStatus[]).map((st) => (
-                    <option key={st} value={st}>
-                      {ENROLLMENT_LABELS[st]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          {page === 7 && (workspace.staff || workspace.branchAdmin || workspace.integrations) && (
+            <div className="ds-tabs ds-tabs-segmented sale-view-tabs settings-tabs" role="tablist" aria-label="Settings sections">
+              <button type="button" role="tab" aria-selected={settingsTab === "general"} className={settingsTab === "general" ? "ds-tab is-active" : "ds-tab"} onClick={() => setSettingsTab("general")}>
+                Shop &amp; Theme
+              </button>
+              {workspace.staff && (
+                <button type="button" role="tab" aria-selected={settingsTab === "staff"} className={settingsTab === "staff" ? "ds-tab is-active" : "ds-tab"} onClick={() => setSettingsTab("staff")}>
+                  Staff
+                </button>
+              )}
+              {workspace.branchAdmin && (
+                <button type="button" role="tab" aria-selected={settingsTab === "branches"} className={settingsTab === "branches" ? "ds-tab is-active" : "ds-tab"} onClick={() => setSettingsTab("branches")}>
+                  Branches
+                </button>
+              )}
+              {workspace.integrations && (
+                <button type="button" role="tab" aria-selected={settingsTab === "integrations"} className={settingsTab === "integrations" ? "ds-tab is-active" : "ds-tab"} onClick={() => setSettingsTab("integrations")}>
+                  Integrations
+                </button>
+              )}
             </div>
           )}
-          {page === 7 && <div id="staff-branches-anchor" />}
-          {page === 7 && workspace.integrations && <Integrations key={shop} api={workspace.integrations}/>}
-          {page === 7 && workspace.branchAdmin && <BranchAdmin api={workspace.branchAdmin} branches={branches} revision={staffRevision} />}
-          {page === 7 && workspace.staff && <Staff key={shop+"-"+branch} revision={staffRevision} workspace={workspace} loans={list} reload={async()=>refresh(await snapshot())} inventory={()=>{find("");setPage(2)}} />}
-          {page === 7 && <ComplianceSettings workspace={workspace} />}
+          {page === 7 && settingsTab === "integrations" && workspace.integrations && <Integrations key={shop} api={workspace.integrations}/>}
+          {page === 7 && settingsTab === "branches" && workspace.branchAdmin && <BranchAdmin api={workspace.branchAdmin} branches={branches} revision={staffRevision} />}
+          {page === 7 && settingsTab === "staff" && workspace.staff && <Staff key={shop+"-"+branch} revision={staffRevision} workspace={workspace} loans={list} reload={async()=>refresh(await snapshot())} inventory={()=>{find("");setPage(2)}} />}
+          {page === 7 && settingsTab === "general" && <ComplianceSettings workspace={workspace} />}
           {page === 8 && !clerk && (
             <DeviceFinancing revision={deviceRevision}
               workspace={workspace}
@@ -1352,7 +1371,7 @@ export function App({
               <DesignSystemPreview />
             </Suspense>
           )}
-          {page === 7 && (
+          {page === 7 && settingsTab === "general" && (
             <section className="panel u-stack-md">
               <h2>{workspace.name}</h2>
               <p>
@@ -1477,6 +1496,8 @@ export function App({
               setRegistrationPrefill(undefined);
               setIssuedToken(res.enrollmentToken || "");
               setEnrollmentEdit(false);
+              setShowSaleDevice(false);
+              setSaleTab("device");
               pick(res.agreementId);
               show("Agreement details");
             }}
@@ -1792,7 +1813,7 @@ export function App({
                     className={saleTab === key ? "ds-tab is-active" : "ds-tab"}
                     onClick={() => {
                       setSaleTab(key);
-                      if (key === "device") setShowSaleDevice(true);
+                      if (key === "device") setShowSaleDevice(false);
                     }}
                   >
                     {label}
@@ -1829,10 +1850,6 @@ export function App({
                   <small className="agreement-kicker">
                     Enrollment progress · Step {enrollmentStepIndex(current.enrollment_status)} of 3
                   </small>
-                  <StatusBadge
-                    status={String(current.enrollment_status || "pending_scan")}
-                    label={ENROLLMENT_LABELS[(current.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending Scan"}
-                  />
                 </div>
                 <div className="wizard-steps wizard-steps-3" aria-label="Enrollment progress">
                   {["1. Sale created", "2. QR / token", "3. Enrolled"].map((label, idx) => {
@@ -1850,30 +1867,6 @@ export function App({
               )}
 
               {(saleTab === "overview" || saleTab === "device") && (
-              <div id="sale-device" className="sale-section-block">
-              {!clerk && (
-                <div className="control-entry">
-                  <div><strong>Device access</strong>
-                    <small>Restriction requests are simulated in staging. Check device reports for confirmed access.</small>
-                  </div>
-                  <button type="button" className="outline" aria-expanded={showSaleDevice}
-                    onClick={() => { setReleaseShortcut(false); setShowSaleDevice(!showSaleDevice); }}>
-                    {showSaleDevice ? "Hide device controls" : "Device controls"}
-                  </button>
-                  {owner && <button type="button" className="outline" onClick={() => { setShowSaleDevice(true); setReleaseShortcut(true); }}>Release device…</button>}
-                </div>
-              )}
-              {!clerk && showSaleDevice && (
-                <DeviceFinancing key={current.id} embedded initialLoan={current.id}
-                  workspace={workspace} loans={[current]} revision={deviceRevision} focusRelease={releaseShortcut}
-                  today={today} branch="" search="" onOpenAgreement={open} />
-              )}
-              </div>
-              )}
-              {workspace.securityIncidents && (saleTab === "device" || saleTab === "activity") && (
-                <SaleSecurityIncidents key={current.id} loan={current.id} api={workspace.securityIncidents} />
-              )}
-              {saleTab === "device" && (
               <div id="sale-enrollment" className="agreement-enroll-bar sale-section-block">
                 <div className="row">
                   <div>
@@ -1918,6 +1911,7 @@ export function App({
                   const persistedRef = String(
                     current.enrollment_reference || current.id.slice(0, 8),
                   );
+                  const activationCode = issuedToken ? `${current.id}:${issuedToken}` : "";
                   const provPayload =
                     issuedToken && shopProv.apkDownloadUrl && shopProv.apkSha256
                       ? buildProvisioningPayload({
@@ -1927,51 +1921,162 @@ export function App({
                           enrollmentReference: persistedRef,
                         })
                       : null;
-                  const qrValue = provPayload
+                  const primaryQrValue = provPayload
                     ? JSON.stringify(provPayload)
-                    : buildEnrollmentReferenceCode(persistedRef);
+                    : activationCode;
                   return (
-                    <details className="enrollment-tools">
+                    <details className="enrollment-tools" open={saleTab === "device" || undefined}>
                       <summary>Enrollment QR &amp; borrower links</summary>
                     <div className="qr-layout">
-                      <div className="qr-box">
-                        <QrCodeSvg
-                          value={qrValue}
-                          size={provPayload ? 200 : 148}
-                          label={
-                            provPayload
-                              ? "Android Enterprise provisioning QR code"
-                              : "Persisted enrollment reference QR code"
-                          }
-                        />
-                        <div className="qr-code-text">
-                          <code>
-                            {provPayload
-                              ? "Full Android Enterprise QR"
-                              : buildEnrollmentReferenceCode(persistedRef)}
-                          </code>
+                      {primaryQrValue ? (
+                        <div className="qr-box">
+                          <QrCodeSvg
+                            value={primaryQrValue}
+                            size={provPayload ? 208 : 196}
+                            label={
+                              provPayload
+                                ? "Android Enterprise provisioning QR code"
+                                : "EMIGuard Android app activation QR code"
+                            }
+                          />
+                          <div className="qr-code-text">
+                            <code>
+                              {provPayload
+                                ? "Android Enterprise Device Owner QR"
+                                : "EMIGuard App Activation QR"}
+                            </code>
+                          </div>
                         </div>
-                      </div>
+                      ) : (
+                        <div className="qr-box">
+                          <p className="u-m-0">
+                            <b>No active enrollment QR yet</b>
+                          </p>
+                          <small>
+                            Generate a one-time token to show the scannable QR code for this device.
+                          </small>
+                          {owner && workspace.deviceFinancing && (
+                            <button
+                              type="button"
+                              className="primary"
+                              disabled={enrollmentBusy}
+                              onClick={async () => {
+                                setEnrollmentBusy(true);
+                                fail("");
+                                try {
+                                  const tok =
+                                    await workspace.deviceFinancing!.issueEnrollmentToken(
+                                      current.id,
+                                    );
+                                  setIssuedToken(tok);
+                                  refresh(await snapshot());
+                                } catch (err) {
+                                  fail(
+                                    err instanceof Error
+                                      ? err.message
+                                      : "Could not issue enrollment token.",
+                                  );
+                                } finally {
+                                  setEnrollmentBusy(false);
+                                }
+                              }}
+                            >
+                              {current.has_active_token
+                                ? "Rotate & show enrollment QR"
+                                : "Generate enrollment QR"}
+                            </button>
+                          )}
+                        </div>
+                      )}
                       <div className="qr-instructions">
-                        {!provPayload && (
-                          <div className="wizard-info-banner" role="alert">
-                            <b>Do not scan this QR on a factory-reset Welcome screen.</b> It is an internal reference only. To generate a valid Android Enterprise provisioning QR, configure a public direct HTTPS APK URL &amp; 43-char SHA-256 checksum in <b>Settings</b> and issue a provisioning token.
+                        {issuedToken && !provPayload && (
+                          <div className="wizard-info-banner" role="status">
+                            <b>Ready to scan in the EMIGuard Android app.</b> Open the customer app Welcome screen and scan this QR code (or paste the activation code below). For a factory-reset Device Owner QR (6× tap Welcome), configure APK HTTPS URL &amp; SHA-256 in <b>Settings → Shop &amp; Theme</b>.
+                          </div>
+                        )}
+                        {issuedToken && (
+                          <div className="agreement-token-box">
+                            <b>
+                              {provPayload
+                                ? "Installed app activation QR & code"
+                                : "Manual activation code"}
+                            </b>
+                            {provPayload && (
+                              <QrCodeSvg
+                                value={activationCode}
+                                size={156}
+                                label="EMIGuard Android app activation QR code"
+                              />
+                            )}
+                            <code className="token-inline">{activationCode}</code>
+                            <button
+                              type="button"
+                              className="outline"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(activationCode);
+                                  setLinkNotice("Activation code copied. Paste it in the EMIGuard Android app.");
+                                } catch {
+                                  setLinkNotice("Clipboard unavailable. Select the activation code to copy manually.");
+                                }
+                              }}
+                            >
+                              Copy activation code
+                            </button>
+                          </div>
+                        )}
+                        {!issuedToken && (
+                          <div className="wizard-info-banner" role="status">
+                            {owner && workspace.deviceFinancing
+                              ? "Tap Generate enrollment QR to issue a real, single-use credential scannable by the EMIGuard Android app."
+                              : "Provisioning tokens are issued in the hosted Supabase workspace by the shop owner."}
                           </div>
                         )}
                         <small>
-                          Persisted ref: <code>{persistedRef}</code>
+                          Sale ref: <code>{persistedRef}</code>
                           {current.has_active_token && current.enrollment_token_expires_at
                             ? ` · Token active until ${new Date(
                                 current.enrollment_token_expires_at,
                               ).toLocaleDateString("en-IN")}`
                             : " · No active token yet"}
                         </small>
-                        {issuedToken && <p role="status">Provisioning credential issued. Keep the setup QR private.</p>}
+                        {issuedToken && <p role="status">Enrollment QR &amp; token issued. Keep this screen private — do not share publicly.</p>}
                         {customerCode && <div className="agreement-token-box">
                           <b>Single-use Android account link</b>
                           <QrCodeSvg value={customerCode} size={148} label="Customer account link" />
                           <code className="token-inline">{customerCode}</code>
                         </div>}
+                        {issuedToken && owner && workspace.deviceFinancing && (
+                          <div className="wizard-btn-row">
+                            <button
+                              type="button"
+                              className="outline"
+                              disabled={enrollmentBusy}
+                              onClick={async () => {
+                                setEnrollmentBusy(true);
+                                fail("");
+                                try {
+                                  const tok =
+                                    await workspace.deviceFinancing!.issueEnrollmentToken(
+                                      current.id,
+                                    );
+                                  setIssuedToken(tok);
+                                  refresh(await snapshot());
+                                } catch (err) {
+                                  fail(
+                                    err instanceof Error
+                                      ? err.message
+                                      : "Could not issue enrollment token.",
+                                  );
+                                } finally {
+                                  setEnrollmentBusy(false);
+                                }
+                              }}
+                            >
+                              Rotate provisioning token
+                            </button>
+                          </div>
+                        )}
                         {owner && workspace.manageBorrowerLink && <>
                           <div className="wizard-btn-row">
                             {[false,true].map(revoke=><button type="button" className="outline" key={String(revoke)} disabled={enrollmentBusy}
@@ -2027,44 +2132,15 @@ export function App({
                             </button>
                           </div>
                         )}
-                        {owner && workspace.deviceFinancing && (
-                          <div className="wizard-btn-row">
-                            <button
-                              type="button"
-                              className="outline"
-                              disabled={enrollmentBusy}
-                              onClick={async () => {
-                                setEnrollmentBusy(true);
-                                fail("");
-                                try {
-                                  const tok =
-                                    await workspace.deviceFinancing!.issueEnrollmentToken(
-                                      current.id,
-                                    );
-                                  setIssuedToken(tok);
-                                  refresh(await snapshot());
-                                } catch (err) {
-                                  fail(
-                                    err instanceof Error
-                                      ? err.message
-                                      : "Could not issue enrollment token.",
-                                  );
-                                } finally {
-                                  setEnrollmentBusy(false);
-                                }
-                              }}
-                            >
-                              {current.has_active_token
-                                ? "Rotate provisioning token"
-                                : "Issue provisioning token"}
-                            </button>
+                        <details className="u-mt-2">
+                          <summary className="wizard-hint">Internal draft reference code</summary>
+                          <div className="u-stack-sm u-mt-2">
+                            <code className="token-inline">{buildEnrollmentReferenceCode(persistedRef)}</code>
+                            <small className="wizard-hint">
+                              For internal shop lookup only — do NOT scan this on a customer phone.
+                            </small>
                           </div>
-                        )}
-                        <small className="wizard-hint">
-                          {provPayload
-                            ? "Managed-device test QR (tap factory-reset Welcome 6×). Does NOT authorize commercial financing."
-                            : "QR types: (1) Device Registration Ref, (2) Customer Live Link, (3) Managed-Device Test QR (requires APK URL + SHA-256 in Settings), (4) Future Official DLC Partner (Globetek / Trustonic — pending authorization)."}
-                        </small>
+                        </details>
                       </div>
                     </div>
                     </details>
@@ -2122,6 +2198,31 @@ export function App({
                   </div>
                 )}
               </div>
+              )}
+
+              {(saleTab === "overview" || saleTab === "device") && (
+              <div id="sale-device" className="sale-section-block">
+              {!clerk && (
+                <div className="control-entry">
+                  <div><strong>Device access</strong>
+                    <small>Restriction requests are simulated in staging. Check device reports for confirmed access.</small>
+                  </div>
+                  <button type="button" className="outline" aria-expanded={showSaleDevice}
+                    onClick={() => { setReleaseShortcut(false); setShowSaleDevice(!showSaleDevice); }}>
+                    {showSaleDevice ? "Hide device controls" : "Device controls"}
+                  </button>
+                  {owner && <button type="button" className="outline" onClick={() => { setShowSaleDevice(true); setReleaseShortcut(true); }}>Release device…</button>}
+                </div>
+              )}
+              {!clerk && showSaleDevice && (
+                <DeviceFinancing key={current.id} embedded initialLoan={current.id}
+                  workspace={workspace} loans={[current]} revision={deviceRevision} focusRelease={releaseShortcut}
+                  today={today} branch="" search="" onOpenAgreement={open} />
+              )}
+              </div>
+              )}
+              {workspace.securityIncidents && (saleTab === "overview" || saleTab === "device" || saleTab === "activity") && (
+                <SaleSecurityIncidents key={current.id} loan={current.id} api={workspace.securityIncidents} />
               )}
 
               <div className="agreement-meta-line">
@@ -2449,6 +2550,13 @@ export function App({
   );
 }
 const root = createRoot(document.getElementById("root")!);
+if (import.meta.env.PROD && import.meta.env.MODE !== "demo" && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker
+      .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+      .catch(() => {});
+  });
+}
 root.render(
   <div className="loading">
     <ShieldCheck />

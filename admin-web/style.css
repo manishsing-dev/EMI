@@ -298,11 +298,79 @@ section[aria-label="Issued financial record"] strong {
   letter-spacing: -0.02em;
   margin: 0;
 }
+.financing-detail .financing-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.financing-detail .financing-kpis > div {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 10px 12px;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+.financing-detail .financing-kpis span {
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.financing-detail .financing-kpis strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.35;
+  margin: 0;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+.app form label.check,
+.financing-notice label.check {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.4;
+  width: 100%;
+  cursor: pointer;
+}
+.app form label.check input[type="checkbox"],
+.financing-notice label.check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+}
+.financing-detail .financing-hero-actions button {
+  min-height: 40px;
+}
+.enrollment-tools > summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 13.5px;
+  padding: 4px 0;
+  color: var(--color-text-primary);
+}
+.enrollment-tools[open] > summary {
+  margin-bottom: 10px;
+}
+.settings-tabs {
+  margin-bottom: 4px;
+}
 .financing-qr-panel,
 .financing-detail {
   display: grid;
   gap: 14px;
-  padding: 20px;
+  padding: 16px;
 }
 .financing-qr-panel h3,
 .financing-qr-panel p,
@@ -409,12 +477,12 @@ section[aria-label="Issued financial record"] strong {
 .dark .financing-alert {
   background: var(--color-danger-bg);
   border-color: var(--color-danger-border);
-  color: var(--color-danger-border);
+  color: var(--color-danger-fg);
 }
 .dark .financing-notice {
   background: var(--color-success-bg);
   border-color: var(--color-success-border);
-  color: var(--color-success-border);
+  color: var(--color-success-fg);
 }
 .financing-selected {
   background: color-mix(in srgb, var(--accent, var(--color-accent)) 8%, transparent);
@@ -1325,9 +1393,27 @@ dialog th {
   }
 }
 @media (max-width: 760px) {
+  .filter-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+  .filter-pill {
+    flex: 0 0 auto;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
   .accounts,
   .accounts tbody {
     display: block;
+    width: 100%;
   }
   .accounts thead {
     position: absolute;
@@ -1336,13 +1422,21 @@ dialog th {
     overflow: hidden;
     clip-path: inset(50%);
   }
+  .accounts tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 0 12px 12px;
+  }
   .accounts tr {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 6px;
-    padding: 14px;
-    border-top: 1px solid var(--border);
+    gap: 6px 12px;
+    padding: 13px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--bg);
   }
   .accounts td {
     padding: 0;
@@ -1360,6 +1454,8 @@ dialog th {
     grid-column: 2;
     grid-row: 1;
     text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
   }
   .accounts td:nth-child(5) {
     grid-column: 2;
@@ -1372,7 +1468,13 @@ dialog th {
     text-align: right;
   }
   .accounts td:last-child button {
-    min-height: 30px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--accent);
+    font-weight: 600;
   }
 }
 @media print {
@@ -1556,21 +1658,23 @@ dialog.wizard-dialog {
   background: var(--color-success-bg);
 }
 .wizard-info-banner {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
+  display: block;
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--color-info-border);
   background: var(--color-info-bg);
   color: var(--color-info-fg);
   font-size: 12.5px;
+  line-height: 1.45;
+}
+.wizard-info-banner svg {
+  vertical-align: -2px;
+  margin-right: 5px;
 }
 .dark .wizard-info-banner {
-  border-color: var(--color-info-fg);
+  border-color: var(--color-info-border);
   background: var(--color-info-bg);
-  color: var(--color-info-border);
+  color: var(--color-info-fg);
 }
 .wizard-warn-banner {
   display: grid;
@@ -1599,9 +1703,9 @@ dialog.wizard-dialog {
   font-size: 12.5px;
 }
 .dark .wizard-error-banner {
-  border-color: var(--color-danger-fg);
+  border-color: var(--color-danger-border);
   background: var(--color-danger-bg);
-  color: var(--color-danger-border);
+  color: var(--color-danger-fg);
 }
 .wizard-scan-box {
   display: grid;
@@ -2049,10 +2153,10 @@ html:has(dialog[open]) { scrollbar-gutter: stable; }
 .ops-skeleton{background:var(--soft);color:var(--muted)}
 @media(max-width:720px){.ops .pulse-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-.grid-tools { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px; }
-.grid-tools :is(input,select) { min-width:0; width:auto; max-width:100%; }
-.grid-tools input[type=search] { flex:1 1 160px; }
-.grid-tools summary { cursor:pointer; padding:8px; }
+.grid-tools:not(.ds-datagrid-toolbar) { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px; }
+.grid-tools:not(.ds-datagrid-toolbar) :is(input,select) { min-width:0; width:auto; max-width:100%; }
+.grid-tools:not(.ds-datagrid-toolbar) input[type=search] { flex:1 1 160px; }
+.grid-tools summary { cursor:pointer; }
 .grid-tools details { position:relative; }
 .grid-tools details > div { position:absolute; z-index:5; right:0; padding:12px; display:grid; gap:8px; width:180px; background:var(--card); border:1px solid var(--border); box-shadow: var(--shadow-popover); border-radius:10px; }
 .grid-tools details label { display:flex; gap:8px; align-items:center; }

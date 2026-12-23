@@ -29,6 +29,8 @@ type Step =
   | "ready";
 const client = connect();
 const recoveryKey = "emiguard-staff-recovery";
+const lastActivityKey = "emiguard-staff-last-activity";
+const SESSION_IDLE_MS = 60 * 60 * 60 * 1000; // 60 hours
 
 export function Auth({
   Dashboard,
@@ -94,8 +96,12 @@ export function Auth({
     try {
       await auth?.signOut({ scope: "local" });
     } finally {
-      // Ensure a network failure can't restore this tab's session.
-      if (auth) sessionStorage.removeItem("emiguard-staff");
+      // Ensure a network failure can't restore this browser's session.
+      if (auth) {
+        sessionStorage.removeItem("emiguard-staff");
+        localStorage.removeItem("emiguard-staff");
+        localStorage.removeItem(lastActivityKey);
+      }
     }
   }
   async function load(m: Membership, all: Membership[], v: number) {
@@ -235,15 +241,25 @@ export function Auth({
       }
       await check(v);
     }
+    const storedLast = Number(localStorage.getItem(lastActivityKey) || 0);
+    let last = storedLast > 0 ? storedLast : Date.now();
+    if (storedLast > 0 && Date.now() - storedLast >= SESSION_IDLE_MS) {
+      localStorage.removeItem("emiguard-staff");
+      localStorage.removeItem(lastActivityKey);
+      last = Date.now();
+    } else if (!storedLast) {
+      localStorage.setItem(lastActivityKey, String(last));
+    }
     init().catch(problem);
-    let last = Date.now();
     const touch = () => {
       last = Date.now();
+      localStorage.setItem(lastActivityKey, String(last));
     };
     const expire = () => {
-      if (identity.current && Date.now() - last >= 15 * 60000) {
+      const currentLast = Number(localStorage.getItem(lastActivityKey) || last);
+      if (identity.current && Date.now() - currentLast >= SESSION_IDLE_MS) {
         void logout();
-        notify("Session expired. Sign in again.");
+        notify("Session expired after 60 hours of inactivity. Sign in again.");
       }
     };
     const timer = setInterval(expire, 15000);

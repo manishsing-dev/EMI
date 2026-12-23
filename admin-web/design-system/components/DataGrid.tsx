@@ -1,5 +1,13 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, SlidersHorizontal } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Download,
+  LayoutGrid,
+  Rows3,
+  SlidersHorizontal,
+} from "lucide-react";
 import { cn, csvCell } from "../utilities/format";
 import { Button } from "./Button";
 import { EmptyState, ErrorState, Skeleton } from "./Feedback";
@@ -34,6 +42,7 @@ export interface DataGridProps<T extends { id: string }> {
   emptyDescription?: string;
   toolbarExtra?: ReactNode;
   mobileCards?: boolean;
+  defaultView?: "grid" | "list";
   defaultPageSize?: number;
   className?: string;
 }
@@ -51,9 +60,17 @@ export function DataGrid<T extends { id: string }>({
   emptyDescription,
   toolbarExtra,
   mobileCards = true,
+  defaultView,
   defaultPageSize = 25,
   className,
 }: DataGridProps<T>) {
+  const [view, setView] = useState<"grid" | "list">(() => {
+    if (defaultView) return defaultView;
+    if (mobileCards && typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches) {
+      return "grid";
+    }
+    return "list";
+  });
   const [query, setQuery] = useState("");
   const [filterCol, setFilterCol] = useState(-1);
   const [sort, setSort] = useState({ index: -1, direction: 1 as 1 | -1 });
@@ -126,11 +143,57 @@ export function DataGrid<T extends { id: string }>({
     window.setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
+  const dataCols = useMemo(
+    () => visibleColumns.filter((c) => !c.action),
+    [visibleColumns],
+  );
+  const actionCols = useMemo(
+    () => visibleColumns.filter((c) => c.action),
+    [visibleColumns],
+  );
+  const statusCol = useMemo(
+    () =>
+      dataCols.find((c) => /payment status|^status$/i.test(c.label)) ??
+      dataCols.find((c) => /status|state/i.test(c.label)),
+    [dataCols],
+  );
+  const primaryCol = dataCols[0];
+  const secondaryCol = useMemo(
+    () => dataCols.find((c) => c !== primaryCol && c !== statusCol),
+    [dataCols, primaryCol, statusCol],
+  );
+  const detailCols = useMemo(
+    () =>
+      dataCols.filter(
+        (c) => c !== primaryCol && c !== secondaryCol && c !== statusCol,
+      ),
+    [dataCols, primaryCol, secondaryCol, statusCol],
+  );
+
   return (
-    <div className={cn("records-grid ds-datagrid", mobileCards && "ds-datagrid-responsive", className)}>
+    <div
+      className={cn(
+        "records-grid ds-datagrid",
+        mobileCards && "ds-datagrid-responsive",
+        view === "grid" ? "ds-datagrid-grid-view" : "ds-datagrid-list-view",
+        className,
+      )}
+    >
       <div className="grid-tools ds-datagrid-toolbar">
+        <SearchInput
+          label={`Filter ${name}`}
+          placeholder="Filter records…"
+          value={query}
+          onChange={(next) => {
+            setQuery(next);
+            setPage(0);
+            setSelected([]);
+          }}
+          className="ds-datagrid-search"
+        />
+
         <select
-          className="ds-select"
+          className="ds-select ds-datagrid-field"
           value={filterCol}
           aria-label={`Search field for ${name}`}
           onChange={(e) => {
@@ -149,63 +212,74 @@ export function DataGrid<T extends { id: string }>({
           )}
         </select>
 
-        <SearchInput
-          label={`Filter ${name}`}
-          placeholder="Filter records…"
-          value={query}
-          onChange={(next) => {
-            setQuery(next);
-            setPage(0);
-            setSelected([]);
-          }}
-          className="ds-datagrid-search"
-        />
+        {toolbarExtra && <div className="ds-datagrid-extra">{toolbarExtra}</div>}
 
-        {toolbarExtra}
+        <div className="ds-datagrid-actions">
+          <details className="ds-col-picker">
+            <summary className="ds-btn ds-btn-outline ds-btn-sm">
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              <span>Columns</span>
+            </summary>
+            <div className="ds-col-picker-panel">
+              {columns.map(
+                (c, i) =>
+                  !c.action && (
+                    <label key={c.label} className="ds-check">
+                      <input
+                        type="checkbox"
+                        checked={!hidden.includes(i)}
+                        disabled={
+                          !hidden.includes(i) &&
+                          visibleColumns.filter((v) => !v.action).length === 1
+                        }
+                        onChange={(e) =>
+                          setHidden(
+                            e.target.checked
+                              ? hidden.filter((v) => v !== i)
+                              : [...hidden, i],
+                          )
+                        }
+                      />
+                      <span>{c.label}</span>
+                    </label>
+                  ),
+              )}
+            </div>
+          </details>
 
-        <details className="ds-col-picker">
-          <summary className="ds-btn ds-btn-outline ds-btn-sm">
-            <SlidersHorizontal size={14} aria-hidden="true" />
-            <span>Columns</span>
-          </summary>
-          <div className="ds-col-picker-panel">
-            {columns.map(
-              (c, i) =>
-                !c.action && (
-                  <label key={c.label} className="ds-check">
-                    <input
-                      type="checkbox"
-                      checked={!hidden.includes(i)}
-                      disabled={
-                        !hidden.includes(i) &&
-                        visibleColumns.filter((v) => !v.action).length === 1
-                      }
-                      onChange={(e) =>
-                        setHidden(
-                          e.target.checked
-                            ? hidden.filter((v) => v !== i)
-                            : [...hidden, i],
-                        )
-                      }
-                    />
-                    <span>{c.label}</span>
-                  </label>
-                ),
-            )}
+          {allowExport && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!sortedRows.length}
+              leftIcon={<Download size={14} />}
+              onClick={exportCsv}
+            >
+              Export {selectedItems.length || sortedRows.length}
+            </Button>
+          )}
+
+          <div className="view-switch ds-view-switch" role="group" aria-label={`Layout for ${name}`}>
+            <button
+              type="button"
+              aria-label="Grid view"
+              aria-pressed={view === "grid"}
+              title="Grid view"
+              onClick={() => setView("grid")}
+            >
+              <LayoutGrid size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="List view"
+              aria-pressed={view === "list"}
+              title="List view"
+              onClick={() => setView("list")}
+            >
+              <Rows3 size={15} aria-hidden="true" />
+            </button>
           </div>
-        </details>
-
-        {allowExport && (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!sortedRows.length}
-            leftIcon={<Download size={14} />}
-            onClick={exportCsv}
-          >
-            Export {selectedItems.length || sortedRows.length}
-          </Button>
-        )}
+        </div>
       </div>
 
       {selectedItems.length > 0 && bulkActions && (
@@ -226,6 +300,92 @@ export function DataGrid<T extends { id: string }>({
           {Array.from({ length: 5 }, (_, idx) => (
             <Skeleton key={idx} height={36} width="100%" />
           ))}
+        </div>
+      ) : view === "grid" ? (
+        <div className="ds-card-grid-wrap" aria-label={name}>
+          {sortedRows.length === 0 ? (
+            <EmptyState title={emptyTitle} description={emptyDescription} />
+          ) : (
+            <div className="ds-card-grid">
+              {pageSlice.map((item) => {
+                const isSelected = selected.includes(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className={cn("ds-record-card", isSelected && "is-selected")}
+                  >
+                    <div className="ds-record-card-head">
+                      <div className="ds-record-card-title">
+                        {showSelection && (
+                          <input
+                            type="checkbox"
+                            className="ds-record-check"
+                            aria-label={`Select ${item.id}`}
+                            checked={isSelected}
+                            onChange={(e) =>
+                              setSelected(
+                                e.target.checked
+                                  ? [...selected, item.id]
+                                  : selected.filter((id) => id !== item.id),
+                              )
+                            }
+                          />
+                        )}
+                        {primaryCol && (
+                          <div className="ds-record-card-id">
+                            <span className="ds-record-label">{primaryCol.label}</span>
+                            <div className="ds-record-val">
+                              {primaryCol.render ? primaryCol.render(item) : primaryCol.value(item)}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                      {statusCol && (
+                        <div className="ds-record-card-status">
+                          {statusCol.render ? statusCol.render(item) : statusCol.value(item)}
+                        </div>
+                      )}
+                    </div>
+
+                    {secondaryCol && (
+                      <div className="ds-record-card-subject">
+                        {secondaryCol.render ? secondaryCol.render(item) : secondaryCol.value(item)}
+                      </div>
+                    )}
+
+                    {detailCols.length > 0 && (
+                      <dl className="ds-record-card-fields">
+                        {detailCols.map((c) => (
+                          <div
+                            key={c.label}
+                            className={cn(
+                              "ds-record-field",
+                              c.numeric && "is-numeric",
+                            )}
+                          >
+                            <dt>{c.label}</dt>
+                            <dd className={c.numeric ? "ds-numeric" : undefined}>
+                              {c.render ? c.render(item) : c.value(item)}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+
+                    {actionCols.length > 0 && (
+                      <div className="ds-record-card-actions">
+                        {actionCols.map((c) => (
+                          <div key={c.label} className="ds-record-action-slot">
+                            {c.render ? c.render(item) : c.value(item)}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       ) : (
         <div className="scroll ds-datagrid-scroll" tabIndex={0} aria-label={name}>

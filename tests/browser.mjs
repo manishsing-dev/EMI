@@ -77,7 +77,8 @@ try {
   await form.getByRole("button", { name: "Parse" }).click();
   await form.getByText("Luhn checksum valid").waitFor();
   await form.getByRole("button", { name: "Next: Enrollment QR" }).click();
-  // Step 3: Always-visible QR enrollment step + SVG check
+  // Step 3: Clean enrollment step (real activation QR opens after save; internal draft ref optional)
+  await form.getByText("Optional: internal pre-save reference code").click();
   await form.locator("svg.qr-svg").waitFor();
   await form.getByRole("button", { name: "Next: Review & Save" }).click();
   // Step 4: Review & atomic activation

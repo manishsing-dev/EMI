@@ -347,11 +347,12 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     align-content: start;
-    gap: 16px 10px;
-    padding: 16px;
+    gap: 12px 12px;
+    padding: 14px;
     border: 1px solid var(--border);
-    border-radius: 15px;
-    background: var(--card);
+    border-radius: var(--radius-xl);
+    background: var(--bg);
+    box-shadow: var(--shadow-card);
     min-width: 0;
   }
   .app .directory.grid tbody tr:hover {
@@ -762,6 +763,49 @@
     padding-top: 0;
     overflow: auto;
     overscroll-behavior: contain;
+  }
+  @media (max-width: 760px) {
+    .app dialog[open]:has(.agreement-modal) {
+      width: 100vw;
+      max-width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+      padding: 0 14px calc(20px + env(safe-area-inset-bottom));
+      box-sizing: border-box;
+    }
+    .app dialog:has(.agreement-modal) > .row:first-child {
+      padding: 12px 0;
+      margin-bottom: 8px;
+      top: 0;
+    }
+    .app .sale-workspace-tabs {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 6px 2px;
+      margin: 0;
+      scroll-padding-inline: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .app .sale-workspace-tabs::-webkit-scrollbar {
+      display: none;
+    }
+    .app .financing-detail {
+      padding: 12px;
+    }
+    .app .financing-card {
+      padding: 12px;
+    }
+    .app .financing-card .financing-hero-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .app .qr-layout .qr-box {
+      width: 100%;
+    }
   }
   .app dialog:has(.agreement-modal) > .row:first-child {
     position: sticky;

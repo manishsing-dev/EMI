@@ -1,4 +1,5 @@
 import { DataGrid, type DataGridColumn } from "./design-system";
+import type { ReactNode } from "react";
 
 type Column<T> = DataGridColumn<T>;
 
@@ -11,11 +12,15 @@ export function Grid<T extends { id: string }>({
   items,
   columns,
   allowExport = false,
+  toolbarExtra,
+  defaultView,
 }: {
   name: string;
   items: T[];
   columns: Column<T>[];
   allowExport?: boolean;
+  toolbarExtra?: ReactNode;
+  defaultView?: "grid" | "list";
 }) {
   return (
     <DataGrid<T>
@@ -23,6 +28,8 @@ export function Grid<T extends { id: string }>({
       items={items}
       columns={columns}
       allowExport={allowExport}
+      toolbarExtra={toolbarExtra}
+      defaultView={defaultView}
       mobileCards
     />
   );

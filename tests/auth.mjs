@@ -532,6 +532,7 @@ try {
         await form.locator("select[name=device] option").filter({ hasText: "Test handset" }).getAttribute("value"),
       );
       await form.getByRole("button", { name: "Next: Enrollment QR" }).click();
+      await form.getByText("Optional: internal pre-save reference code").click();
       await form.locator("svg.qr-svg").waitFor();
       await form.getByRole("button", { name: "Next: Review & Save" }).click();
       await form.getByText(/₹20,900/).waitFor();
@@ -611,6 +612,7 @@ try {
       await page.reload();
       await page.getByText("Collection trends").waitFor();
       await click("Settings");
+      await page.getByRole("tab", { name: "Staff" }).click();
       const panel=page.locator(".test-device");
       await panel.getByLabel("Find a sold device").fill("Test handset");
       await panel.getByLabel("Test sale",{exact:true}).selectOption({index:1});
@@ -625,11 +627,13 @@ try {
       await click("View inventory");
       await page.getByRole("row").filter({hasText:"Reuse handset"}).getByText("Available").waitFor();
       await click("Settings");
+      await page.getByRole("tab", { name: "Integrations" }).click();
       await page.getByLabel("Firebase project ID").fill("shivam-test");
       assert.equal(await page.getByLabel("Merchant account ID").count(),0);
       await click("Save identifiers");
       await page.getByText("Provider identifiers saved").waitFor();
       assert.equal((await rows("select public.integration_targets($1) as targets",[shop]))[0].targets.firebase,"shivam-test");
+      await page.getByRole("tab", { name: "Staff" }).click();
       await page.getByLabel("Verified staff account ID").fill(factor.id);
       await page.getByLabel(/I verified the account/).check();
       await click("Update access");

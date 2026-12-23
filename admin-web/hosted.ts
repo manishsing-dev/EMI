@@ -27,13 +27,11 @@ export function connect() {
     !["localhost", "127.0.0.1"].includes(endpoint.hostname)
   )
     return null;
-  // Recovery links open in a second tab. Only share the temporary PKCE verifier.
-  const target = (k: string) =>
-    k.endsWith("-code-verifier") ? localStorage : sessionStorage;
+  // Persist verified staff session for up to 60h across reloads/tabs (Supabase server settings still apply).
   const storage = {
-    getItem: (k: string) => target(k).getItem(k),
-    setItem: (k: string, v: string) => target(k).setItem(k, v),
-    removeItem: (k: string) => target(k).removeItem(k),
+    getItem: (k: string) => localStorage.getItem(k),
+    setItem: (k: string, v: string) => localStorage.setItem(k, v),
+    removeItem: (k: string) => localStorage.removeItem(k),
   };
   return createClient(url, key, {
     realtime: { reconnectAfterMs: attempt => Math.min(30000, 500 * 2 ** Math.min(6, attempt)) + Math.random() * 400 },

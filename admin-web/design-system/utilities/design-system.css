@@ -1132,11 +1132,309 @@
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-bottom: var(--border-width) solid var(--border-color);
+  background: var(--color-surface);
 }
 
 .ds-datagrid-search {
-  flex: 1 1 200px;
+  flex: 1 1 220px;
+  min-width: 0;
   max-width: 360px;
+}
+
+.ds-datagrid-field {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 170px;
+}
+
+.ds-datagrid-extra {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+}
+
+.ds-datagrid-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  flex-wrap: wrap;
+}
+
+.ds-view-switch {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-md);
+  border: var(--border-width) solid var(--border-color);
+  background: var(--color-surface-sunken);
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.ds-view-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ds-view-switch button[aria-pressed="true"] {
+  background: var(--color-surface);
+  color: var(--color-accent);
+  box-shadow: var(--shadow-card);
+}
+
+.ds-card-grid-wrap {
+  padding: var(--space-3) var(--space-4);
+}
+
+.ds-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-3);
+}
+
+.ds-record-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-3-5);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-subtle);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+  transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
+}
+
+.ds-record-card:hover {
+  border-color: var(--color-card-hover-border);
+}
+
+.ds-record-card.is-selected {
+  background: var(--grid-row-selected-bg);
+  border-color: var(--color-accent-border);
+}
+
+.ds-record-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ds-record-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  min-width: 0;
+}
+
+.ds-record-check {
+  width: var(--check-size);
+  height: var(--check-size);
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--color-accent-bright);
+}
+
+.ds-record-card-id {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ds-record-label {
+  font-size: var(--type-micro);
+  font-weight: var(--p-weight-medium);
+  color: var(--color-text-muted);
+  line-height: 1.2;
+}
+
+.ds-record-val {
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-semibold);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.ds-record-card-status {
+  flex-shrink: 0;
+}
+
+.ds-record-card-subject {
+  padding-bottom: var(--space-2-5);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-semibold);
+  color: var(--color-text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ds-record-card-fields {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2-5) var(--space-3);
+}
+
+.ds-record-field {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ds-record-field dt {
+  font-size: var(--type-micro);
+  font-weight: var(--p-weight-medium);
+  color: var(--color-text-muted);
+  line-height: 1.25;
+}
+
+.ds-record-field dd {
+  margin: 0;
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-semibold);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.ds-record-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-2-5);
+  border-top: var(--border-width) solid var(--color-border-subtle);
+}
+
+.ds-record-action-slot {
+  width: 100%;
+}
+
+.sale-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.ds-record-card .sale-row-actions button,
+.ds-record-card .sale-row-actions .link {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  border: var(--border-width) solid var(--border-color);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: var(--type-caption);
+  font-weight: var(--p-weight-semibold);
+  margin: 0;
+}
+
+.ds-record-card .sale-row-actions button:first-child:not(:only-child),
+.ds-record-card .sale-row-actions .link:first-child:not(:only-child) {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+/* Sales view segmented tabs */
+.sale-view-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+  width: fit-content;
+}
+
+.sale-view-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.sale-view-tabs .ds-tab {
+  flex: 0 0 auto;
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-muted);
+}
+
+.sale-view-tabs .ds-tab.is-active {
+  background: var(--tab-active-bg);
+  color: var(--tab-active-fg);
+  border-color: var(--border-color);
+  box-shadow: var(--shadow-card);
+}
+
+@media (max-width: 760px) {
+  .ds-datagrid-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+  .ds-datagrid-search {
+    grid-column: 1;
+    max-width: none;
+  }
+  .ds-datagrid-field {
+    grid-column: 2;
+    max-width: 132px;
+  }
+  .ds-datagrid-extra {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .ds-datagrid-extra .ds-select {
+    width: 100%;
+  }
+  .ds-datagrid-actions {
+    grid-column: 1 / -1;
+    margin-inline-start: 0;
+    justify-content: space-between;
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .ds-datagrid-actions .ds-view-switch {
+    margin-inline-start: auto;
+  }
+  .ds-card-grid-wrap {
+    padding: var(--space-3);
+  }
+  .ds-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2-5);
+  }
+  .ds-record-card {
+    padding: var(--space-3);
+    gap: var(--space-2-5);
+  }
+  .ds-pagination {
+    padding: var(--space-3);
+    justify-content: center;
+  }
+  .sale-view-tabs {
+    width: 100%;
+  }
+  .sale-view-tabs .ds-tab {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding-inline: var(--space-2-5);
+    font-size: var(--type-caption);
+  }
 }
 
 .ds-col-picker {
@@ -1516,3 +1814,59 @@
 }
 .u-signout-btn { margin-bottom: var(--space-3-5); }
 .u-pct-bar { width: 100%; }
+
+/* ---- Security Incident Register responsive polish ---- */
+.security-incident-index {
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+}
+.security-incident-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--space-3);
+}
+.security-incident-filters label {
+  display: grid;
+  gap: var(--space-1-5);
+  font-size: var(--type-caption);
+  font-weight: var(--p-weight-semibold);
+  color: var(--color-text-muted);
+}
+.security-incident-filters select {
+  width: 100%;
+  min-height: var(--input-height);
+}
+@media (max-width: 760px) {
+  .security-incident-index .scroll table,
+  .security-incident-index .scroll tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .security-incident-index .scroll thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .security-incident-index .scroll tbody {
+    display: grid;
+    gap: var(--space-2-5);
+  }
+  .security-incident-index .scroll tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1-5) var(--space-3);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-color);
+    border-radius: var(--radius-xl);
+    background: var(--color-bg-primary);
+  }
+  .security-incident-index .scroll td {
+    border: none;
+    padding: 0;
+    white-space: normal;
+  }
+}

@@ -1306,117 +1306,103 @@ export function NewSaleWizard({
           )}
           <div className="row">
             <div className="wizard-head-group">
-              <span className="wizard-kicker">Internal Reference (Pre-Save Only)</span>
-              <b>Not active until agreement is saved</b>
+              <span className="wizard-kicker">Step 3 of 4 · Device Enrollment Setup</span>
+              <b>The actual scannable Enrollment QR opens immediately after you save on Step 4.</b>
             </div>
             <span className={`financing-state-pill ${enrollmentPillClass(enrollmentStatus)}`}>
               {ENROLLMENT_LABELS[enrollmentStatus]}
             </span>
           </div>
 
-          <div className="qr-layout">
-            <div className="qr-box">
-              <QrCodeSvg value={enrollmentCode} size={184} label="Device enrollment QR code" />
-              <div className="qr-code-text">
-                <code>{enrollmentCode}</code>
-                <button
-                  type="button"
-                  className="outline"
-                  onClick={() => void copyEnrollmentCode()}
-                >
-                  {copiedCode ? <Check size={14} /> : <Copy size={14} />}
-                  {copiedCode ? "Copied" : "Copy code"}
-                </button>
-              </div>
+          <div className="u-stack-md">
+            <div className="wizard-info-banner" role="status">
+              <b>Why is the live QR shown after saving?</b> The Android app needs the saved <b>Agreement ID + one-time activation token</b> (never a draft code). Complete Step 4 and the real QR opens immediately for scanning.
             </div>
 
-            <div className="qr-instructions">
-              <b>4 separate QR types — do not mix them up</b>
-              <ol>
-                <li>
-                  <b>Internal reference (shown left):</b> Draft sale tracking code only. It does{" "}
-                  <b>NOT</b> link a customer account or enable device control.
-                </li>
-                <li>
-                  <b>Customer account-linking link / QR:</b> Issued <b>after saving</b> the
-                  agreement from <b>Agreement details</b> (hash-fragment link + optional single-use
-                  session).
-                </li>
-                <li>
-                  <b>Managed-device test QR (lab hardware only):</b> Requires HTTPS APK URL &amp;
-                  SHA-256 in <b>Settings</b>.{" "}
-                  <code>
-                    adb shell dpm set-device-owner in.emiguard.portal/.EmiguardDeviceAdminReceiver
-                  </code>
-                </li>
-                <li>
-                  <b>Official commercial financing (Globetek / Trustonic):</b> Pending external
-                  authorization (<code>EMIA-010</code>); real restrictions remain disabled.
-                </li>
-              </ol>
+            {workspace.sales?.completeNewSale && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={issueToken}
+                  onChange={(e) => setIssueToken(e.target.checked)}
+                />
+                Generate real enrollment QR &amp; one-time token (valid 7 days) on save
+              </label>
+            )}
 
-              {workspace.sales?.completeNewSale && (
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={issueToken}
-                    onChange={(e) => setIssueToken(e.target.checked)}
-                  />
-                  Generate one-time provisioning token (valid 7 days) on save
-                </label>
-              )}
-              {buildProvisioningPayload(shopProv) ? (
-                <small className="wizard-hint">
-                  Shop APK provisioning defaults are configured — after activating, Agreement
-                  details immediately renders the full scannable Android Enterprise QR with the
-                  persisted loan ID and token.
-                </small>
-              ) : (
-                <small className="wizard-hint">
-                  Tip: configure APK URL &amp; SHA-256 checksum in <b>Settings</b> to generate a
-                  one-scan factory-reset Android Enterprise QR right after sale completion.
-                </small>
-              )}
+            {buildProvisioningPayload(shopProv) ? (
+              <small className="wizard-hint">
+                Shop APK defaults are configured — saving will show both the <b>full factory-reset Android Enterprise QR</b> and the <b>installed app activation QR</b>.
+              </small>
+            ) : (
+              <small className="wizard-hint">
+                After saving, you will get the <b>installed EMIGuard app activation QR</b> right away. For a factory-reset Device Owner QR (6× tap Welcome), also configure APK HTTPS URL &amp; SHA-256 in <b>Settings → Shop &amp; Theme</b>.
+              </small>
+            )}
 
-              <div className="wizard-status-grid" role="group" aria-label="Update enrollment status">
-                {ENROLLMENT_STATES.map((st) => {
-                  const allowed = canTransitionEnrollment(enrollmentStatus, st);
-                  return (
+            <div className="wizard-status-grid" role="group" aria-label="Update enrollment status">
+              {ENROLLMENT_STATES.map((st) => {
+                const allowed = canTransitionEnrollment(enrollmentStatus, st);
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    className={enrollmentStatus === st ? "filter-pill active" : "filter-pill"}
+                    disabled={!allowed}
+                    onClick={() => transitionEnrollment(st)}
+                  >
+                    {ENROLLMENT_LABELS[st]}
+                  </button>
+                );
+              })}
+            </div>
+
+            {enrollmentStatus === "failed_or_skipped_with_reason" && (
+              <label>
+                Reason for skipping or failed enrollment *
+                <input
+                  name="enrollmentNote"
+                  value={enrollmentNote}
+                  onChange={(e) => setEnrollmentNote(e.target.value)}
+                  maxLength={500}
+                  placeholder="e.g. Customer completing setup at home; retry scheduled"
+                />
+              </label>
+            )}
+            {enrollmentStatus === "failed_or_skipped_with_reason" && (
+              <button
+                type="button"
+                className="outline"
+                onClick={() => transitionEnrollment("qr_generated")}
+              >
+                <RefreshCw size={14} /> Retry enrollment QR
+              </button>
+            )}
+
+            <details className="enrollment-tools">
+              <summary className="wizard-hint">Optional: internal pre-save reference code</summary>
+              <div className="qr-layout u-mt-2">
+                <div className="qr-box">
+                  <QrCodeSvg value={enrollmentCode} size={156} label="Internal draft reference QR code" />
+                  <div className="qr-code-text">
+                    <code>{enrollmentCode}</code>
                     <button
-                      key={st}
                       type="button"
-                      className={enrollmentStatus === st ? "filter-pill active" : "filter-pill"}
-                      disabled={!allowed}
-                      onClick={() => transitionEnrollment(st)}
+                      className="outline"
+                      onClick={() => void copyEnrollmentCode()}
                     >
-                      {ENROLLMENT_LABELS[st]}
+                      {copiedCode ? <Check size={14} /> : <Copy size={14} />}
+                      {copiedCode ? "Copied" : "Copy code"}
                     </button>
-                  );
-                })}
+                  </div>
+                </div>
+                <div className="qr-instructions">
+                  <small className="wizard-hint">
+                    Internal draft tracking code only — do <b>NOT</b> scan this on a customer phone or factory-reset Welcome screen.
+                  </small>
+                </div>
               </div>
-
-              {enrollmentStatus === "failed_or_skipped_with_reason" && (
-                <label>
-                  Reason for skipping or failed enrollment *
-                  <input
-                    name="enrollmentNote"
-                    value={enrollmentNote}
-                    onChange={(e) => setEnrollmentNote(e.target.value)}
-                    maxLength={500}
-                    placeholder="e.g. Customer completing setup at home; retry scheduled"
-                  />
-                </label>
-              )}
-              {enrollmentStatus === "failed_or_skipped_with_reason" && (
-                <button
-                  type="button"
-                  className="outline"
-                  onClick={() => transitionEnrollment("qr_generated")}
-                >
-                  <RefreshCw size={14} /> Retry enrollment QR
-                </button>
-              )}
-            </div>
+            </details>
           </div>
         </section>
       )}
