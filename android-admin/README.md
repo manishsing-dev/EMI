@@ -1,0 +1,33 @@
+# EMIGuard Admin Android
+
+Native Kotlin and Jetpack Compose application for staff. The independent Gradle project uses the customer project's checked-in Gradle wrapper and has its own application IDs, session storage and signing inputs.
+
+## Build and install
+
+Use Node 24, JDK 17 and Android SDK 36. Run these commands from the repository root.
+
+```sh
+node scripts/build-admin-android.mjs debug
+node scripts/build-admin-android.mjs staging
+node scripts/build-admin-android.mjs release
+```
+
+Each successful command writes the corresponding package, checksum and report to `dist-android/admin/<variant>/`. The debug build also runs Android unit tests and lint. Set the following environment variables before starting the corresponding build.
+
+| Variant | Application ID | Backend inputs | Signing |
+| --- | --- | --- | --- |
+| Debug | `in.emiguard.admin.dev` | `EMIGUARD_ADMIN_DEVELOPMENT_URL` and `EMIGUARD_ADMIN_DEVELOPMENT_KEY`, or the ignored root `.env.local` | Android debug key |
+| Staging | `in.emiguard.admin.staging` | `EMIGUARD_ADMIN_STAGING_URL` and `EMIGUARD_ADMIN_STAGING_KEY` | Android debug key |
+| Release | `in.emiguard.admin` | `EMIGUARD_ADMIN_PRODUCTION_URL` and `EMIGUARD_ADMIN_PRODUCTION_KEY` | `EMIGUARD_ADMIN_KEYSTORE`, `EMIGUARD_ADMIN_STORE_PASSWORD`, `EMIGUARD_ADMIN_KEY_ALIAS` and `EMIGUARD_ADMIN_KEY_PASSWORD` |
+
+The backend URL must be an HTTPS origin. The APK configuration uses only the Supabase publishable key. Install the debug APK on an API 26+ device with `adb install -r dist-android/admin/debug/EMIGuard-Admin-debug.apk`. Staff should complete account activation and TOTP enrollment through the management website. Then sign in using the same staff email, password and authenticator. Existing customer installations use a separate package.
+
+## Release notes
+
+The initial release includes a shop and branch workspace selector, portfolio overview, agreement search and combined filters, cash collection with the existing ledger reference, stored repayment schedules, customer search and creation, customer archive and restore, stocked-device agreement creation, masked device records, command history, a derived task centre, daily net collections and a read-only staff directory.
+
+The portfolio refreshes on demand and after supported writes. Data stays in memory during the session. The last successful synchronization time remains visible if a refresh fails. The app uses the website for account recovery and initial TOTP enrollment.
+
+The device release screen uses a new additive database function. Deploy the migration through the authorized database release process to enable it in a hosted environment. It returns existing pending requests on retry and uses the device receipt as confirmation. The app currently supports settled agreements through this workflow. Cancellation, void, return and replacement decisions remain in the website workflows.
+
+The [feature parity matrix](FEATURE_PARITY.md) tracks implementation and gaps for each baseline feature. The [integration and verification report](INTEGRATION.md) documents the backend contracts and test evidence.

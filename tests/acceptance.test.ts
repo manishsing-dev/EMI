@@ -215,6 +215,9 @@ set demo.uid='${ownerId}';`,
         values ('${shop}','${sale.agreement_id}','ACC-TEMP-REV',-1590000,'${settled.id}','Settlement reversed')`);
       const [queue]=await q(`select count(*)::int as n from public.device_commands where loan='${sale.agreement_id}' and command_type='RELEASE_DEVICE' and status='QUEUED'`);
       assert.equal(queue.n,0);
+      await assert.rejects(q(
+        `select public.admin_device_release('${shop}', '${sale.agreement_id}', 'Before settlement')`
+      ), {code:"22023"});
       // Complete full ₹15,900 repayment -> balance 0 & RELEASE_DEVICE auto-queued
       await q(
         `select public.post_cash('${shop}', '${sale.agreement_id}', 1590000, 'ACC-FINAL')`,
@@ -240,6 +243,20 @@ set demo.uid='${ownerId}';`,
       assert.ok(releaseCmd, "RELEASE_DEVICE command must be queued on ₹0 balance");
 
       await assert.rejects(q(`select public.device_ack_command('${sale.agreement_id}', '${releaseCmd.id}', 'ACKED', null, 'invalid')`), {code:"42501"});
+      const adminReleaseStatus = async () => (await q(
+        `select public.admin_device_release('${shop}', '${sale.agreement_id}') as state`
+      ))[0].state;
+      await assert.rejects(adminReleaseStatus(), {code:"42501"});
+      await db.exec("set role authenticated");
+      const pendingRelease = await adminReleaseStatus();
+      assert.equal(pendingRelease.status, "delivered");
+      assert.equal(pendingRelease.reference, releaseCmd.id);
+      assert.equal(pendingRelease.eligible, false);
+      const retryRelease = (await q(
+        `select public.admin_device_release('${shop}', '${sale.agreement_id}', 'Retry after a lost response') as state`
+      ))[0].state;
+      assert.deepEqual(retryRelease, pendingRelease);
+      await db.exec("set role anon");
       // After device confirms OS ownership release, state transitions to RELEASED_COMPLETED
       await q(`select public.device_ack_command('${sale.agreement_id}', '${releaseCmd.id}', 'ACKED', null, '${sale.enrollment_token}')`);
       // Lost responses can retry this exact confirmation, but the token cannot read data.
@@ -252,6 +269,10 @@ set demo.uid='${ownerId}';`,
       await db.exec("set role anon");
       const readLink = () => q(`select public.read_borrower_link('${sale.agreement_id}','${link}') as info`);
       assert.equal((await readLink())[0].info.release_receipt.reference, releaseCmd.id);
+      await db.exec("set role authenticated");
+      const verifiedRelease = await adminReleaseStatus();
+      assert.equal(verifiedRelease.status, "confirmed");
+      assert.equal(verifiedRelease.reference, releaseCmd.id);
       await db.exec("set role authenticated");
       await recordReturn();
       await q(`select public.manage_borrower_link('${shop}','${sale.agreement_id}',true)`);

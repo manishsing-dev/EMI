@@ -1,0 +1,101 @@
+package `in`.emiguard.admin
+
+import org.json.JSONObject
+import java.math.BigDecimal
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.util.Locale
+
+internal data class Shop(val id: String, val name: String, val role: String, val branch: String? = null, val inventoryEnabled: Boolean = true, val branches: List<String> = emptyList())
+
+internal data class Instalment(val date: LocalDate, val amount: Long, val remaining: Long)
+internal data class Receipt(val id: String, val loan: String, val date: LocalDate, val amount: Long,
+                            val reference: String, val method: String)
+internal data class Customer(val id: String, val name: String, val phoneTail: String, val archived: Boolean)
+internal data class Device(val id: String, val model: String, val branch: String, val serialTail: String,
+                           val sold: Boolean, val archived: Boolean)
+internal data class Agreement(
+    val id: String, val name: String, val model: String, val balance: Long, val dpd: Long,
+    val onHold: Boolean, val branch: String, val enrolled: String = "", val release: String = "",
+    val customer: String = "", val schedule: List<Instalment> = emptyList(), val paid: Long? = null,
+    val financed: Long? = null, val closed: Boolean = false,
+)
+internal data class Workspace(
+    val shop: Shop, val agreements: List<Agreement>, val customers: List<Customer>, val devices: List<Device>,
+    val receipts: List<Receipt>, val today: LocalDate?, val collect: Boolean, val page: Int = 0,
+    val hasMore: Boolean = false, val canSeeInventory: Boolean = true, val canSeeAgreements: Boolean = true,
+) {
+    companion object {
+        fun shop(data: JSONObject, shop: Shop): Workspace {
+            if (data.getString("role") != shop.role) throw BackendError(403, "42501")
+            val today = LocalDate.parse(data.getString("today"))
+            val receipts = data.rows("payments").map {
+                Receipt(it.getString("id"), it.getString("loan"), LocalDate.parse(it.getString("day")),
+                    it.getLong("amount"), it.text("ref"), it.text("payment_mode"))
+            }
+            val paidByLoan = receipts.groupBy { it.loan }
+            val schedules = data.rows("plan").groupBy { it.getString("loan") }
+            val holds = data.rows("cases").filter { it.isNull("resolution") }.map { it.getString("loan") }.toSet()
+            val agreements = data.rows("loans").map {
+                val id = it.getString("id")
+                val paid = paidByLoan[id].orEmpty().sumOf(Receipt::amount)
+                val plan = schedules[id].orEmpty().sortedBy { row -> row.getInt("seq") }.map { row ->
+                    LocalDate.parse(row.getString("day")) to row.getLong("amount")
+                }
+                val schedule = allocate(plan, paid)
+                val firstUnpaid = schedule.firstOrNull { row -> row.remaining > 0 }
+                val dpd = firstUnpaid?.let { row -> (today.toEpochDay() - row.date.toEpochDay()).coerceAtLeast(0) } ?: 0
+                Agreement(id, it.text("name"), it.text("model"), schedule.sumOf(Instalment::remaining), dpd,
+                    id in holds, it.text("branch"), it.text("enrollment_status"), it.text("release_status"),
+                    it.text("customer"), schedule, paid, it.getLong("price") - it.getLong("deposit"),
+                    !it.isNull("return_closed_at") || !it.isNull("cancelled_at"))
+            }
+            val devices = data.rows("devices").map {
+                Device(it.getString("id"), listOf(it.text("brand"), it.text("model")).filter(String::isNotBlank).joinToString(" "),
+                    it.text("branch"), it.text("serial"), it.optBoolean("sold"), !it.isNull("archived_at"))
+            }
+            val customers = data.rows("customers").map {
+                Customer(it.getString("id"), it.text("name"), it.text("phone"), !it.isNull("archived_at"))
+            }
+            val retail = shop.role in setOf("owner", "cashier")
+            return Workspace(shop, agreements, customers, devices, receipts, today, collect = retail,
+                canSeeAgreements = retail)
+        }
+
+        fun branch(data: JSONObject, shop: Shop, page: Int): Workspace {
+            val branch = data.getString("branch")
+            if (branch != shop.branch || data.getString("job") != shop.role) throw BackendError(403, "42501")
+            val agreements = data.rows("agreements")
+            val inventory = data.rows("inventory")
+            val permissions = data.getJSONArray("permissions").let { list ->
+                (0 until list.length()).map { list.getString(it) }.toSet()
+            }
+            return Workspace(shop, agreements.take(50).map {
+                Agreement(it.getString("id"), it.text("name"), it.text("model"), it.getLong("balance"),
+                    it.getLong("dpd"), it.getBoolean("on_hold"), branch)
+            }, emptyList(), inventory.take(50).map {
+                Device(it.getString("id"), it.text("model"), branch, it.text("serial_tail"), it.optBoolean("sold"), false)
+            }, emptyList(), null, "collect" in permissions, page, agreements.size > 50 || inventory.size > 50,
+                "inventory" in permissions, "agreements" in permissions)
+        }
+    }
+}
+
+internal fun allocate(plan: List<Pair<LocalDate, Long>>, paid: Long): List<Instalment> {
+    var left = paid
+    return plan.map { (date, amount) ->
+        val applied = minOf(left, amount)
+        left -= applied
+        Instalment(date, amount, amount - applied)
+    }
+}
+
+internal fun cashPaise(input: String): Long? =
+    input.trim().takeIf { it.matches(Regex("[0-9]{1,15}([.][0-9]{1,2})?")) }
+        ?.let { runCatching { BigDecimal(it).movePointRight(2).longValueExact() }.getOrNull() }
+        ?.takeIf { it > 0 }
+
+internal fun money(paise: Long): String =
+    NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN")).format(BigDecimal.valueOf(paise, 2))
+
+

@@ -1,0 +1,52 @@
+package `in`.emiguard.admin
+
+import org.json.JSONObject
+import java.time.LocalDate
+
+internal data class Terms(
+    val price: Long, val deposit: Long, val fee: Long, val bps: Int,
+    val months: Int, val method: String, val firstDue: LocalDate,
+) {
+    fun payload(prefix: String = "") = json(
+        "${prefix}price" to price, "${prefix}deposit" to deposit, "${prefix}fee" to fee,
+        "${prefix}bps" to bps, "${prefix}months" to months, "${prefix}method" to method,
+        "${prefix}first_due" to firstDue.toString(),
+    )
+}
+
+internal data class Sale(
+    val customer: Customer?, val name: String, val phone: String, val device: Device,
+    val signer: String, val terms: Terms,
+) {
+    fun payload(shop: Shop): JSONObject = terms.payload("p_").apply {
+        put("p_shop", shop.id)
+        put("p_customer_id", customer?.id ?: JSONObject.NULL)
+        put("p_customer_mode", if (customer == null) "new" else "existing")
+        put("p_customer_name", name)
+        put("p_customer_phone", phone)
+        put("p_device_source", "inventory")
+        put("p_device_id", device.id)
+        put("p_model", device.model)
+        put("p_branch", device.branch)
+        put("p_signer", signer)
+        put("p_enrollment_status", "pending_scan")
+        put("p_issue_token", false)
+        listOf("p_customer_email", "p_customer_address", "p_customer_notes", "p_brand", "p_serial",
+            "p_imei1", "p_imei2", "p_imei_override_reason", "p_enrollment_note", "p_enrollment_reference"
+        ).forEach { put(it, JSONObject.NULL) }
+    }
+}
+
+internal fun customerPhone(value: String): String? =
+    value.filter(Char::isDigit).removePrefix("0091").let { digits ->
+        when {
+            digits.length == 12 && digits.startsWith("91") -> digits.drop(2)
+            digits.length == 11 && digits.startsWith("0") -> digits.drop(1)
+            else -> digits
+        }
+    }.takeIf { it.matches(Regex("[0-9]{10}")) }
+
+internal data class StaffMember(val email: String, val role: String)
+internal data class DeviceEvent(val id: String, val kind: String, val status: String, val queued: String, val acknowledgement: String)
+
+internal data class ReleaseState(val status: String, val eligible: Boolean, val reference: String, val confirmedAt: String)

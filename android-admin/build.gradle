@@ -1,0 +1,91 @@
+plugins {
+    id 'com.android.application' version '8.13.1'
+    id 'org.jetbrains.kotlin.android' version '2.1.20'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.1.20'
+}
+
+def local = new Properties()
+def localFile = file('../.env.local')
+if (localFile.isFile()) localFile.withReader('UTF-8') { local.load(it) }
+def env = { String name -> providers.environmentVariable("EMIGUARD_ADMIN_${name}").orNull }
+def config = { String type ->
+    def url = env(type + '_URL')
+    def key = env(type + '_KEY')
+    if (type == 'DEVELOPMENT' && !url && !key) {
+        url = local.getProperty('VITE_SUPABASE_URL', '')
+        key = local.getProperty('VITE_SUPABASE_PUBLISHABLE_KEY', '')
+    }
+    if ((url || key) && (!(url ==~ /https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?\/?/) || !(key ==~ /sb_publishable_[A-Za-z0-9_-]+/))) {
+        throw new GradleException("Provide an HTTPS origin and a publishable key for ${type}.")
+    }
+    [url?.replaceAll('/$', '') ?: '', key ?: '']
+}
+def signing = ['KEYSTORE', 'STORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD'].collectEntries { [(it): env(it)] }
+def signingReady = signing.values().every { it } && file(signing.KEYSTORE).isFile()
+def configureBackend = { buildType, String name ->
+    def (url, key) = config(name)
+    buildType.buildConfigField 'String', 'BACKEND_URL', '"' + url + '"'
+    buildType.buildConfigField 'String', 'PUBLISHABLE_KEY', '"' + key + '"'
+    buildType.buildConfigField 'String', 'DISTRIBUTION', '"' + name.capitalize().toLowerCase().capitalize() + '"'
+}
+
+android {
+    namespace 'in.emiguard.admin'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'in.emiguard.admin'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '0.1.0'
+    }
+    signingConfigs {
+        if (signingReady) {
+            production {
+                storeFile file(signing.KEYSTORE)
+                storePassword signing.STORE_PASSWORD
+                keyAlias signing.KEY_ALIAS
+                keyPassword signing.KEY_PASSWORD
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.dev'
+            configureBackend(delegate, 'DEVELOPMENT')
+        }
+        staging {
+            initWith debug
+            applicationIdSuffix '.staging'
+            configureBackend(delegate, 'STAGING')
+        }
+        release {
+            if (signingReady) signingConfig signingConfigs.production
+            configureBackend(delegate, 'PRODUCTION')
+        }
+    }
+    buildFeatures { compose true; buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.configureEach {
+    if (name == 'preStagingBuild') doFirst {
+        if (!config('STAGING')[0]) throw new GradleException('Staging backend configuration is required.')
+    }
+    if (name == 'preReleaseBuild') doFirst {
+        if (!signingReady || !config('PRODUCTION')[0]) {
+            throw new GradleException('Production backend configuration and admin release signing are required.')
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.activity:activity-compose:1.11.0'
+    implementation 'androidx.compose.material3:material3:1.3.2'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.3'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.3'
+    testImplementation 'junit:junit:4.13.2'
+}

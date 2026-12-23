@@ -1,0 +1,38 @@
+name: Admin Android
+
+on:
+  pull_request:
+    paths: ["android-admin/**", "android-app/gradle/**", "android-app/gradlew*", "scripts/build-admin-android.mjs", ".github/workflows/admin-android.yml"]
+  push:
+    branches: [main]
+    paths: ["android-admin/**", "android-app/gradle/**", "android-app/gradlew*", "scripts/build-admin-android.mjs", ".github/workflows/admin-android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  admin-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: node scripts/build-admin-android.mjs debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EMIGuard-Admin-debug
+          path: dist-android/admin/debug/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EMIGuard-Admin-checks
+          path: |
+            android-admin/build/reports/tests/
+            android-admin/build/reports/lint-results-debug.*
