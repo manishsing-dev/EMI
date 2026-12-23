@@ -31,15 +31,23 @@ import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
 import { NewSaleWizard, type RegistrationPrefill } from "./new-sale-wizard";
 import { QrCodeSvg } from "./qr-code";
 import { ReleaseWizard } from "./release-wizard";
+import { VoidWizard } from "./void-wizard";
+import { DataManagement } from "./data-management";
 import {
   ENROLLMENT_LABELS,
+  FINANCIAL_STATE_LABELS,
   MANUAL_ENROLLMENT_STATUS_OPTIONS,
+  RELEASE_STATE_LABELS,
   buildCustomerLinkUrl,
   buildEnrollmentReferenceCode,
   buildProvisioningPayload,
   computeFinancialBreakdown,
   deriveEnrollmentLifecycle,
+  deriveFinancialState,
   maskCredential,
+  readInventoryIntegrationSetting,
+  writeInventoryIntegrationSetting,
+  type DeviceReleaseState,
   type EnrollmentStatus,
 } from "./sale-utils";
 import { parseHundredths } from "./money-input";
@@ -283,8 +291,12 @@ export function App({
   const [saleTab, setSaleTab] = useState<"overview" | "payments" | "device" | "customer" | "actions" | "activity">("overview");
   const [paymentsView, setPaymentsView] = useState<"schedule" | "history">("schedule");
   const [releaseWizardOpen, setReleaseWizardOpen] = useState(false);
+  const [voidWizardOpen, setVoidWizardOpen] = useState(false);
   const [revealToken, setRevealToken] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"general" | "staff" | "branches" | "integrations">("general");
+  const [inventoryIntegrationEnabled, setInventoryIntegrationEnabled] = useState<boolean>(() =>
+    readInventoryIntegrationSetting(),
+  );
+  const [settingsTab, setSettingsTab] = useState<"general" | "staff" | "branches" | "integrations" | "data">("general");
   const [enrollFilter, setEnrollFilter] = useState("");
   const [showSaleDevice, setShowSaleDevice] = useState(true);
   const [releaseShortcut, setReleaseShortcut] = useState(false);
@@ -324,6 +336,7 @@ export function App({
     setShowSaleDevice(true);
     setReleaseShortcut(false);
     setReleaseWizardOpen(false);
+    setVoidWizardOpen(false);
     setRevealToken(false);
     setSaleTab(tab);
     pick(l.id);
@@ -1388,7 +1401,27 @@ export function App({
                   Integrations
                 </button>
               )}
+              {owner && (
+                <button type="button" role="tab" aria-selected={settingsTab === "data"} className={settingsTab === "data" ? "ds-tab is-active" : "ds-tab"} onClick={() => setSettingsTab("data")}>
+                  Data management
+                </button>
+              )}
             </div>
+          )}
+          {page === 7 && settingsTab === "data" && owner && (
+            <DataManagement
+              workspace={workspace}
+              customers={data.customers}
+              devices={data.devices}
+              loans={data.loans}
+              inventoryIntegrationEnabled={inventoryIntegrationEnabled}
+              onToggleInventoryIntegration={async (enabled) => {
+                writeInventoryIntegrationSetting(enabled);
+                setInventoryIntegrationEnabled(enabled);
+              }}
+              onOpenAgreement={(loan) => open(loan)}
+              onReload={async () => refresh(await snapshot())}
+            />
           )}
           {page === 7 && settingsTab === "integrations" && workspace.integrations && <Integrations key={shop} api={workspace.integrations}/>}
           {page === 7 && settingsTab === "branches" && workspace.branchAdmin && <BranchAdmin api={workspace.branchAdmin} branches={branches} revision={staffRevision} />}
@@ -1909,6 +1942,18 @@ export function App({
 
                 <div className="agreement-hero-stats">
                   <div>
+                    <span>Financial</span>
+                    <strong>{FINANCIAL_STATE_LABELS[deriveFinancialState(current)]}</strong>
+                  </div>
+                  <div>
+                    <span>Enrollment</span>
+                    <strong>{lifecycle.label}</strong>
+                  </div>
+                  <div>
+                    <span>Release</span>
+                    <strong>{RELEASE_STATE_LABELS[(current.release_status as DeviceReleaseState) || "not_requested"] ?? "Not requested"}</strong>
+                  </div>
+                  <div>
                     <span>Next due</span>
                     <strong>{current.next ? date(current.next.day, true) : "Paid in full"}</strong>
                   </div>
@@ -1917,8 +1962,8 @@ export function App({
                     <strong>{current.next ? money(current.next.remaining) : "₹0"}</strong>
                   </div>
                   <div>
-                    <span>Enrollment</span>
-                    <strong>{lifecycle.label}</strong>
+                    <span>Inventory</span>
+                    <strong>{inventoryIntegrationEnabled ? (current.device_source === "ad_hoc_sale" ? "Manual" : "Linked") : "Independent"}</strong>
                   </div>
                 </div>
               </div>
@@ -1974,8 +2019,20 @@ export function App({
                   workspace={workspace}
                   shopName={workspace.name}
                   complianceState={current.return_closed_at ? "RELEASED_COMPLETED" : null}
+                  pendingRelease={current.release_status === "pending"}
                   onClose={() => setReleaseWizardOpen(false)}
                   onCompleted={async () => {
+                    refresh(await snapshot());
+                    deviceChanged((v) => v + 1);
+                  }}
+                />
+              ) : voidWizardOpen ? (
+                <VoidWizard
+                  loan={current}
+                  workspace={workspace}
+                  inventoryIntegrationEnabled={inventoryIntegrationEnabled}
+                  onClose={() => setVoidWizardOpen(false)}
+                  onVoided={async () => {
                     refresh(await snapshot());
                     deviceChanged((v) => v + 1);
                   }}
@@ -2596,93 +2653,51 @@ export function App({
                             )}
                           </div>
 
-                          {!current.return_closed_at && workspace.sales?.voidWrongSale && (
-                            <div className="agreement-void-panel u-mt-2">
-                              {!voidOpen ? (
-                                <div className="row">
-                                  <div>
-                                    <span className="agreement-hero-label">Mistake in this agreement?</span>
-                                    <p className="location-empty-note u-m-0">
-                                      Voiding returns the phone to inventory (requires ₹0 paid).
-                                    </p>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className="outline agreement-danger-btn"
-                                    disabled={voidBusy}
-                                    onClick={() => {
-                                      setVoidReason("");
-                                      setVoidOpen(true);
-                                    }}
-                                  >
-                                    Void agreement
-                                  </button>
-                                </div>
-                              ) : (
-                                <div className="agreement-void-confirm" role="alertdialog" aria-label="Void agreement">
-                                  <b>Void this agreement?</b>
-                                  <p className="location-empty-note u-m-0">
-                                    {current.paid > 0
-                                      ? "Reverse all collected payments first before voiding."
-                                      : "Removes this agreement from active sales, logs an audit entry, revokes QR tokens, and returns the device to inventory."}
-                                  </p>
-                                  {current.paid === 0 && (
-                                    <>
-                                      <input
-                                        type="text"
-                                        maxLength={500}
-                                        placeholder="Reason (e.g. Wrong IMEI / duplicate sale)"
-                                        value={voidReason}
-                                        onChange={(e) => setVoidReason(e.target.value)}
-                                      />
-                                      <div className="wizard-btn-row">
-                                        <button
-                                          type="button"
-                                          className="primary agreement-danger-solid"
-                                          disabled={voidBusy || voidReason.trim().length < 5}
-                                          onClick={async () => {
-                                            setVoidBusy(true);
-                                            fail("");
-                                            try {
-                                              await workspace.sales!.voidWrongSale!(
-                                                current.id,
-                                                voidReason.trim(),
-                                              );
-                                              refresh(await snapshot());
-                                              setVoidOpen(false);
-                                              setVoidReason("");
-                                              show("");
-                                            } catch (err) {
-                                              fail(
-                                                err instanceof Error
-                                                  ? err.message
-                                                  : "Could not void this agreement.",
-                                              );
-                                            } finally {
-                                              setVoidBusy(false);
-                                            }
-                                          }}
-                                        >
-                                          {voidBusy ? "Voiding…" : "Confirm void"}
-                                        </button>
-                                        <button
-                                          type="button"
-                                          className="outline"
-                                          disabled={voidBusy}
-                                          onClick={() => setVoidOpen(false)}
-                                        >
-                                          Cancel
-                                        </button>
-                                      </div>
-                                    </>
-                                  )}
-                                  {current.paid > 0 && (
-                                    <button type="button" className="outline" onClick={() => setVoidOpen(false)}>
-                                      Close
-                                    </button>
-                                  )}
-                                </div>
-                              )}
+                          {!current.return_closed_at && (
+                            <div className="agreement-void-panel u-mt-2" aria-label="Administrative danger zone">
+                              <div className="agreement-danger-head">
+                                <span className="agreement-hero-label">Administrative danger zone</span>
+                                <p className="location-empty-note u-m-0">
+                                  All actions preserve financial ledgers and audit history. Voiding an
+                                  enrolled device automatically queues a release command so the phone is not orphaned.
+                                </p>
+                              </div>
+                              <div className="sale-btn-grid u-mt-2">
+                                <button
+                                  type="button"
+                                  className="outline"
+                                  onClick={() => setReleaseWizardOpen(true)}
+                                >
+                                  Release device
+                                </button>
+                                <button
+                                  type="button"
+                                  className="outline"
+                                  onClick={() => {
+                                    setLinkNotice("Use Release device or Void wizard to close with full audit trail.");
+                                  }}
+                                >
+                                  Cancel agreement
+                                </button>
+                                <button
+                                  type="button"
+                                  className="outline agreement-danger-btn"
+                                  disabled={Boolean(current.voided_at)}
+                                  onClick={() => setVoidWizardOpen(true)}
+                                >
+                                  {current.voided_at ? "Voided" : "Void agreement"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="outline"
+                                  onClick={() => {
+                                    setSettingsTab("data");
+                                    go(7);
+                                  }}
+                                >
+                                  Data management
+                                </button>
+                              </div>
                             </div>
                           )}
                         </div>

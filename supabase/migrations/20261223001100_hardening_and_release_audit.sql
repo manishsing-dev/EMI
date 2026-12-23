@@ -42,7 +42,7 @@ begin
 
   select exists (
     select 1
-    from public.device_control_heartbeats h
+    from public.device_heartbeats h
     where h.shop = p_shop
       and h.loan = p_loan
       and h.applied_state = 'RELEASED_COMPLETED'
@@ -55,7 +55,7 @@ begin
   if p_status = 'verified' then
     select exists (
       select 1
-      from public.device_control_heartbeats h
+      from public.device_heartbeats h
       where h.shop = p_shop
         and h.loan = p_loan
     ) into has_device_verification;

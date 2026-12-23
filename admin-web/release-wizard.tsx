@@ -35,7 +35,7 @@ export function evaluateReleaseEligibility(
   const blockers: string[] = [];
 
   if (!opts.isOwner) blockers.push("Only the shop owner can authorize device release.");
-  if (!balanceZero) blockers.push(`Outstanding balance of ${money(Number(loan.balance || 0))} must be settled first.`);
+  if (!balanceZero) blockers.push(`Outstanding balance of ${money(Number(loan.balance || 0))} must be settled first (or select an administrative override reason).`);
   if (!noOpenDisputes) blockers.push("Resolve open disputes before releasing the device.");
   if (!notAlreadyReleased) blockers.push("Device release is already confirmed.");
 
@@ -50,19 +50,43 @@ export function evaluateReleaseEligibility(
 }
 
 const RELEASE_REASONS = [
-  "Full EMI repayment completed",
-  "Early foreclosure / lump-sum settlement",
-  "Device replacement / return settled",
-  "Administrative closure approved by owner",
+  "Full repayment",
+  "Early settlement",
+  "Incorrect agreement",
+  "Authorized contract cancellation",
+  "Device replacement",
+  "Device return",
+  "Administrative correction",
+  "Other authorized reason",
 ] as const;
 
 const STAGES = [
-  "Eligibility",
-  "Authorization",
-  "Release",
-  "Verification",
-  "Completion",
+  "Review",
+  "Reason",
+  "Authorize",
+  "Process",
+  "Verify",
+  "Complete",
 ] as const;
+
+export type VerificationStatus =
+  | "release_requested"
+  | "awaiting_connection"
+  | "processing"
+  | "awaiting_verification"
+  | "release_confirmed"
+  | "release_failed"
+  | "manual_assistance";
+
+const VERIFICATION_LABELS: Record<VerificationStatus, string> = {
+  release_requested: "Release requested",
+  awaiting_connection: "Awaiting device connection",
+  processing: "Processing",
+  awaiting_verification: "Awaiting verification",
+  release_confirmed: "Release confirmed",
+  release_failed: "Release failed",
+  manual_assistance: "Manual assistance required",
+};
 
 export function ReleaseWizard({
   loan,
@@ -86,15 +110,26 @@ export function ReleaseWizard({
     complianceState === "RELEASED_COMPLETED" || Boolean(loan.return_closed_at);
 
   const [stage, setStage] = useState<number>(
-    isConfirmedReleased ? 5 : pendingRelease ? 4 : 1,
+    isConfirmedReleased ? 6 : pendingRelease ? 5 : 1,
   );
-  const [reason, setReason] = useState<string>(RELEASE_REASONS[0]);
+  const [reason, setReason] = useState<string>(
+    Number(loan.balance || 0) <= 0 ? RELEASE_REASONS[0] : RELEASE_REASONS[2],
+  );
   const [customNote, setCustomNote] = useState("");
   const [confirmedConsequences, setConfirmedConsequences] = useState(false);
+  const [customerAcknowledged, setCustomerAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dispatchedAt, setDispatchedAt] = useState<string | null>(null);
   const [simulatedConfirmed, setSimulatedConfirmed] = useState(false);
+  const [verificationState, setVerificationState] = useState<VerificationStatus>(
+    isConfirmedReleased ? "release_confirmed" : pendingRelease ? "awaiting_connection" : "release_requested",
+  );
+
+  const releaseRef = useMemo(
+    () => String(loan.release_reference || `REL-${String(loan.id).slice(0, 8).toUpperCase()}`),
+    [loan.id, loan.release_reference],
+  );
 
   const eligibility = useMemo(
     () => evaluateReleaseEligibility(loan, { isOwner, complianceState }),
@@ -102,6 +137,14 @@ export function ReleaseWizard({
   );
   const breakdown = useMemo(() => computeFinancialBreakdown(loan), [loan]);
   const releaseVerified = isConfirmedReleased || simulatedConfirmed;
+  const allowNonZeroReason =
+    reason === "Incorrect agreement" ||
+    reason === "Authorized contract cancellation" ||
+    reason === "Device replacement" ||
+    reason === "Device return" ||
+    reason === "Administrative correction" ||
+    reason === "Other authorized reason";
+  const canProceedStage2 = isOwner && !loan.onHold && (eligibility.balanceZero || allowNonZeroReason);
 
   async function executeRelease() {
     setBusy(true);
@@ -118,13 +161,15 @@ export function ReleaseWizard({
         );
       }
       setDispatchedAt(new Date().toISOString());
-      setStage(4);
+      setVerificationState("awaiting_connection");
+      setStage(5);
       await onCompleted();
     } catch (err) {
+      setVerificationState("release_failed");
       setError(
         err instanceof Error
           ? err.message
-          : "Could not dispatch release command. Check balance and permissions.",
+          : "Could not dispatch release command. Check balance, active rules, and permissions.",
       );
     } finally {
       setBusy(false);
@@ -132,10 +177,10 @@ export function ReleaseWizard({
   }
 
   function downloadReleaseCertificate() {
-    const ref = loan.id.slice(0, 8).toUpperCase();
     const lines = [
+      `Release Reference: ${releaseRef}`,
       `Shop: ${shopName}`,
-      `Agreement reference: #${ref}`,
+      `Agreement: #${loan.id.slice(0, 8).toUpperCase()}`,
       `Date issued: ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST`,
       "",
       "CUSTOMER & DEVICE",
@@ -145,33 +190,35 @@ export function ReleaseWizard({
       `Device serial (masked): ****${String(loan.serial || "").slice(-4)}`,
       "",
       "RELEASE AUTHORIZATION",
-      `Status: ${releaseVerified ? "CONFIRMED RELEASED" : "PENDING DEVICE CONFIRMATION"}`,
-      `Release reason: ${reason}${customNote.trim() ? ` (${customNote.trim()})` : ""}`,
+      `Status: ${releaseVerified ? "CONFIRMED RELEASED" : VERIFICATION_LABELS[verificationState].toUpperCase()}`,
+      `Reason: ${reason}${customNote.trim() ? ` (${customNote.trim()})` : ""}`,
       `Approving role: ${workspace.role}`,
+      `Customer acknowledgment: ${customerAcknowledged ? "Recorded" : "Not required / pending"}`,
       `Dispatched: ${dispatchedAt ? date(dispatchedAt, true) : "Recorded on agreement"}`,
       "",
       "EFFECT OF RELEASE",
       "- Normal unrestricted customer device access restored.",
-      "- EMI management policies queued/cleared using supported Android APIs.",
-      "- Obsolete enrollment tokens revoked and unnecessary telemetry stopped.",
-      "- Financial ledger and immutable audit records retained per statutory policy.",
+      "- Applicable factory-reset and management policies cleared via supported Android APIs.",
+      "- Obsolete enrollment credentials revoked after confirmation.",
+      "- Financial ledger and audit trail preserved per statutory retention rules.",
     ];
     downloadBlob(
-      buildPdfBlob(`EMIGuard Device Release Certificate #${ref}`, lines),
-      `EMIGuard-Release-Certificate-${ref}.pdf`,
+      buildPdfBlob(`EMIGuard Device Release Certificate ${releaseRef}`, lines),
+      `EMIGuard-Release-Certificate-${releaseRef}.pdf`,
     );
   }
 
   function downloadSettlementStatement() {
     const ref = loan.id.slice(0, 8).toUpperCase();
     const lines = [
+      `Release Reference: ${releaseRef}`,
       `Shop: ${shopName}`,
-      `Agreement reference: #${ref}`,
+      `Agreement: #${ref}`,
       `Customer: ${loan.name}`,
       `Device: ${loan.model} (****${String(loan.serial || "").slice(-4)})`,
-      `Statement generated: ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST`,
+      `Statement date: ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST`,
       "",
-      "FINANCIAL SUMMARY (FINAL SETTLEMENT)",
+      "FINANCIAL SUMMARY",
       `Sale price: ${money(breakdown.salePrice)}`,
       `Down payment: ${money(breakdown.downPayment)}`,
       `Financed principal: ${money(breakdown.financedPrincipal)}`,
@@ -201,7 +248,7 @@ export function ReleaseWizard({
         <div>
           <h3>Device release wizard</h3>
           <p className="location-empty-note u-m-0">
-            {loan.model} · {loan.name} · #{loan.id.slice(0, 8)}
+            {releaseRef} · {loan.model} · {loan.name}
           </p>
         </div>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Close release wizard">
@@ -209,7 +256,7 @@ export function ReleaseWizard({
         </button>
       </div>
 
-      <ol className="release-stepper" aria-label="Release stages">
+      <ol className="release-stepper release-stepper-6" aria-label="Release stages">
         {STAGES.map((label, idx) => {
           const stepNum = idx + 1;
           const cls =
@@ -235,42 +282,15 @@ export function ReleaseWizard({
 
       {stage === 1 && (
         <div className="release-stage-body">
-          <h4>Stage 1 — Eligibility check</h4>
-          <ul className="release-checklist">
-            <li className={eligibility.balanceZero ? "ok" : "bad"}>
-              <span>{eligibility.balanceZero ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}</span>
-              <div>
-                <strong>Remaining balance: {money(breakdown.outstanding)}</strong>
-                <p className="location-empty-note u-m-0">
-                  {eligibility.balanceZero
-                    ? "Agreement is settled in full."
-                    : "All instalments must be cleared before release."}
-                </p>
-              </div>
-            </li>
-            <li className={eligibility.noOpenDisputes ? "ok" : "bad"}>
-              <span>{eligibility.noOpenDisputes ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}</span>
-              <div>
-                <strong>Disputes: {eligibility.noOpenDisputes ? "None open" : "Open dispute hold"}</strong>
-                <p className="location-empty-note u-m-0">
-                  {eligibility.noOpenDisputes
-                    ? "No active dispute holds."
-                    : "Resolve all open disputes first."}
-                </p>
-              </div>
-            </li>
-            <li className={eligibility.isOwner ? "ok" : "bad"}>
-              <span>{eligibility.isOwner ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}</span>
-              <div>
-                <strong>Staff role: {workspace.role}</strong>
-                <p className="location-empty-note u-m-0">
-                  {eligibility.isOwner
-                    ? "Owner authorization available."
-                    : "Requires shop owner approval."}
-                </p>
-              </div>
-            </li>
-          </ul>
+          <h4>Stage 1 — Agreement review</h4>
+          <div className="terms-grid">
+            <div><small>Customer</small><span>{loan.name}</span></div>
+            <div><small>Device</small><span>{loan.model}</span></div>
+            <div><small>Outstanding</small><span>{money(breakdown.outstanding)}</span></div>
+            <div><small>Settlement</small><span>{eligibility.balanceZero ? "Settled" : "Balance open"}</span></div>
+            <div><small>Disputes</small><span>{eligibility.noOpenDisputes ? "None" : "Open hold"}</span></div>
+            <div><small>Role</small><span>{workspace.role}</span></div>
+          </div>
           <div className="release-wizard-footer">
             <button type="button" className="outline" onClick={onClose}>
               Cancel
@@ -278,10 +298,10 @@ export function ReleaseWizard({
             <button
               type="button"
               className="primary"
-              disabled={!eligibility.eligible}
+              disabled={!isOwner || !eligibility.noOpenDisputes || !eligibility.notAlreadyReleased}
               onClick={() => setStage(2)}
             >
-              Continue <ArrowRight size={15} />
+              Choose reason <ArrowRight size={15} />
             </button>
           </div>
         </div>
@@ -289,9 +309,9 @@ export function ReleaseWizard({
 
       {stage === 2 && (
         <div className="release-stage-body">
-          <h4>Stage 2 — Authorization</h4>
+          <h4>Stage 2 — Release reason</h4>
           <label className="release-field">
-            Release reason
+            Reason for release
             <select value={reason} onChange={(e) => setReason(e.target.value)}>
               {RELEASE_REASONS.map((r) => (
                 <option key={r} value={r}>{r}</option>
@@ -299,21 +319,40 @@ export function ReleaseWizard({
             </select>
           </label>
           <label className="release-field">
-            Internal note (optional)
+            Note / reference (optional)
             <input
               type="text"
               maxLength={300}
-              placeholder="e.g. Verified final UPI settlement ref #8812"
+              placeholder="e.g. Settlement ref #8812 or wrong enrollment note"
               value={customNote}
               onChange={(e) => setCustomNote(e.target.value)}
             />
           </label>
-          <div className="release-notice-box">
-            <strong>Customer-facing consequences</strong>
+          {!eligibility.balanceZero && !allowNonZeroReason && (
             <p className="location-empty-note u-m-0">
-              Releasing restores unrestricted device access, clears management policies, revokes
-              unused pairing tokens, and stops future EMI commands. Financial receipts and audit
-              records remain safely archived.
+              Clear remaining balance or choose an administrative / correction reason.
+            </p>
+          )}
+          <div className="release-wizard-footer">
+            <button type="button" className="outline" onClick={() => setStage(1)}>
+              <ArrowLeft size={15} /> Back
+            </button>
+            <button type="button" className="primary" disabled={!canProceedStage2} onClick={() => setStage(3)}>
+              Authorize <ArrowRight size={15} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {stage === 3 && (
+        <div className="release-stage-body">
+          <h4>Stage 3 — Authorization</h4>
+          <div className="release-notice-box">
+            <strong>Customer consequences</strong>
+            <p className="location-empty-note u-m-0">
+              Release restores unrestricted device access, clears applicable factory-reset and
+              management policies using supported Android APIs, revokes obsolete credentials after
+              confirmation, and preserves financial &amp; audit records.
             </p>
           </div>
           <label className="check">
@@ -322,39 +361,47 @@ export function ReleaseWizard({
               checked={confirmedConsequences}
               onChange={(e) => setConfirmedConsequences(e.target.checked)}
             />
-            I confirm owner authorization to permanently release this device.
+            I confirm authorized owner approval for release ({releaseRef}).
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={customerAcknowledged}
+              onChange={(e) => setCustomerAcknowledged(e.target.checked)}
+            />
+            Customer informed / acknowledgment recorded (optional).
           </label>
           <div className="release-wizard-footer">
-            <button type="button" className="outline" onClick={() => setStage(1)}>
+            <button type="button" className="outline" onClick={() => setStage(2)}>
               <ArrowLeft size={15} /> Back
             </button>
             <button
               type="button"
               className="primary"
               disabled={!confirmedConsequences}
-              onClick={() => setStage(3)}
+              onClick={() => setStage(4)}
             >
-              Review release <ArrowRight size={15} />
+              Continue to processing <ArrowRight size={15} />
             </button>
           </div>
         </div>
       )}
 
-      {stage === 3 && (
+      {stage === 4 && (
         <div className="release-stage-body">
-          <h4>Stage 3 — Execute release</h4>
+          <h4>Stage 4 — Release processing</h4>
           <div className="terms-grid">
-            <div><small>Agreement</small><span>#{loan.id.slice(0, 8)}</span></div>
-            <div><small>Balance</small><span>{money(breakdown.outstanding)}</span></div>
+            <div><small>Reference</small><span>{releaseRef}</span></div>
             <div><small>Reason</small><span>{reason}</span></div>
+            <div><small>Balance</small><span>{money(breakdown.outstanding)}</span></div>
             <div><small>Approver</small><span>{workspace.role}</span></div>
           </div>
           <p className="location-empty-note u-m-0">
-            This action is idempotent. After dispatch, the status will show{" "}
-            <strong>Pending release</strong> until the Android device confirms removal.
+            Idempotent and safe to retry. After dispatch, status will show{" "}
+            <strong>Awaiting device connection</strong> until the Android phone confirms removal.
           </p>
           <div className="release-wizard-footer">
-            <button type="button" className="outline" disabled={busy} onClick={() => setStage(2)}>
+            <button type="button" className="outline" disabled={busy} onClick={() => setStage(3)}>
               <ArrowLeft size={15} /> Back
             </button>
             <button
@@ -364,34 +411,35 @@ export function ReleaseWizard({
               onClick={() => void executeRelease()}
             >
               <ShieldCheck size={15} />
-              {busy ? "Dispatching…" : "Dispatch release command"}
+              {busy ? "Processing…" : "Dispatch release command"}
             </button>
           </div>
         </div>
       )}
 
-      {stage === 4 && (
+      {stage === 5 && (
         <div className="release-stage-body">
-          <h4>Stage 4 — Verification</h4>
+          <h4>Stage 5 — Verification</h4>
           <div className={`release-status-banner ${releaseVerified ? "is-done" : "is-pending"}`}>
             {releaseVerified ? <CheckCircle2 size={18} /> : <Clock size={18} />}
             <div>
               <strong>
-                {releaseVerified ? "Confirmed released" : "Pending device confirmation"}
+                {releaseVerified ? "Release confirmed" : VERIFICATION_LABELS[verificationState]}
               </strong>
               <p className="location-empty-note u-m-0">
                 {releaseVerified
-                  ? "The device confirmed policy removal and unrestricted access."
-                  : "Release request is queued. Never treat the device as released until the phone syncs and confirms."}
+                  ? "Device confirmed management policy and factory-reset restriction removal."
+                  : "Never mark a device released before confirmation. Keep the phone online and open EMIGuard to sync."}
               </p>
             </div>
           </div>
           {!releaseVerified && (
             <div className="release-notice-box">
-              <strong>If the device is offline</strong>
+              <strong>Offline recovery &amp; support</strong>
               <p className="location-empty-note u-m-0">
-                Ask the customer to connect to Wi-Fi or mobile data and open EMIGuard to refresh.
-                You can also issue an offline emergency unlock code from the Device tab if needed.
+                Ask the customer to connect to Wi-Fi/data and tap refresh. If unreachable, use the
+                offline emergency unlock code flow or mark{" "}
+                <strong>Manual assistance required</strong>.
               </p>
             </div>
           )}
@@ -400,37 +448,46 @@ export function ReleaseWizard({
               <button
                 type="button"
                 className="outline"
-                onClick={() => setSimulatedConfirmed(true)}
+                onClick={() => {
+                  setSimulatedConfirmed(true);
+                  setVerificationState("release_confirmed");
+                }}
               >
                 Simulate device confirmation
               </button>
-            ) : (
-              <button type="button" className="outline" onClick={onClose}>
-                Keep pending &amp; close
+            ) : !releaseVerified ? (
+              <button
+                type="button"
+                className="outline"
+                onClick={() => setVerificationState("manual_assistance")}
+              >
+                Mark manual assistance
               </button>
+            ) : (
+              <span className="location-empty-note">Verified</span>
             )}
-            <button type="button" className="primary" onClick={() => setStage(5)}>
-              Continue to documents <ArrowRight size={15} />
+            <button type="button" className="primary" onClick={() => setStage(6)}>
+              Documents &amp; finish <ArrowRight size={15} />
             </button>
           </div>
         </div>
       )}
 
-      {stage === 5 && (
+      {stage === 6 && (
         <div className="release-stage-body">
-          <h4>Stage 5 — Completion &amp; documents</h4>
+          <h4>Stage 6 — Completion</h4>
           <div className="release-status-banner is-done">
             <FileText size={18} />
             <div>
               <strong>
                 {releaseVerified
-                  ? "Release confirmed — ready to archive"
-                  : "Release queued — preliminary documents available"}
+                  ? `Release confirmed · ${releaseRef}`
+                  : `Release pending · ${releaseRef}`}
               </strong>
               <p className="location-empty-note u-m-0">
                 {releaseVerified
-                  ? "Download the final Release Certificate and Settlement Statement for the customer."
-                  : "Documents clearly reflect pending confirmation until the phone reports back."}
+                  ? "Download the Release Certificate and Final Settlement Statement."
+                  : "Certificates clearly state pending confirmation until the phone reports back."}
               </p>
             </div>
           </div>

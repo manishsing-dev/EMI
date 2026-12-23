@@ -498,3 +498,142 @@ export function computeFinancialBreakdown(loan: {
   };
 }
 
+// ---- Independent Agreement / Release / Inventory Lifecycle Architecture ----
+
+export type FinancialAgreementState =
+  | "draft"
+  | "active"
+  | "overdue"
+  | "disputed"
+  | "settled"
+  | "cancelled"
+  | "voided"
+  | "archived";
+
+export const FINANCIAL_STATE_LABELS: Record<FinancialAgreementState, string> = {
+  draft: "Draft",
+  active: "Active",
+  overdue: "Overdue",
+  disputed: "Disputed",
+  settled: "Settled",
+  cancelled: "Cancelled",
+  voided: "Voided",
+  archived: "Archived",
+};
+
+export function deriveFinancialState(loan: {
+  archived_at?: string | null;
+  voided_at?: string | null;
+  cancelled_at?: string | null;
+  onHold?: boolean;
+  balance?: number;
+  status?: string;
+}): FinancialAgreementState {
+  if (loan.archived_at) return "archived";
+  if (loan.voided_at) return "voided";
+  if (loan.cancelled_at) return "cancelled";
+  if (loan.onHold) return "disputed";
+  if (Number(loan.balance || 0) <= 0) return "settled";
+  if (loan.status === "Overdue") return "overdue";
+  return "active";
+}
+
+export type DeviceReleaseState =
+  | "not_requested"
+  | "requested"
+  | "pending"
+  | "processing"
+  | "confirmed"
+  | "failed";
+
+export const RELEASE_STATE_LABELS: Record<DeviceReleaseState, string> = {
+  not_requested: "Not requested",
+  requested: "Release requested",
+  pending: "Release pending",
+  processing: "Processing",
+  confirmed: "Release confirmed",
+  failed: "Release failed",
+};
+
+export type InventoryState =
+  | "available"
+  | "reserved"
+  | "assigned"
+  | "returned"
+  | "under_inspection"
+  | "archived";
+
+export const INVENTORY_STATE_LABELS: Record<InventoryState, string> = {
+  available: "Available",
+  reserved: "Reserved",
+  assigned: "Assigned",
+  returned: "Returned",
+  under_inspection: "Under inspection",
+  archived: "Archived",
+};
+
+export type VoidEligibilityResult = {
+  eligible: boolean;
+  hasPayments: boolean;
+  hasOpenDisputes: boolean;
+  hasActiveEnrollment: boolean;
+  releasePendingRequired: boolean;
+  alreadyVoided: boolean;
+  blockers: string[];
+};
+
+export function evaluateVoidEligibility(input: {
+  paidTotal: number;
+  openDisputesCount: number;
+  enrollmentStatus?: string | null;
+  hasActiveToken?: boolean;
+  releaseConfirmed?: boolean;
+  alreadyVoided?: boolean;
+}): VoidEligibilityResult {
+  const paid = Math.round(Number(input.paidTotal || 0));
+  const hasPayments = paid !== 0;
+  const hasOpenDisputes = Number(input.openDisputesCount || 0) > 0;
+  const alreadyVoided = Boolean(input.alreadyVoided);
+  const hasActiveEnrollment =
+    input.enrollmentStatus === "device_enrolled" ||
+    input.enrollmentStatus === "verified" ||
+    Boolean(input.hasActiveToken);
+  const releasePendingRequired = hasActiveEnrollment && !input.releaseConfirmed;
+
+  const blockers: string[] = [];
+  if (alreadyVoided) blockers.push("Agreement is already voided.");
+  if (hasPayments) blockers.push("Reverse or refund all collected payments first (net paid must be ₹0).");
+  if (hasOpenDisputes) blockers.push("Resolve open disputes before voiding.");
+
+  return {
+    eligible: blockers.length === 0,
+    hasPayments,
+    hasOpenDisputes,
+    hasActiveEnrollment,
+    releasePendingRequired,
+    alreadyVoided,
+    blockers,
+  };
+}
+
+const INV_FLAG_KEY = "emiguard-inventory-integration-v1";
+
+export function readInventoryIntegrationSetting(): boolean {
+  try {
+    const val = localStorage.getItem(INV_FLAG_KEY);
+    if (val === "false") return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+export function writeInventoryIntegrationSetting(enabled: boolean): void {
+  try {
+    localStorage.setItem(INV_FLAG_KEY, enabled ? "true" : "false");
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+
