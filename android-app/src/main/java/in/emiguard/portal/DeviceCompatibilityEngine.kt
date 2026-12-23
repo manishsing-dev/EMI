@@ -171,6 +171,6 @@ internal object DeviceCompatibilityEngine {
         androidRelease = Build.VERSION.RELEASE.orEmpty(),
         hasDeviceAdminFeature = context.packageManager.hasSystemFeature(PackageManager.FEATURE_DEVICE_ADMIN),
         isDeviceOwner = DeviceControlManager.isDeviceOwner(context),
-        realRestrictionsAuthorized = BuildConfig.ENABLE_REAL_RESTRICTIONS,
+        realRestrictionsAuthorized = EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED,
     )
 }

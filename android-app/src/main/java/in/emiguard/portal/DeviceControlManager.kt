@@ -114,6 +114,24 @@ internal object DeviceControlManager {
         }
     }
 
+    /**
+     * Applies baseline Device Owner tamper-protection restrictions controlled by EmiguardFeatureFlags
+     * during an active, unpaid, non-disputed EMI enrollment. Always cleared on RELEASE_DEVICE / ₹0 balance.
+     */
+    fun applyActiveEmiProtection(context: Context): Boolean {
+        if (!EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) return false
+        val manager = dpm(context)
+        if (!manager.isDeviceOwnerApp(context.packageName)) return false
+        val component = admin(context)
+        return runCatching {
+            setRestriction(manager, component, UserManager.DISALLOW_FACTORY_RESET, EmiguardFeatureFlags.BLOCK_FACTORY_RESET_DURING_EMI)
+            setRestriction(manager, component, UserManager.DISALLOW_SAFE_BOOT, EmiguardFeatureFlags.BLOCK_SAFE_BOOT_DURING_EMI)
+            setRestriction(manager, component, UserManager.DISALLOW_APPS_CONTROL, EmiguardFeatureFlags.BLOCK_APPS_CONTROL_DURING_EMI)
+            manager.setUninstallBlocked(component, context.packageName, EmiguardFeatureFlags.BLOCK_UNINSTALL_DURING_EMI)
+            true
+        }.getOrDefault(false)
+    }
+
     fun forceEmergencyUnlock(context: Context, activity: Activity?): Boolean = applyPlanVerified(
         context,
         activity,

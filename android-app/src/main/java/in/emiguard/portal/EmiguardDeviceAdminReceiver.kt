@@ -16,6 +16,9 @@ class EmiguardDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onProfileProvisioningComplete(context: Context, intent: Intent) {
         super.onProfileProvisioningComplete(context, intent)
         saveProvisioningExtras(context, intent)
+        if (EmiguardFeatureFlags.APPLY_PROTECTION_ON_PROVISIONING) {
+            DeviceControlManager.applyActiveEmiProtection(context)
+        }
         DeviceSyncJobService.schedule(context)
         val launch = Intent(context, CustomerActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

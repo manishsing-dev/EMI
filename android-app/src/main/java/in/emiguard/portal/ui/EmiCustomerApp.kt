@@ -117,7 +117,7 @@ internal fun EmiCustomerApp(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             if (BuildConfig.DEBUG) {
-                val mode = if (BuildConfig.ENABLE_REAL_RESTRICTIONS) "real restrictions enabled" else "device restrictions simulated"
+                val mode = if (EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) "real restrictions enabled" else "device restrictions simulated"
                 Text("${BuildConfig.DISTRIBUTION} · $mode",
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

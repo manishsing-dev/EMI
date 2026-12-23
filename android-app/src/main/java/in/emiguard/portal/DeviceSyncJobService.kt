@@ -78,7 +78,7 @@ class DeviceSyncJobService : JobService() {
                             balancePaise = 1L,
                             dpd = 0,
                             lockLeaseExpired = true,
-                            realRestrictionsEnabled = BuildConfig.ENABLE_REAL_RESTRICTIONS,
+                            realRestrictionsEnabled = EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED,
                         ),
                     )
                     if (unlockRes.ok) {
@@ -95,6 +95,10 @@ class DeviceSyncJobService : JobService() {
                 val balancePaise = liveStatus.getLong("balance")
                 val dpd = liveStatus.optInt("dpd", 0)
                 val onHold = liveStatus.optBoolean("on_hold", false)
+
+                if (EmiguardFeatureFlags.ENFORCE_PROTECTION_ON_SYNC && isOwner && balancePaise > 0L && !onHold && !leaseExpired) {
+                    DeviceControlManager.applyActiveEmiProtection(this@DeviceSyncJobService)
+                }
 
                 repo.sendHeartbeat(loanId, appliedState, battery, network, token)
                 val commands = repo.pollCommands(loanId, token)
@@ -135,7 +139,7 @@ class DeviceSyncJobService : JobService() {
                         balancePaise = balancePaise,
                         dpd = dpd,
                         lockLeaseExpired = false,
-                        realRestrictionsEnabled = BuildConfig.ENABLE_REAL_RESTRICTIONS,
+                        realRestrictionsEnabled = EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED,
                     )
                     if (plan == null) {
                         repo.ackCommand(loanId, id, "FAILED", "Command unavailable for current enrollment or balance", token)

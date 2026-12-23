@@ -404,6 +404,18 @@ class CustomerActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        if (!EmiguardFeatureFlags.AUTO_ENTER_LOCK_TASK_ON_RESUME || !EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) return
+        if (!DeviceControlManager.isDeviceOwner(this)) return
+        val applied = getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, MODE_PRIVATE)
+            .getString("applied_state", null)
+        runCatching {
+            if (applied == "FULL_RESTRICTED") startLockTask()
+            else stopLockTask()
+        }
+    }
 }
 
 @Composable
