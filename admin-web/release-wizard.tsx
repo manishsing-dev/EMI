@@ -464,24 +464,25 @@ export function ReleaseWizard({
           )}
           <div className="release-wizard-footer">
             {!workspace.deviceFinancing && !releaseVerified ? (
-              <button
-                type="button"
-                className="outline"
-                onClick={() => {
-                  setSimulatedConfirmed(true);
-
-                }}
-              >
-                Simulate device confirmation
-              </button>
+              <span className="location-empty-note">Backend unavailable — confirmation cannot be verified.</span>
             ) : !releaseVerified ? (
-              <button
-                type="button"
-                className="outline"
-                onClick={() => setVerificationState("manual_assistance")}
-              >
-                Mark manual assistance
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="outline"
+                  disabled={busy}
+                  onClick={() => void refreshReleaseStatus()}
+                >
+                  {busy ? "Refreshing…" : "Refresh status"}
+                </button>
+                <button
+                  type="button"
+                  className="outline"
+                  onClick={() => setVerificationState("manual_assistance")}
+                >
+                  Mark manual assistance
+                </button>
+              </>
             ) : (
               <span className="location-empty-note">Verified</span>
             )}

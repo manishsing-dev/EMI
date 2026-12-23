@@ -30,11 +30,8 @@ class DeviceSyncJobService : JobService() {
 
     override fun onStartJob(params: JobParameters?): Boolean {
         val prefs = getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
-        val enrolled = SecureDpcStore.from(this).readEnrolledAgreement()
-        val loanId = prefs.getString("loan_id", null)?.takeIf { it.isNotBlank() } ?: enrolled?.first
-        val token = SecureDpcStore.from(this).readEnrollmentToken()?.takeIf { it.isNotBlank() } ?: enrolled?.second
+        val (loanId, token) = EmiguardDeviceAdminReceiver.enrolledAgreement(this) ?: return false
         val apiBase = prefs.getString("api_base_url", null)
-        if (loanId.isNullOrBlank() || token.isNullOrBlank()) return false
 
         val scope = serviceScope ?: CoroutineScope(SupervisorJob() + Dispatchers.IO).also {
             serviceScope = it
@@ -45,10 +42,7 @@ class DeviceSyncJobService : JobService() {
             syncLock.lock()
             var needsReschedule = false
             try {
-                val freshEnrolled = SecureDpcStore.from(this@DeviceSyncJobService).readEnrolledAgreement()
-                val freshToken = SecureDpcStore.from(this@DeviceSyncJobService).readEnrollmentToken()?.takeIf { it.isNotBlank() } ?: freshEnrolled?.second
-                val freshLoan = prefs.getString("loan_id", null)?.takeIf { it.isNotBlank() } ?: freshEnrolled?.first
-                if (freshToken != token || freshLoan != loanId) return@launch
+                if (SecureDpcStore.from(this@DeviceSyncJobService).readEnrolledAgreement() != (loanId to token)) return@launch
                 val repo = PortalRepository(apiBase)
                 for (report in prefs.getStringSet("restoration_reports", emptySet()).orEmpty().toList()) {
                     runCatching {
@@ -66,6 +60,9 @@ class DeviceSyncJobService : JobService() {
                 val deferredReleaseId = prefs.getString("pending_release_ack_cmd_id", null)
                 if (!deferredReleaseId.isNullOrBlank() && !isOwner) {
                     repo.ackCommand(loanId, deferredReleaseId, "ACKED", null, token)
+                    getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+                    SecureDpcStore.from(this@DeviceSyncJobService).clearEnrolledState()
+                    DeviceIdentity.deleteKeyPair()
                     prefs.edit().clear().apply()
                     return@launch
                 }
@@ -113,20 +110,9 @@ class DeviceSyncJobService : JobService() {
                     val id = cmd.getString("id")
                     val type = cmd.getString("command_type")
 
-                    // Ring/stop-ring work on ANY enrolled device even without Device Owner.
                     if (DevicePolicyEngine.isRingCommand(type)) {
                         if (type == "RING_PHONE") {
-                            val note = cmd.optJSONObject("payload")?.optString("reason")
-                                ?.takeIf { it.isNotBlank() }
-                                ?: "EMIGuard phone ring alert from your shop"
-                            val started = DeviceRingManager.start(this@DeviceSyncJobService, note)
-                            repo.ackCommand(
-                                loanId,
-                                id,
-                                if (started) "ACKED" else "FAILED",
-                                if (started) null else "Unable to play ringtone on this device",
-                                token,
-                            )
+                            repo.ackCommand(loanId, id, "FAILED", "Customer-approved ringing is unavailable", token)
                         } else {
                             DeviceRingManager.stop(this@DeviceSyncJobService)
                             repo.ackCommand(loanId, id, "ACKED", null, token)
@@ -134,19 +120,9 @@ class DeviceSyncJobService : JobService() {
                         continue
                     }
 
-                    // Live location recovery works on ANY enrolled device with location permission granted.
+                    // Location sharing requires an explicit foreground customer flow.
                     if (DevicePolicyEngine.isLocateCommand(type)) {
-                        if (!DeviceLocationHelper.hasPermission(this@DeviceSyncJobService)) {
-                            repo.ackCommand(loanId, id, "FAILED", "Location permission not granted on device", token)
-                            continue
-                        }
-                        val fix = DeviceLocationHelper.getCurrentFix(this@DeviceSyncJobService)
-                        if (fix != null) {
-                            repo.reportLocation(loanId, fix.lat, fix.lng, fix.accuracyM, fix.source, token)
-                            repo.ackCommand(loanId, id, "ACKED", null, token)
-                        } else {
-                            repo.ackCommand(loanId, id, "FAILED", "GPS/Network location unavailable (turn on Location)", token)
-                        }
+                        repo.ackCommand(loanId, id, "FAILED", "Background location sharing is disabled", token)
                         continue
                     }
 
@@ -177,6 +153,9 @@ class DeviceSyncJobService : JobService() {
                                 repo.ackCommand(loanId, id, "ACKED", null, token)
                             }.isSuccess
                             if (ackOk) {
+                                getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+                                SecureDpcStore.from(this@DeviceSyncJobService).clearEnrolledState()
+                                DeviceIdentity.deleteKeyPair()
                                 prefs.edit().clear().apply()
                             } else {
                                 needsReschedule = true
@@ -263,6 +242,12 @@ class DeviceSyncJobService : JobService() {
     companion object {
         private const val JOB_ID = 202609
 
+        fun cancelAll(context: Context) {
+            val scheduler = context.getSystemService(JobScheduler::class.java)
+            scheduler.cancel(JOB_ID)
+            scheduler.cancel(JOB_ID + 1)
+        }
+
         fun wake(context: Context, delivery: String? = null): Boolean {
             val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
             val enrolledId = prefs.getString("loan_id", null)?.takeIf { it.isNotBlank() }
@@ -270,7 +255,8 @@ class DeviceSyncJobService : JobService() {
             if (enrolledId.isNullOrBlank()) return false
             val extras = android.os.PersistableBundle().apply { putLong("created", System.currentTimeMillis()) }
             delivery?.let { extras.putString("delivery", it) }
-            val id = delivery?.hashCode()?.or(0x40000000) ?: JOB_ID + 1
+            val slot = if (delivery != null) (delivery.hashCode() and 0x0FFFFFFF) % 10000 + 2 else 1
+            val id = JOB_ID + slot
             val info = JobInfo.Builder(id, ComponentName(context, DeviceSyncJobService::class.java))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setExtras(extras)

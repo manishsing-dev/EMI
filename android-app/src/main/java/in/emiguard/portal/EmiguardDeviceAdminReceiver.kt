@@ -26,6 +26,21 @@ class EmiguardDeviceAdminReceiver : DeviceAdminReceiver() {
     companion object {
         internal const val PREFS_NAME = "emiguard_dpc"
 
+        internal fun enrolledAgreement(context: Context): Pair<String, String>? {
+            val store = SecureDpcStore.from(context)
+            store.readEnrolledAgreement()?.let { return it }
+            // Recover the pair saved by older provisioning builds for an existing managed device.
+            if (!DeviceControlManager.isDeviceOwner(context)) return null
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val origin = prefs.getString("api_base_url", null)
+            if (!origin.isNullOrBlank() && origin.trimEnd('/') != BuildConfig.BACKEND_URL) return null
+            val id = prefs.getString("loan_id", null) ?: return null
+            if (runCatching { java.util.UUID.fromString(id).toString().equals(id, ignoreCase = true) }.getOrDefault(false).not()) return null
+            val token = store.readEnrollmentToken()?.takeIf(String::isNotBlank) ?: return null
+            store.saveEnrolledAgreement(id, token)
+            return id to token
+        }
+
         internal fun saveProvisioningExtras(context: Context, intent: Intent) {
             val extras: PersistableBundle? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 intent.getParcelableExtra(
@@ -50,7 +65,7 @@ class EmiguardDeviceAdminReceiver : DeviceAdminReceiver() {
                         }
                     }.apply()
                     if (token.isNotEmpty()) {
-                        SecureDpcStore.from(context).saveEnrollmentToken(token)
+                        SecureDpcStore.from(context).saveEnrolledAgreement(loanId, token)
                     }
                 }
             }

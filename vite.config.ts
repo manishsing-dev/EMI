@@ -1,9 +1,13 @@
 import { defineConfig, loadEnv } from "vite";
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_SUPABASE_");
   if (mode !== "demo") {
     const url = env.VITE_SUPABASE_URL,
       key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    const requireConfigured = command === "build" && process.env.EMIGUARD_ALLOW_UNCONFIGURED_BUILD !== "true";
+    if (requireConfigured && (!url || !key)) {
+      throw Error("Production builds require VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.");
+    }
     if (url || key) {
       if (!key?.startsWith("sb_publishable_") || !url)
         throw Error("Use a Supabase URL and publishable key only.");

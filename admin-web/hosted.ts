@@ -268,7 +268,7 @@ export function hosted(
           .from("kyc-private")
           .upload(path, file, { upsert: false, contentType: file.type });
         if (error) throw error;
-        await client.rpc("record_kyc_document", {
+        const { error: metaError } = await client.rpc("record_kyc_document", {
           p_shop: shop,
           p_customer: customer,
           p_object_path: path,
@@ -277,6 +277,10 @@ export function hosted(
           p_size_bytes: file.size,
           p_sha256_hex: sha256Hex,
         });
+        if (metaError) {
+          await client.storage.from("kyc-private").remove([path]).catch(() => {});
+          throw metaError;
+        }
       },
       async download(customer, name) {
         const { data, error } = await client.storage
@@ -627,7 +631,52 @@ export function hosted(
               if (error) throw new Error(error.message);
             }
           : undefined,
+      cancelAgreement:
+        m.role === "owner"
+          ? async (loan, reason) => {
+              const { data, error } = await client.rpc("cancel_agreement", {
+                p_shop: shop,
+                p_loan: loan,
+                p_reason: reason,
+              });
+              if (error) throw new Error(error.message);
+              return data;
+            }
+          : undefined,
+      archiveAgreement:
+        m.role === "owner"
+          ? async (loan, archive, reason) => {
+              const { data, error } = await client.rpc("archive_agreement", {
+                p_shop: shop,
+                p_loan: loan,
+                p_archive: archive,
+                p_reason: reason,
+              });
+              if (error) throw new Error(error.message);
+              return data;
+            }
+          : undefined,
     },
+    dataManagement:
+      m.role === "owner"
+        ? {
+            async summary() {
+              const { data, error } = await client.rpc("data_management_summary", {
+                p_shop: shop,
+              });
+              if (error) throw new Error(error.message);
+              return data;
+            },
+            async setInventoryIntegration(enabled) {
+              const { data, error } = await client.rpc("set_inventory_integration", {
+                p_shop: shop,
+                p_enabled: enabled,
+              });
+              if (error) throw new Error(error.message);
+              return Boolean(data);
+            },
+          }
+        : undefined,
     deviceFinancing:
       m.role === "owner" || m.role === "cashier"
         ? {

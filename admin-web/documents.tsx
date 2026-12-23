@@ -23,6 +23,7 @@ export function KycFiles({
   const [names, setNames] = useState<string[]>([]);
   const [meta, setMeta] = useState<Row[]>([]);
   const [docType, setDocType] = useState<string>("id_proof");
+  const [reviewNote, setReviewNote] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -87,6 +88,18 @@ export function KycFiles({
           }}
         />
       </label>
+      {api.reviewKyc && meta.some((row) => row.status === "pending") && (
+        <label>
+          Reviewer note (optional)
+          <input
+            type="text"
+            maxLength={200}
+            value={reviewNote}
+            onChange={(e) => setReviewNote(e.target.value)}
+            placeholder="Reason for verifying or rejecting document"
+          />
+        </label>
+      )}
       {meta.length > 0 && (
         <ul className="financing-log">
           {meta.map((row) => {
@@ -123,7 +136,8 @@ export function KycFiles({
                         onClick={async () => {
                           setBusy(true);
                           try {
-                            await api.reviewKyc!(row.id, "verified", "Verified by owner");
+                            await api.reviewKyc!(row.id, "verified", reviewNote.trim() || "Verified by owner");
+                            setReviewNote("");
                             await refresh();
                           } catch {
                             setMessage("Unable to update KYC status.");
@@ -141,7 +155,8 @@ export function KycFiles({
                         onClick={async () => {
                           setBusy(true);
                           try {
-                            await api.reviewKyc!(row.id, "rejected", "Rejected; upload clearer copy");
+                            await api.reviewKyc!(row.id, "rejected", reviewNote.trim() || "Rejected; upload clearer copy");
+                            setReviewNote("");
                             await refresh();
                           } catch {
                             setMessage("Unable to update KYC status.");
@@ -231,7 +246,7 @@ export function FinancialCopy({
         "- 60+ DPD: Full compliant Lock Task restriction after 7-day advance notice.",
         "- Unlock SLA: Within 1 hour of payment or open dispute (INR 250/hr compensation thereafter, capped at principal).",
         "- Emergency access: 112, 100, 108 and incoming calls/SMS remain always available.",
-        "- Privacy guarantee: Zero access to contacts, photos, SMS, call logs, or GPS location.",
+        "- Privacy guarantee: Zero access to contacts, photos, SMS, or call logs. Optional recovery location is disabled by default and requires explicit customer opt-in.",
         "- Release: Permanent Device Owner release upon zero remaining balance.",
         "",
         "INSTALLMENT SCHEDULE:",

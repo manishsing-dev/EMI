@@ -325,6 +325,11 @@ try {
         )[0],
       );
     }
+    if (path.endsWith("/data_management_summary")) {
+      const { p_shop } = request.postDataJSON();
+      const [result] = await rows("select public.data_management_summary($1) as data", [p_shop]);
+      return send(result.data);
+    }
     if (path.endsWith("/security_incident_index")) {
       const args = request.postDataJSON();
       const [result] = await rows("select security_incident_index($1,$2,$3,$4) as data", [

@@ -7,14 +7,13 @@ import {
   ShieldCheck,
   RefreshCw,
   QrCode,
-  CheckCircle2,
+
   Download,
   AlertTriangle,
   Volume2,
   VolumeX,
   Copy,
   MapPin,
-  ExternalLink,
   Lock,
   Unlock,
 } from "lucide-react";
@@ -30,6 +29,7 @@ import type {
   Workspace,
 } from "./model";
 import { date, money } from "./charts";
+import { csvCell } from "./design-system/utilities/format";
 import { buildPdfBlob, downloadBlob } from "./pdf";
 import { QrCodeSvg } from "./qr-code";
 import {
@@ -425,6 +425,8 @@ export function DeviceFinancing({
 
   async function runAction(action: DeviceControlAction) {
     if (!selected) return;
+    const blocked = actionAvailability(action);
+    if (blocked) { setError(blocked); return; }
     const text = reason.trim() || DEFAULT_REASONS[action] || "";
     if (text.length < 3) {
       setError("Enter a short reason (at least 3 characters) before issuing a device command.");
@@ -489,7 +491,7 @@ export function DeviceFinancing({
         });
       }
       setReason("");
-      setFeedback(`${ACTION_LABELS[action]} queued for device.`);
+      setFeedback(api ? `${ACTION_LABELS[action]} request submitted. Awaiting device confirmation.` : "Demo request created.");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -631,12 +633,11 @@ export function DeviceFinancing({
     setBusy(true);
     setError("");
     try {
-      if (api) {
-        const token = await api.issueEnrollmentToken(qrLoanId);
-        setEnrollmentToken(token);
-      } else {
-        setEnrollmentToken(crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", ""));
+      if (!api) {
+        throw new Error("Device enrollment backend is unavailable in this environment.");
       }
+      const token = await api.issueEnrollmentToken(qrLoanId);
+      setEnrollmentToken(token);
       setFeedback("Provisioning credential issued. Keep it private and use it only on the assigned device.");
     } catch (err) {
       setError(errorMessage(err));
@@ -658,7 +659,7 @@ export function DeviceFinancing({
         row.to_state || "",
         JSON.stringify(row.details || {}),
       ]
-        .map((val) => `"${String(val).replaceAll('"', '""')}"`)
+        .map((val) => csvCell(typeof val === "number" ? val : String(val)))
         .join(","),
     );
     downloadBlob(
@@ -681,35 +682,25 @@ export function DeviceFinancing({
     );
   }
 
-  const partialDisabledReason = !selected
-    ? ""
-    : selected.compliance_state === "RELEASED_COMPLETED"
-      ? "Device confirmed release."
-      : selected.on_hold
-        ? "Blocked while a dispute hold is open."
-        : selected.balance <= 0
-          ? "Agreement is fully paid."
-          : selected.dpd < 30
-            ? `Requires 30+ DPD (currently ${selected.dpd}).`
-            : !selected.has_partial_notice
-              ? "Log a formal partial default notice first."
-              : "";
+  function actionAvailability(action: DeviceControlAction): string {
+    if (action === "request_partial_restriction" || action === "request_full_restriction") {
+      return "Commercial device restrictions are unavailable.";
+    }
+    if (action === "locate_device") return "Background location sharing is unavailable.";
+    if (action === "ring_phone") return "Remote ringing is paused until customer-approved assistance is available.";
+    if (!selected) return "Select a device.";
+    if (selected.compliance_state === "RELEASED_COMPLETED") return "Device confirmed release.";
+    if (action === "stop_ring" || action === "restore_access") {
+      const heartbeatAt = Date.parse(selected.latest_heartbeat?.recorded_at ?? "");
+      if (!Number.isFinite(heartbeatAt) || nowMs - heartbeatAt > 30 * 60 * 1000) {
+        return "Device has no recent verified check-in. Ask the customer to open the app or use the recovery options.";
+      }
+    }
+    return "";
+  }
 
-  const fullDisabledReason = !selected
-    ? ""
-    : selected.compliance_state === "RELEASED_COMPLETED"
-      ? "Device confirmed release."
-      : selected.on_hold
-        ? "Blocked while a dispute hold is open."
-        : selected.balance <= 0
-          ? "Agreement is fully paid."
-          : selected.dpd < 60
-            ? `Requires 60+ DPD (currently ${selected.dpd}).`
-            : !selected.has_full_advance_notice
-              ? selected.full_notice_ready_at
-                ? `7-day advance notice matures on ${date(selected.full_notice_ready_at, true)}.`
-                : "Log a 7-day advance notice first."
-              : "";
+  const partialDisabledReason = actionAvailability("request_partial_restriction");
+  const fullDisabledReason = actionAvailability("request_full_restriction");
 
   const releaseDisabledReason = !selected
     ? ""
@@ -996,7 +987,7 @@ export function DeviceFinancing({
       {embedded && loading && <p role="status">Loading device status…</p>}
       {embedded && !loading && !selected && !error && <p className="empty">No eligible device record is linked to this sale.</p>}
       {error && <div className="financing-alert" role="alert">{error}</div>}
-      {feedback && <div className="financing-notice" role="status"><CheckCircle2 size={16} />{feedback}</div>}
+      {feedback && <div className="financing-notice financing-pending" role="status">{feedback}</div>}
 
       {selected && (
         <section ref={detailRef} className={embedded ? "financing-detail is-embedded" : "panel financing-detail"}>
@@ -1059,7 +1050,8 @@ export function DeviceFinancing({
                 <button
                   type="button"
                   className="primary"
-                  disabled={busy || selected.compliance_state === "RELEASED_COMPLETED"}
+                  disabled={busy || Boolean(actionAvailability("restore_access"))}
+                  title={actionAvailability("restore_access")}
                   onClick={() => void runAction("restore_access")}
                 >
                   <Unlock size={15} />
@@ -1068,7 +1060,8 @@ export function DeviceFinancing({
                 <button
                   type="button"
                   className="primary"
-                  disabled={busy}
+                  disabled={busy || Boolean(actionAvailability("ring_phone"))}
+                  title={actionAvailability("ring_phone")}
                   onClick={() => void runAction("ring_phone")}
                 >
                   <Volume2 size={15} />
@@ -1077,7 +1070,8 @@ export function DeviceFinancing({
                 <button
                   type="button"
                   className="outline"
-                  disabled={busy}
+                  disabled={busy || Boolean(actionAvailability("stop_ring"))}
+                  title={actionAvailability("stop_ring")}
                   onClick={() => void runAction("stop_ring")}
                 >
                   <VolumeX size={15} />
@@ -1086,13 +1080,15 @@ export function DeviceFinancing({
                 <button
                   type="button"
                   className="outline"
-                  disabled={busy}
+                  disabled={busy || Boolean(actionAvailability("locate_device"))}
+                  title={actionAvailability("locate_device")}
                   onClick={() => void runAction("locate_device")}
                 >
                   <MapPin size={15} />
                   Live location
                 </button>
               </div>
+              {actionAvailability("restore_access") && <p className="device-gate-note">{actionAvailability("restore_access")}</p>}
               {(partialDisabledReason || fullDisabledReason) && (
                 <div className="quick-control-strip-head">
                   <span className="device-gate-note">
@@ -1193,60 +1189,19 @@ export function DeviceFinancing({
             </div>
           )}
 
-          <div className="location-preview-card">
-            <div className="quick-control-strip-head">
-              <strong>Live location</strong>
-              {selected.latest_location && (
-                <a
-                  className="outline"
-                  href={`https://www.google.com/maps?q=${selected.latest_location.lat},${selected.latest_location.lng}`}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
-                  <ExternalLink size={14} />
-                  Open in Maps
-                </a>
-              )}
+          <p className="location-empty-note">Background location sharing is disabled.</p>
+
+          <details className="device-more-details">
+            <summary>Integration diagnostics</summary>
+            <div className="compact-status-grid">
+              <div><span>Backend</span><strong>{api ? (error ? "Last request failed" : "Connected") : "Demo"}</strong></div>
+              <div><span>Customer app</span><strong>{selected.latest_heartbeat?.app_version || "No check-in"}</strong></div>
+              <div><span>Last heartbeat</span><strong>{selected.latest_heartbeat ? date(selected.latest_heartbeat.recorded_at, true) : "No authenticated check-in"}</strong></div>
+              <div><span>Pending operation</span><strong>{selected.pending_command ? ACTION_LABELS[selected.pending_command.action] : "None reported"}</strong></div>
+              <div><span>Release</span><strong>{selected.compliance_state === "RELEASED_COMPLETED" ? "Device confirmed" : "Unconfirmed"}</strong></div>
+              <div><span>Push health</span><strong>See Integrations</strong></div>
             </div>
-            {selected.latest_location ? (
-              <>
-                <div className="location-meta-grid">
-                  <div>
-                    <small>Coordinates</small>
-                    <strong>
-                      {selected.latest_location.lat.toFixed(5)}, {selected.latest_location.lng.toFixed(5)}
-                    </strong>
-                  </div>
-                  <div>
-                    <small>Accuracy · Updated</small>
-                    <strong>
-                      {selected.latest_location.accuracy_m != null
-                        ? `±${Math.round(selected.latest_location.accuracy_m)} m`
-                        : selected.latest_location.source.toUpperCase()}{" "}
-                      · {date(selected.latest_location.recorded_at, true)}
-                    </strong>
-                  </div>
-                </div>
-                <iframe
-                  title={`Live location map for ${selected.model}`}
-                  className="location-map-frame"
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  src={`https://www.openstreetmap.org/export/embed.html?bbox=${(selected.latest_location.lng - 0.008).toFixed(6)}%2C${(selected.latest_location.lat - 0.005).toFixed(6)}%2C${(selected.latest_location.lng + 0.008).toFixed(6)}%2C${(selected.latest_location.lat + 0.005).toFixed(6)}&layer=mapnik&marker=${selected.latest_location.lat.toFixed(6)}%2C${selected.latest_location.lng.toFixed(6)}`}
-                />
-                {!api && (
-                  <p className="location-empty-note u-m-0">
-                    Demo coordinates near {selected.branch}. Live GPS from your Android phone will appear here once synced.
-                  </p>
-                )}
-              </>
-            ) : (
-            <p className="location-empty-note u-m-0">
-              No location received yet. Location is shared only with device permission when you request{" "}
-              <strong>Live location</strong>.
-            </p>
-            )}
-          </div>
+          </details>
 
           <div className="compact-status-grid">
             <div>
@@ -1418,7 +1373,7 @@ export function DeviceFinancing({
                         className="primary"
                         onClick={onOpenReleaseWizard}
                       >
-                        Open 5-stage release wizard
+                        Open 6-stage release wizard
                       </button>
                     ) : (
                       <button

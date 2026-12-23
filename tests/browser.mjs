@@ -27,7 +27,10 @@ try {
   await page.getByText("Local simulation", { exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Restrict device" }).count(), 0);
   await page.getByRole("button", { name: "Manage" }).first().click();
-  await page.getByText(/Requires 30\+ DPD|Log a formal partial default notice first|Agreement is fully paid/).first().waitFor();
+  await page.getByText(/Commercial device restrictions are unavailable/).first().waitFor();
+  assert.equal(await page.getByRole("button", { name: "Partial lock", exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole("button", { name: "Ring phone", exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole("button", { name: "Live location", exact: true }).isDisabled(), true);
   await page.getByRole("button", { name: "View agreement" }).first().click();
   await page.getByRole("dialog").getByRole("tab", {name:"Device",exact:true}).click();
   await page.getByRole("dialog").locator("#sale-enrollment").waitFor();

@@ -55,9 +55,10 @@ export function VoidWizard({
     setError("");
     const fullReason = customNote.trim() ? `${reason} — ${customNote.trim()}` : reason;
     try {
-      if (workspace.sales?.voidWrongSale) {
-        await workspace.sales.voidWrongSale(loan.id, fullReason);
+      if (!workspace.sales?.voidWrongSale) {
+        throw new Error("Void agreement backend is unavailable in this environment.");
       }
+      await workspace.sales.voidWrongSale(loan.id, fullReason);
       setResult({ done: true, pendingRelease: eligibility.releasePendingRequired });
       await onVoided(eligibility.releasePendingRequired);
     } catch (err) {

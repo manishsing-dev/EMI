@@ -2747,3 +2747,10 @@ html:has(dialog[open]) { scrollbar-gutter: stable; }
 }
 
 
+
+.financing-notice.financing-pending,
+.dark .financing-notice.financing-pending {
+  color: inherit;
+  background: transparent;
+  border-color: currentColor;
+}

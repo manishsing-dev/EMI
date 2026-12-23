@@ -3,15 +3,13 @@ package `in`.emiguard.portal
 import android.os.Bundle
 import android.os.Build
 import android.content.pm.PackageManager
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.util.Patterns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import `in`.emiguard.portal.ui.AppPrivacyGate
+
 import `in`.emiguard.portal.ui.ShopHeader
 import `in`.emiguard.portal.ui.ShopWallpaper
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -84,8 +82,11 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     val state = mutable.asStateFlow()
 
     init {
-        val enrolled = secureStore.readEnrolledAgreement()
-        if (enrolled != null) {
+        val enrolled = EmiguardDeviceAdminReceiver.enrolledAgreement(app)
+        if (repository.restoreSession()) {
+            mutable.value = mutable.value.copy(signedIn = true)
+            refresh()
+        } else if (enrolled != null) {
             // State B: Auto-restore device-bound enrollment without showing a login screen
             val cached = secureStore.readCachedSnapshot()
             if (cached != null) {
@@ -108,9 +109,6 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 mutable.value = mutable.value.copy(signedIn = true, enrolledByDevice = true, startupState = AppStartupState.ENROLLED)
             }
-            refresh()
-        } else if (repository.restoreSession()) {
-            mutable.value = mutable.value.copy(signedIn = true, startupState = AppStartupState.ENROLLED)
             refresh()
         }
     }
@@ -147,16 +145,33 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearEnrollmentForRecovery() {
+        val context = getApplication<Application>()
         secureStore.clearEnrolledState()
+        context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .remove("loan_id")
+            .remove("applied_state")
+            .remove("location_sharing_opt_in")
+            .apply()
+        runCatching { DeviceSyncJobService.cancelAll(context) }
         DeviceIdentity.deleteKeyPair()
         mutable.value = PortalState(
-            deviceOwner = DeviceControlManager.isDeviceOwner(getApplication()),
+            deviceOwner = DeviceControlManager.isDeviceOwner(context),
             startupState = AppStartupState.FIRST_INSTALL,
         )
     }
 
+    fun continueWithCustomerAccount() {
+        mutable.value = PortalState(deviceOwner = DeviceControlManager.isDeviceOwner(getApplication()))
+        if (repository.restoreSession()) {
+            mutable.value = mutable.value.copy(signedIn = true)
+            refresh()
+        }
+    }
+
     fun signIn(email: String, password: String) = launch(R.string.login_failed) {
         repository.signIn(email.trim(), password)
+        mutable.value = mutable.value.copy(signedIn = true, enrolledByDevice = false, revoked = false)
         try { repository.claimAccess() }
         catch (failure: PortalRequestFailed) { if (failure.status != 404) throw failure }
         mutable.value = mutable.value.copy(signedIn = true)
@@ -170,6 +185,7 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun verifyPhoneOtp(phoneE164: String, code: String) = launch(R.string.login_failed) {
         repository.verifyPhoneOtp(phoneE164, code)
+        mutable.value = mutable.value.copy(signedIn = true, enrolledByDevice = false, revoked = false)
         try { repository.claimAccess() }
         catch (failure: PortalRequestFailed) { if (failure.status != 404) throw failure }
         mutable.value = mutable.value.copy(signedIn = true)
@@ -239,8 +255,6 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun signOut() = launch(R.string.sync_failed) {
         mutable.value = PortalState(busy = true, deviceOwner = DeviceControlManager.isDeviceOwner(getApplication()))
-        secureStore.clearEnrolledState()
-        DeviceIdentity.deleteKeyPair()
         repository.signOut()
     }
 
@@ -250,7 +264,7 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         if (enrolled != null && mutable.value.enrolledByDevice) {
             try {
                 val status = repository.borrowerStatusByToken(enrolled.first, enrolled.second)
-                // Also wake background command polling so Ring/Lock/Unlock execute immediately on refresh.
+                // Delivery and execution acknowledgements are tracked separately.
                 runCatching { DeviceSyncJobService.wake(context) }
                 val now = System.currentTimeMillis()
                 secureStore.saveCachedSnapshot(status.toString(), now)
@@ -267,7 +281,7 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     startupState = EnrollmentParser.resolveStartupState(true, false, false, balance),
                 )
             } catch (failure: PortalRequestFailed) {
-                if (failure.status in listOf(401, 403, 404)) {
+                if (failure.status in listOf(401, 403) && failure.issue == null) {
                     // State D: Revoked or expired enrollment
                     mutable.value = mutable.value.copy(
                         revoked = true,
@@ -320,11 +334,26 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 throw cancel
             } catch (_: SessionExpired) {
                 mutable.value = PortalState(
-                    error = R.string.login_failed,
+                    error = R.string.portal_session_expired,
                     deviceOwner = DeviceControlManager.isDeviceOwner(getApplication()),
                 )
-            } catch (_: Exception) {
-                mutable.value = mutable.value.copy(error = fallback)
+            } catch (failure: Exception) {
+                val message = when (failure) {
+                    is InvalidCustomerInvitation -> R.string.portal_invitation_invalid
+                    is PortalRequestFailed -> failure.issue ?: when {
+                        failure.status == 403 -> R.string.portal_access_denied
+                        failure.status >= 500 -> R.string.portal_server_error
+                        else -> fallback
+                    }
+                    is java.net.UnknownHostException -> R.string.portal_dns_error
+                    is javax.net.ssl.SSLException -> R.string.portal_tls_error
+                    is java.io.IOException -> R.string.portal_network_error
+                    is org.json.JSONException -> R.string.portal_response_error
+                    else -> fallback
+                }
+                android.util.Log.w("EmiPortal", "Request failed category=" + failure.javaClass.simpleName +
+                    ((failure as? PortalRequestFailed)?.let { " status=" + it.status } ?: ""))
+                mutable.value = mutable.value.copy(error = message)
             } finally {
                 mutable.value = mutable.value.copy(busy = false)
             }
@@ -343,9 +372,7 @@ class CustomerActivity : ComponentActivity() {
             var themeMode by remember { mutableStateOf(initialMode) }
             EmiguardTheme(mode = themeMode) {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    AppPrivacyGate { lockApp ->
                     Portal(
-                        lockApp = lockApp,
                         model = model,
                         themeMode = themeMode,
                         onChangeTheme = { next ->
@@ -353,7 +380,6 @@ class CustomerActivity : ComponentActivity() {
                             uiPrefs.edit().putString("theme_mode", next.wire).apply()
                         },
                     )
-                    }
                 }
             }
         }
@@ -362,7 +388,7 @@ class CustomerActivity : ComponentActivity() {
 
 @Composable
 private fun Portal(
-    lockApp: () -> Unit,
+
     model: CustomerViewModel,
     themeMode: EmiThemeMode,
     onChangeTheme: (EmiThemeMode) -> Unit,
@@ -405,10 +431,10 @@ private fun Portal(
     var otpSent by remember { mutableStateOf(false) }
     var creatingAccount by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<Int?>(null) }
-    var diagnostics by remember { mutableStateOf(false) }
+
     var setup by remember { mutableStateOf(false) }
     var recovering by remember { mutableStateOf(false) }
-    var showLegacySignIn by rememberSaveable { mutableStateOf(false) }
+    var showDeviceActivation by rememberSaveable { mutableStateOf(false) }
     var activationAgreement by rememberSaveable { mutableStateOf("") }
     var activationCode by rememberSaveable { mutableStateOf("") }
     var showQrScanner by remember { mutableStateOf(false) }
@@ -457,8 +483,8 @@ private fun Portal(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            EmiPrimaryButton("Re-enroll this device", modifier = Modifier.fillMaxWidth()) {
-                model.clearEnrollmentForRecovery()
+            EmiPrimaryButton("Continue to account sign-in", modifier = Modifier.fillMaxWidth()) {
+                model.continueWithCustomerAccount()
             }
         }
         return
@@ -493,7 +519,7 @@ private fun Portal(
                     onRefresh = model::refresh,
                     onScanAgreement = if (state.enrolledByDevice) null else model::redeemQrLink,
                     onSignOut = model::signOut,
-                    onLockApp = lockApp,
+
                     onRaiseDispute = model::raiseDispute,
                     onDownload = { id, reference ->
                         requestedDocument = id to reference
@@ -524,8 +550,7 @@ private fun Portal(
         if (recovering) {
             item { PasswordRecovery(email) { recovering = false } }
         } else {
-            item {
-                // State A: Device-enrollment-first Welcome screen (no forced email/password login)
+            if (showDeviceActivation) item {
                 Surface(
                     Modifier.fillMaxWidth(),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
@@ -533,14 +558,14 @@ private fun Portal(
                     border = androidx.compose.foundation.BorderStroke(1.dp, tokens.border),
                 ) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Activate your EMIGuard device", style = MaterialTheme.typography.titleLarge)
+                        Text("Managed-device activation", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "Scan the QR code shown in your shop's Admin Web portal to automatically link this device — no typing required.",
+                            "Use your shop’s device activation QR. To open your EMI agreement, sign in to your customer account first.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         EmiPrimaryButton(
-                            label = "Scan QR Code from Admin Web",
+                            label = "Scan device activation QR",
                             busy = state.busy,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -589,15 +614,15 @@ private fun Portal(
                             Text(stringResource(R.string.retail_setup))
                         }
                         TextButton(
-                            onClick = { showLegacySignIn = !showLegacySignIn },
+                            onClick = { showDeviceActivation = false },
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         ) {
-                            Text(if (showLegacySignIn) "Hide existing account sign-in" else "Already have Mobile OTP or Email sign-in?")
+                            Text("Back to customer sign-in")
                         }
                     }
                 }
             }
-            if (showLegacySignIn) item {
+            if (!showDeviceActivation) item {
                 Surface(
                     Modifier.fillMaxWidth(),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
@@ -730,190 +755,9 @@ private fun Portal(
                     }
                 }
             }
-        }
-        item {
-            Surface(
-                Modifier.fillMaxWidth(),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, tokens.border),
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    TextButton(onClick = { diagnostics = !diagnostics }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-                        Text(stringResource(if (diagnostics) R.string.hide_device_diagnostics else R.string.device_diagnostics))
-                    }
-                    if (diagnostics) DeviceDiagnostics()
-                }
+            if (!showDeviceActivation && !creatingAccount) item {
+                TextButton(onClick = { showDeviceActivation = true }) { Text("Managed-device activation") }
             }
         }
-    }
-}
-
-@Composable
-internal fun DeviceDiagnostics() {
-    val context = LocalContext.current
-    val isDeviceOwner = DeviceControlManager.isDeviceOwner(context)
-    val notificationsEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    val supportsAndroidLock = Build.VERSION.SDK_INT >= 34 &&
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_DEVICE_LOCK)
-    val permissionGranted = supportsAndroidLock && context.checkSelfPermission(
-        "android.permission.MANAGE_DEVICE_LOCK_STATE"
-    ) == PackageManager.PERMISSION_GRANTED
-    var tone by remember { mutableStateOf<ToneGenerator?>(null) }
-    var toneFailed by remember { mutableStateOf(false) }
-    var lockStatus by remember { mutableStateOf<String?>(null) }
-    var locationGranted by remember { mutableStateOf(DeviceLocationHelper.hasPermission(context)) }
-    val locationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        locationGranted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        lockStatus = if (locationGranted) {
-            "Location permission enabled for live device recovery."
-        } else {
-            "Location permission denied. Live location requests will report unavailable."
-        }
-    }
-    val isRinging by DeviceRingManager.isRinging.collectAsStateWithLifecycle()
-    val hostActivity = context as? Activity
-    DisposableEffect(tone) {
-        val current = tone
-        onDispose { current?.release() }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.detected_model, Build.MANUFACTURER, Build.MODEL))
-        Text(stringResource(R.string.detected_android, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.VERSION.SECURITY_PATCH))
-        Text(stringResource(if (isDeviceOwner) R.string.dpc_mode_owner else R.string.dpc_mode_standard))
-        if (!isDeviceOwner) {
-            Text(
-                "To enable real hardware lock/unlock on a spare wiped phone, run:\nadb shell dpm set-device-owner in.emiguard.portal/.EmiguardDeviceAdminReceiver",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Text(stringResource(if (notificationsEnabled) R.string.permission_notifications_on else R.string.permission_notifications_off))
-        Text(
-            if (locationGranted) "Live recovery location: Enabled"
-            else "Live recovery location: Not enabled",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                runCatching {
-                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    context.startActivity(intent)
-                }
-            }) { Text(stringResource(R.string.permission_open_settings)) }
-            OutlinedButton(onClick = {
-                runCatching {
-                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                }
-            }) { Text(stringResource(R.string.permission_battery_settings)) }
-        }
-        if (!locationGranted) {
-            OutlinedButton(onClick = {
-                locationLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                    )
-                )
-            }) { Text("Allow location for device recovery") }
-        }
-        Text(stringResource(
-            when {
-                !supportsAndroidLock -> R.string.device_lock_unavailable
-                !permissionGranted -> R.string.device_lock_permission_missing
-                else -> R.string.device_lock_enrollment_unknown
-            }
-        ))
-        Text(stringResource(R.string.device_diagnostics_privacy))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                if (isRinging) {
-                    DeviceRingManager.stop(context)
-                } else {
-                    val ok = DeviceRingManager.start(context, "EMIGuard loud ring test")
-                    toneFailed = !ok
-                }
-            }) { Text(if (isRinging) "Stop ringing" else "Ring phone (alarm)") }
-            OutlinedButton(onClick = {
-                if (tone == null) {
-                    tone = runCatching { ToneGenerator(AudioManager.STREAM_RING, 65) }.getOrNull()
-                }
-                toneFailed = tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 600) != true
-            }) { Text(stringResource(R.string.local_ring_test)) }
-        }
-        if (toneFailed) Text(stringResource(R.string.ring_test_unavailable), color = MaterialTheme.colorScheme.error)
-        HorizontalDivider()
-        Text("Local lock / unlock check", style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                enabled = isDeviceOwner,
-                onClick = {
-                    val res = DeviceControlManager.applyPlanVerified(
-                        context,
-                        hostActivity,
-                        PolicyEnforcementPlan(
-                            effectiveTier = PolicyTier.PARTIAL,
-                            lockTaskEnabled = false,
-                            disallowFactoryReset = true,
-                            disallowSafeBoot = true,
-                            disallowAppsControl = true,
-                            clearDeviceOwner = false,
-                            simulatedOnly = false,
-                        ),
-                    )
-                    lockStatus = "${res.verifiedState}${if (res.detail.isNotBlank()) ": ${res.detail}" else ""}"
-                },
-            ) { Text("Partial lock") }
-            OutlinedButton(
-                enabled = isDeviceOwner,
-                onClick = {
-                    val res = DeviceControlManager.applyPlanVerified(
-                        context,
-                        hostActivity,
-                        PolicyEnforcementPlan(
-                            effectiveTier = PolicyTier.FULL,
-                            lockTaskEnabled = true,
-                            disallowFactoryReset = true,
-                            disallowSafeBoot = true,
-                            disallowAppsControl = true,
-                            clearDeviceOwner = false,
-                            simulatedOnly = false,
-                        ),
-                    )
-                    lockStatus = "${res.verifiedState}${if (res.detail.isNotBlank()) ": ${res.detail}" else ""}"
-                },
-            ) { Text("Full lock") }
-            Button(
-                enabled = isDeviceOwner,
-                onClick = {
-                    val res = DeviceControlManager.applyPlanVerified(
-                        context,
-                        hostActivity,
-                        PolicyEnforcementPlan(
-                            effectiveTier = PolicyTier.UNRESTRICTED,
-                            lockTaskEnabled = false,
-                            disallowFactoryReset = false,
-                            disallowSafeBoot = false,
-                            disallowAppsControl = false,
-                            clearDeviceOwner = false,
-                            simulatedOnly = false,
-                        ),
-                    )
-                    lockStatus = "${res.verifiedState}${if (res.detail.isNotBlank()) ": ${res.detail}" else ""}"
-                },
-            ) { Text("Unlock") }
-        }
-        lockStatus?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall)
-        }
-        OutlinedButton(onClick = {
-            val scheduled = DeviceSyncJobService.wake(context)
-            lockStatus = if (scheduled) "Sync triggered — checking server for Ring / Lock / Unlock / Location commands…" else "Enroll this device first to sync remote commands."
-        }) { Text("Check remote commands now") }
     }
 }

@@ -67,7 +67,7 @@ internal fun EmiCustomerApp(
     onRefresh: () -> Unit,
     onScanAgreement: ((String) -> Unit)?,
     onSignOut: () -> Unit,
-    onLockApp: () -> Unit,
+
     onRaiseDispute: (String, String) -> Unit,
     onDownload: (String, String?) -> Unit,
     onEmergencyUnlock: (Activity?, String) -> Boolean,
@@ -80,9 +80,9 @@ internal fun EmiCustomerApp(
             subtitle = "Ask your shop for the customer agreement QR.",
             onScanned = { raw ->
                 showAgreementScanner = false
-                val code = raw.trim()
-                scanError = !Regex("[a-f0-9]{64}").matches(code)
-                if (!scanError) onScanAgreement(code)
+                val code = `in`.emiguard.portal.CustomerInvitation.code(raw)
+                scanError = code == null
+                if (code != null) onScanAgreement(code)
             },
             onDismiss = { showAgreementScanner = false },
             allowManualAgreementCode = true,
@@ -101,7 +101,7 @@ internal fun EmiCustomerApp(
     var disputeReason by remember { mutableStateOf("") }
     var showEmergency by rememberSaveable { mutableStateOf(false) }
     var emergencyCode by remember { mutableStateOf("") }
-    var showDiag by rememberSaveable { mutableStateOf(false) }
+
     var showShopDisplay by rememberSaveable { mutableStateOf(false) }
 
     val count = state.agreements.length()
@@ -152,7 +152,7 @@ internal fun EmiCustomerApp(
                     } else {
                         EmiEmptyState(
                             title = stringResource(R.string.no_agreements),
-                            body = "Ask your retailer to link your verified email address to your EMI agreement.",
+                            body = "Sign in with the verified phone number or email your shop has on file, then scan the customer invitation.",
                             tokens = tokens,
                             actionLabel = stringResource(R.string.refresh),
                             onAction = onRefresh,
@@ -163,7 +163,7 @@ internal fun EmiCustomerApp(
                             enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text("Scan agreement QR")
                         }
-                        if (scanError) Text("Use the customer agreement QR from your shop.",
+                        if (scanError) Text("Ask your shop for the app agreement QR. Agreement IDs, statement links and activation codes cannot link your account.",
                             color = MaterialTheme.colorScheme.error)
                     }
                     OutlinedButton(onClick = onSignOut, shape = RoundedCornerShape(EmiRadius.pill), modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
@@ -289,7 +289,7 @@ internal fun EmiCustomerApp(
                                 enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                 Text("Scan agreement QR")
                             }
-                            if (scanError) Text("Use the customer agreement QR from your shop.",
+                            if (scanError) Text("Ask your shop for the app agreement QR. Agreement IDs, statement links and activation codes cannot link your account.",
                                 color = MaterialTheme.colorScheme.error)
                         }
                         item {
@@ -556,10 +556,6 @@ internal fun EmiCustomerApp(
                         item {
                             Surface(shape = RoundedCornerShape(EmiRadius.lg), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, tokens.border), modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(EmiSpacing.md)) {
-                                    TextButton(onClick = { showDiag = !showDiag }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-                                        Text(if (showDiag) "Hide diagnostics & permissions" else "Open diagnostics & permissions")
-                                    }
-                                    if (showDiag) DeviceDiagnostics()
                                     if (state.deviceOwner) {
                                         HorizontalDivider(color = tokens.border)
                                         TextButton(onClick = { showEmergency = !showEmergency }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
@@ -613,7 +609,6 @@ internal fun EmiCustomerApp(
                             }
                         }
                         item { Text("EMIGuard · " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodySmall) }
-                        item { OutlinedButton(onClick = onLockApp) { Text("Lock app") } }
                         item {
                             OutlinedButton(onClick = { showShopDisplay = !showShopDisplay }, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (showShopDisplay) "Hide display options" else "Shop display & lost-device preview")

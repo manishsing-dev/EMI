@@ -78,10 +78,10 @@ internal object DevicePolicyEngine {
         if (!code.matches(Regex("[0-9A-F]{24}"))) return null
         val expires = code.take(8).toLong(16)
         if (expires <= now || expires > now + 600 || expires <= lastUsed) return null
-        val key = java.security.MessageDigest.getInstance("SHA-256").digest(enrollmentToken.trim().toByteArray())
+        val key = java.security.MessageDigest.getInstance("SHA-256").digest(enrollmentToken.trim().toByteArray(Charsets.UTF_8))
         val mac = javax.crypto.Mac.getInstance("HmacSHA256")
         mac.init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"))
-        val bytes = mac.doFinal("EMIGUARD-RESTORE-1:$loanId:$expires".toByteArray())
+        val bytes = mac.doFinal("EMIGUARD-RESTORE-1:$loanId:$expires".toByteArray(Charsets.UTF_8))
         val provided = code.drop(8).chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         return if (java.security.MessageDigest.isEqual(bytes.copyOf(8), provided)) expires else null
     }

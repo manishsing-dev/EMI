@@ -420,6 +420,25 @@ export type Workspace = {
       note?: string,
     ) => Promise<void>;
     voidWrongSale?: (loan: string, reason: string) => Promise<void>;
+    cancelAgreement?: (loan: string, reason: string) => Promise<{ ok: boolean; release_status?: string; release_reference?: string }>;
+    archiveAgreement?: (loan: string, archive: boolean, reason: string) => Promise<{ ok: boolean; archived: boolean }>;
+  };
+  dataManagement?: {
+    summary: () => Promise<{
+      inventory_integration_enabled: boolean;
+      customers_total: number;
+      agreements_total: number;
+      agreements_voided: number;
+      agreements_cancelled: number;
+      agreements_archived: number;
+      inventory_total: number;
+      enrollments_active: number;
+      releases_pending?: number;
+      releases_confirmed?: number;
+      financial_documents_total?: number;
+      audit_logs_total?: number;
+    }>;
+    setInventoryIntegration: (enabled: boolean) => Promise<boolean>;
   };
   compatibility?: {
     list: (params: {

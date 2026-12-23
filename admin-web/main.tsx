@@ -25,6 +25,7 @@ import {
   type DensityMode,
   type ThemeMode,
 } from "./design-system";
+import { csvCell } from "./design-system/utilities/format";
 import { buildSaleTimeline } from "./sale-timeline";
 import { FinancialCopy, KycFiles } from "./documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
@@ -185,6 +186,8 @@ export function App({
     [enrollmentStatusEdit, setEnrollmentStatusEdit] = useState<EnrollmentStatus>("qr_generated"),
     [enrollmentNoteEdit, setEnrollmentNoteEdit] = useState(""),
     [enrollmentBusy, setEnrollmentBusy] = useState(false),
+    [cancelOpen, setCancelOpen] = useState(false),
+    [cancelReason, setCancelReason] = useState(""),
     [voidOpen, setVoidOpen] = useState(false),
     [voidReason, setVoidReason] = useState(""),
     [voidBusy, setVoidBusy] = useState(false),
@@ -297,6 +300,19 @@ export function App({
   const [inventoryIntegrationEnabled, setInventoryIntegrationEnabled] = useState<boolean>(() =>
     readInventoryIntegrationSetting(),
   );
+  useEffect(() => {
+    if (!owner || !workspace.dataManagement) return;
+    let active = true;
+    workspace.dataManagement.summary().then(
+      (s) => {
+        if (!active) return;
+        setInventoryIntegrationEnabled(s.inventory_integration_enabled);
+        writeInventoryIntegrationSetting(s.inventory_integration_enabled);
+      },
+      () => {},
+    );
+    return () => { active = false; };
+  }, [owner, workspace.dataManagement]);
   const [settingsTab, setSettingsTab] = useState<"general" | "staff" | "branches" | "integrations" | "data">("general");
   const [enrollFilter, setEnrollFilter] = useState("");
   const [showSaleDevice, setShowSaleDevice] = useState(true);
@@ -831,7 +847,7 @@ export function App({
             const secondary = [5, 8, 9, 10, 11, 13, 14, 16];
             const links = (section === -1 ? secondary : [section]).map((i) => {
             const p = pages[i];
-            if (i === 16 && !owner && !import.meta.env.DEV) return null;
+            if (i === 16 && !import.meta.env.DEV) return null;
             if (i === 14 && (!owner || !workspace.compliance)) return null;
             if (i === 13 && !workspace.push) return null;
             if (i === 12 && !workspace.shift) return null;
@@ -1365,7 +1381,7 @@ export function App({
                         [
                           "Date,Entry ID,Amount (paise)",
                           ...ledger.map((e) =>
-                            [e.day, e.id, e.amount].join(","),
+                            [csvCell(e.day), csvCell(e.id), csvCell(e.amount)].join(","),
                           ),
                         ].join("\n"),
                       ],
@@ -1417,8 +1433,15 @@ export function App({
               loans={data.loans}
               inventoryIntegrationEnabled={inventoryIntegrationEnabled}
               onToggleInventoryIntegration={async (enabled) => {
-                writeInventoryIntegrationSetting(enabled);
-                setInventoryIntegrationEnabled(enabled);
+                if (workspace.dataManagement) {
+                  const saved = await workspace.dataManagement.setInventoryIntegration(enabled);
+                  writeInventoryIntegrationSetting(saved);
+                  setInventoryIntegrationEnabled(saved);
+                  refresh(await snapshot());
+                } else {
+                  writeInventoryIntegrationSetting(enabled);
+                  setInventoryIntegrationEnabled(enabled);
+                }
               }}
               onOpenAgreement={(loan) => open(loan)}
               onReload={async () => refresh(await snapshot())}
@@ -1584,11 +1607,12 @@ export function App({
               const latest = await snapshot();
               refresh(latest);
               setRegistrationPrefill(undefined);
-              setIssuedToken(
-                res.enrollmentToken ||
-                  crypto.randomUUID().replaceAll("-", "") +
-                    crypto.randomUUID().replaceAll("-", "").slice(0, 16),
-              );
+              if (res.enrollmentToken) {
+                setIssuedToken(res.enrollmentToken);
+              } else {
+                setIssuedToken("");
+                setLinkNotice("Sale saved. Issue an enrollment credential from the Device tab when ready.");
+              }
               setEnrollmentEdit(false);
               setShowSaleDevice(true);
               setSaleTab("device");
@@ -2337,13 +2361,13 @@ export function App({
                                         setEnrollmentBusy(true);
                                         fail("");
                                         try {
-                                          const tok = workspace.deviceFinancing
-                                            ? await workspace.deviceFinancing.issueEnrollmentToken(current.id)
-                                            : crypto.randomUUID().replaceAll("-", "") +
-                                              crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+                                          if (!workspace.deviceFinancing) {
+                                            throw new Error("Device enrollment backend is unavailable in this environment.");
+                                          }
+                                          const tok = await workspace.deviceFinancing.issueEnrollmentToken(current.id);
                                           setIssuedToken(tok);
                                           setRevealToken(false);
-                                          if (workspace.deviceFinancing) refresh(await snapshot());
+                                          refresh(await snapshot());
                                         } catch (err) {
                                           fail(
                                             err instanceof Error
@@ -2414,7 +2438,7 @@ export function App({
                                           }}>Create app agreement QR</button>
                                         {customerQr && customerQr.loan === current.id && (
                                           <div className="agreement-token-box">
-                                            <QrCodeSvg value={customerQr.code} size={156} label="In-app customer agreement QR" />
+                                            <QrCodeSvg value={`EMIGUARD:CUSTOMER:1:${customerQr.code}`} size={156} label="In-app customer agreement QR" />
                                             <details><summary>Show code for manual entry</summary>
                                               <input readOnly aria-label="Customer agreement code" value={customerQr.code} onFocus={(event) => event.target.select()} />
                                             </details>
@@ -2595,7 +2619,7 @@ export function App({
                               onClick={() => setReleaseWizardOpen(true)}
                             >
                               <strong>Release device</strong>
-                              <span>5-stage guided release wizard</span>
+                              <span>6-stage guided release wizard</span>
                             </button>
                           )}
                           {workspace.returns && (
@@ -2699,12 +2723,63 @@ export function App({
                                 <button
                                   type="button"
                                   className="outline"
+                                  disabled={Boolean(current.cancelled_at) || Boolean(current.voided_at) || busy}
                                   onClick={() => {
-                                    setLinkNotice("Use Release device or Void wizard to close with full audit trail.");
+                                    setCancelOpen((v) => !v);
+                                    setCancelReason("");
                                   }}
                                 >
-                                  Cancel agreement
+                                  {current.cancelled_at ? "Cancelled" : "Cancel agreement"}
                                 </button>
+                                {cancelOpen && !current.cancelled_at && !current.voided_at && (
+                                  <div className="release-notice-box" role="region" aria-label="Cancel agreement">
+                                    <label className="release-field">
+                                      Cancellation reason (min 5 characters)
+                                      <input
+                                        type="text"
+                                        maxLength={500}
+                                        value={cancelReason}
+                                        onChange={(e) => setCancelReason(e.target.value)}
+                                        placeholder="Authorized contract cancellation reason"
+                                      />
+                                    </label>
+                                    <div className="sale-btn-grid">
+                                      <button
+                                        type="button"
+                                        className="primary"
+                                        disabled={busy || cancelReason.trim().length < 5}
+                                        onClick={async () => {
+                                          if (!workspace.sales?.cancelAgreement) {
+                                            setLinkNotice("Cancellation backend is unavailable until migration 20261223001200+ is applied.");
+                                            setCancelOpen(false);
+                                            return;
+                                          }
+                                          setBusy(true);
+                                          try {
+                                            const res = await workspace.sales.cancelAgreement(current.id, cancelReason.trim());
+                                            setCancelOpen(false);
+                                            setCancelReason("");
+                                            refresh(await snapshot());
+                                            setLinkNotice(
+                                              res.release_status === "pending"
+                                                ? "Agreement cancelled. Device release is now pending confirmation."
+                                                : "Agreement cancelled safely with audit record.",
+                                            );
+                                          } catch (err) {
+                                            fail(err instanceof Error ? err.message : "Could not cancel agreement.");
+                                          } finally {
+                                            setBusy(false);
+                                          }
+                                        }}
+                                      >
+                                        Confirm cancellation
+                                      </button>
+                                      <button type="button" className="outline" onClick={() => setCancelOpen(false)}>
+                                        Dismiss
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
                                 <button
                                   type="button"
                                   className="outline agreement-danger-btn"
@@ -2798,11 +2873,11 @@ export function App({
   );
 }
 const root = createRoot(document.getElementById("root")!);
-const useDemo =
-  import.meta.env.MODE === "demo" ||
-  !import.meta.env.VITE_SUPABASE_URL ||
-  !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.startsWith("sb_publishable_");
-if (import.meta.env.PROD && !useDemo && "serviceWorker" in navigator) {
+const hasSupabaseConfig =
+  Boolean(import.meta.env.VITE_SUPABASE_URL) &&
+  Boolean(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.startsWith("sb_publishable_"));
+const useDemo = import.meta.env.MODE === "demo";
+if (import.meta.env.PROD && !useDemo && hasSupabaseConfig && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     void navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
@@ -2830,6 +2905,17 @@ if (useDemo) {
         <p>Unable to open demo storage. Close other demo tabs and reload.</p>,
       ),
     );
+} else if (!hasSupabaseConfig) {
+  root.render(
+    <main className="panel" role="alert">
+      <h1><ShieldCheck /> Supabase setup required</h1>
+      <p>
+        This EMIGuard build requires a valid HTTPS <code>VITE_SUPABASE_URL</code> and{" "}
+        <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> (<code>sb_publishable_*</code>). Demo mode is
+        disabled outside explicit <code>--mode demo</code> builds.
+      </p>
+    </main>,
+  );
 } else {
   import("./auth")
     .then(({ Auth }) =>

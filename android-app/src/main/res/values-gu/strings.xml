@@ -93,7 +93,7 @@
     <string name="retail_registration_qr">EMIGuard નોંધણી QR કોડ</string>
     <string name="retail_registration_qr_help">દુકાનદાર પોર્ટલમાં ઇન્વેન્ટરીમાંથી Android નોંધણી ખોલો. આ કોડ સ્કેન કરો અથવા ઉપરનો સંદર્ભ દાખલ કરો.</string>
     <string name="retail_registration_reference">નોંધણી સંદર્ભ</string>
-    <string name="dpc_admin_description">ગ્રાહકની સ્પષ્ટ સંમતિથી ફાઇનાન્સ થયેલા ફોન માટે EMI નીતિઓ લાગુ કરે છે. સંપર્કો, ફોટા, SMS, કૉલ લોગ અથવા લોકેશન ક્યારેય વાંચતું નથી.</string>
+    <string name="dpc_admin_description">ગ્રાહકની સ્પષ્ટ સંમતિથી ફાઇનાન્સ થયેલા ફોન માટે EMI નીતિઓ લાગુ કરે છે. સંપર્કો, ફોટા, SMS અથવા કૉલ લોગ ક્યારેય વાંચતું નથી. વૈકલ્પિક રિકવરી લોકેશન ફક્ત પરવાનગી અને સ્પષ્ટ ઑપ્ટ-ઇન પછી જ શેર થાય છે.</string>
     <string name="dpc_status_title">ડિવાઇસ ફાઇનાન્સિંગ સુરક્ષા</string>
     <string name="dpc_tier_unrestricted">કોઈ પ્રતિબંધ નથી</string>
     <string name="dpc_tier_partial">આંશિક પ્રતિબંધ (30+ દિવસ બાકી)</string>
@@ -103,7 +103,7 @@
     <string name="dpc_mode_standard">સામાન્ય એપ · Device Owner સક્રિય નથી</string>
     <string name="dpc_dpd_label">બાકી દિવસો: %1$d</string>
     <string name="dpc_unlock_sla">અનલોક અથવા રિલીઝ પ્રક્રિયામાં — 1 કલાકમાં પુનઃસ્થાપનની ખાતરી.</string>
-    <string name="dpc_privacy_notice">ઇમરજન્સી કૉલ (112, 100, 108) અને ઇનકમિંગ કૉલ/SMS હંમેશાં ચાલુ રહે છે. કોઈ સંપર્કો, ફોટા, SMS, કૉલ લોગ અથવા લોકેશન એકત્ર કરાતા નથી.</string>
+    <string name="dpc_privacy_notice">ઇમરજન્સી કૉલ (112, 100, 108) અને ઇનકમિંગ કૉલ/SMS હંમેશાં ચાલુ રહે છે. કોઈ સંપર્કો, ફોટા, SMS અથવા કૉલ લોગ એકત્ર કરાતા નથી. રિકવરી લોકેશન ફક્ત સ્પષ્ટ સંમતિથી શેર થાય છે.</string>
     <string name="dpc_state_code">અનુપાલન સ્થિતિ: %1$s</string>
     <string name="pay_now_upi">UPI થી હમણાં ચૂકવો</string>
     <string name="gro_contact_title">ફરિયાદ નિવારણ અધિકારી (GRO)</string>
@@ -131,4 +131,17 @@
     <string name="nav_payments">ચુકવણી</string>
     <string name="nav_device">મારો ફોન</string>
     <string name="nav_profile">પ્રોફાઇલ</string>
+    <string name="portal_api_unavailable">આ સેવા હાલના સર્વર પર ઉપલબ્ધ નથી. તમારી દુકાનનો સંપર્ક કરો.</string>
+    <string name="portal_invitation_unavailable">આ આમંત્રણ ઉપલબ્ધ નથી. દુકાન પાસેથી નવો એપ કરાર QR માંગો.</string>
+    <string name="portal_invitation_used">આ આમંત્રણ પહેલેથી વપરાઈ ગયું છે. તમારા કરારો રિફ્રેશ કરો અથવા નવું આમંત્રણ માંગો.</string>
+    <string name="portal_invitation_invalid">તમારી દુકાનમાંથી મળેલ એપ કરાર QR અથવા આમંત્રણ કોડ વાપરો.</string>
+    <string name="portal_invitation_identity">દુકાનના રેકોર્ડમાં નોંધાયેલ ચકાસાયેલા ફોન નંબર અથવા ઇમેઇલથી સાઇન ઇન કરો.</string>
+    <string name="portal_invitation_conflict">આ ખાતું અથવા ગ્રાહક રેકોર્ડ પહેલેથી અલગ રીતે જોડાયેલ છે. તમારી દુકાનનો સંપર્ક કરો.</string>
+    <string name="portal_session_expired">તમારું સત્ર સમાપ્ત થઈ ગયું છે. ફરીથી સાઇન ઇન કરો.</string>
+    <string name="portal_access_denied">આ ખાતું વિનંતી કરેલા રેકોર્ડને ઍક્સેસ કરી શકતું નથી.</string>
+    <string name="portal_server_error">સર્વર વિનંતી પૂર્ણ કરી શક્યું નથી. થોડી વાર પછી ફરી પ્રયાસ કરો.</string>
+    <string name="portal_dns_error">સર્વર સરનામું મળ્યું નથી. તમારું કનેક્શન તપાસો અને ફરી પ્રયાસ કરો.</string>
+    <string name="portal_tls_error">સુરક્ષિત કનેક્શન સ્થાપિત થઈ શક્યું નથી. ઉપકરણની તારીખ અને નેટવર્ક તપાસો.</string>
+    <string name="portal_network_error">સર્વર સુધી પહોંચી શકાયું નથી. તમારું ઇન્ટરનેટ કનેક્શન તપાસો અને ફરી પ્રયાસ કરો.</string>
+    <string name="portal_response_error">સર્વરનો પ્રતિસાદ વાંચી શકાયો નથી. સમસ્યા ચાલુ રહે તો તમારી દુકાનનો સંપર્ક કરો.</string>
 </resources>

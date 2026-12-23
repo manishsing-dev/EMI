@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
   Database,
@@ -63,6 +63,25 @@ export function DataManagement({
   const [error, setError] = useState("");
   const [reason, setReason] = useState("");
   const [confirmReauth, setConfirmReauth] = useState(false);
+  const [serverSummary, setServerSummary] = useState<Awaited<ReturnType<NonNullable<Workspace["dataManagement"]>["summary"]>> | null>(null);
+  const [summaryError, setSummaryError] = useState("");
+
+  useEffect(() => {
+    if (!isOwner || !workspace.dataManagement) return;
+    let active = true;
+    workspace.dataManagement.summary().then(
+      (s) => {
+        if (!active) return;
+        setServerSummary(s);
+        setSummaryError("");
+      },
+      (err) => {
+        if (!active) return;
+        setSummaryError(err instanceof Error ? err.message : "Data management summary RPC unavailable.");
+      },
+    );
+    return () => { active = false; };
+  }, [isOwner, workspace.dataManagement, inventoryIntegrationEnabled]);
 
   const q = query.trim().toLowerCase();
 
@@ -253,6 +272,27 @@ export function DataManagement({
 
   return (
     <div className="settings-stack">
+      {summaryError && (
+        <section className="panel settings-card" role="alert">
+          <p className="u-m-0"><strong>Backend summary unavailable:</strong> {summaryError}</p>
+        </section>
+      )}
+      {serverSummary && (
+        <section className="panel settings-card" aria-label="Server record summary">
+          <div className="agreement-hero-stats">
+            <div><span>Customers</span><strong>{serverSummary.customers_total}</strong></div>
+            <div><span>Agreements</span><strong>{serverSummary.agreements_total}</strong></div>
+            <div><span>Voided</span><strong>{serverSummary.agreements_voided}</strong></div>
+            <div><span>Cancelled</span><strong>{serverSummary.agreements_cancelled}</strong></div>
+            <div><span>Archived</span><strong>{serverSummary.agreements_archived}</strong></div>
+            <div><span>Inventory</span><strong>{serverSummary.inventory_total}</strong></div>
+            <div><span>Active Enrollments</span><strong>{serverSummary.enrollments_active}</strong></div>
+            {serverSummary.releases_pending !== undefined && <div><span>Pending Releases</span><strong>{serverSummary.releases_pending}</strong></div>}
+            {serverSummary.financial_documents_total !== undefined && <div><span>Documents</span><strong>{serverSummary.financial_documents_total}</strong></div>}
+            {serverSummary.audit_logs_total !== undefined && <div><span>Audit Logs</span><strong>{serverSummary.audit_logs_total}</strong></div>}
+          </div>
+        </section>
+      )}
       <section className="panel settings-card">
         <div className="settings-card-head">
           <span className="settings-icon"><Database size={18} /></span>

@@ -1,6 +1,6 @@
 // EMIGuard Service Worker — caches app shell safely, NEVER caches Supabase API/auth calls.
-const CACHE_NAME = "emiguard-shell-v1";
-const SHELL_ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const CACHE_NAME = "emiguard-shell-v2";
+const SHELL_ASSETS = ["./", "./index.html", "./customer-web/index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -25,14 +25,18 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === "navigate") {
+    const isCustomerPortal = url.pathname.includes("/customer-web");
+    const fallbackKey = isCustomerPortal ? "./customer-web/index.html" : "./index.html";
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          void caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy));
+          if (res.ok && res.type === "basic") {
+            const copy = res.clone();
+            void caches.open(CACHE_NAME).then((cache) => cache.put(fallbackKey, copy));
+          }
           return res;
         })
-        .catch(() => caches.match("./index.html")),
+        .catch(() => caches.match(fallbackKey)),
     );
     return;
   }
@@ -42,7 +46,7 @@ self.addEventListener("fetch", (event) => {
       (cached) =>
         cached ||
         fetch(req).then((res) => {
-          if (res.ok && res.type === "basic") {
+          if (res.ok && res.type === "basic" && !url.pathname.includes("/rest/") && !url.pathname.includes("/auth/")) {
             const copy = res.clone();
             void caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
           }

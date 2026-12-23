@@ -86,7 +86,7 @@ internal class PortalRepository(
         withValidSession { access ->
             request(
                 "/rest/v1/rpc/redeem_customer_qr_link",
-                JSONObject().put("p_code", code.trim()),
+                JSONObject().put("p_code", CustomerInvitation.code(code) ?: throw InvalidCustomerInvitation()),
                 access,
             )
         }
@@ -131,7 +131,7 @@ internal class PortalRepository(
         if (sessions.hasSession() && cleanToken == null) {
             withValidSession { access -> request("/rest/v1/rpc/device_send_heartbeat", body, access) }
         } else if (cleanToken != null) {
-            request("/rest/v1/rpc/device_send_heartbeat", body, sessions.get()?.access)
+            request("/rest/v1/rpc/device_send_heartbeat", body)
         }
         Unit
     }
@@ -145,7 +145,7 @@ internal class PortalRepository(
             val raw = if (sessions.hasSession() && cleanToken == null) {
                 withValidSession { access -> request("/rest/v1/rpc/device_poll_commands", body, access) }
             } else if (cleanToken != null) {
-                request("/rest/v1/rpc/device_poll_commands", body, sessions.get()?.access)
+                request("/rest/v1/rpc/device_poll_commands", body)
             } else {
                 return@withContext JSONArray()
             }
@@ -169,7 +169,7 @@ internal class PortalRepository(
         if (sessions.hasSession() && cleanToken == null) {
             withValidSession { access -> request("/rest/v1/rpc/device_ack_command", body, access) }
         } else if (cleanToken != null) {
-            request("/rest/v1/rpc/device_ack_command", body, sessions.get()?.access)
+            request("/rest/v1/rpc/device_ack_command", body)
         }
         Unit
     }
@@ -195,7 +195,7 @@ internal class PortalRepository(
             .put("p_accuracy_m", accuracyM ?: JSONObject.NULL)
             .put("p_source", source)
             .put("p_enrollment_token", enrollmentToken.trim())
-        request("/rest/v1/rpc/device_report_location", body, sessions.get()?.access)
+        request("/rest/v1/rpc/device_report_location", body)
         Unit
     }
 
@@ -215,7 +215,7 @@ internal class PortalRepository(
         val body = JSONObject()
             .put("p_agreement", agreementId)
             .put("p_enrollment_token", enrollmentToken.trim())
-        JSONObject(request("/rest/v1/rpc/borrower_status_by_token", body, sessions.get()?.access))
+        JSONObject(request("/rest/v1/rpc/borrower_status_by_token", body))
     }
 
     suspend fun devicePolicies(): JSONArray = JSONArray(
@@ -332,8 +332,19 @@ internal class PortalRepository(
                 if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
                 if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 val status = connection.responseCode
-                if (status == 401 || (status == 400 && path.contains("grant_type="))) throw SessionExpired()
-                if (status !in 200..299) throw PortalRequestFailed(status)
+                if (status in 400..401 && path.contains("grant_type=refresh_token")) throw SessionExpired()
+                if (status !in 200..299) {
+                    val error = runCatching {
+                        connection.errorStream?.bufferedReader()?.use { reader ->
+                            val buffer = CharArray(4096)
+                            val count = reader.read(buffer)
+                            if (count > 0) JSONObject(String(buffer, 0, count)) else null
+                        }
+                    }.getOrNull()
+                    val code = error?.optString("code").orEmpty()
+                    if (status == 401 && token != null && code != "42501") throw SessionExpired()
+                    throw PortalRequestFailed(status, code, portalIssue(path, code, error?.optString("message")))
+                }
                 connection.inputStream.bufferedReader().use { reader ->
                     val buffer = CharArray(4096)
                     val result = StringBuilder()
@@ -353,4 +364,19 @@ internal class PortalRepository(
 }
 
 internal class SessionExpired : Exception()
-internal class PortalRequestFailed(val status: Int) : Exception()
+internal class InvalidCustomerInvitation : Exception()
+internal class PortalRequestFailed(val status: Int, val code: String = "", val issue: Int? = null) : Exception()
+
+internal fun portalIssue(path: String, code: String, message: String?): Int? {
+    if (code == "PGRST202" || code == "42883") return R.string.portal_api_unavailable
+    if (!path.endsWith("/redeem_customer_qr_link")) return null
+    return when (message) {
+        "Invitation has expired", "Invitation has been revoked", "Invitation not found" -> R.string.portal_invitation_unavailable
+        "Invitation was already used" -> R.string.portal_invitation_used
+        "Invalid QR invitation format", "Wrong QR type for customer account linking" -> R.string.portal_invitation_invalid
+        "Signed-in identity does not match the intended customer", "Verified phone number or email required" ->
+            R.string.portal_invitation_identity
+        "Customer or account is already linked differently" -> R.string.portal_invitation_conflict
+        else -> null
+    }
+}

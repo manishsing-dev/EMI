@@ -8,6 +8,7 @@ import "../admin-web/retail.css";
 import { money, date } from "../admin-web/charts";
 import { connect } from "../admin-web/hosted";
 import { OwnerQr } from "../admin-web/owner-qr";
+import { isValidHttpsUrl } from "../admin-web/sale-utils";
 
 type Item = { day: string; amount: number; paid: number; number: string };
 type Statement = {
@@ -156,7 +157,7 @@ function Portal() {
           EMI<span>Guard</span>
         </div>
 
-        {supabase && (
+        {!supabase && (
           <div className="wizard-toggle-row" role="tablist" aria-label="Portal mode">
             <button
               type="button"
@@ -287,7 +288,7 @@ function Portal() {
                     {live.shop_address && <p>{live.shop_address}</p>}
                     <p>
                       {live.shop_phone ? `Support: ${live.shop_phone}` : ""}
-                      {live.shop_maps_url && (
+                      {live.shop_maps_url && isValidHttpsUrl(live.shop_maps_url) && (
                         <>
                           {live.shop_phone ? " · " : ""}
                           <a href={live.shop_maps_url} target="_blank" rel="noreferrer">

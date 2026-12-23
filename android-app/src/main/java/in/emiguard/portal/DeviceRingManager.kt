@@ -7,7 +7,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
-import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
@@ -31,7 +30,7 @@ class StopRingReceiver : BroadcastReceiver() {
 }
 
 /**
- * Loud alarm-stream phone ringer for EMIGuard (works even on silent/vibrate).
+ * Loud alarm-stream phone ringer for EMIGuard (uses the configured device volume).
  * Auto-stops after 60 seconds and always shows a clear ongoing notification with
  * a one-tap "Stop Ringing" action so the user stays in full control.
  */
@@ -52,37 +51,27 @@ internal object DeviceRingManager {
     @Synchronized
     fun start(context: Context, message: String = "EMIGuard alert from your shop"): Boolean {
         val appContext = context.applicationContext
-        stop(appContext)
+        if (_isRinging.value) return false
 
         return try {
             val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
-            val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val maxAlarm = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-            if (maxAlarm > 0) {
-                runCatching {
-                    val target = (maxAlarm * 0.85).toInt().coerceAtLeast(1)
-                    if (audioManager.getStreamVolume(AudioManager.STREAM_ALARM) < target) {
-                        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, target, 0)
-                    }
-                }
-            }
-
             val attrs = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
 
-            val player = MediaPlayer().apply {
+            val player = MediaPlayer()
+            mediaPlayer = player
+            player.apply {
                 setAudioAttributes(attrs)
                 setDataSource(appContext, uri)
                 isLooping = true
                 prepare()
                 start()
             }
-            mediaPlayer = player
 
             val vib = getVibrator(appContext)
             vibrator = vib
@@ -104,7 +93,7 @@ internal object DeviceRingManager {
             mainHandler.postDelayed(stopper, AUTO_STOP_MS)
             true
         } catch (_: Exception) {
-            stop(appContext)
+            if (_isRinging.value) return false
             false
         }
     }

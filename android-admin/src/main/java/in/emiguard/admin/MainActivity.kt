@@ -3,21 +3,27 @@ package `in`.emiguard.admin
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -30,17 +36,13 @@ class MainActivity : ComponentActivity() {
     private val model: AdminModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
-            val colors = if (isSystemInDarkTheme()) darkColorScheme(
-                primary = Color(0xFFEBC479), background = Color(0xFF141414), surface = Color(0xFF1D1D1D)
-            ) else lightColorScheme(
-                primary = Color(0xFF775412), background = Color(0xFFFAF8F4), surface = Color(0xFFFFFCF8)
-            )
-            MaterialTheme(colorScheme = colors) {
-                Surface(Modifier.fillMaxSize()) {
+            AdminTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (!state.verified || state.selected == null) Entry(state, model)
                     else key(state.selected) { Console(state, model) }
                 }
@@ -51,73 +53,104 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Entry(state: AdminState, model: AdminModel) {
-    var email by remember { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var factor by remember(state.factors) { mutableIntStateOf(0) }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-        contentPadding = PaddingValues(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Text("EMIGuard Admin", style = MaterialTheme.typography.headlineMedium)
-            Text(BuildConfig.DISTRIBUTION, style = MaterialTheme.typography.labelLarge)
-        }
-        if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        state.error?.let { item { ErrorText(it) } }
-        when {
-            !state.configured -> item { Text("This build needs an authorized Supabase configuration.") }
-            state.verified -> {
-                item { Text("Workspaces", style = MaterialTheme.typography.titleLarge) }
-                items(state.shops) { shop ->
-                    Record(shop.name, listOfNotNull(shop.branch, label(shop.role)).joinToString(" · ")) {
-                        model.select(shop)
+    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item {
+                BrandHeader(if (state.verified) "Choose a workspace" else "Staff sign-in")
+            }
+            if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            state.error?.let { item { ErrorText(it) } }
+            when {
+                !state.configured -> item { StatusMessage("This build needs a Supabase connection.", error = true) }
+                state.verified -> {
+                    items(state.shops) { shop ->
+                        Record(shop.name, listOfNotNull(shop.branch, label(shop.role)).joinToString(" · ")) {
+                            model.select(shop)
+                        }
+                    }
+                    if (state.shops.isEmpty() && !state.busy) item {
+                        StatusMessage("No active staff workspaces are available.")
+                    }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(model::shops, enabled = !state.busy) { Text("Reload workspaces") }
+                            TextButton(model::logout, enabled = !state.busy) { Text("Sign out") }
+                        }
                     }
                 }
-                if (state.shops.isEmpty() && !state.busy) item {
-                    Text("No active staff workspaces are available.")
+                state.factors.isNotEmpty() -> item {
+                    OutlinedCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Authenticator verification", style = MaterialTheme.typography.titleLarge)
+                            state.factors.forEachIndexed { index, _ ->
+                                FilterChip(index == factor, { factor = index }, { Text("Authenticator ${index + 1}") })
+                            }
+                            OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) },
+                                modifier = Modifier.fillMaxWidth(), label = { Text("Six-digit code") },
+                                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                            Button({
+                                model.verify(state.factors[factor], code)
+                                code = ""
+                            }, modifier = Modifier.fillMaxWidth(),
+                                enabled = !state.busy && code.matches(Regex("[0-9]{6}"))) { Text("Verify") }
+                            TextButton(model::logout, enabled = !state.busy) { Text("Use another account") }
+                        }
+                    }
                 }
-                item {
-                    TextButton(model::shops, enabled = !state.busy) { Text("Reload workspaces") }
-                    TextButton(model::logout, enabled = !state.busy) { Text("Sign out") }
+                else -> item {
+                    OutlinedCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedTextField(email, { email = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Staff email") }, leadingIcon = { Icon(Icons.Default.Email, null) },
+                                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                            OutlinedTextField(password, { password = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Password") }, leadingIcon = { Icon(Icons.Default.Lock, null) },
+                                singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                            Button({
+                                model.signIn(email, password)
+                                password = ""
+                            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                enabled = !state.busy && email.isNotBlank() && password.isNotEmpty()) { Text("Sign in") }
+                            Text("Use the management website for password recovery and authenticator setup.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (state.error != null) {
+                                TextButton(model::restore, enabled = !state.busy) { Text("Retry saved session") }
+                            }
+                        }
+                    }
                 }
             }
-            state.factors.isNotEmpty() -> item {
-                Text("Authenticator verification", style = MaterialTheme.typography.titleLarge)
-                state.factors.forEachIndexed { index, _ ->
-                    FilterChip(index == factor, { factor = index }, { Text("Authenticator ${index + 1}") })
-                }
-                OutlinedTextField(code, { code = it.take(6) }, label = { Text("Six-digit code") },
-                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
-                Button({
-                    model.verify(state.factors[factor], code)
-                    code = ""
-                }, enabled = !state.busy && code.matches(Regex("[0-9]{6}"))) { Text("Verify") }
-                TextButton(model::logout, enabled = !state.busy) { Text("Use another account") }
-            }
-            else -> item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(email, { email = it }, label = { Text("Staff email") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                    OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                    Button({
-                        model.signIn(email, password)
-                        password = ""
-                    }, enabled = !state.busy && email.isNotBlank() && password.isNotEmpty()) { Text("Sign in") }
-                    Text("Use the management website for password recovery and authenticator setup.")
-                    if (state.error != null) TextButton(model::restore, enabled = !state.busy) { Text("Retry saved session") }
-                }
+            if (BuildConfig.BUILD_TYPE != "release") item {
+                Text("${BuildConfig.DISTRIBUTION} build", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
-private enum class Tab(val title: String, val symbol: String) {
-    HOME("Home", "⌂"), AGREEMENTS("Agreements", "▤"), COLLECTIONS("Collections", "₹"),
-    DEVICES("Devices", "▣"), MORE("More", "⋯"),
+private enum class Tab(val title: String) {
+    HOME("Home"), AGREEMENTS("Agreements"), COLLECTIONS("Collections"), DEVICES("Devices"), MORE("More"),
+}
+
+@Composable
+private fun DestinationIcon(tab: Tab) {
+    when (tab) {
+        Tab.HOME -> Icon(Icons.Default.Home, contentDescription = null)
+        Tab.AGREEMENTS -> Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
+        Tab.COLLECTIONS -> Icon(painterResource(R.drawable.ic_collections), contentDescription = null)
+        Tab.DEVICES -> Icon(painterResource(R.drawable.ic_device), contentDescription = null)
+        Tab.MORE -> Icon(Icons.Default.MoreVert, contentDescription = null)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -185,30 +218,38 @@ private fun Console(state: AdminState, model: AdminModel) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 720.dp
         Row(Modifier.fillMaxSize()) {
-            if (wide) NavigationRail(Modifier.safeDrawingPadding()) {
+            if (wide) NavigationRail(header = { BrandMark(Modifier.size(56.dp)) }) {
                 Tab.entries.forEach { destination ->
                     NavigationRailItem(tab == destination, { navigate(destination) },
-                        icon = { Text(destination.symbol) }, label = { Text(destination.title) })
+                        icon = { DestinationIcon(destination) }, label = { Text(destination.title) })
                 }
             }
             Scaffold(
                 topBar = {
                     TopAppBar(title = {
                         Column {
-                            Text(if (active != null) "Agreement" else section.ifEmpty { tab.title })
+                            Text(if (active != null) "Agreement" else section.ifEmpty { tab.title },
+                                style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(listOfNotNull(shop.name, shop.branch).joinToString(" · "),
-                                style = MaterialTheme.typography.labelMedium)
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                    }, navigationIcon = {
+                        if (active != null || section.isNotEmpty()) {
+                            IconButton(onClick = { if (active != null) selectedId = "" else section = "" }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                            }
+                        } else BrandMark(Modifier.size(44.dp))
                     }, actions = {
-                        TextButton({ model.refresh() }, enabled = !state.busy) { Text("Refresh") }
+                        IconButton({ model.refresh() }, enabled = !state.busy) { Icon(Icons.Default.Refresh, "Refresh") }
                     })
                 },
                 bottomBar = {
                     if (!wide) NavigationBar {
                         Tab.entries.forEach { destination ->
                             NavigationBarItem(tab == destination, { navigate(destination) },
-                                icon = { Text(destination.symbol) },
-                                label = { Text(destination.title, maxLines = 1) })
+                                icon = { DestinationIcon(destination) },
+                                label = { Text(destination.title, style = MaterialTheme.typography.labelSmall, maxLines = 1) })
                         }
                     }
                 },
@@ -218,18 +259,22 @@ private fun Console(state: AdminState, model: AdminModel) {
                     onRefresh = { model.refresh() },
                     modifier = Modifier.padding(padding).fillMaxSize(),
                 ) {
-                    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyColumn(
+                        modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 960.dp).fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                         state.error?.let { item { ErrorText(it) } }
                         state.updated?.let { time ->
                             item {
                                 val local = DateTimeFormatter.ofPattern("d MMM, HH:mm").withZone(ZoneId.systemDefault()).format(time)
-                                Text("Last synchronized $local", style = MaterialTheme.typography.labelMedium)
+                                Text("Synced $local", style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         if (workspace == null) {
                             item { if (!state.busy) TextButton(model::shops) { Text("Back to workspaces") } }
                         } else if (active != null) {
-                            item { TextButton({ selectedId = "" }) { Text("Back") } }
                             agreementDetails(active, workspace, !state.busy) { payment = true }
                             if (shop.branch == null && workspace.canSeeAgreements) {
                                 item { OutlinedButton({ model.release(active) }, enabled = !state.busy) { Text("Check verified release status") } }
@@ -398,30 +443,33 @@ private fun Console(state: AdminState, model: AdminModel) {
 private fun LazyListScope.overview(workspace: Workspace, agreements: List<Agreement>, branch: String,
                                    collections: () -> Unit, tasks: () -> Unit) {
     val active = agreements.filterNot(Agreement::closed)
-    item { Text("Portfolio", style = MaterialTheme.typography.titleLarge) }
-    if (workspace.canSeeAgreements) {
-        if (workspace.shop.branch != null) item {
-            Text("Showing page ${workspace.page + 1}", style = MaterialTheme.typography.labelMedium)
-        }
-        item { Record("Outstanding", money(active.sumOf(Agreement::balance))) }
-        item { Record("Overdue agreements", active.count { it.dpd > 0 }.toString(), collections) }
-        item { Record("Active agreements", active.count { it.balance > 0 }.toString()) }
-        item { Record("Settled agreements", active.count { it.balance == 0L }.toString()) }
-        if (workspace.today != null) {
-            val ids = agreements.map(Agreement::id).toSet()
-            val receipts = workspace.receipts.filter { branch.isEmpty() || it.loan in ids }
-            item { Record("Total financed", money(agreements.sumOf { it.financed ?: 0 })) }
-            item { Record("Total net collections", money(receipts.sumOf(Receipt::amount))) }
-            item { Record("Today's net collections", money(receipts.filter { it.date == workspace.today }.sumOf(Receipt::amount))) }
-            item { Record("Monthly net collections", money(receipts.filter {
-                it.date.year == workspace.today.year && it.date.month == workspace.today.month
-            }.sumOf(Receipt::amount))) }
-            if (branch.isEmpty()) item {
-                Record("Customers", workspace.customers.count { !it.archived }.toString())
-            }
-        }
-        item { Record("Task centre", "Overdue accounts, holds, enrollment and release status", tasks) }
-    } else item { Text("Select Devices to see inventory available to your role.") }
+    if (!workspace.canSeeAgreements) {
+        item { StatusMessage("Select Devices to see inventory available to your role.") }
+        return
+    }
+    val today = workspace.today
+    val ids = agreements.map(Agreement::id).toSet()
+    val receipts = workspace.receipts.filter { branch.isEmpty() || it.loan in ids }
+    item {
+        BalanceCard("Outstanding balance", money(active.sumOf(Agreement::balance)),
+            if (workspace.shop.branch != null) "Branch page ${workspace.page + 1}"
+            else if (today != null) "${money(receipts.filter { it.date == today }.sumOf(Receipt::amount))} net today"
+            else null)
+    }
+    item { PortfolioMetrics(active, collections) }
+    if (today != null && receipts.isNotEmpty()) {
+        item { CollectionsChart(today, receipts) }
+    }
+    item { Record("Task centre", "Overdue accounts, disputes, enrollment and release", tasks) }
+    if (today != null) {
+        item { Text("Portfolio totals", style = MaterialTheme.typography.titleMedium) }
+        item { Record("Total financed", money(agreements.sumOf { it.financed ?: 0 })) }
+        item { Record("Total net collections", money(receipts.sumOf(Receipt::amount))) }
+        item { Record("Monthly net collections", money(receipts.filter {
+            it.date.year == today.year && it.date.month == today.month
+        }.sumOf(Receipt::amount))) }
+        if (branch.isEmpty()) item { Record("Customers", workspace.customers.count { !it.archived }.toString()) }
+    }
 }
 
 private fun LazyListScope.report(workspace: Workspace) {
@@ -477,8 +525,8 @@ private fun LazyListScope.agreementDetails(agreement: Agreement, workspace: Work
         Text(agreement.id, style = MaterialTheme.typography.bodySmall)
     }
     item {
-        Record("Outstanding", money(agreement.balance))
-        agreement.paid?.let { Record("Net payments", money(it)) }
+        BalanceCard("Outstanding balance", money(agreement.balance),
+            agreement.paid?.let { "${money(it)} in net payments" })
     }
     if (agreement.onHold) item { Text("This agreement has an unresolved dispute.") }
     if (agreement.closed) item { Text("Closed agreement") }
@@ -535,23 +583,31 @@ private fun CashDialog(agreement: Agreement, busy: Boolean, error: String?, clos
 
 @Composable
 private fun Record(title: String, detail: String, open: (() -> Unit)? = null) {
-    val modifier = if (open == null) Modifier else Modifier.clickable(onClick = open)
-    Card(Modifier.fillMaxWidth().then(modifier)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium)
+    val content: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (open != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+                tint = MaterialTheme.colorScheme.primary)
         }
     }
+    if (open == null) OutlinedCard(Modifier.fillMaxWidth(), content = { content() })
+    else OutlinedCard(onClick = open, modifier = Modifier.fillMaxWidth(), content = { content() })
 }
 
 @Composable
 private fun Search(value: String, edit: (String) -> Unit, label: String) {
     OutlinedTextField(value, edit, modifier = Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
+        leadingIcon = { Icon(Icons.Default.Search, null) },
         trailingIcon = { if (value.isNotEmpty()) TextButton({ edit("") }) { Text("Clear") } })
 }
 
 @Composable
-private fun ErrorText(text: String) { Text(text, color = MaterialTheme.colorScheme.error) }
+private fun ErrorText(text: String) { StatusMessage(text, error = true) }
 
 private fun label(value: String) = value.replace('_', ' ').replaceFirstChar { it.uppercase() }
 

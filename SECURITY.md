@@ -17,10 +17,11 @@
 - Financial documents (`financial_documents`) and compliance audit logs (`compliance_audit_logs`) are append-only via `prevent_mutation()` triggers.
 
 ## Device & Privacy Boundaries
-- `android-app/src/main/AndroidManifest.xml` declares **only**: `INTERNET`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`.
-- Zero permissions for contacts, SMS, call logs, photos, external storage, or background GPS location.
+- `android-app/src/main/AndroidManifest.xml` declares: `INTERNET`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`, `CAMERA` (`required=false`), `VIBRATE`, `ACCESS_COARSE_LOCATION`, and `ACCESS_FINE_LOCATION` (plus FCM merged `WAKE_LOCK`/`C2DM RECEIVE`).
+- Zero permissions for contacts, SMS, call logs, photos, external storage, or `ACCESS_BACKGROUND_LOCATION`.
+- Remote recovery location is **disabled by default** and requires explicit recorded customer opt-in (`location_consent_at` in PostgreSQL and `location_sharing_opt_in` on Android).
 - `android:allowBackup="false"` and `android:usesCleartextTraffic="false"`.
-- **Default-off safety gate:** `BuildConfig.ENABLE_REAL_RESTRICTIONS` defaults to `false` (simulated mode) in `android-app/build.gradle`.
+- **Default-off safety gate:** `BuildConfig.ENABLE_REAL_RESTRICTIONS` defaults to `false` in debug/staging builds, and customer diagnostics are strictly read-only.
 - **Offline emergency unlock:** Per-loan daily-rotating HMAC-SHA256 code derived from the loan's `enrollment_token` (no hardcoded master passwords).
 
 ## Secrets

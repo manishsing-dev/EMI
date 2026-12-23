@@ -107,6 +107,14 @@ tasks.configureEach { task ->
        !System.getenv('EMIGUARD_PUBLISHABLE_KEY')) {
     throw new GradleException('Release requires an explicit production origin and publishable key.')
    }
+   def fbProject = System.getenv('EMIGUARD_FIREBASE_PROJECT_ID')
+   if (!fbProject && file('google-services.json').exists()) {
+    def fbJson = new groovy.json.JsonSlurper().parse(file('google-services.json'))
+    fbProject = fbJson.project_info?.project_id
+   }
+   if (fbProject && fbProject.toLowerCase().contains('staging')) {
+    throw new GradleException('Production release cannot use a staging Firebase project.')
+   }
   }
  }
 }

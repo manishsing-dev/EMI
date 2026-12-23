@@ -131,6 +131,7 @@ export type QrPayloadClassification =
   | "device_registration_reference"
   | "internal_enrollment_reference"
   | "customer_account_link"
+  | "customer_app_invitation"
   | "managed_test_provisioning"
   | "unknown";
 
@@ -141,6 +142,7 @@ export type QrPayloadClassification =
 export function parseQrPayloadKind(raw: string): QrPayloadClassification {
   const text = raw.trim();
   if (!text) return "unknown";
+  if (/^EMIGUARD:CUSTOMER:1:[a-f0-9]{64}$/.test(text)) return "customer_app_invitation";
   if (text.startsWith("EMIGUARD:REG:1:")) return "device_registration_reference";
   if (text.startsWith("EMIGUARD:ENROLL:1:")) return "internal_enrollment_reference";
   if (/^https?:\/\/.+#.*loan=.+&token=.+/i.test(text)) return "customer_account_link";

@@ -117,7 +117,7 @@ internal fun QrScannerOverlay(
                     manualEntry -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedTextField(value = manualCode, onValueChange = { manualCode = it.take(128) },
                             label = { Text("Agreement code") }, singleLine = true)
-                        Button(enabled = Regex("[a-f0-9]{64}").matches(manualCode.trim()), onClick = {
+                        Button(enabled = `in`.emiguard.portal.CustomerInvitation.code(manualCode) != null, onClick = {
                             val code = manualCode.trim()
                             manualCode = ""
                             onScanned(code)

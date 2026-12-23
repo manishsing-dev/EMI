@@ -45,14 +45,15 @@ internal class SessionCoordinator(
                 if (latest != null && latest.access != snap.access) {
                     latest
                 } else {
-                    val tokenToRefresh = latest?.refresh ?: snap.refresh
+                    val tokenToRefresh = latest?.refresh ?: throw SessionExpired()
                     try {
                         val fresh = refresher(tokenToRefresh)
+                        if (current !== latest) throw SessionExpired()
                         set(fresh)
                         fresh
-                    } catch (ex: Exception) {
-                        set(null)
-                        throw if (ex is SessionExpired) ex else SessionExpired()
+                    } catch (ex: SessionExpired) {
+                        if (current === latest) set(null)
+                        throw ex
                     }
                 }
             }
