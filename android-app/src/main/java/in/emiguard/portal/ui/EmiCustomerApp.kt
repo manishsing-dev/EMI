@@ -117,7 +117,8 @@ internal fun EmiCustomerApp(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             if (BuildConfig.DEBUG) {
-                Text("${BuildConfig.DISTRIBUTION} · device restrictions simulated",
+                val mode = if (BuildConfig.ENABLE_REAL_RESTRICTIONS) "real restrictions enabled" else "device restrictions simulated"
+                Text("${BuildConfig.DISTRIBUTION} · $mode",
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium)
@@ -820,15 +821,26 @@ private fun SyncStatus(context: Context) {
     Text(if (success > 0) "Last successful sync · " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(success))
         else "No successful sync recorded yet")
     if (attempt > success) {
-        when (prefs.getString("last_bg_sync_error", null)) {
+        when (val err = prefs.getString("last_bg_sync_error", null)) {
             null -> Unit
             "PendingRetry" -> Text("Some updates are pending. Android will retry in the background.")
-            else -> Text("Last attempt failed. Check your connection and retry.")
+            else -> Text(syncErrorSummary(err))
         }
+    }
+    prefs.getString("last_push_reg_error", null)?.let {
+        Text("Push registration pending ($it).")
     }
     if (!BuildConfig.PUSH_CONFIGURED) Text("Periodic checks only · Push messaging is not configured")
     OutlinedButton(enabled = queued != true, onClick = {
         queued = runCatching { DeviceSyncJobService.wake(context) }.getOrDefault(false)
     }) { Text(if (queued == true) "Sync queued" else "Sync now") }
     if (queued == false) Text("Unable to queue sync. Check enrollment and try again.")
+}
+
+private fun syncErrorSummary(code: String): String = when {
+    code.startsWith("HTTP_401_") || code.startsWith("HTTP_403_") || code.endsWith("_42501") ->
+        "Enrollment credential rejected ($code). Provision with the latest Device Owner QR."
+    code.endsWith("_PGRST202") || code.endsWith("_42883") ->
+        "Backend sync endpoint unavailable ($code)."
+    else -> "Last attempt failed ($code). Check your connection and retry."
 }

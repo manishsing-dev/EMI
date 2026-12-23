@@ -196,13 +196,22 @@ class DeviceSyncJobService : JobService() {
                     }
                 }
                 runCatching { AccountAlerts.update(this@DeviceSyncJobService, liveStatus) }
+                var pushRegError: String? = null
                 if (BuildConfig.PUSH_CONFIGURED) runCatching {
                     SyncWake.registrationToken(this@DeviceSyncJobService)?.let {
                         repo.pushRegistration(loanId, token, registration = it)
                     }
-                }.onFailure { needsReschedule = true }
+                }.onFailure { err ->
+                    needsReschedule = true
+                    pushRegError = errorTag(err)
+                }
                 val finishedAt = System.currentTimeMillis()
                 val outcome = prefs.edit().putLong("last_bg_sync_at", finishedAt)
+                if (pushRegError != null) {
+                    outcome.putString("last_push_reg_error", pushRegError)
+                } else {
+                    outcome.remove("last_push_reg_error")
+                }
                 if (needsReschedule) {
                     outcome.putString("last_bg_sync_error", "PendingRetry")
                 } else {
@@ -215,7 +224,7 @@ class DeviceSyncJobService : JobService() {
                     .putLong("last_bg_sync_at", System.currentTimeMillis())
                     .putString(
                         "last_bg_sync_error",
-                        err.javaClass.simpleName,
+                        errorTag(err),
                     )
                     .apply()
             } finally {
@@ -290,6 +299,10 @@ class DeviceSyncJobService : JobService() {
                 .build()
             scheduler.schedule(info)
         }
+
+        internal fun errorTag(err: Throwable): String =
+            if (err is PortalRequestFailed) "HTTP_${err.status}_${err.code.ifBlank { "ERR" }}"
+            else err.javaClass.simpleName
 
         internal fun batteryPercent(context: Context): Int? = runCatching {
             val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager

@@ -28,8 +28,8 @@ import type {
   Row,
   Workspace,
 } from "./model";
-import { date, money } from "./charts";
-import { csvCell } from "./design-system/utilities/format";
+import { money } from "./charts";
+import { csvCell, formatDateTimeIST } from "./design-system/utilities/format";
 import { buildPdfBlob, downloadBlob } from "./pdf";
 import { QrCodeSvg } from "./qr-code";
 import {
@@ -1202,7 +1202,7 @@ export function DeviceFinancing({
             <div className="compact-status-grid">
               <div><span>Backend</span><strong>{api ? (error ? "Last request failed" : "Connected") : "Demo"}</strong></div>
               <div><span>Customer app</span><strong>{selected.latest_heartbeat?.app_version || "No check-in"}</strong></div>
-              <div><span>Last heartbeat</span><strong>{selected.latest_heartbeat ? date(selected.latest_heartbeat.recorded_at, true) : "No authenticated check-in"}</strong></div>
+              <div><span>Last heartbeat</span><strong>{selected.latest_heartbeat ? formatDateTimeIST(selected.latest_heartbeat.recorded_at) : "No authenticated check-in"}</strong></div>
               <div><span>Pending operation</span><strong>{selected.pending_command ? ACTION_LABELS[selected.pending_command.action] : "None reported"}</strong></div>
               <div><span>Release</span><strong>{selected.compliance_state === "RELEASED_COMPLETED" ? "Device confirmed" : "Unconfirmed"}</strong></div>
               <div><span>Phone permissions</span><strong>Check Support on the customer phone</strong></div>
@@ -1414,7 +1414,7 @@ export function DeviceFinancing({
                     <ul className="financing-log">
                       {selected.notices.map((n) => (
                         <li key={n.id}>
-                          <strong>{NOTICE_LABELS[n.notice_type]}</strong> ({n.channel}) · {date(n.sent_at, true)}
+                          <strong>{NOTICE_LABELS[n.notice_type]}</strong> ({n.channel}) · {formatDateTimeIST(n.sent_at)}
                           <small>{n.note}</small>
                         </li>
                       ))}
@@ -1434,7 +1434,7 @@ export function DeviceFinancing({
                             <li key={c.id}>
                               <strong>{ACTION_LABELS[c.action]}</strong> ·{" "}
                               <span className={`cmd-status-chip st-${norm}`}>{COMMAND_STATUS_LABELS[norm]}</span>{" "}
-                              · {date(c.requested_at, true)}
+                              · {formatDateTimeIST(c.requested_at)}
                               <small>{c.reason}</small>
                             </li>
                           );
