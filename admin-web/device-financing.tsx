@@ -992,36 +992,38 @@ export function DeviceFinancing({
       {feedback && <div className="financing-notice" role="status"><CheckCircle2 size={16} />{feedback}</div>}
 
       {selected && (
-        <section ref={detailRef} className="panel financing-detail">
-          <div className="row">
-            <div>
-              <h2>{selected.model} · {selected.customer_name}</h2>
-              <small>
-                {selected.branch} · Balance {money(selected.balance)} · {selected.dpd} DPD ·{" "}
-                {selected.compliance_state || "Unconfirmed"}
-                {selected.handover_signed ? " · Handover signed" : " · Handover pending"}
-              </small>
-            </div>
-            <div className="financing-hero-actions">
-              {!embedded && loans.find((loan) => loan.id === selected.loan) && (
-                <button
-                  type="button"
-                  className="outline"
-                  onClick={() => onOpenAgreement(loans.find((loan) => loan.id === selected.loan)!)}
-                >
-                  Open agreement
+        <section ref={detailRef} className={embedded ? "financing-detail is-embedded" : "panel financing-detail"}>
+          {!embedded && (
+            <div className="row">
+              <div>
+                <h2>{selected.model} · {selected.customer_name}</h2>
+                <small>
+                  {selected.branch} · Balance {money(selected.balance)} · {selected.dpd} DPD ·{" "}
+                  {selected.compliance_state || "Unconfirmed"}
+                  {selected.handover_signed ? " · Handover signed" : " · Handover pending"}
+                </small>
+              </div>
+              <div className="financing-hero-actions">
+                {loans.find((loan) => loan.id === selected.loan) && (
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() => onOpenAgreement(loans.find((loan) => loan.id === selected.loan)!)}
+                  >
+                    Open agreement
+                  </button>
+                )}
+                <button type="button" className="outline" onClick={() => setSelectedId("")}>
+                  Close details
                 </button>
-              )}
-              {!embedded && <button type="button" className="outline" onClick={() => setSelectedId("")}>
-                Close details
-              </button>}
+              </div>
             </div>
-          </div>
+          )}
 
           {owner && (
             <div className="quick-control-strip">
               <div className="quick-control-strip-head">
-                <strong>Quick device controls</strong>
+                <strong>Device controls</strong>
                 <small>
                   {TIER_LABELS[selected.active_tier]} · {selected.dpd} DPD
                 </small>
@@ -1063,7 +1065,7 @@ export function DeviceFinancing({
                   onClick={() => void runAction("ring_phone")}
                 >
                   <Volume2 size={15} />
-                  Search / Ring
+                  Ring phone
                 </button>
                 <button
                   type="button"
@@ -1085,12 +1087,12 @@ export function DeviceFinancing({
                 </button>
               </div>
               {(partialDisabledReason || fullDisabledReason) && (
-                <div className="u-flex-between" style={{ flexWrap: "wrap", gap: 8 }}>
-                  <small>
+                <div className="quick-control-strip-head">
+                  <span className="device-gate-note">
                     {partialDisabledReason
-                      ? `Lock gated: ${partialDisabledReason}`
-                      : `Full lock gated: ${fullDisabledReason}`}
-                  </small>
+                      ? `Locks paused: ${partialDisabledReason}`
+                      : `Full lock paused: ${fullDisabledReason}`}
+                  </span>
                   {!api && (
                     <button
                       type="button"
@@ -1098,7 +1100,7 @@ export function DeviceFinancing({
                       disabled={busy}
                       onClick={simulateDemoReadyToLock}
                     >
-                      Enable demo lock test (65 DPD)
+                      Enable 65 DPD test
                     </button>
                   )}
                 </div>
@@ -1106,184 +1108,21 @@ export function DeviceFinancing({
             </div>
           )}
 
-          <div className="location-preview-card">
-            <div className="quick-control-strip-head">
-              <strong>Live device location</strong>
-              <div className="financing-hero-actions">
-                {owner && (
-                  <button
-                    type="button"
-                    className="outline"
-                    disabled={busy}
-                    onClick={() => void runAction("locate_device")}
-                  >
-                    <MapPin size={14} />
-                    {selected.latest_location ? "Refresh location" : "Get live location"}
-                  </button>
-                )}
-                {selected.latest_location && (
-                  <a
-                    className="outline"
-                    href={`https://www.google.com/maps?q=${selected.latest_location.lat},${selected.latest_location.lng}`}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                  >
-                    <ExternalLink size={14} />
-                    Open in Google Maps
-                  </a>
-                )}
-              </div>
-            </div>
-            {selected.latest_location ? (
-              <>
-                <div className="location-meta-grid">
-                  <div>
-                    <small>Latitude</small>
-                    <strong>{selected.latest_location.lat.toFixed(6)}</strong>
-                  </div>
-                  <div>
-                    <small>Longitude</small>
-                    <strong>{selected.latest_location.lng.toFixed(6)}</strong>
-                  </div>
-                  <div>
-                    <small>Accuracy / Source</small>
-                    <strong>
-                      {selected.latest_location.accuracy_m != null
-                        ? `±${Math.round(selected.latest_location.accuracy_m)} m`
-                        : "—"}{" "}
-                      · {selected.latest_location.source.toUpperCase()}
-                    </strong>
-                  </div>
-                  <div>
-                    <small>Updated</small>
-                    <strong>{date(selected.latest_location.recorded_at, true)}</strong>
-                  </div>
-                </div>
-                <iframe
-                  title={`Live location map for ${selected.model}`}
-                  className="location-map-frame"
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  src={`https://www.openstreetmap.org/export/embed.html?bbox=${(selected.latest_location.lng - 0.008).toFixed(6)}%2C${(selected.latest_location.lat - 0.005).toFixed(6)}%2C${(selected.latest_location.lng + 0.008).toFixed(6)}%2C${(selected.latest_location.lat + 0.005).toFixed(6)}&layer=mapnik&marker=${selected.latest_location.lat.toFixed(6)}%2C${selected.latest_location.lng.toFixed(6)}`}
-                />
-                {!api && (
-                  <small>
-                    Local simulation coordinates shown around {selected.branch}. On a live 2nd Android device with location enabled, real GPS coordinates appear here.
-                  </small>
-                )}
-              </>
-            ) : (
-              <small>
-                No location fix reported yet. Click <strong>Get live location</strong> above to request the phone&apos;s current coordinates.
-              </small>
-            )}
-          </div>
-
-          {owner && api?.restore && <RestorePanel key={"restore-"+selected.loan} item={selected} load={api.restore} />}
-          {api && <CommandHistory key={selected.loan} loan={selected.loan} load={api.commandHistory} loading={loading} />}
-          {selected.pending_command && (
-            <div className="financing-pending">
-              <div>
-                <LockKeyhole size={16} aria-hidden="true" />
-                <strong>Pending request: {ACTION_LABELS[selected.pending_command.action]}</strong>
-                <span>
-                  {selected.pending_command.sla_due_at
-                    ? ` · Due ${formatSla(selected.pending_command.sla_due_at, nowMs)}`
-                    : ""}
-                </span>
-                <small>
-                  {selected.pending_command.reason} ·{" "}
-                  {api
-                    ? "Awaiting device confirmation (sync now on phone to apply immediately)."
-                    : "Local simulation — click 'Simulate Device ACK' to confirm."}
-                </small>
-              </div>
-              <div className="financing-hero-actions">
-                {!api && (
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={busy}
-                    onClick={() => void markComplete(selected.pending_command!.id, true)}
-                  >
-                    Simulate Device ACK
-                  </button>
-                )}
-                {owner && (
-                  <button
-                    type="button"
-                    className="outline"
-                    disabled={busy}
-                    onClick={() => void markComplete(selected.pending_command!.id, false)}
-                  >
-                    Close request (unconfirmed)
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          <div className="financing-kpis u-mb-3">
-            <div>
-              <span>Connectivity / Last Sync</span>
-              <strong>{selected.latest_heartbeat ? date(selected.latest_heartbeat.recorded_at, true) : "Unavailable"}</strong>
-            </div>
-            <div>
-              <span>Provider Authorization</span>
-              <strong>Awaiting Globetek / Trustonic</strong>
-            </div>
-            <div>
-              <span>Last Verified Device State</span>
-              <strong>{selected.latest_heartbeat?.applied_state || "Device status unavailable"}</strong>
-            </div>
-            <div>
-              <span>Control Mode</span>
-              <strong>{manualMode ? "Manual (No auto-locks)" : "Assisted"}</strong>
-            </div>
-          </div>
-
-          {owner && api?.setManualControlMode && (
-            <div className="financing-notice u-flex-between" role="status">
-              <label className="check u-m-0">
-                <input
-                  type="checkbox"
-                  checked={manualMode}
-                  disabled={busy}
-                  onChange={async (e) => {
-                    const next = e.target.checked;
-                    setBusy(true);
-                    setError("");
-                    try {
-                      const saved = await api.setManualControlMode!(next);
-                      setManualMode(saved);
-                      setFeedback(saved ? "Manual control mode enabled — overdue EMIs will NOT auto-trigger locks." : "Manual control mode disabled (real restrictions still require official provider auth).");
-                    } catch (err) {
-                      setError(errorMessage(err));
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                />
-                Manual Control Mode (overdue installments do not auto-trigger restrictions)
-              </label>
-            </div>
-          )}
-
           {confirmAction && (
             <div className="financing-alert" role="alertdialog" aria-label="Confirm device request">
               <div>
-                <strong>Confirm request: {ACTION_LABELS[confirmAction]}</strong>
+                <strong>Confirm: {ACTION_LABELS[confirmAction]}</strong>
                 <p className="u-my-1">
-                  Customer: {selected.customer_name} · Device: {selected.model} (•••• {selected.serial_tail}) · Reason: {reason || DEFAULT_REASONS[confirmAction] || "(enter reason above)"}
+                  {selected.customer_name} · {selected.model} (•••• {selected.serial_tail})
                 </p>
-                <small>
+                <small className="location-empty-note">
                   {confirmAction === "ring_phone"
-                    ? "Plays a loud alarm-stream ringtone + vibration on the enrolled phone (auto-stops after 60s, user can tap Stop)."
+                    ? "Plays a loud alarm ringtone + vibration on the enrolled phone (auto-stops after 60s)."
                     : confirmAction === "stop_ring"
                       ? "Stops the active ring alert on the enrolled phone."
                       : confirmAction === "locate_device"
-                        ? "Requests the phone's current GPS/network location for recovery."
-                        : "Dispatches this command to the enrolled Device Owner handset. Emergency calls (112/100/108), dialer, SMS, and UPI stay accessible."}
+                        ? "Requests the phone's current GPS/network location."
+                        : "Dispatches this command to the enrolled Device Owner handset. Calls, SMS, emergency (112/100/108), and UPI stay accessible."}
                 </small>
                 <div className="financing-hero-actions u-mt-2">
                   <button
@@ -1296,7 +1135,7 @@ export function DeviceFinancing({
                       void runAction(act);
                     }}
                   >
-                    Confirm &amp; send command
+                    Confirm &amp; send
                   </button>
                   <button type="button" className="outline" onClick={() => setConfirmAction(null)}>
                     Cancel
@@ -1306,14 +1145,159 @@ export function DeviceFinancing({
             </div>
           )}
 
-          {owner ? (
-            <>
-              {/* Quick 2nd-Device Activation QR & Ring controls */}
-              <div className="financing-grid">
+          {selected.pending_command && (
+            <div className="financing-pending">
+              <div>
+                <strong>
+                  <LockKeyhole size={14} aria-hidden="true" /> Pending: {ACTION_LABELS[selected.pending_command.action]}
+                  {selected.pending_command.sla_due_at
+                    ? ` · ${formatSla(selected.pending_command.sla_due_at, nowMs)}`
+                    : ""}
+                </strong>
+                <small>
+                  {selected.pending_command.reason} ·{" "}
+                  {api
+                    ? "Waiting for phone to sync and confirm."
+                    : "Local simulation — tap Simulate ACK to confirm."}
+                </small>
+              </div>
+              <div className="financing-hero-actions">
+                {!api && (
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={busy}
+                    onClick={() => void markComplete(selected.pending_command!.id, true)}
+                  >
+                    Simulate ACK
+                  </button>
+                )}
+                {owner && (
+                  <button
+                    type="button"
+                    className="outline"
+                    disabled={busy}
+                    onClick={() => void markComplete(selected.pending_command!.id, false)}
+                  >
+                    Dismiss
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="location-preview-card">
+            <div className="quick-control-strip-head">
+              <strong>Live location</strong>
+              {selected.latest_location && (
+                <a
+                  className="outline"
+                  href={`https://www.google.com/maps?q=${selected.latest_location.lat},${selected.latest_location.lng}`}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                >
+                  <ExternalLink size={14} />
+                  Open in Maps
+                </a>
+              )}
+            </div>
+            {selected.latest_location ? (
+              <>
+                <div className="location-meta-grid">
+                  <div>
+                    <small>Coordinates</small>
+                    <strong>
+                      {selected.latest_location.lat.toFixed(5)}, {selected.latest_location.lng.toFixed(5)}
+                    </strong>
+                  </div>
+                  <div>
+                    <small>Accuracy · Updated</small>
+                    <strong>
+                      {selected.latest_location.accuracy_m != null
+                        ? `±${Math.round(selected.latest_location.accuracy_m)} m`
+                        : selected.latest_location.source.toUpperCase()}{" "}
+                      · {date(selected.latest_location.recorded_at, true)}
+                    </strong>
+                  </div>
+                </div>
+                <iframe
+                  title={`Live location map for ${selected.model}`}
+                  className="location-map-frame"
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  src={`https://www.openstreetmap.org/export/embed.html?bbox=${(selected.latest_location.lng - 0.008).toFixed(6)}%2C${(selected.latest_location.lat - 0.005).toFixed(6)}%2C${(selected.latest_location.lng + 0.008).toFixed(6)}%2C${(selected.latest_location.lat + 0.005).toFixed(6)}&layer=mapnik&marker=${selected.latest_location.lat.toFixed(6)}%2C${selected.latest_location.lng.toFixed(6)}`}
+                />
+                {!api && (
+                  <p className="location-empty-note u-m-0">
+                    Demo coordinates near {selected.branch}. Live GPS from your Android phone will appear here once synced.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="location-empty-note u-m-0">
+                No location received yet. Tap <strong>Live location</strong> above to request the phone&apos;s current coordinates.
+              </p>
+            )}
+          </div>
+
+          <div className="compact-status-grid">
+            <div>
+              <span>Last phone sync</span>
+              <strong>{selected.latest_heartbeat ? date(selected.latest_heartbeat.recorded_at, true) : "Not synced yet"}</strong>
+            </div>
+            <div>
+              <span>Phone state</span>
+              <strong>{selected.latest_heartbeat?.applied_state || selected.compliance_state || "Unconfirmed"}</strong>
+            </div>
+            <div>
+              <span>Battery / Network</span>
+              <strong>
+                {selected.latest_heartbeat
+                  ? `${selected.latest_heartbeat.battery_pct != null ? `${selected.latest_heartbeat.battery_pct}%` : "—"} · ${selected.latest_heartbeat.network_type}`
+                  : "—"}
+              </strong>
+            </div>
+            <div>
+              <span>Control mode</span>
+              <strong>{manualMode ? "Manual" : "Assisted"}</strong>
+            </div>
+          </div>
+
+          <details className="device-more-details" open={focusRelease || undefined}>
+            <summary>Notices, release &amp; command history</summary>
+            <div className="device-more-body">
+              {owner && api?.setManualControlMode && (
+                <label className="check u-m-0">
+                  <input
+                    type="checkbox"
+                    checked={manualMode}
+                    disabled={busy}
+                    onChange={async (e) => {
+                      const next = e.target.checked;
+                      setBusy(true);
+                      setError("");
+                      try {
+                        const saved = await api.setManualControlMode!(next);
+                        setManualMode(saved);
+                        setFeedback(saved ? "Manual mode enabled — no auto-locks." : "Manual mode disabled.");
+                      } catch (err) {
+                        setError(errorMessage(err));
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  />
+                  Manual control mode (overdue EMIs do not auto-lock)
+                </label>
+              )}
+
+              {owner && api?.restore && <RestorePanel key={"restore-"+selected.loan} item={selected} load={api.restore} />}
+
+              {!embedded && owner && (
                 <div className="financing-card">
-                  <h3>Quick Pair 2nd Device (Scan QR in APK)</h3>
-                  <p className="u-m-0">
-                    Open the EMIGuard Android APK → tap <strong>Scan QR Code from Admin Web</strong>. No manual UUID typing needed.
+                  <h3>Pair 2nd device (Scan QR in APK)</h3>
+                  <p className="location-empty-note u-m-0">
+                    Open the EMIGuard Android APK and tap <strong>Scan QR Code from Admin Web</strong>.
                   </p>
                   <div className="financing-hero-actions">
                     <button
@@ -1323,7 +1307,7 @@ export function DeviceFinancing({
                       onClick={() => void issueQuickDeviceQr(selected.loan)}
                     >
                       <QrCode size={15} />
-                      {deviceQrToken[selected.loan] ? "Regenerate activation QR" : "Show activation QR"}
+                      {deviceQrToken[selected.loan] ? "Regenerate QR" : "Show activation QR"}
                     </button>
                     {deviceQrToken[selected.loan] && (
                       <button
@@ -1332,7 +1316,7 @@ export function DeviceFinancing({
                         onClick={() => {
                           const compact = `EMIGUARD:ACT:1:${selected.loan}:${deviceQrToken[selected.loan]}`;
                           void navigator.clipboard?.writeText(compact);
-                          setFeedback("Compact activation code copied to clipboard.");
+                          setFeedback("Compact activation code copied.");
                         }}
                       >
                         <Copy size={15} />
@@ -1350,211 +1334,131 @@ export function DeviceFinancing({
                         size={196}
                         label="Device activation QR code for EMIGuard APK scanner"
                       />
-                      <small>Agreement {selected.loan.slice(0, 8)} · Scan directly from the Android app</small>
                     </div>
                   )}
                 </div>
+              )}
 
-                <div className="financing-card">
-                  <h3>Instant Phone Ring &amp; Test Controls</h3>
-                  <p className="u-m-0">
-                    Ring the enrolled phone loudly (alarm stream + vibrate) or prepare demo test locks.
-                  </p>
-                  <div className="financing-buttons">
-                    <button
-                      type="button"
-                      className="primary"
-                      disabled={busy}
-                      onClick={() => void runAction("ring_phone")}
-                    >
-                      <Volume2 size={15} />
-                      Ring phone
-                    </button>
-                    <button
-                      type="button"
-                      className="outline"
-                      disabled={busy}
-                      onClick={() => void runAction("stop_ring")}
-                    >
-                      <VolumeX size={15} />
-                      Stop ringing
-                    </button>
-                    <button
-                      type="button"
-                      className="primary"
-                      disabled={busy || selected.compliance_state === "RELEASED_COMPLETED"}
-                      onClick={() => void runAction("restore_access")}
-                    >
-                      Unlock / Restore now
-                    </button>
-                  </div>
-                  {!api && (
-                    <div className="financing-hero-actions u-mt-2">
+              {owner ? (
+                <div className="financing-grid">
+                  <div className="financing-card">
+                    <h3>Log notice / reminder</h3>
+                    <label>
+                      Notice type
+                      <select
+                        value={noticeType}
+                        onChange={(e) => setNoticeType(e.target.value as DeviceNoticeType)}
+                      >
+                        <option value="reminder">{NOTICE_LABELS.reminder}</option>
+                        <option value="partial_notice">{NOTICE_LABELS.partial_notice}</option>
+                        <option value="full_advance_notice">{NOTICE_LABELS.full_advance_notice}</option>
+                      </select>
+                    </label>
+                    <label>
+                      Channel
+                      <select
+                        value={channel}
+                        onChange={(e) => setChannel(e.target.value as DeviceNoticeChannel)}
+                      >
+                        <option value="sms">SMS</option>
+                        <option value="email">Email</option>
+                        <option value="in_app">In-app</option>
+                        <option value="written">Written / receipt</option>
+                      </select>
+                    </label>
+                    <label>
+                      Note / reference
+                      <input
+                        required
+                        minLength={3}
+                        maxLength={500}
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                        placeholder="e.g. Sent reminder ref #1042"
+                      />
+                    </label>
+                    <div className="financing-hero-actions">
+                      <button type="button" onClick={() => void submitNotice()} className="primary" disabled={busy}>
+                        Log notice
+                      </button>
                       <button
                         type="button"
                         className="outline"
-                        disabled={busy || selected.dpd >= 60 && selected.has_full_advance_notice}
-                        onClick={simulateDemoReadyToLock}
+                        disabled={busy || !istOpen}
+                        onClick={() => void sendAutomatedReminder()}
                       >
-                        Demo: Simulate 65 DPD + Notices (unlock lock buttons)
+                        Queue reminder
                       </button>
                     </div>
-                  )}
+                  </div>
+
+                  <div className="financing-card" ref={releaseRef} tabIndex={-1} aria-label="Permanent release and audit note">
+                    <h3>Release device &amp; audit note</h3>
+                    <label>
+                      Reason / audit note (optional for ring/unlock)
+                      <input
+                        minLength={3}
+                        maxLength={500}
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                        placeholder="Enter reason for lock or release"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="outline"
+                      disabled={busy || Boolean(releaseDisabledReason)}
+                      onClick={() => setConfirmAction("release_permanently")}
+                    >
+                      Release device permanently
+                    </button>
+                    <span className="location-empty-note">
+                      {releaseDisabledReason || "Removes EMI management after the phone confirms."}
+                    </span>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <p className="empty">Only the shop owner can log notices or issue commands.</p>
+              )}
+
+              {api && <CommandHistory key={selected.loan} loan={selected.loan} load={api.commandHistory} loading={loading} />}
 
               <div className="financing-grid">
-                <div className="financing-card">
-                  <h3>1. Log formal notice / reminder</h3>
-                  <label>
-                    Notice type
-                    <select
-                      value={noticeType}
-                      onChange={(e) => setNoticeType(e.target.value as DeviceNoticeType)}
-                    >
-                      <option value="reminder">{NOTICE_LABELS.reminder}</option>
-                      <option value="partial_notice">{NOTICE_LABELS.partial_notice}</option>
-                      <option value="full_advance_notice">{NOTICE_LABELS.full_advance_notice}</option>
-                    </select>
-                  </label>
-                  <label>
-                    Channel
-                    <select
-                      value={channel}
-                      onChange={(e) => setChannel(e.target.value as DeviceNoticeChannel)}
-                    >
-                      <option value="sms">SMS</option>
-                      <option value="email">Email</option>
-                      <option value="in_app">In-app</option>
-                      <option value="written">Written / receipt</option>
-                    </select>
-                  </label>
-                  <label>
-                    Summary / delivery reference
-                    <input
-                      required
-                      minLength={3}
-                      maxLength={500}
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      placeholder="e.g. Sent overdue reminder ref #1042"
-                    />
-                  </label>
-                  <div className="financing-hero-actions">
-                    <button type="button" onClick={() => void submitNotice()} className="primary" disabled={busy}>
-                      Log notice
-                    </button>
-                    <button
-                      type="button"
-                      className="outline"
-                      disabled={busy || !istOpen}
-                      onClick={() => void sendAutomatedReminder()}
-                    >
-                      Queue reminder (8 AM–7 PM IST)
-                    </button>
-                  </div>
-                  {!istOpen && (
-                    <small>Outside 8:00 AM – 7:00 PM IST contact window; automated reminders are paused.</small>
+                <div>
+                  <h3>Recent notices ({selected.notices.length})</h3>
+                  {selected.notices.length ? (
+                    <ul className="financing-log">
+                      {selected.notices.map((n) => (
+                        <li key={n.id}>
+                          <strong>{NOTICE_LABELS[n.notice_type]}</strong> ({n.channel}) · {date(n.sent_at, true)}
+                          <small>{n.note}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="location-empty-note u-m-0">No notices recorded yet.</p>
                   )}
                 </div>
-
-                <div className="financing-card">
-                  <h3>2. Issue compliant lock / unlock command</h3>
-                  <label>
-                    Reason / audit note
-                    <input
-                      minLength={3}
-                      maxLength={500}
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                      placeholder="Required for lock/release (auto-filled for ring & unlock)"
-                    />
-                  </label>
-                  <div className="financing-buttons">
-                    <div>
-                      <button
-                        type="button"
-                        className="outline"
-                        disabled={busy || Boolean(partialDisabledReason)}
-                        onClick={() => setConfirmAction("request_partial_restriction")}
-                      >
-                        Partial lock
-                      </button>
-                      {partialDisabledReason && <small>{partialDisabledReason}</small>}
-                    </div>
-                    <div>
-                      <button
-                        type="button"
-                        className="outline"
-                        disabled={busy || Boolean(fullDisabledReason)}
-                        onClick={() => setConfirmAction("request_full_restriction")}
-                      >
-                        Full lock
-                      </button>
-                      {fullDisabledReason && <small>{fullDisabledReason}</small>}
-                    </div>
-                    <div>
-                      <button
-                        type="button"
-                        className="primary"
-                        disabled={busy || selected.compliance_state === "RELEASED_COMPLETED"}
-                        onClick={() => setConfirmAction("restore_access")}
-                      >
-                        Restore access (Unlock)
-                      </button>
-                    </div>
-                    <div ref={releaseRef} tabIndex={-1} aria-label="Release device from EMI management">
-                      <button
-                        type="button"
-                        className="outline"
-                        disabled={busy || Boolean(releaseDisabledReason)}
-                        onClick={() => setConfirmAction("release_permanently")}
-                      >
-                        Request permanent release
-                      </button>
-                      <small>Release frees the phone from EMI management once the device confirms it.</small>
-                      {releaseDisabledReason && <small>{releaseDisabledReason}</small>}
-                    </div>
+                {!api && (
+                  <div>
+                    <h3>Command history ({selected.commands.length})</h3>
+                    {selected.commands.length ? (
+                      <ul className="financing-log">
+                        {selected.commands.map((c) => (
+                          <li key={c.id}>
+                            <strong>{ACTION_LABELS[c.action]}</strong> · {c.status} · {date(c.requested_at, true)}
+                            <small>{c.reason}</small>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="location-empty-note u-m-0">No device commands issued yet.</p>
+                    )}
                   </div>
-                </div>
+                )}
               </div>
-            </>
-          ) : (
-            <p className="empty">Only the verified shop owner can log notices or issue device control commands.</p>
-          )}
-
-          <div className="financing-grid">
-            <div>
-              <h3>Recent notices ({selected.notices.length})</h3>
-              {selected.notices.length ? (
-                <ul className="financing-log">
-                  {selected.notices.map((n) => (
-                    <li key={n.id}>
-                      <strong>{NOTICE_LABELS[n.notice_type]}</strong> ({n.channel}) · {date(n.sent_at, true)}
-                      <small>{n.note}</small>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <small>No notices recorded yet.</small>
-              )}
             </div>
-            <div>
-              <h3>Command history ({selected.commands.length})</h3>
-              {selected.commands.length ? (
-                <ul className="financing-log">
-                  {selected.commands.map((c) => (
-                    <li key={c.id}>
-                      <strong>{ACTION_LABELS[c.action]}</strong> · {c.status} · {date(c.requested_at, true)}
-                      <small>{c.reason}</small>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <small>No device commands issued yet.</small>
-              )}
-            </div>
-          </div>
+          </details>
         </section>
       )}
 

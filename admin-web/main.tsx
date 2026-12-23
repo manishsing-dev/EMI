@@ -1515,8 +1515,7 @@ export function App({
           </button>
         </div>
         <small>
-          {workspace.name} · {signOut ? "Supabase staging" : "Local simulation"}{" "}
-          · Fictional data only
+          {workspace.name}{signOut ? "" : " · Local simulation"}
         </small>
         {modal === "New sale" ? (
           <NewSaleWizard
@@ -1848,10 +1847,10 @@ export function App({
                 {([
                   ["overview", "Overview"],
                   ["payments", `Payments (${current.entries.length})`],
-                  ["schedule", `EMI Schedule (${current.plan.length})`],
-                  ["device", "Device & Enrollment"],
-                  ["customer", "Customer & Documents"],
-                  ["activity", "Activity & Incidents"],
+                  ["schedule", `Schedule (${current.plan.length})`],
+                  ["device", "Device"],
+                  ["customer", "Customer"],
+                  ["activity", "Activity"],
                 ] as const).map(([key, label]) => (
                   <button
                     key={key}
@@ -1914,11 +1913,26 @@ export function App({
               </>
               )}
 
+              {(saleTab === "overview" || saleTab === "device") && !clerk && showSaleDevice && (
+                <div id="sale-device" className="sale-section-block">
+                  <DeviceFinancing key={current.id} embedded initialLoan={current.id}
+                    workspace={workspace} loans={[current]} revision={deviceRevision} focusRelease={releaseShortcut}
+                    today={today} branch="" search="" onOpenAgreement={open} />
+                  {saleTab === "device" && workspace.returns && (
+                    <div className="sale-secondary-actions u-mt-2">
+                      <button type="button" className="outline" onClick={() => show("Return or replace device")}>
+                        Return or replace device
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {(saleTab === "overview" || saleTab === "device") && (
               <div id="sale-enrollment" className="agreement-enroll-bar sale-section-block">
                 <div className="row">
                   <div>
-                    <small className="agreement-kicker">Device enrollment status</small>
+                    <small className="agreement-kicker">Enrollment status</small>
                     <span
                       className={`financing-state-pill ${
                         current.enrollment_status === "verified" ||
@@ -1951,7 +1965,7 @@ export function App({
                         setEnrollmentEdit((v) => !v);
                       }}
                     >
-                      {enrollmentEdit ? "Cancel update" : "Update status"}
+                      {enrollmentEdit ? "Cancel" : "Update status"}
                     </button>
                   )}
                 </div>
@@ -1972,9 +1986,15 @@ export function App({
                   const primaryQrValue = provPayload
                     ? JSON.stringify(provPayload)
                     : activationCode;
+                  const isAlreadyEnrolled =
+                    current.enrollment_status === "verified" ||
+                    current.enrollment_status === "device_enrolled";
                   return (
-                    <details className="enrollment-tools" open={saleTab === "device" || undefined}>
-                      <summary>Enrollment QR &amp; borrower links</summary>
+                    <details
+                      className="enrollment-tools"
+                      open={Boolean(issuedToken) || (!isAlreadyEnrolled && saleTab === "device") || undefined}
+                    >
+                      <summary>Enrollment QR &amp; pairing links</summary>
                     <div className="qr-layout">
                       {primaryQrValue ? (
                         <div className="qr-box">
@@ -1998,11 +2018,17 @@ export function App({
                       ) : (
                         <div className="qr-box">
                           <p className="u-m-0">
-                            <b>No active enrollment QR yet</b>
+                            <b>
+                              {current.has_active_token
+                                ? "Pairing token is active"
+                                : "No pairing QR generated yet"}
+                            </b>
                           </p>
-                          <small>
-                            Generate a one-time token to show the scannable QR code for this device.
-                          </small>
+                          <p className="location-empty-note u-m-0">
+                            {current.has_active_token && current.enrollment_token_expires_at
+                              ? `Valid until ${new Date(current.enrollment_token_expires_at).toLocaleDateString("en-IN")}. Generate a new QR only if re-pairing the phone.`
+                              : "Generate a one-time QR code to scan inside the EMIGuard Android app."}
+                          </p>
                           {owner && (
                             <button
                               type="button"
@@ -2032,24 +2058,19 @@ export function App({
                               }}
                             >
                               {current.has_active_token
-                                ? "Rotate & show enrollment QR"
+                                ? "Generate new QR"
                                 : "Generate enrollment QR"}
                             </button>
                           )}
                         </div>
                       )}
                       <div className="qr-instructions">
-                        {issuedToken && !provPayload && (
-                          <div className="wizard-info-banner" role="status">
-                            <b>Ready to scan in the EMIGuard Android app.</b> Open the customer app Welcome screen and scan this QR code (or paste the activation code below). For a factory-reset Device Owner QR (6× tap Welcome), configure APK HTTPS URL &amp; SHA-256 in <b>Settings → Shop &amp; Theme</b>.
-                          </div>
-                        )}
                         {issuedToken && (
                           <div className="agreement-token-box">
                             <b>
                               {provPayload
                                 ? "Installed app activation QR & code"
-                                : "Manual activation code"}
+                                : "Scan in EMIGuard Android app"}
                             </b>
                             {provPayload && (
                               <QrCodeSvg
@@ -2065,9 +2086,9 @@ export function App({
                               onClick={async () => {
                                 try {
                                   await navigator.clipboard.writeText(activationCode);
-                                  setLinkNotice("Activation code copied. Paste it in the EMIGuard Android app.");
+                                  setLinkNotice("Activation code copied.");
                                 } catch {
-                                  setLinkNotice("Clipboard unavailable. Select the activation code to copy manually.");
+                                  setLinkNotice("Select the activation code to copy manually.");
                                 }
                               }}
                             >
@@ -2075,22 +2096,14 @@ export function App({
                             </button>
                           </div>
                         )}
-                        {!issuedToken && (
-                          <div className="wizard-info-banner" role="status">
-                            {owner
-                              ? "Tap Generate enrollment QR to display a scannable activation QR code for the EMIGuard Android app."
-                              : "Provisioning tokens are issued by the shop owner."}
-                          </div>
-                        )}
-                        <small>
+                        <p className="location-empty-note u-m-0">
                           Sale ref: <code>{persistedRef}</code>
                           {current.has_active_token && current.enrollment_token_expires_at
-                            ? ` · Token active until ${new Date(
+                            ? ` · Active until ${new Date(
                                 current.enrollment_token_expires_at,
                               ).toLocaleDateString("en-IN")}`
-                            : " · No active token yet"}
-                        </small>
-                        {issuedToken && <p role="status">Enrollment QR &amp; token issued. Keep this screen private — do not share publicly.</p>}
+                            : ""}
+                        </p>
                         {customerCode && <div className="agreement-token-box">
                           <b>Single-use Android account link</b>
                           <QrCodeSvg value={customerCode} size={148} label="Customer account link" />
@@ -2123,17 +2136,17 @@ export function App({
                                 }
                               }}
                             >
-                              Rotate provisioning token
+                              Rotate token
                             </button>
                           </div>
                         )}
                         {(owner && (workspace.manageBorrowerLink || workspace.deviceRegistry?.issueQrSession)) && (
                           <details className="sale-sub-group">
-                            <summary>Share live customer link (optional)</summary>
+                            <summary>Share customer statement link</summary>
                             <div className="u-stack-sm u-mt-2">
-                              <small className="wizard-hint">
-                                Send a temporary 24-hour link so the customer can view their EMI statement without installing the app.
-                              </small>
+                              <p className="location-empty-note u-m-0">
+                                Temporary 24-hour read-only link for viewing the EMI statement without installing the app.
+                              </p>
                               <div className="sale-btn-grid">
                                 {workspace.manageBorrowerLink && [false, true].map((revoke) => (
                                   <button
@@ -2146,12 +2159,12 @@ export function App({
                                       try {
                                         const code = await workspace.manageBorrowerLink!(current.id, revoke);
                                         if (code) setPortalLink(buildCustomerLinkUrl(location.origin, import.meta.env.BASE_URL, current.id, code));
-                                        setLinkNotice(revoke ? "Borrower link revoked." : "Read-only link valid for 24 hours. Previous link invalidated.");
+                                        setLinkNotice(revoke ? "Borrower link revoked." : "Read-only link valid for 24 hours.");
                                       } catch { fail("Could not verify link change. Retry before sharing."); }
                                       finally { setEnrollmentBusy(false); }
                                     }}
                                   >
-                                    {revoke ? "Revoke borrower link" : "Replace borrower link (24h)"}
+                                    {revoke ? "Revoke link" : "Create 24h link"}
                                   </button>
                                 ))}
                                 {workspace.deviceRegistry?.issueQrSession && (
@@ -2181,7 +2194,7 @@ export function App({
                                       }
                                     }}
                                   >
-                                    Issue single-use linking session (24h)
+                                    Single-use link code (24h)
                                   </button>
                                 )}
                               </div>
@@ -2196,13 +2209,13 @@ export function App({
                                     onClick={async () => {
                                       try {
                                         await navigator.clipboard.writeText(portalLink);
-                                        setLinkNotice("Read-only link copied. Share only with the verified customer.");
+                                        setLinkNotice("Link copied.");
                                       } catch {
-                                        setLinkNotice("Clipboard unavailable. Select the link to copy manually.");
+                                        setLinkNotice("Select the link to copy manually.");
                                       }
                                     }}
                                   >
-                                    Copy borrower live link
+                                    Copy link
                                   </button>
                                 </div>
                               )}
@@ -2210,12 +2223,12 @@ export function App({
                           </details>
                         )}
                         <details className="u-mt-2">
-                          <summary className="wizard-hint">Internal draft reference code</summary>
+                          <summary className="wizard-hint">Internal reference code</summary>
                           <div className="u-stack-sm u-mt-2">
                             <code className="token-inline">{buildEnrollmentReferenceCode(persistedRef)}</code>
-                            <small className="wizard-hint">
-                              For internal shop lookup only — do NOT scan this on a customer phone.
-                            </small>
+                            <p className="location-empty-note u-m-0">
+                              For shop lookup only — do not scan on a customer phone.
+                            </p>
                           </div>
                         </details>
                       </div>
@@ -2273,40 +2286,6 @@ export function App({
                       {enrollmentBusy ? "Saving…" : "Save status"}
                     </button>
                   </div>
-                )}
-              </div>
-              )}
-
-              {(saleTab === "overview" || saleTab === "device") && (
-              <div id="sale-device" className="sale-section-block agreement-enroll-bar">
-                {!clerk && (
-                  <div className="control-entry">
-                    <div>
-                      <strong>Device access, search &amp; live location</strong>
-                      <small>Lock, unlock, ring/search mobile, and live location controls appear below. Device ACK confirms execution.</small>
-                    </div>
-                    <div className="sale-btn-grid">
-                      <button type="button" className="outline" aria-expanded={showSaleDevice}
-                        onClick={() => { setReleaseShortcut(false); setShowSaleDevice(!showSaleDevice); }}>
-                        {showSaleDevice ? "Hide device controls" : "Device controls"}
-                      </button>
-                      {owner && (
-                        <button type="button" className="outline" onClick={() => { setShowSaleDevice(true); setReleaseShortcut(true); }}>
-                          Release device…
-                        </button>
-                      )}
-                      {saleTab === "device" && workspace.returns && (
-                        <button type="button" className="outline sale-btn-span-2" onClick={() => show("Return or replace device")}>
-                          Return or replace device
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-                {!clerk && showSaleDevice && (
-                  <DeviceFinancing key={current.id} embedded initialLoan={current.id}
-                    workspace={workspace} loans={[current]} revision={deviceRevision} focusRelease={releaseShortcut}
-                    today={today} branch="" search="" onOpenAgreement={open} />
                 )}
               </div>
               )}

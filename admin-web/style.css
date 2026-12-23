@@ -534,12 +534,20 @@ section[aria-label="Issued financial record"] strong {
   color: var(--muted);
   display: block;
 }
+.financing-detail.is-embedded {
+  border: none;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  display: grid;
+  gap: 12px;
+}
 .quick-control-strip {
   display: grid;
   gap: 10px;
-  padding: 14px;
+  padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--card);
 }
 .quick-control-strip-head {
@@ -549,42 +557,129 @@ section[aria-label="Issued financial record"] strong {
   justify-content: space-between;
   gap: 8px;
 }
+.quick-control-strip-head strong {
+  font-size: 14px;
+}
+.quick-control-strip-head small,
+.location-empty-note,
+.device-gate-note,
+.financing-pending small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
 .quick-control-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 .quick-control-actions button {
   width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 13px;
   justify-content: center;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .quick-control-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .location-preview-card {
   display: grid;
   gap: 10px;
-  padding: 14px;
+  padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--card);
 }
 .location-meta-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 .location-meta-grid > div {
   display: grid;
   gap: 2px;
 }
 .location-meta-grid small {
+  display: block;
   color: var(--muted);
   font-size: 11.5px;
 }
 .location-map-frame {
   width: 100%;
-  height: 220px;
+  height: 200px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
+}
+.compact-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.compact-status-grid > div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--card);
+}
+.compact-status-grid span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.compact-status-grid strong {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.device-more-details {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 12px;
+}
+.device-more-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--color-text-primary);
+  list-style: revert;
+}
+.device-more-details[open] > summary {
+  margin-bottom: 12px;
+}
+.device-more-body {
+  display: grid;
+  gap: 12px;
+}
+.sale-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sale-secondary-actions button {
+  flex: 1 1 160px;
+}
+.agreement-modal .ds-tabs {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.agreement-modal .ds-tabs::-webkit-scrollbar {
+  display: none;
+}
+.agreement-modal .ds-tab {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .financing-log {
   margin: 8px 0 0;
