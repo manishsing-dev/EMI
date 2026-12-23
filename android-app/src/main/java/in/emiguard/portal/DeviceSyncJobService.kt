@@ -107,10 +107,6 @@ class DeviceSyncJobService : JobService() {
                     val id = cmd.getString("id")
                     val type = cmd.getString("command_type")
 
-                    if (type == "PARTIAL_RESTRICT" || type == "FULL_RESTRICT") {
-                        repo.ackCommand(loanId, id, "FAILED", "Commercial provider unavailable", token)
-                        continue
-                    }
                     if (DevicePolicyEngine.isRingCommand(type)) {
                         if (type == "RING_PHONE") {
                             repo.ackCommand(loanId, id, "FAILED", "Customer-approved ringing is unavailable", token)

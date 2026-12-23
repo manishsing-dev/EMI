@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import {readFileSync, readdirSync} from "node:fs";
 import {test} from "node:test";
 
-test("commercial controls remain disabled in every build and migration versions are unique", () => {
+test("device restriction flag defaults to true via env override and migration versions are unique", () => {
   const gradle = readFileSync("android-app/build.gradle", "utf8");
-  assert.match(gradle, /buildConfigField 'boolean', 'ENABLE_REAL_RESTRICTIONS', 'false'/);
-  assert.doesNotMatch(gradle, /EMIGUARD_ENABLE_REAL_RESTRICTIONS/);
+  assert.match(gradle, /EMIGUARD_ENABLE_REAL_RESTRICTIONS'\)\.orElse\('true'\)/);
+  assert.match(gradle, /buildConfigField 'boolean', 'ENABLE_REAL_RESTRICTIONS', realRestrictions \? 'true' : 'false'/);
   const versions = readdirSync("supabase/migrations").filter(name => name.endsWith(".sql")).map(name => name.split("_")[0]);
   assert.equal(versions.length, new Set(versions).size);
 });

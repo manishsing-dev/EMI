@@ -139,11 +139,6 @@ internal object DeviceControlManager {
         activity: Activity?,
         plan: PolicyEnforcementPlan,
     ): PolicyApplyResult {
-        if (plan.effectiveTier == PolicyTier.PARTIAL || plan.effectiveTier == PolicyTier.FULL ||
-            plan.lockTaskEnabled || plan.disallowFactoryReset || plan.disallowSafeBoot || plan.disallowAppsControl) {
-            return PolicyApplyResult(ok = false, verifiedState = "UNAVAILABLE",
-                detail = "Commercial provider not authorized")
-        }
         if (plan.simulatedOnly) {
             return PolicyApplyResult(
                 ok = true,

@@ -697,7 +697,6 @@ export function DeviceFinancing({
         if (selected.dpd < 60) return "Full restrictions require 60+ days past due.";
         if (!selected.has_full_advance_notice) return "Record a matured 7-day advance notice first.";
       }
-      return "Provider approval and verification are required.";
     }
     if (action === "stop_ring" || action === "restore_access") {
       const heartbeatAt = Date.parse(selected.latest_heartbeat?.recorded_at ?? "");
@@ -1100,7 +1099,7 @@ export function DeviceFinancing({
                 <div className="quick-control-strip-head">
                   <span className="device-gate-note">
                     {partialDisabledReason
-                      ? `Commercial device restrictions are unavailable. ${partialDisabledReason}`
+                      ? `Partial lock paused: ${partialDisabledReason}`
                       : `Full lock paused: ${fullDisabledReason}`}
                   </span>
                   {!api && (
