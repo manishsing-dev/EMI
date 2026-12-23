@@ -107,7 +107,7 @@ export function ReleaseWizard({
 }) {
   const isOwner = workspace.role === "owner";
   const isConfirmedReleased =
-    complianceState === "RELEASED_COMPLETED" || Boolean(loan.return_closed_at);
+    complianceState === "RELEASED_COMPLETED";
 
   const [stage, setStage] = useState<number>(
     isConfirmedReleased ? 6 : pendingRelease ? 5 : 1,
@@ -136,7 +136,32 @@ export function ReleaseWizard({
     [loan, isOwner, complianceState],
   );
   const breakdown = useMemo(() => computeFinancialBreakdown(loan), [loan]);
-  const releaseVerified = isConfirmedReleased || simulatedConfirmed;
+  const [verifiedByDevice, setVerifiedByDevice] = useState(false);
+  const releaseVerified = isConfirmedReleased || verifiedByDevice;
+
+  async function refreshReleaseStatus() {
+    const api = workspace.deviceFinancing;
+    if (!api) return;
+    setBusy(true);
+    setError("");
+    try {
+      const device = (await api.overview()).find((entry) => entry.loan === loan.id);
+      if (!device) throw new Error("Device status unavailable for this sale.");
+      if (device.compliance_state === "RELEASED_COMPLETED") {
+        setVerifiedByDevice(true);
+        setStage(6);
+      } else if (device.pending_command?.action === "release_permanently") {
+        setVerificationState("awaiting_connection");
+        setStage(5);
+      } else {
+        setError("No confirmed or pending release was found for this sale.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not refresh device status.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const allowNonZeroReason =
     reason === "Incorrect agreement" ||
     reason === "Authorized contract cancellation" ||
@@ -424,11 +449,11 @@ export function ReleaseWizard({
             {releaseVerified ? <CheckCircle2 size={18} /> : <Clock size={18} />}
             <div>
               <strong>
-                {releaseVerified ? "Release confirmed" : VERIFICATION_LABELS[verificationState]}
+                {releaseVerified ? "Release confirmed" : simulatedConfirmed ? "Simulated confirmation" : VERIFICATION_LABELS[verificationState]}
               </strong>
               <p className="location-empty-note u-m-0">
                 {releaseVerified
-                  ? "Device confirmed management policy and factory-reset restriction removal."
+                  ? "The phone acknowledged release from EMI management."
                   : "Never mark a device released before confirmation. Keep the phone online and open EMIGuard to sync."}
               </p>
             </div>
@@ -450,7 +475,7 @@ export function ReleaseWizard({
                 className="outline"
                 onClick={() => {
                   setSimulatedConfirmed(true);
-                  setVerificationState("release_confirmed");
+
                 }}
               >
                 Simulate device confirmation
@@ -487,12 +512,12 @@ export function ReleaseWizard({
               <p className="location-empty-note u-m-0">
                 {releaseVerified
                   ? "Download the Release Certificate and Final Settlement Statement."
-                  : "Certificates clearly state pending confirmation until the phone reports back."}
+                  : "The release certificate becomes available after the phone confirms."}
               </p>
             </div>
           </div>
           <div className="sale-btn-grid">
-            <button type="button" className="primary" onClick={downloadReleaseCertificate}>
+            <button type="button" className="primary" disabled={!releaseVerified} onClick={downloadReleaseCertificate}>
               <Download size={15} /> Release certificate PDF
             </button>
             <button type="button" className="outline" onClick={downloadSettlementStatement}>
