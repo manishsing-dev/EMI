@@ -44,6 +44,13 @@ set demo.uid='${ownerId}';`,
     }
 
     const q = async (sql: string) => (await db.query<any>(sql)).rows;
+    const routes = await q(readFileSync("supabase/customer-preflight.sql", "utf8"));
+    for (const route of routes) {
+      assert.equal(route.present, true, route.signature);
+      assert.equal(route.anonymous_execute, false, route.signature);
+      assert.equal(route.authenticated_execute, true, route.signature);
+    }
+    assert.equal(routes.find(r => r.signature === "emilock_private.redeem_customer_qr_link(text)")?.linked_account_fix, true);
     const [{ id: shop }] = await q(`insert into public.shops(name, branches) values ('OTP Shop', array['Main']) returning id`);
     await q(`insert into public.members(shop, actor, role) values ('${shop}','${ownerId}','owner')`);
 
@@ -94,8 +101,18 @@ set demo.uid='${ownerId}';`,
 
     // 4. Intended phone-OTP user (NO email!) redeems QR, reads statement/document/policy!
     await db.exec(`set demo.uid='${buyerPhoneId}'`);
+    // Simulate a no-op insert. A receipt must require a persisted matching owner.
+    await db.exec(`reset role;
+      create function public.skip_test_link() returns trigger language plpgsql as $$ begin return null; end $$;
+      create trigger skip_test_link before insert on emilock_private.customer_accounts
+      for each row execute function public.skip_test_link();
+      set role authenticated;`);
+    await assert.rejects(db.query("select public.redeem_customer_qr_link($1)", [qr.code]), { code: "23505" });
+    await db.exec(`reset role; drop trigger skip_test_link on emilock_private.customer_accounts;
+      drop function public.skip_test_link(); set role authenticated;`);
     const redeemed = (await q(`select public.redeem_customer_qr_link('${qr.code}') as r`))[0].r;
     assert.equal(redeemed.linked, true);
+    assert.equal(redeemed.agreement_id, sale.agreement_id);
     assert.equal(redeemed.verified_via, "phone_otp");
     assert.equal(redeemed.management_verified, false);
 
@@ -135,7 +152,7 @@ set demo.uid='${ownerId}';`,
     const saleEmail = (
       await q(`select public.complete_new_sale(
         '${shop}', null, 'new', 'Email Buyer', '9833300002',
-        'emailbuyer@example.invalid', null, null,
+        null, null, null,
         'ad_hoc_sale', null, 'Pixel', 'Pixel 8', 'EMAIL-SN-002',
         null, null, 'Main', null,
         2000000, 500000, 0, 1200, 6, 'Flat', '${futureDue}'::date,
@@ -143,11 +160,23 @@ set demo.uid='${ownerId}';`,
       ) as d`)
     )[0].d;
     await q(`select public.invite_customer('${shop}','${saleEmail.customer_id}','emailbuyer@example.invalid')`);
+    const emailQr = (await q(`select public.issue_qr_session('${shop}','${saleEmail.agreement_id}','customer_link',15) as qr`))[0].qr;
+    await db.exec(`set demo.uid='${buyerPhoneId}'`);
+    await assert.rejects(db.query("select public.redeem_customer_qr_link($1)", [emailQr.code]), { code: "42501" });
     await db.exec(`set demo.uid='${emailBuyerId}'`);
     await q(`select public.claim_customer_access()`);
     const emailStmt = (await q(`select public.customer_statement() as s`))[0].s;
     assert.equal(emailStmt.length, 1);
     assert.equal(emailStmt[0].id, saleEmail.agreement_id);
+    const linked = (await q(`select public.redeem_customer_qr_link('${emailQr.code}') as r`))[0].r;
+    assert.equal(linked.agreement_id, saleEmail.agreement_id);
+    assert.equal(linked.verified_via, "linked_account");
+    const refreshed = (await q("select public.customer_statement() as s"))[0].s;
+    assert.deepEqual(refreshed.map((row: {id:string}) => row.id), [linked.agreement_id]);
+    assert.equal(refreshed[0].schedule.length, 6);
+    assert.equal(refreshed[0].schedule.reduce((total:number,row:{amount:number}) => total + Number(row.amount), 0), 1590000);
+    assert.deepEqual(refreshed[0].entries, []);
+    await assert.rejects(db.query("select public.redeem_customer_qr_link($1)", [emailQr.code]), {code:"23505"});
   } finally {
     await db.close();
   }

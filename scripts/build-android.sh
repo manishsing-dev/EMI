@@ -38,7 +38,9 @@ pushd "$APP_DIR" >/dev/null
 if [[ "$MODE" == "debug" ]]; then
   export EMIGUARD_ENABLE_REAL_RESTRICTIONS="${EMIGUARD_ENABLE_REAL_RESTRICTIONS:-false}"
   ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug --stacktrace
-  ARTIFACT="$(find build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)"
+  outputs=(build/outputs/apk/debug/*.apk)
+  [[ ${#outputs[@]} == 1 && -f "${outputs[0]}" ]] || { echo "Expected one debug APK"; exit 1; }
+  ARTIFACT="${outputs[0]}"
   cp "$ARTIFACT" "$OUT_DIR/EMIGuard-debug.apk"
   artifacts=("$OUT_DIR/EMIGuard-debug.apk")
   echo "Built: $OUT_DIR/EMIGuard-debug.apk"
@@ -50,8 +52,11 @@ elif [[ "$MODE" == "release" ]]; then
     fi
   done
   ./gradlew --no-daemon testReleaseUnitTest assembleRelease bundleRelease lintRelease --stacktrace
-  APK="$(find build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)"
-  AAB="$(find build/outputs/bundle/release -maxdepth 1 -name '*.aab' | head -n 1)"
+  apks=(build/outputs/apk/release/*.apk)
+  bundles=(build/outputs/bundle/release/*.aab)
+  [[ ${#apks[@]} == 1 && ${#bundles[@]} == 1 && -f "${apks[0]}" && -f "${bundles[0]}" ]] || { echo "Expected one release APK and one bundle"; exit 1; }
+  APK="${apks[0]}"
+  AAB="${bundles[0]}"
   cp "$APK" "$OUT_DIR/EMIGuard-release.apk"
   cp "$AAB" "$OUT_DIR/EMIGuard-release.aab"
   artifacts=("$OUT_DIR/EMIGuard-release.apk" "$OUT_DIR/EMIGuard-release.aab")
@@ -70,7 +75,7 @@ for f in "${artifacts[@]}"; do
     shasum -a 256 "$f" > "$f.sha256"
   fi
   echo "Checksum written: $f.sha256"
-  if [[ "$f" == *.apk ]] && command -v node >/dev/null 2>&1; then
+  if [[ "$f" == *.apk ]]; then
     echo -n "Android QR provisioning SHA-256 (Base64URL): "
     node "$ROOT_DIR/scripts/compute-apk-checksum.mjs" "$f"
   fi

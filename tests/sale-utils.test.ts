@@ -1,9 +1,11 @@
+import {readFileSync} from "node:fs";
 import {ownerUpiUri} from "../admin-web/upi.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import jsQR from "jsqr";
 import { encodeQrMatrix } from "../admin-web/qr-encoder.ts";
 import {
+  customerInvitationPayload,
   buildCustomerLinkUrl,
   buildEnrollmentReferenceCode,
   buildProvisioningPayload,
@@ -45,6 +47,16 @@ function decodeMatrixWithJsQr(matrix: boolean[][]): string {
   assert.ok(decoded, `jsQR failed to decode matrix of size ${matrix.length}`);
   return decoded.data;
 }
+
+test("website customer QR matches the Android ZXing fixture", () => {
+  const payload = customerInvitationPayload("ab".repeat(32));
+  const matrix = encodeQrMatrix(payload);
+  const fixture = readFileSync("android-app/src/test/resources/website-invitation.txt", "utf8").trim().split(/\r?\n/);
+  assert.deepEqual(matrix.map(row => row.map(Number).join("")), fixture);
+  assert.equal(decodeMatrixWithJsQr(matrix), payload);
+  assert.equal(parseQrPayloadKind(payload), "customer_app_invitation");
+  assert.throws(() => customerInvitationPayload("00000000-0000-0000-0000-000000000000"));
+});
 
 test("normalizeIndianPhone strips +91, 0091, leading 0, and separators", () => {
   assert.equal(normalizeIndianPhone("9876543210"), "9876543210");

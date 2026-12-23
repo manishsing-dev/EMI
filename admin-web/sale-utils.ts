@@ -1,3 +1,8 @@
+export function customerInvitationPayload(code: string): string {
+  if (!/^[a-f0-9]{64}$/.test(code)) throw new Error("Invalid customer invitation");
+  return "EMIGUARD:CUSTOMER:1:" + code;
+}
+
 export type EnrollmentStatus =
   | "pending_scan"
   | "qr_generated"

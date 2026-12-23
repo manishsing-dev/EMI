@@ -144,4 +144,6 @@
     <string name="portal_tls_error">A secure connection could not be established. Check your device date and network.</string>
     <string name="portal_network_error">The server could not be reached. Check your internet connection and try again.</string>
     <string name="portal_response_error">The server response could not be read. Contact your shop if this continues.</string>
+    <string name="statement_pending">Invitation accepted. Refresh to load the linked agreement. You do not need to scan again.</string>
+    <string name="email_only_sign_in">Mobile sign-in is unavailable. Use the verified email invited by your shop.</string>
 </resources>

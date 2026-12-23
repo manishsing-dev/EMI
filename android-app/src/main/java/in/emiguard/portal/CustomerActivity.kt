@@ -63,6 +63,8 @@ internal data class PortalState(
     val revoked: Boolean = false,
     val startupState: AppStartupState = AppStartupState.FIRST_INSTALL,
     val busy: Boolean = false,
+    val pendingStatement: String? = null,
+    val linkedStatement: String? = null,
     val agreements: JSONArray = JSONArray(),
     val policies: Map<String, JSONObject> = emptyMap(),
     val deviceOwner: Boolean = false,
@@ -169,6 +171,14 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    suspend fun phoneAuthEnabled(): Boolean? = try {
+        repository.phoneAuthEnabled()
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (_: Exception) {
+        null // Keep email and manual method selection available during a settings outage.
+    }
+
     fun signIn(email: String, password: String) = launch(R.string.login_failed) {
         repository.signIn(email.trim(), password)
         mutable.value = mutable.value.copy(signedIn = true, enrolledByDevice = false, revoked = false)
@@ -193,7 +203,12 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun redeemQrLink(code: String) = launch(R.string.sync_failed) {
-        repository.redeemCustomerQrLink(code)
+        val receipt = repository.redeemCustomerQrLink(code)
+        val id = receipt.getString("agreement_id")
+        if (!receipt.getBoolean("linked") || id.isBlank() || id == "null") {
+            throw org.json.JSONException("Invalid link receipt")
+        }
+        mutable.value = mutable.value.copy(pendingStatement = id, linkedStatement = null)
         sync()
     }
 
@@ -303,6 +318,9 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val records = repository.statements()
+        val pending = mutable.value.pendingStatement
+        val ids = List(records.length()) { records.getJSONObject(it).getString("id") }
+        val missing = pending != null && CustomerInvitation.statementIndex(ids, pending) == null
         val policyMap = mutableMapOf<String, JSONObject>()
         runCatching { repository.devicePolicies() }.getOrNull()?.let { rows ->
             for (index in 0 until rows.length()) {
@@ -315,10 +333,12 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val balance = policyMap.values.firstOrNull()?.optLong("balance", -1L)
         mutable.value = mutable.value.copy(
             agreements = records,
+            pendingStatement = pending.takeIf { missing },
+            linkedStatement = if (missing) null else pending ?: mutable.value.linkedStatement,
             policies = policyMap,
             deviceOwner = DeviceControlManager.isDeviceOwner(context),
             offline = false,
-            error = null,
+            error = if (missing) R.string.statement_pending else null,
             lastSync = System.currentTimeMillis(),
             startupState = EnrollmentParser.resolveStartupState(true, false, false, balance),
         )
@@ -425,7 +445,15 @@ private fun Portal(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var repeatPassword by remember { mutableStateOf("") }
-    var phoneMode by remember { mutableStateOf(true) }
+    var phoneMode by remember { mutableStateOf(false) }
+    var phoneAvailable by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(state.signedIn) {
+        if (!state.signedIn) {
+            phoneMode = false
+            phoneAvailable = model.phoneAuthEnabled()
+            if (phoneAvailable == false) phoneMode = false
+        }
+    }
     var phoneInput by remember { mutableStateOf("") }
     var otpCode by remember { mutableStateOf("") }
     var otpSent by remember { mutableStateOf(false) }
@@ -635,6 +663,7 @@ private fun Portal(
                         if (!creatingAccount) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(
+                                    enabled = phoneAvailable != false && !state.busy,
                                     selected = phoneMode,
                                     onClick = { phoneMode = true; formError = null },
                                     label = { Text("Mobile OTP") },
@@ -645,6 +674,9 @@ private fun Portal(
                                     label = { Text("Email") },
                                 )
                             }
+                        }
+                        if (!creatingAccount && phoneAvailable == false) {
+                            Text(stringResource(R.string.email_only_sign_in), style = MaterialTheme.typography.bodySmall)
                         }
                         if (!creatingAccount && phoneMode) {
                             Text(

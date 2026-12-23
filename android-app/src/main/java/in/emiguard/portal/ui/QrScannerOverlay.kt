@@ -214,6 +214,7 @@ private fun Camera2QrPreview(
 
     DisposableEffect(Unit) {
         onDispose {
+            dispatched.set(true)
             runCatching { captureSession?.close() }
             runCatching { cameraDevice?.close() }
             captureSession = null
@@ -230,7 +231,8 @@ private fun Camera2QrPreview(
                 override fun run() {
                     if (dispatched.get() || !textureView.isAvailable) return
                     val bitmap: Bitmap? = runCatching {
-                        textureView.getBitmap(480, 480)
+                        // Preserve the 1280x720 camera buffer aspect ratio for ZXing.
+                        textureView.getBitmap(800, 450)
                     }.getOrNull()
                     if (bitmap != null) {
                         val w = bitmap.width

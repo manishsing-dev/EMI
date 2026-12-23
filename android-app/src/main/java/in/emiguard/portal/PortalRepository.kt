@@ -44,6 +44,10 @@ internal class PortalRepository(
     /** Restores an encrypted session saved across app/device restart without network I/O. */
     fun restoreSession(): Boolean = sessions.restore()
 
+    suspend fun phoneAuthEnabled(): Boolean = withContext(Dispatchers.IO) {
+        JSONObject(request("/auth/v1/settings", null)).getJSONObject("external").getBoolean("phone")
+    }
+
     fun hasSession(): Boolean = sessions.hasSession()
 
     suspend fun signIn(email: String, password: String) = withContext(Dispatchers.IO) {

@@ -92,7 +92,7 @@ internal fun EmiCustomerApp(
     val context = LocalContext.current
     var activeTab by rememberSaveable { mutableStateOf(EmiNavTab.HOME) }
     var paymentSection by rememberSaveable { mutableStateOf("schedule") }
-    var selectedIdx by rememberSaveable { mutableIntStateOf(0) }
+    var selectedId by rememberSaveable(state.linkedStatement) { mutableStateOf(state.linkedStatement) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
     var showTutorialsSheet by remember { mutableStateOf(false) }
     var showPaymentInfoSheet by remember { mutableStateOf(false) }
@@ -105,7 +105,9 @@ internal fun EmiCustomerApp(
     var showShopDisplay by rememberSaveable { mutableStateOf(false) }
 
     val count = state.agreements.length()
-    val safeIdx = if (count > 0) selectedIdx.coerceIn(0, count - 1) else 0
+    val safeIdx = `in`.emiguard.portal.CustomerInvitation.statementIndex(
+        List(count) { state.agreements.getJSONObject(it).getString("id") }, selectedId
+    ) ?: 0
     val activeRecord = if (count > 0) state.agreements.getJSONObject(safeIdx) else null
     val activePolicy = activeRecord?.let { state.policies[it.getString("id")] }
     val notices = activePolicy?.optJSONArray("recent_notices")
@@ -313,7 +315,7 @@ internal fun EmiCustomerApp(
                                         val selected = i == safeIdx
                                         FilterChip(
                                             selected = selected,
-                                            onClick = { selectedIdx = i },
+                                            onClick = { selectedId = rec.getString("id") },
                                             label = { Text("${i + 1}. ${rec.optString("device")}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                         )
                                     }

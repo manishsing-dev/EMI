@@ -12,6 +12,15 @@ $RootDir = Split-Path -Parent $PSScriptRoot
 $AppDir = Join-Path $RootDir "android-app"
 $OutDir = Join-Path $RootDir "dist-android"
 
+function Write-ProvisioningChecksum([string]$FilePath) {
+    $Digest = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $Bytes = $Digest.ComputeHash([IO.File]::ReadAllBytes($FilePath))
+        $Value = [Convert]::ToBase64String($Bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+        [IO.File]::WriteAllText("$FilePath.sha256-base64url", $Value, [Text.Encoding]::ASCII)
+    } finally { $Digest.Dispose() }
+}
+
 if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
     throw "JDK 17+ is required but 'java' was not found in PATH."
 }
@@ -49,6 +58,7 @@ try {
         $ApkPath = Join-Path $ApkOutDir $Meta.elements[0].outputFile
         $Dest = Join-Path $OutDir "EMIGuard-debug.apk"
         Copy-Item $ApkPath $Dest -Force
+        Write-ProvisioningChecksum $Dest
         $Hash = (Get-FileHash $Dest -Algorithm SHA256).Hash.ToLowerInvariant()
         "$Hash  EMIGuard-debug.apk" | Out-File "$Dest.sha256" -Encoding ascii -NoNewline
         Write-Host "Built: $Dest ($($Meta.applicationId) v$($Meta.elements[0].versionName) code $($Meta.elements[0].versionCode))"
@@ -85,6 +95,7 @@ try {
         $DestApk = Join-Path $OutDir "EMIGuard-release.apk"
         $DestAab = Join-Path $OutDir "EMIGuard-release.aab"
         Copy-Item $ApkPath $DestApk -Force
+        Write-ProvisioningChecksum $DestApk
         Copy-Item $Aab.FullName $DestAab -Force
         $ApkHash = (Get-FileHash $DestApk -Algorithm SHA256).Hash.ToLowerInvariant()
         $AabHash = (Get-FileHash $DestAab -Algorithm SHA256).Hash.ToLowerInvariant()

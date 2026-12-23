@@ -5,6 +5,14 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CustomerInvitationTest {
+    @Test fun selectionFollowsRedeemedIdAndNeverSubstitutesAnotherStatement() {
+        assertEquals(1, CustomerInvitation.statementIndex(listOf("a", "b"), "b"))
+        assertEquals(0, CustomerInvitation.statementIndex(listOf("b", "a"), "b"))
+        assertNull(CustomerInvitation.statementIndex(listOf("a"), "b"))
+        assertNull(CustomerInvitation.statementIndex(emptyList(), "b"))
+        assertNull(CustomerInvitation.statementIndex(listOf(""), ""))
+    }
+
     @Test fun acceptsCurrentAndLegacyCustomerInvitation() {
         val code = "ab".repeat(32)
         assertEquals(code, CustomerInvitation.code(" EMIGUARD:CUSTOMER:1:$code "))

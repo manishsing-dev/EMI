@@ -43,6 +43,7 @@ import {
   buildEnrollmentReferenceCode,
   buildProvisioningPayload,
   computeFinancialBreakdown,
+  customerInvitationPayload,
   deriveEnrollmentLifecycle,
   deriveFinancialState,
   maskCredential,
@@ -2429,6 +2430,10 @@ export function App({
                                             fail("");
                                             try {
                                               const qr = await workspace.deviceRegistry!.issueQrSession!(current.id, "customer_link", 15);
+                                              if (qr.qr_kind !== "customer_link" || !(Date.parse(qr.expires_at) > Date.now())) {
+                                                throw new Error("Invalid invitation response");
+                                              }
+                                              customerInvitationPayload(qr.code);
                                               setCustomerQr({ loan: current.id, code: qr.code, expires: qr.expires_at });
                                             } catch {
                                               fail("Could not create the app agreement QR.");
@@ -2438,7 +2443,8 @@ export function App({
                                           }}>Create app agreement QR</button>
                                         {customerQr && customerQr.loan === current.id && (
                                           <div className="agreement-token-box">
-                                            <QrCodeSvg value={`EMIGUARD:CUSTOMER:1:${customerQr.code}`} size={156} label="In-app customer agreement QR" />
+                                            <small>Sign in to the customer app using the verified identity for this agreement. Choose Scan agreement QR. A statement link or device activation code will not work.</small>
+                                            <QrCodeSvg value={customerInvitationPayload(customerQr.code)} size={220} label="In-app customer agreement QR" />
                                             <details><summary>Show code for manual entry</summary>
                                               <input readOnly aria-label="Customer agreement code" value={customerQr.code} onFocus={(event) => event.target.select()} />
                                             </details>

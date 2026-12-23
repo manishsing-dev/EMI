@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const target = process.argv[2];
@@ -19,6 +19,7 @@ const base64Url = createHash("sha256")
   .replaceAll("/", "_")
   .replace(/=+$/, "");
 
+writeFileSync(fullPath + ".sha256-base64url", base64Url);
 console.log("APK file:", fullPath);
 console.log("PROVISIONING_DEVICE_ADMIN_PACKAGE_CHECKSUM (file SHA-256):", base64Url);
 console.log(

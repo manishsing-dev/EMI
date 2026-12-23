@@ -846,6 +846,9 @@ export function hosted(
                       p_ttl_minutes: ttlMinutes,
                     });
                     if (error) throw error;
+                    if (qrKind === "customer_link" && data?.loan_id !== loan) {
+                      throw new Error("Invitation does not match this agreement.");
+                    }
                     return data as {
                       session_id: string;
                       qr_kind: QrKind;

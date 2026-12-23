@@ -144,4 +144,6 @@
     <string name="portal_tls_error">સુરક્ષિત કનેક્શન સ્થાપિત થઈ શક્યું નથી. ઉપકરણની તારીખ અને નેટવર્ક તપાસો.</string>
     <string name="portal_network_error">સર્વર સુધી પહોંચી શકાયું નથી. તમારું ઇન્ટરનેટ કનેક્શન તપાસો અને ફરી પ્રયાસ કરો.</string>
     <string name="portal_response_error">સર્વરનો પ્રતિસાદ વાંચી શકાયો નથી. સમસ્યા ચાલુ રહે તો તમારી દુકાનનો સંપર્ક કરો.</string>
+    <string name="statement_pending">આમંત્રણ સ્વીકાર્યું. કરાર જોવા માટે રિફ્રેશ કરો. ફરી સ્કેન કરવાની જરૂર નથી.</string>
+    <string name="email_only_sign_in">મોબાઇલ સાઇન ઇન ઉપલબ્ધ નથી. દુકાન દ્વારા આમંત્રિત ચકાસાયેલ ઈમેલ વાપરો.</string>
 </resources>
