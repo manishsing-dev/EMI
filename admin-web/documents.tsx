@@ -60,9 +60,10 @@ export function KycFiles({
           ))}
         </select>
       </label>
-      <label>
-        Private document
+      <label className="ds-file-field">
+        <span>Private document</span>
         <input
+          className="ds-file-input"
           type="file"
           accept=".pdf,.jpg,.jpeg,.png"
           disabled={busy}

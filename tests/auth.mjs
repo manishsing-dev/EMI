@@ -560,6 +560,7 @@ try {
       await page.getByRole("cell", {name:"Recovery recorded",exact:true}).waitFor();
       await click("Open sale");
       await form.getByText("Enrollment QR & borrower links", {exact:true}).click();
+      await form.getByText("Share live customer link (optional)", {exact:true}).click();
       await click("Replace borrower link (24h)");
       const link = await form.locator("input[aria-label='Read-only borrower link']").inputValue();
       assert.match(link, /#loan=[a-f0-9-]+&token=view_[a-f0-9]{64}$/);

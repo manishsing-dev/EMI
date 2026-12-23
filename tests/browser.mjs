@@ -96,6 +96,7 @@ try {
       await modal.screenshot({path:"docs/sales-refactor/after-agreement-"+width+".png"});
   }
   if (originalSize) await page.setViewportSize(originalSize);
+  await form.getByRole("tab", { name: "Overview" }).click();
   const download = page.waitForEvent("download");
   await click("Export statement");
   const statement = JSON.parse(
@@ -129,7 +130,9 @@ try {
   await form.locator("[name=reason]").fill("Test reversal");
   await form.getByRole("checkbox").check();
   await click("Reverse payment");
+  await form.getByRole("tab", { name: /^Payments \(/ }).click();
   await form.getByText("REV-", { exact: false }).first().waitFor();
+  await form.getByRole("tab", { name: "Overview" }).click();
   await click("Open dispute");
   await form.locator("[name=reason]").fill("Test case");
   await form.getByRole("checkbox").check();

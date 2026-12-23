@@ -1814,6 +1814,293 @@
 }
 .u-signout-btn { margin-bottom: var(--space-3-5); }
 .u-pct-bar { width: 100%; }
+.u-w-full { width: 100%; justify-content: center; }
+
+/* ---- Clean Sale Workspace Action Grids & Components ---- */
+.agreement-actions-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.sale-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.sale-btn-grid > button,
+.sale-btn-grid > .outline,
+.sale-btn-grid > .primary {
+  width: 100%;
+  min-height: 40px;
+  justify-content: center;
+  text-align: center;
+  padding: var(--space-2) var(--space-2-5);
+  font-size: var(--type-caption);
+  font-weight: var(--p-weight-semibold);
+  line-height: 1.25;
+  white-space: normal;
+  border-radius: var(--radius-md);
+}
+
+.sale-btn-span-2 {
+  grid-column: 1 / -1;
+}
+
+.sale-sub-group {
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-2-5) var(--space-3);
+  background: var(--color-surface);
+}
+
+.sale-sub-group > summary {
+  cursor: pointer;
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.sale-empty-card {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-1-5);
+  padding: var(--space-7) var(--space-4);
+  border: var(--border-width) dashed var(--border-color);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+}
+
+.sale-empty-card strong {
+  color: var(--color-text-primary);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-semibold);
+  margin: 0;
+}
+
+.sale-empty-card small {
+  max-width: 34ch;
+  line-height: var(--p-leading-normal);
+  margin: 0;
+}
+
+/* ---- EMI Schedule Cards ---- */
+.emi-schedule-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-2-5);
+}
+
+.emi-inst-card {
+  display: grid;
+  gap: var(--space-2-5);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-subtle);
+}
+
+.emi-inst-card.is-paid {
+  border-color: var(--color-success-border);
+}
+
+.emi-inst-card.is-overdue {
+  border-color: var(--color-danger-border);
+}
+
+.emi-inst-head,
+.emi-inst-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.emi-inst-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.emi-inst-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 22px;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--border-color);
+  font-size: var(--type-micro);
+  font-weight: var(--p-weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.emi-inst-amounts {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.emi-inst-amounts strong {
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-bold);
+  letter-spacing: 0;
+  margin: 0;
+  color: var(--color-text-primary);
+}
+
+.emi-inst-amounts small {
+  font-size: var(--type-micro);
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+.emi-inst-collect {
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  border: var(--border-width) solid var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--type-caption);
+  font-weight: var(--p-weight-semibold);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* ---- Activity Timeline Rail ---- */
+.sale-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  position: relative;
+}
+
+.sale-timeline::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 6px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: var(--border-color);
+}
+
+.sale-timeline li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: var(--space-2-5);
+  align-items: start;
+  position: relative;
+}
+
+.sale-timeline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-bright);
+  border: 2px solid var(--color-surface);
+  margin: 5px 0 0 2px;
+  position: relative;
+  z-index: 1;
+}
+
+.sale-timeline-body {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2-5) var(--space-3);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.sale-timeline-body strong {
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-semibold);
+  margin: 0;
+}
+
+.sale-timeline-body small {
+  font-size: var(--type-micro);
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+.sale-timeline-body p {
+  font-size: var(--type-caption);
+  color: var(--color-text-secondary);
+  margin: var(--space-0-5) 0 0;
+  line-height: var(--p-leading-normal);
+}
+
+/* ---- Styled File Input ---- */
+.ds-file-field {
+  display: grid;
+  gap: var(--space-1-5);
+}
+
+.ds-file-input {
+  padding: var(--space-2);
+  border: var(--border-width) dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--type-caption);
+}
+
+.ds-file-input::file-selector-button {
+  margin-inline-end: var(--space-2-5);
+  padding: var(--space-1-5) var(--space-3);
+  border-radius: var(--radius-md);
+  border: var(--border-width) solid var(--border-color);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-primary);
+  font-size: var(--type-caption);
+  font-weight: var(--p-weight-semibold);
+  cursor: pointer;
+}
+
+/* Clean compact control-entry inside Device card */
+.control-entry {
+  display: grid;
+  gap: var(--space-2-5);
+}
+
+.control-entry > div:first-child {
+  display: grid;
+  gap: var(--space-0-5);
+}
+
+.control-entry strong {
+  font-size: var(--type-body-sm);
+  margin: 0;
+}
+
+.control-entry small {
+  font-size: var(--type-caption);
+  color: var(--color-text-muted);
+  margin: 0;
+  line-height: var(--p-leading-normal);
+}
+
+/* Consistent rounded outline buttons inside agreement modal */
+.agreement-modal .outline,
+.agreement-modal .primary {
+  min-height: 40px;
+  border-radius: var(--radius-md);
+  font-size: var(--type-caption);
+  font-weight: var(--p-weight-semibold);
+}
 
 /* ---- Security Incident Register responsive polish ---- */
 .security-incident-index {
