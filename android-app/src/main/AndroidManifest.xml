@@ -1,9 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Strict privacy boundary: ZERO contacts, photos, SMS, call log, storage, or location permissions. -->
+    <!-- Privacy boundary: ZERO contacts, photos, SMS, call log, or storage permissions. Location is used only on recovery requests. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_shivam"
@@ -44,6 +49,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <receiver
+            android:name=".StopRingReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="in.emiguard.portal.ACTION_STOP_RING" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".EmiguardDeviceAdminReceiver"
             android:exported="true"

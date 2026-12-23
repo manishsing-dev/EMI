@@ -55,6 +55,7 @@ import `in`.emiguard.portal.ui.EmiguardTheme
 import `in`.emiguard.portal.ui.emiTokens
 import `in`.emiguard.portal.ui.EmiPrimaryButton
 import `in`.emiguard.portal.ui.EmiTextField
+import `in`.emiguard.portal.ui.QrScannerOverlay
 import androidx.lifecycle.AndroidViewModel
 
 internal data class PortalState(
@@ -121,9 +122,15 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val status = repository.borrowerStatusByToken(parsed.agreementId, parsed.enrollmentToken)
         val fingerprint = DeviceIdentity.ensureKeyPairFingerprint()
         secureStore.saveEnrolledAgreement(parsed.agreementId, parsed.enrollmentToken, fingerprint)
+        // Persist loan_id into DPC prefs so DeviceSyncJobService and restoration work immediately.
+        getApplication<Application>()
+            .getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
+            .edit()
+            .putString("loan_id", parsed.agreementId)
+            .apply()
         val now = System.currentTimeMillis()
         secureStore.saveCachedSnapshot(status.toString(), now)
-        runCatching { DeviceSyncJobService.wake(getApplication()) }
+        runCatching { DeviceSyncJobService.schedule(getApplication()) }
         val (agreements, policies) = EnrollmentParser.normalizeBorrowerStatus(status)
         val balance = policies.values.firstOrNull()?.optLong("balance", -1L)
         mutable.value = mutable.value.copy(
@@ -243,6 +250,8 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         if (enrolled != null && mutable.value.enrolledByDevice) {
             try {
                 val status = repository.borrowerStatusByToken(enrolled.first, enrolled.second)
+                // Also wake background command polling so Ring/Lock/Unlock execute immediately on refresh.
+                runCatching { DeviceSyncJobService.wake(context) }
                 val now = System.currentTimeMillis()
                 secureStore.saveCachedSnapshot(status.toString(), now)
                 val (records, policyMap) = EnrollmentParser.normalizeBorrowerStatus(status)
@@ -402,8 +411,32 @@ private fun Portal(
     var showLegacySignIn by rememberSaveable { mutableStateOf(false) }
     var activationAgreement by rememberSaveable { mutableStateOf("") }
     var activationCode by rememberSaveable { mutableStateOf("") }
+    var showQrScanner by remember { mutableStateOf(false) }
+    var scanNotice by remember { mutableStateOf<String?>(null) }
+    val isRinging by DeviceRingManager.isRinging.collectAsStateWithLifecycle()
     LaunchedEffect(state.notice) {
         if (state.notice == R.string.check_customer_email) creatingAccount = false
+    }
+    if (showQrScanner) {
+        QrScannerOverlay(
+            title = "Scan activation QR code",
+            subtitle = "Scan the enrollment QR shown in Admin Web → Device control centre.",
+            onScanned = { raw ->
+                showQrScanner = false
+                val parsed = EnrollmentParser.parseActivationInput(raw, activationAgreement)
+                if (parsed != null) {
+                    activationAgreement = parsed.agreementId
+                    activationCode = parsed.enrollmentToken
+                    scanNotice = "QR scanned! Activating device…"
+                    model.activateDevice(parsed.enrollmentToken, parsed.agreementId)
+                } else {
+                    activationCode = raw
+                    scanNotice = "QR scanned — check Agreement ID and tap Activate."
+                }
+            },
+            onDismiss = { showQrScanner = false },
+        )
+        return
     }
     if (setup) {
         RetailSetup(onExit = { setup = false })
@@ -431,26 +464,45 @@ private fun Portal(
         return
     }
     if (state.signedIn && !recovering) {
-        EmiCustomerApp(
-            state = state,
-            themeMode = themeMode,
-            onChangeTheme = onChangeTheme,
-            notificationsGranted = notificationsGranted,
-            downloadEnabled = !state.busy && requestedDocument == null,
-            onRequestNotifications = {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            },
-            onRefresh = model::refresh,
-            onSignOut = model::signOut,
-            onLockApp = lockApp,
-            onRaiseDispute = model::raiseDispute,
-            onDownload = { id, reference ->
-                requestedDocument = id to reference
-                val kind = if (reference == null) "agreement" else "receipt"
-                saveDocument.launch("emiguard-$kind-${id.take(8)}.json")
-            },
-            onEmergencyUnlock = { activity, code -> model.tryEmergencyUnlock(activity, code) },
-        )
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (isRinging) {
+                Surface(color = Color(0xFFDC2626), modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Phone is ringing (shop alert)", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                        Button(
+                            onClick = { DeviceRingManager.stop(context) },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFFDC2626)),
+                        ) { Text("Stop ringing") }
+                    }
+                }
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                EmiCustomerApp(
+                    state = state,
+                    themeMode = themeMode,
+                    onChangeTheme = onChangeTheme,
+                    notificationsGranted = notificationsGranted,
+                    downloadEnabled = !state.busy && requestedDocument == null,
+                    onRequestNotifications = {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    },
+                    onRefresh = model::refresh,
+                    onSignOut = model::signOut,
+                    onLockApp = lockApp,
+                    onRaiseDispute = model::raiseDispute,
+                    onDownload = { id, reference ->
+                        requestedDocument = id to reference
+                        val kind = if (reference == null) "agreement" else "receipt"
+                        saveDocument.launch("emiguard-$kind-${id.take(8)}.json")
+                    },
+                    onEmergencyUnlock = { activity, code -> model.tryEmergencyUnlock(activity, code) },
+                )
+            }
+        }
         return
     }
     val tokens = emiTokens(themeMode)
@@ -482,8 +534,25 @@ private fun Portal(
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Activate your EMIGuard device", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "Enter the Agreement ID and single-use activation code (or paste the QR payload) from your retailer to link this device securely. No repeated sign-in is required after activation.",
+                            "Scan the QR code shown in your shop's Admin Web portal to automatically link this device — no typing required.",
                             style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        EmiPrimaryButton(
+                            label = "Scan QR Code from Admin Web",
+                            busy = state.busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            scanNotice = null
+                            showQrScanner = true
+                        }
+                        scanNotice?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.success)
+                        }
+                        HorizontalDivider(color = tokens.border)
+                        Text(
+                            "Or enter details manually:",
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         EmiTextField(
@@ -497,13 +566,13 @@ private fun Portal(
                             "Activation code or scanned QR payload",
                             singleLine = false,
                         )
-                        EmiPrimaryButton(
-                            label = "Activate & open dashboard",
-                            busy = state.busy,
-                            enabled = activationCode.trim().length >= 12,
-                            modifier = Modifier.fillMaxWidth(),
+                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(50.dp),
+                            enabled = !state.busy && activationCode.trim().length >= 12,
+                            onClick = { model.activateDevice(activationCode, activationAgreement) },
                         ) {
-                            model.activateDevice(activationCode, activationAgreement)
+                            Text("Activate & open dashboard")
                         }
                         Text(
                             "How enrollment works: 1) Retailer creates your EMI sale · 2) Retailer shares a short-lived code/QR · 3) This app generates a hardware-backed Keystore key and opens your dashboard automatically.",
@@ -692,15 +761,42 @@ internal fun DeviceDiagnostics() {
     ) == PackageManager.PERMISSION_GRANTED
     var tone by remember { mutableStateOf<ToneGenerator?>(null) }
     var toneFailed by remember { mutableStateOf(false) }
+    var lockStatus by remember { mutableStateOf<String?>(null) }
+    var locationGranted by remember { mutableStateOf(DeviceLocationHelper.hasPermission(context)) }
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        locationGranted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        lockStatus = if (locationGranted) {
+            "Location permission enabled for live device recovery."
+        } else {
+            "Location permission denied. Live location requests will report unavailable."
+        }
+    }
+    val isRinging by DeviceRingManager.isRinging.collectAsStateWithLifecycle()
+    val hostActivity = context as? Activity
     DisposableEffect(tone) {
         val current = tone
         onDispose { current?.release() }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.detected_model, Build.MANUFACTURER, Build.MODEL))
         Text(stringResource(R.string.detected_android, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.VERSION.SECURITY_PATCH))
         Text(stringResource(if (isDeviceOwner) R.string.dpc_mode_owner else R.string.dpc_mode_standard))
+        if (!isDeviceOwner) {
+            Text(
+                "To enable real hardware lock/unlock on a spare wiped phone, run:\nadb shell dpm set-device-owner in.emiguard.portal/.EmiguardDeviceAdminReceiver",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Text(stringResource(if (notificationsEnabled) R.string.permission_notifications_on else R.string.permission_notifications_off))
+        Text(
+            if (locationGranted) "Live recovery location: Enabled"
+            else "Live recovery location: Not enabled",
+            style = MaterialTheme.typography.bodySmall,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
                 runCatching {
@@ -715,6 +811,16 @@ internal fun DeviceDiagnostics() {
                 }
             }) { Text(stringResource(R.string.permission_battery_settings)) }
         }
+        if (!locationGranted) {
+            OutlinedButton(onClick = {
+                locationLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                    )
+                )
+            }) { Text("Allow location for device recovery") }
+        }
         Text(stringResource(
             when {
                 !supportsAndroidLock -> R.string.device_lock_unavailable
@@ -723,12 +829,90 @@ internal fun DeviceDiagnostics() {
             }
         ))
         Text(stringResource(R.string.device_diagnostics_privacy))
-        OutlinedButton(onClick = {
-            if (tone == null) {
-                tone = runCatching { ToneGenerator(AudioManager.STREAM_RING, 65) }.getOrNull()
-            }
-            toneFailed = tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 600) != true
-        }) { Text(stringResource(R.string.local_ring_test)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                if (isRinging) {
+                    DeviceRingManager.stop(context)
+                } else {
+                    val ok = DeviceRingManager.start(context, "EMIGuard loud ring test")
+                    toneFailed = !ok
+                }
+            }) { Text(if (isRinging) "Stop ringing" else "Ring phone (alarm)") }
+            OutlinedButton(onClick = {
+                if (tone == null) {
+                    tone = runCatching { ToneGenerator(AudioManager.STREAM_RING, 65) }.getOrNull()
+                }
+                toneFailed = tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 600) != true
+            }) { Text(stringResource(R.string.local_ring_test)) }
+        }
         if (toneFailed) Text(stringResource(R.string.ring_test_unavailable), color = MaterialTheme.colorScheme.error)
+        HorizontalDivider()
+        Text("Local lock / unlock check", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                enabled = isDeviceOwner,
+                onClick = {
+                    val res = DeviceControlManager.applyPlanVerified(
+                        context,
+                        hostActivity,
+                        PolicyEnforcementPlan(
+                            effectiveTier = PolicyTier.PARTIAL,
+                            lockTaskEnabled = false,
+                            disallowFactoryReset = true,
+                            disallowSafeBoot = true,
+                            disallowAppsControl = true,
+                            clearDeviceOwner = false,
+                            simulatedOnly = false,
+                        ),
+                    )
+                    lockStatus = "${res.verifiedState}${if (res.detail.isNotBlank()) ": ${res.detail}" else ""}"
+                },
+            ) { Text("Partial lock") }
+            OutlinedButton(
+                enabled = isDeviceOwner,
+                onClick = {
+                    val res = DeviceControlManager.applyPlanVerified(
+                        context,
+                        hostActivity,
+                        PolicyEnforcementPlan(
+                            effectiveTier = PolicyTier.FULL,
+                            lockTaskEnabled = true,
+                            disallowFactoryReset = true,
+                            disallowSafeBoot = true,
+                            disallowAppsControl = true,
+                            clearDeviceOwner = false,
+                            simulatedOnly = false,
+                        ),
+                    )
+                    lockStatus = "${res.verifiedState}${if (res.detail.isNotBlank()) ": ${res.detail}" else ""}"
+                },
+            ) { Text("Full lock") }
+            Button(
+                enabled = isDeviceOwner,
+                onClick = {
+                    val res = DeviceControlManager.applyPlanVerified(
+                        context,
+                        hostActivity,
+                        PolicyEnforcementPlan(
+                            effectiveTier = PolicyTier.UNRESTRICTED,
+                            lockTaskEnabled = false,
+                            disallowFactoryReset = false,
+                            disallowSafeBoot = false,
+                            disallowAppsControl = false,
+                            clearDeviceOwner = false,
+                            simulatedOnly = false,
+                        ),
+                    )
+                    lockStatus = "${res.verifiedState}${if (res.detail.isNotBlank()) ": ${res.detail}" else ""}"
+                },
+            ) { Text("Unlock") }
+        }
+        lockStatus?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall)
+        }
+        OutlinedButton(onClick = {
+            val scheduled = DeviceSyncJobService.wake(context)
+            lockStatus = if (scheduled) "Sync triggered — checking server for Ring / Lock / Unlock / Location commands…" else "Enroll this device first to sync remote commands."
+        }) { Text("Check remote commands now") }
     }
 }

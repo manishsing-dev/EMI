@@ -47,6 +47,12 @@ internal object DevicePolicyEngine {
         else -> null
     }
 
+    fun isRingCommand(commandType: String?): Boolean =
+        commandType == "RING_PHONE" || commandType == "STOP_RING"
+
+    fun isLocateCommand(commandType: String?): Boolean =
+        commandType == "LOCATE_DEVICE"
+
     /**
      * Prevents premature RELEASE_DEVICE acknowledgment:
      * ACK "ACKED" ONLY after the OS confirms Device Owner ownership has been cleared.

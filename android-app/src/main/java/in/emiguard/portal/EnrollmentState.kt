@@ -38,6 +38,25 @@ internal object EnrollmentParser {
         val text = raw.trim()
         if (text.isEmpty()) return null
 
+        // Compact prefixed format "EMIGUARD:ACT:1:<uuid>:<token>"
+        if (text.startsWith("EMIGUARD:ACT:1:")) {
+            val rest = text.removePrefix("EMIGUARD:ACT:1:")
+            val parts = rest.split(':', limit = 2)
+            if (parts.size == 2) return validate(parts[0].trim(), parts[1].trim())
+        }
+
+        // Portal URL hash format "...#loan=<uuid>&token=<token>"
+        if (text.contains("loan=") && text.contains("token=")) {
+            val query = text.substringAfter('#', text.substringAfter('?', text))
+            val params = query.split('&').mapNotNull { pair ->
+                val kv = pair.split('=', limit = 2)
+                if (kv.size == 2) kv[0].trim().lowercase() to kv[1].trim() else null
+            }.toMap()
+            val loan = params["loan"].orEmpty().ifBlank { fallbackAgreementId.trim() }
+            val tok = params["token"].orEmpty()
+            return validate(loan, tok)
+        }
+
         // JSON format (EMIGuard / Android Enterprise extras) — pure Kotlin extraction works on both Android & JVM tests
         if (text.startsWith("{")) {
             fun jsonString(vararg keys: String): String {

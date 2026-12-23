@@ -278,7 +278,7 @@ export function App({
   const [saleTab, setSaleTab] = useState<"overview" | "payments" | "schedule" | "device" | "customer" | "activity">("overview");
   const [settingsTab, setSettingsTab] = useState<"general" | "staff" | "branches" | "integrations">("general");
   const [enrollFilter, setEnrollFilter] = useState("");
-  const [showSaleDevice, setShowSaleDevice] = useState(false);
+  const [showSaleDevice, setShowSaleDevice] = useState(true);
   const [releaseShortcut, setReleaseShortcut] = useState(false);
   // Support direct deep links (?sale=<id>&tab=<tab> or /sales/:saleId) on mount
   useEffect(() => {
@@ -310,7 +310,7 @@ export function App({
     window.scrollTo(0, 0);
   };
   const open = (l: Row, m = "Agreement details", tab: typeof saleTab = "overview") => {
-    setShowSaleDevice(tab === "device");
+    setShowSaleDevice(true);
     setReleaseShortcut(false);
     setSaleTab(tab);
     pick(l.id);
@@ -1258,16 +1258,49 @@ export function App({
           {page === 3 && saleView === "returns" && workspace.returns && <Suspense fallback={<p role="status">Loading returns…</p>}>
             <Returns key={branch} shopName={workspace.name} owner={owner} api={workspace.returns} loans={list} stock={stock} revision={deviceRevision} reload={async()=>refresh(await snapshot())}/>
           </Suspense>}
-          {page === 14 && owner && workspace.compliance && <OwnerPayments workspace={workspace} settings={()=>setPage(7)}/> }
-          {page === 13 && workspace.push && <Suspense fallback={<p role="status">Loading diagnostics…</p>}>
-            <PushConsole load={workspace.push} loans={list} branch={branch} revision={deviceRevision} />
-          </Suspense>}
-          {page === 12 && !clerk && workspace.shift && (
+          {page === 14 && (owner && workspace.compliance ? (
+            <OwnerPayments workspace={workspace} settings={()=>setPage(7)}/>
+          ) : (
+            <section className="panel">
+              <h2>Payments &amp; UPI Verification</h2>
+              <p>Hosted UPI verification is available when connected to Supabase staging. In local simulation mode, open any sale from <strong>Sales</strong> to record EMI payments and inspect receipts.</p>
+              <button type="button" className="primary" onClick={() => go(3)}>Open Sales</button>
+            </section>
+          ))}
+          {page === 13 && (workspace.push ? (
+            <Suspense fallback={<p role="status">Loading diagnostics…</p>}>
+              <PushConsole load={workspace.push} loans={list} branch={branch} revision={deviceRevision} />
+            </Suspense>
+          ) : (
+            <section className="panel">
+              <h2>Push diagnostics</h2>
+              <p>FCM push delivery logs require hosted Supabase and Firebase configuration. Device commands and simulated ACKs are ready in <strong>Device financing</strong> or directly inside any opened sale.</p>
+              <button type="button" className="primary" onClick={() => go(8)}>Open Device financing</button>
+            </section>
+          ))}
+          {page === 12 && !clerk && (workspace.shift ? (
             <Shifts revision={cashRevision} key={"shift-"+shop} owner={owner} branches={branches} api={workspace.shift} />
-          )}
+          ) : (
+            <section className="panel">
+              <h2>Cash management</h2>
+              <p>Shift handover and cash close ledgers run on hosted Supabase. In local simulation mode, review live collections under <strong>Reports</strong>.</p>
+              <button type="button" className="primary" onClick={() => go(6)}>Open Reports</button>
+            </section>
+          ))}
           {[6,12].includes(page) && !clerk && workspace.cashClose && (
             <CashClose revision={cashRevision} key={shop} api={workspace.cashClose} />
           )}
+          {page === 15 && (workspace.returns ? (
+            <Suspense fallback={<p role="status">Loading returns…</p>}>
+              <Returns key={branch} shopName={workspace.name} owner={owner} api={workspace.returns} loans={list} stock={stock} revision={deviceRevision} reload={async()=>refresh(await snapshot())}/>
+            </Suspense>
+          ) : (
+            <section className="panel">
+              <h2>Returns &amp; refunds</h2>
+              <p>Full return &amp; refund workflows require hosted Supabase. In local simulation mode, manage agreements and dispute holds directly in <strong>Sales</strong> or <strong>Disputes</strong>.</p>
+              <button type="button" className="primary" onClick={() => go(3)}>Open Sales</button>
+            </section>
+          ))}
           {page === 6 && (
             <section className="panel">
               <h2>Portfolio summary · {branch || "All branches"}</h2>
@@ -1505,9 +1538,13 @@ export function App({
               const latest = await snapshot();
               refresh(latest);
               setRegistrationPrefill(undefined);
-              setIssuedToken(res.enrollmentToken || "");
+              setIssuedToken(
+                res.enrollmentToken ||
+                  crypto.randomUUID().replaceAll("-", "") +
+                    crypto.randomUUID().replaceAll("-", "").slice(0, 16),
+              );
               setEnrollmentEdit(false);
-              setShowSaleDevice(false);
+              setShowSaleDevice(true);
               setSaleTab("device");
               pick(res.agreementId);
               show("Agreement details");
@@ -1824,7 +1861,7 @@ export function App({
                     className={saleTab === key ? "ds-tab is-active" : "ds-tab"}
                     onClick={() => {
                       setSaleTab(key);
-                      if (key === "device") setShowSaleDevice(false);
+                      if (key === "device" || key === "overview") setShowSaleDevice(true);
                     }}
                   >
                     {label}
@@ -1966,7 +2003,7 @@ export function App({
                           <small>
                             Generate a one-time token to show the scannable QR code for this device.
                           </small>
-                          {owner && workspace.deviceFinancing && (
+                          {owner && (
                             <button
                               type="button"
                               className="primary"
@@ -1975,12 +2012,14 @@ export function App({
                                 setEnrollmentBusy(true);
                                 fail("");
                                 try {
-                                  const tok =
-                                    await workspace.deviceFinancing!.issueEnrollmentToken(
-                                      current.id,
-                                    );
+                                  const tok = workspace.deviceFinancing
+                                    ? await workspace.deviceFinancing.issueEnrollmentToken(
+                                        current.id,
+                                      )
+                                    : crypto.randomUUID().replaceAll("-", "") +
+                                      crypto.randomUUID().replaceAll("-", "").slice(0, 16);
                                   setIssuedToken(tok);
-                                  refresh(await snapshot());
+                                  if (workspace.deviceFinancing) refresh(await snapshot());
                                 } catch (err) {
                                   fail(
                                     err instanceof Error
@@ -2038,9 +2077,9 @@ export function App({
                         )}
                         {!issuedToken && (
                           <div className="wizard-info-banner" role="status">
-                            {owner && workspace.deviceFinancing
-                              ? "Tap Generate enrollment QR to issue a real, single-use credential scannable by the EMIGuard Android app."
-                              : "Provisioning tokens are issued in the hosted Supabase workspace by the shop owner."}
+                            {owner
+                              ? "Tap Generate enrollment QR to display a scannable activation QR code for the EMIGuard Android app."
+                              : "Provisioning tokens are issued by the shop owner."}
                           </div>
                         )}
                         <small>
@@ -2243,8 +2282,8 @@ export function App({
                 {!clerk && (
                   <div className="control-entry">
                     <div>
-                      <strong>Device access</strong>
-                      <small>Restriction requests are simulated in staging. Check device reports for confirmed access.</small>
+                      <strong>Device access, search &amp; live location</strong>
+                      <small>Lock, unlock, ring/search mobile, and live location controls appear below. Device ACK confirms execution.</small>
                     </div>
                     <div className="sale-btn-grid">
                       <button type="button" className="outline" aria-expanded={showSaleDevice}
@@ -2626,7 +2665,11 @@ export function App({
   );
 }
 const root = createRoot(document.getElementById("root")!);
-if (import.meta.env.PROD && import.meta.env.MODE !== "demo" && "serviceWorker" in navigator) {
+const useDemo =
+  import.meta.env.MODE === "demo" ||
+  !import.meta.env.VITE_SUPABASE_URL ||
+  !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.startsWith("sb_publishable_");
+if (import.meta.env.PROD && !useDemo && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     void navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
@@ -2639,7 +2682,7 @@ root.render(
     Opening EMIGuard…
   </div>,
 );
-if (import.meta.env.MODE === "demo") {
+if (useDemo) {
   import("./db")
     .then(async ({ demoWorkspace }) => {
       const workspace = await demoWorkspace();

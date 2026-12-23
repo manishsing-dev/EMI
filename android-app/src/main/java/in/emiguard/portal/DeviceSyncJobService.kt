@@ -30,8 +30,9 @@ class DeviceSyncJobService : JobService() {
 
     override fun onStartJob(params: JobParameters?): Boolean {
         val prefs = getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
-        val loanId = prefs.getString("loan_id", null)
-        val token = SecureDpcStore.from(this).readEnrollmentToken()
+        val enrolled = SecureDpcStore.from(this).readEnrolledAgreement()
+        val loanId = prefs.getString("loan_id", null)?.takeIf { it.isNotBlank() } ?: enrolled?.first
+        val token = SecureDpcStore.from(this).readEnrollmentToken()?.takeIf { it.isNotBlank() } ?: enrolled?.second
         val apiBase = prefs.getString("api_base_url", null)
         if (loanId.isNullOrBlank() || token.isNullOrBlank()) return false
 
@@ -44,8 +45,10 @@ class DeviceSyncJobService : JobService() {
             syncLock.lock()
             var needsReschedule = false
             try {
-                val freshToken = SecureDpcStore.from(this@DeviceSyncJobService).readEnrollmentToken()
-                if (freshToken != token || prefs.getString("loan_id", null) != loanId) return@launch
+                val freshEnrolled = SecureDpcStore.from(this@DeviceSyncJobService).readEnrolledAgreement()
+                val freshToken = SecureDpcStore.from(this@DeviceSyncJobService).readEnrollmentToken()?.takeIf { it.isNotBlank() } ?: freshEnrolled?.second
+                val freshLoan = prefs.getString("loan_id", null)?.takeIf { it.isNotBlank() } ?: freshEnrolled?.first
+                if (freshToken != token || freshLoan != loanId) return@launch
                 val repo = PortalRepository(apiBase)
                 for (report in prefs.getStringSet("restoration_reports", emptySet()).orEmpty().toList()) {
                     runCatching {
@@ -109,6 +112,44 @@ class DeviceSyncJobService : JobService() {
                     val cmd = commands.getJSONObject(i)
                     val id = cmd.getString("id")
                     val type = cmd.getString("command_type")
+
+                    // Ring/stop-ring work on ANY enrolled device even without Device Owner.
+                    if (DevicePolicyEngine.isRingCommand(type)) {
+                        if (type == "RING_PHONE") {
+                            val note = cmd.optJSONObject("payload")?.optString("reason")
+                                ?.takeIf { it.isNotBlank() }
+                                ?: "EMIGuard phone ring alert from your shop"
+                            val started = DeviceRingManager.start(this@DeviceSyncJobService, note)
+                            repo.ackCommand(
+                                loanId,
+                                id,
+                                if (started) "ACKED" else "FAILED",
+                                if (started) null else "Unable to play ringtone on this device",
+                                token,
+                            )
+                        } else {
+                            DeviceRingManager.stop(this@DeviceSyncJobService)
+                            repo.ackCommand(loanId, id, "ACKED", null, token)
+                        }
+                        continue
+                    }
+
+                    // Live location recovery works on ANY enrolled device with location permission granted.
+                    if (DevicePolicyEngine.isLocateCommand(type)) {
+                        if (!DeviceLocationHelper.hasPermission(this@DeviceSyncJobService)) {
+                            repo.ackCommand(loanId, id, "FAILED", "Location permission not granted on device", token)
+                            continue
+                        }
+                        val fix = DeviceLocationHelper.getCurrentFix(this@DeviceSyncJobService)
+                        if (fix != null) {
+                            repo.reportLocation(loanId, fix.lat, fix.lng, fix.accuracyM, fix.source, token)
+                            repo.ackCommand(loanId, id, "ACKED", null, token)
+                        } else {
+                            repo.ackCommand(loanId, id, "FAILED", "GPS/Network location unavailable (turn on Location)", token)
+                        }
+                        continue
+                    }
+
                     val plan = DevicePolicyEngine.evaluateCommandPlan(
                         commandType = type,
                         isDeviceOwner = isOwner,
@@ -118,14 +159,12 @@ class DeviceSyncJobService : JobService() {
                         lockLeaseExpired = false,
                         realRestrictionsEnabled = BuildConfig.ENABLE_REAL_RESTRICTIONS,
                     )
-                    if (plan == null || !isOwner) {
+                    if (plan == null) {
                         repo.ackCommand(loanId, id, "FAILED", "Command unavailable for current enrollment or balance", token)
                         continue
                     }
-
-                    if (type == "PARTIAL_RESTRICT" || type == "FULL_RESTRICT") {
-                        // No authorized provider in this build. Never confirm simulated enforcement.
-                        repo.ackCommand(loanId, id, "FAILED", "Provider authorization unavailable", token)
+                    if (!isOwner) {
+                        repo.ackCommand(loanId, id, "FAILED", "Device Owner mode is not active on this phone", token)
                         continue
                     }
                     if (plan.clearDeviceOwner) {
@@ -226,7 +265,9 @@ class DeviceSyncJobService : JobService() {
 
         fun wake(context: Context, delivery: String? = null): Boolean {
             val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
-            if (prefs.getString("loan_id", null).isNullOrBlank()) return false
+            val enrolledId = prefs.getString("loan_id", null)?.takeIf { it.isNotBlank() }
+                ?: SecureDpcStore.from(context).readEnrolledAgreement()?.first
+            if (enrolledId.isNullOrBlank()) return false
             val extras = android.os.PersistableBundle().apply { putLong("created", System.currentTimeMillis()) }
             delivery?.let { extras.putString("delivery", it) }
             val id = delivery?.hashCode()?.or(0x40000000) ?: JOB_ID + 1

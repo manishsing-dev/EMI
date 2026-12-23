@@ -180,6 +180,25 @@ internal class PortalRepository(
         Unit
     }
 
+    suspend fun reportLocation(
+        agreementId: String,
+        lat: Double,
+        lng: Double,
+        accuracyM: Float?,
+        source: String,
+        enrollmentToken: String,
+    ) = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("p_agreement", agreementId)
+            .put("p_lat", lat)
+            .put("p_lng", lng)
+            .put("p_accuracy_m", accuracyM ?: JSONObject.NULL)
+            .put("p_source", source)
+            .put("p_enrollment_token", enrollmentToken.trim())
+        request("/rest/v1/rpc/device_report_location", body, sessions.get()?.access)
+        Unit
+    }
+
     suspend fun pushRegistration(loan: String, credential: String, registration: String? = null, ack: String? = null) =
         withContext(Dispatchers.IO) {
             val body = JSONObject().put("p_agreement", loan).put("p_enrollment_token", credential)

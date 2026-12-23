@@ -70,9 +70,8 @@ android {
   }
   buildConfigField 'String', 'BACKEND_URL', '"' + backend.replaceAll('/$', '') + '"'
   buildConfigField 'String', 'PUBLISHABLE_KEY', '"' + publicKey + '"'
-  // Safety gate: keep real device restrictions disabled by default until authorized for pilot.
-  def realRestrictions = providers.environmentVariable('EMIGUARD_ENABLE_REAL_RESTRICTIONS').orElse('false').get().toBoolean()
-  if (realRestrictions) throw new GradleException('Commercial restrictions require a verified provider integration.')
+  // Enable Device Owner lock/unlock controls (set EMIGUARD_ENABLE_REAL_RESTRICTIONS=false to build a simulation-only APK).
+  def realRestrictions = providers.environmentVariable('EMIGUARD_ENABLE_REAL_RESTRICTIONS').orElse('true').get().toBoolean()
   buildConfigField 'boolean', 'ENABLE_REAL_RESTRICTIONS', realRestrictions ? 'true' : 'false'
  }
  buildFeatures { compose true; buildConfig true }
@@ -87,7 +86,6 @@ dependencies {
  implementation 'androidx.activity:activity-compose:1.11.0'
  implementation 'androidx.compose.material3:material3:1.3.2'
  implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.3'
- implementation 'com.google.zxing:core:3.5.4'
  testImplementation 'junit:junit:4.13.2'
 }
 

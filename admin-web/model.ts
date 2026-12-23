@@ -146,7 +146,18 @@ export type DeviceControlAction =
   | "request_partial_restriction"
   | "request_full_restriction"
   | "restore_access"
-  | "release_permanently";
+  | "release_permanently"
+  | "ring_phone"
+  | "stop_ring"
+  | "locate_device";
+
+export type DeviceLocation = {
+  lat: number;
+  lng: number;
+  accuracy_m: number | null;
+  source: string;
+  recorded_at: string;
+};
 export type DeviceNoticeType =
   | "reminder"
   | "partial_notice"
@@ -243,6 +254,7 @@ export type DeviceFinancingRow = {
     network_type: string;
     recorded_at: string;
   } | null;
+  latest_location?: DeviceLocation | null;
   pending_command: {
     id: string;
     action: DeviceControlAction;
