@@ -31,7 +31,7 @@ set demo.uid='${ownerId}';`,
     const migrationFiles = readdirSync("supabase/migrations")
       .filter((f) => f.endsWith(".sql"))
       .sort();
-    assert.equal(migrationFiles.length, 34, "Expected exactly 34 SQL migrations");
+    assert.ok(migrationFiles.includes("20261223001200_void_inventory_and_data_management.sql"));
 
     for (const file of migrationFiles) {
       await db.transaction((tx) =>

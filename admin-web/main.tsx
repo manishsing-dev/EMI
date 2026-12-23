@@ -173,6 +173,7 @@ export function App({
     [registrationPrefill, setRegistrationPrefill] = useState<RegistrationPrefill | undefined>(),
     [customerCode, setCustomerCode] = useState(""),
     [portalLink, setPortalLink] = useState(""),
+    [customerQr, setCustomerQr] = useState<{ loan: string; code: string; expires: string } | null>(null),
     [linkNotice,setLinkNotice] = useState(""),
     [issuedToken, setIssuedToken] = useState(""),
     [shopProv, setShopProv] = useState({
@@ -2395,7 +2396,34 @@ export function App({
 
                                 {owner && (workspace.manageBorrowerLink || workspace.deviceRegistry?.issueQrSession) && (
                                   <details className="sale-sub-group">
-                                    <summary>Customer statement link (24h)</summary>
+                                    <summary>Customer QR and statement link</summary>
+                                    {workspace.deviceRegistry?.issueQrSession && (
+                                      <div className="u-stack-sm u-mt-2">
+                                        <button type="button" className="outline" disabled={enrollmentBusy}
+                                          onClick={async () => {
+                                            setEnrollmentBusy(true);
+                                            setCustomerQr(null);
+                                            fail("");
+                                            try {
+                                              const qr = await workspace.deviceRegistry!.issueQrSession!(current.id, "customer_link", 15);
+                                              setCustomerQr({ loan: current.id, code: qr.code, expires: qr.expires_at });
+                                            } catch {
+                                              fail("Could not create the app agreement QR.");
+                                            } finally {
+                                              setEnrollmentBusy(false);
+                                            }
+                                          }}>Create app agreement QR</button>
+                                        {customerQr && customerQr.loan === current.id && (
+                                          <div className="agreement-token-box">
+                                            <QrCodeSvg value={customerQr.code} size={156} label="In-app customer agreement QR" />
+                                            <details><summary>Show code for manual entry</summary>
+                                              <input readOnly aria-label="Customer agreement code" value={customerQr.code} onFocus={(event) => event.target.select()} />
+                                            </details>
+                                            <small>Single use. Expires {new Date(customerQr.expires).toLocaleString()}.</small>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
                                     <div className="u-stack-sm u-mt-2">
                                       <div className="sale-btn-grid">
                                         {workspace.manageBorrowerLink && [false, true].map((revoke) => (

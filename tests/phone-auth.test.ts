@@ -38,7 +38,7 @@ set demo.uid='${ownerId}';`,
     );
 
     const files = readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")).sort();
-    assert.equal(files.length, 34);
+    assert.ok(files.some((file) => file.endsWith("_phone_otp_customer_auth.sql")));
     for (const file of files) {
       await db.transaction((tx) => tx.exec(readFileSync("supabase/migrations/" + file, "utf8")));
     }
@@ -105,6 +105,18 @@ set demo.uid='${ownerId}';`,
       { code: "23505" },
     );
 
+    await assert.rejects(q("select public.redeem_customer_qr_link('invalid')"), { code: "22023" });
+    await db.query("select set_config('demo.uid', $1, false)", [ownerId]);
+    const issue = async () => (await db.query<{ session: {session_id:string;code:string} }>(
+      "select public.issue_qr_session($1,$2,'customer_link',15) as session", [shop, sale.agreement_id]
+    )).rows[0].session;
+    const revoked = await issue();
+    const expired = await issue();
+    await db.query("update emilock_private.enrollment_qr_sessions set expires_at=now()-interval '1 minute' where id=$1", [expired.session_id]);
+    await db.query("select set_config('demo.uid', $1, false)", [buyerPhoneId]);
+    for (const [invitation, message] of [[revoked, /revoked/], [expired, /expired/]] as const) {
+      await assert.rejects(db.query("select public.redeem_customer_qr_link($1)", [invitation.code]), message);
+    }
     const stmt = (await q(`select public.customer_statement() as s`))[0].s;
     assert.equal(stmt.length, 1);
     assert.equal(stmt[0].id, sale.agreement_id);

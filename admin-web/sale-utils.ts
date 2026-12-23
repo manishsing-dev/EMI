@@ -292,7 +292,7 @@ export function deriveEnrollmentLifecycle(input: {
   const expiresMs = input.tokenExpiresAt ? Date.parse(input.tokenExpiresAt) : NaN;
   const tokenExpired = Number.isFinite(expiresMs) && expiresMs <= now;
   const isConfirmedReleased =
-    input.complianceState === "RELEASED_COMPLETED" || Boolean(input.returnClosedAt);
+    input.complianceState === "RELEASED_COMPLETED";
 
   if (isConfirmedReleased) {
     return {

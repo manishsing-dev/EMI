@@ -65,12 +65,29 @@ internal fun EmiCustomerApp(
     downloadEnabled: Boolean,
     onRequestNotifications: () -> Unit,
     onRefresh: () -> Unit,
+    onScanAgreement: ((String) -> Unit)?,
     onSignOut: () -> Unit,
     onLockApp: () -> Unit,
     onRaiseDispute: (String, String) -> Unit,
     onDownload: (String, String?) -> Unit,
     onEmergencyUnlock: (Activity?, String) -> Boolean,
 ) {
+    var showAgreementScanner by remember { mutableStateOf(false) }
+    var scanError by remember { mutableStateOf(false) }
+    if (showAgreementScanner && onScanAgreement != null) {
+        QrScannerOverlay(
+            title = "Scan agreement QR",
+            subtitle = "Ask your shop for the customer agreement QR.",
+            onScanned = { raw ->
+                showAgreementScanner = false
+                val code = raw.trim()
+                scanError = !Regex("[a-f0-9]{64}").matches(code)
+                if (!scanError) onScanAgreement(code)
+            },
+            onDismiss = { showAgreementScanner = false },
+            allowManualAgreementCode = true,
+        )
+    }
     val tokens = emiTokens(themeMode)
     val context = LocalContext.current
     var activeTab by rememberSaveable { mutableStateOf(EmiNavTab.HOME) }
@@ -96,6 +113,14 @@ internal fun EmiCustomerApp(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            if (BuildConfig.DEBUG) {
+                Text("${BuildConfig.DISTRIBUTION} · device restrictions simulated",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium)
+            }
+        },
         bottomBar = {
             EmiBottomNavigation(active = activeTab, tokens = tokens, onSelect = { activeTab = it })
         },
@@ -132,6 +157,14 @@ internal fun EmiCustomerApp(
                             actionLabel = stringResource(R.string.refresh),
                             onAction = onRefresh,
                         )
+                    }
+                    if (onScanAgreement != null) {
+                        Button(onClick = { scanError = false; showAgreementScanner = true },
+                            enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text("Scan agreement QR")
+                        }
+                        if (scanError) Text("Use the customer agreement QR from your shop.",
+                            color = MaterialTheme.colorScheme.error)
                     }
                     OutlinedButton(onClick = onSignOut, shape = RoundedCornerShape(EmiRadius.pill), modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
                         Text(stringResource(R.string.sign_out))
@@ -251,6 +284,14 @@ internal fun EmiCustomerApp(
                 when (activeTab) {
                     EmiNavTab.HOME -> {
                         item { ShopHeader() }
+                        if (onScanAgreement != null) item {
+                            OutlinedButton(onClick = { scanError = false; showAgreementScanner = true },
+                                enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                Text("Scan agreement QR")
+                            }
+                            if (scanError) Text("Use the customer agreement QR from your shop.",
+                                color = MaterialTheme.colorScheme.error)
+                        }
                         item {
                             EmiTopBar(
                                 greeting = "Hello, ${EmiFormat.firstName(customerName)}",

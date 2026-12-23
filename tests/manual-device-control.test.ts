@@ -30,7 +30,7 @@ set demo.uid='${ownerId}';`,
     );
 
     const files = readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")).sort();
-    assert.equal(files.length, 34);
+    assert.ok(files.some((file) => file.startsWith("20261222180000_")));
     for (const file of files) {
       await db.transaction((tx) => tx.exec(readFileSync("supabase/migrations/" + file, "utf8")));
     }

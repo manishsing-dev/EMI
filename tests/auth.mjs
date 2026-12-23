@@ -143,6 +143,12 @@ try {
     if (!access) throw Error("Data requested before MFA");
     if (path.endsWith("/claim_owner"))
       return send((await rows("select claim_owner() as ok"))[0].ok);
+    const deviceRead = ["device_sla_report", "export_compliance_audit", "get_shop_manual_control_mode"]
+      .find((rpc) => path === "/rest/v1/rpc/" + rpc);
+    if (deviceRead) {
+      const [{ value }] = await rows("select public." + deviceRead + "($1) as value", [request.postDataJSON().p_shop]);
+      return send(value);
+    }
     if(path.endsWith("/device_control_overview"))
       return send((await rows("select public.device_control_overview($1) as state",[request.postDataJSON().p_shop]))[0].state);
     if(path.endsWith("/void_wrong_sale")){
@@ -336,6 +342,13 @@ try {
         payment.p_ref,
       ]);
       return send(result.id);
+    }
+    if (path === "/rest/v1/device_commands" && request.method() === "GET") {
+      const filters = new URL(request.url()).searchParams;
+      return send(await rows(
+        "select id,command_type,status,queued_at,delivered_at,acked_at,failed_reason from public.device_commands where shop=$1 and loan=$2 order by seq desc limit 30",
+        [filters.get("shop").slice(3), filters.get("loan").slice(3)],
+      ));
     }
     if (path === "/rest/v1/shops") {
       const id = new URL(request.url()).searchParams.get("id").slice(3);
@@ -540,14 +553,19 @@ try {
       for (const box of await form.getByRole("checkbox").all())
         await box.check();
       await click("Activate agreement");
-      await form.getByText(/Outstanding ₹15,900/).waitFor();
+      await form.locator(".agreement-balance").filter({hasText:"₹15,900"}).waitFor();
       // EMIA-034: Agreement MUST stay Pending Scan until a real post-save QR session is issued.
-      await form.getByText("Pending Scan").waitFor();
-      await click("Return or replace device");
+      const [{ enrollment_status }] = await rows("select enrollment_status from agreements where shop=$1", [shop]);
+      assert.equal(enrollment_status, "pending_scan");
+      await form.getByRole("tab", {name:"Device",exact:true}).click();
+      await form.locator("#sale-enrollment").getByText("Not enrolled", {exact:true}).waitFor();
+      await form.getByRole("tab", {name:"Actions",exact:true}).click();
+      await form.getByRole("button", {name:/Return or replace/}).click();
       await page.getByRole("dialog").getByText("Return intake", {exact:true}).waitFor();
       await click("Close");
       await click("Sales");
       await click("Test User");
+      await form.getByRole("tab", {name:"Activity",exact:true}).click();
       await form.getByText("Security incidents", {exact:true}).click();
       await form.getByLabel("Customer report summary").fill("Customer reports the test device missing");
       await click("File report");
@@ -559,13 +577,13 @@ try {
       await click("Security incidents");
       await page.getByRole("cell", {name:"Recovery recorded",exact:true}).waitFor();
       await click("Open sale");
-      await form.getByText("Enrollment QR & borrower links", {exact:true}).click();
-      await form.getByText("Share live customer link (optional)", {exact:true}).click();
-      await click("Replace borrower link (24h)");
+      await form.getByRole("tab", {name:"Device",exact:true}).click();
+      await form.getByText("Customer QR and statement link", {exact:true}).click();
+      await click("Create 24h link");
       const link = await form.locator("input[aria-label='Read-only borrower link']").inputValue();
       assert.match(link, /#loan=[a-f0-9-]+&token=view_[a-f0-9]{64}$/);
-      await click("Revoke borrower link");
-      await form.getByText("Borrower link revoked.").waitFor();
+      await click("Revoke link");
+      await form.getByText("Link revoked.", {exact:true}).waitFor();
       const [agreement] = await rows(
         "select payload from financial_documents where kind='agreement'",
       );
@@ -607,7 +625,7 @@ try {
       assert.equal(receipt.payload.entry.amount, 10000);
       await click("Close");
       await click("Test User");
-      await form.getByText(/Outstanding ₹15,800/).waitFor();
+      await form.locator(".agreement-balance").filter({hasText:"₹15,800"}).waitFor();
       await click("Close");
       const [{sale:trial}]=await rows("select public.complete_new_sale($1,$2,'existing','Test User','9000000000',null,null,null,'ad_hoc_sale',null,'Lab','Reuse handset','TRIAL-8899',null,null,'Main',null,2000000,500000,0,1200,6,'Flat',current_date+30,'Test User','pending_scan',null,true,'LAB-TRIAL-001') as sale",[shop,customer]);
       await page.reload();

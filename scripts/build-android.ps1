@@ -25,6 +25,7 @@ try {
             $env:EMIGUARD_ENABLE_REAL_RESTRICTIONS = "false"
         }
         .\gradlew.bat --no-daemon testDebugUnitTest assembleDebug lintDebug --stacktrace
+        if ($LASTEXITCODE -ne 0) { throw "Gradle failed with exit code $LASTEXITCODE. No APK was exported." }
         $Apk = Get-ChildItem "build\outputs\apk\debug\*.apk" | Select-Object -First 1
         $Dest = Join-Path $OutDir "EMIGuard-debug.apk"
         Copy-Item $Apk.FullName $Dest -Force
@@ -47,6 +48,7 @@ try {
             }
         }
         .\gradlew.bat --no-daemon testReleaseUnitTest assembleRelease bundleRelease lintRelease --stacktrace
+        if ($LASTEXITCODE -ne 0) { throw "Gradle failed with exit code $LASTEXITCODE. No APK was exported." }
         $Apk = Get-ChildItem "build\outputs\apk\release\*.apk" | Select-Object -First 1
         $Aab = Get-ChildItem "build\outputs\bundle\release\*.aab" | Select-Object -First 1
         $DestApk = Join-Path $OutDir "EMIGuard-release.apk"

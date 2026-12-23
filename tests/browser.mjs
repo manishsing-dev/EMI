@@ -29,7 +29,8 @@ try {
   await page.getByRole("button", { name: "Manage" }).first().click();
   await page.getByText(/Requires 30\+ DPD|Log a formal partial default notice first|Agreement is fully paid/).first().waitFor();
   await page.getByRole("button", { name: "View agreement" }).first().click();
-  await page.getByRole("dialog").getByText(/Self-managed DPC/).waitFor();
+  await page.getByRole("dialog").getByRole("tab", {name:"Device",exact:true}).click();
+  await page.getByRole("dialog").locator("#sale-enrollment").waitFor();
   await click("Close");
   await page.setViewportSize({ width: 390, height: 940 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
@@ -86,7 +87,7 @@ try {
   await form.locator("[name=signer]").fill("Wizard QA Buyer");
   for (const x of await form.getByRole("checkbox").all()) await x.check();
   await click("Activate agreement");
-  await form.getByText(/Outstanding ₹15,900/).waitFor();
+  await form.locator(".agreement-balance").filter({hasText:"₹15,900"}).waitFor();
   const originalSize = page.viewportSize();
   for (const width of [360,390,768,1024,1440,1920]) {
     await page.setViewportSize({width,height:840});
@@ -98,7 +99,8 @@ try {
   if (originalSize) await page.setViewportSize(originalSize);
   await form.getByRole("tab", { name: "Overview" }).click();
   const download = page.waitForEvent("download");
-  await click("Export statement");
+  await form.getByRole("tab", {name:"Actions",exact:true}).click();
+  await form.getByRole("button", {name:/Export statement/}).click();
   const statement = JSON.parse(
     readFileSync(await (await download).path(), "utf8"),
   );
@@ -130,10 +132,11 @@ try {
   await form.locator("[name=reason]").fill("Test reversal");
   await form.getByRole("checkbox").check();
   await click("Reverse payment");
-  await form.getByRole("tab", { name: /^Payments \(/ }).click();
+  await form.getByRole("tab", { name: "Payments", exact:true }).click();
   await form.getByText("REV-", { exact: false }).first().waitFor();
   await form.getByRole("tab", { name: "Overview" }).click();
-  await click("Open dispute");
+  await form.getByRole("tab", {name:"Actions",exact:true}).click();
+  await form.getByRole("button",{name:/Open dispute/}).click();
   await form.locator("[name=reason]").fill("Test case");
   await form.getByRole("checkbox").check();
   await form.getByRole("button", { name: "Open dispute" }).click();
@@ -165,11 +168,14 @@ try {
     0,
   );
   await dueRow.getByRole("button", { name: "View" }).click();
+  await form.getByRole("tab", {name:"Activity",exact:true}).click();
   await form.getByText(/Test case/).waitFor();
-  await click("Release device…");
+  await form.getByRole("tab", {name:"Actions",exact:true}).click();
+  await form.getByRole("button",{name:/Release device/}).first().click();
+  await form.getByRole("heading",{name:/Agreement review/}).waitFor();
+  await form.getByRole("tab", {name:"Device",exact:true}).click();
   await page.getByRole("heading", {name:/Galaxy A55.*Wizard QA Buyer/}).waitFor({timeout:5000});
-  await form.getByRole("button", { name: "Hide device controls" }).waitFor();
-  await form.getByRole("button", { name: "Request permanent release" }).waitFor();
+  await form.locator("#sale-enrollment").waitFor();
   if (process.env.AGREEMENT_PREVIEW) {
     for (const width of [390,1440]) {
       await page.setViewportSize({width,height:900});

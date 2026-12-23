@@ -40,6 +40,7 @@ if [[ "$MODE" == "debug" ]]; then
   ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug --stacktrace
   ARTIFACT="$(find build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)"
   cp "$ARTIFACT" "$OUT_DIR/EMIGuard-debug.apk"
+  artifacts=("$OUT_DIR/EMIGuard-debug.apk")
   echo "Built: $OUT_DIR/EMIGuard-debug.apk"
 elif [[ "$MODE" == "release" ]]; then
   for var in EMIGUARD_KEYSTORE EMIGUARD_STORE_PASSWORD EMIGUARD_KEY_ALIAS EMIGUARD_KEY_PASSWORD EMIGUARD_BACKEND_URL EMIGUARD_PRODUCTION_ORIGIN EMIGUARD_PUBLISHABLE_KEY; do
@@ -53,6 +54,7 @@ elif [[ "$MODE" == "release" ]]; then
   AAB="$(find build/outputs/bundle/release -maxdepth 1 -name '*.aab' | head -n 1)"
   cp "$APK" "$OUT_DIR/EMIGuard-release.apk"
   cp "$AAB" "$OUT_DIR/EMIGuard-release.aab"
+  artifacts=("$OUT_DIR/EMIGuard-release.apk" "$OUT_DIR/EMIGuard-release.aab")
   echo "Built: $OUT_DIR/EMIGuard-release.apk and $OUT_DIR/EMIGuard-release.aab"
 else
   echo "Usage: $0 [debug|release]" >&2
@@ -61,14 +63,15 @@ fi
 
 popd >/dev/null
 
-if command -v node >/dev/null 2>&1; then
-  for f in "$OUT_DIR"/*.apk "$OUT_DIR"/*.aab; do
-    [[ -f "$f" ]] || continue
-    sha256sum "$f" > "$f.sha256" 2>/dev/null || shasum -a 256 "$f" > "$f.sha256"
-    echo "Checksum written: $f.sha256"
-    if [[ "$f" == *.apk ]]; then
-      echo -n "Android QR provisioning SHA-256 (Base64URL): "
-      node "$ROOT_DIR/scripts/compute-apk-checksum.mjs" "$f"
-    fi
-  done
-fi
+for f in "${artifacts[@]}"; do
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$f" > "$f.sha256"
+  else
+    shasum -a 256 "$f" > "$f.sha256"
+  fi
+  echo "Checksum written: $f.sha256"
+  if [[ "$f" == *.apk ]] && command -v node >/dev/null 2>&1; then
+    echo -n "Android QR provisioning SHA-256 (Base64URL): "
+    node "$ROOT_DIR/scripts/compute-apk-checksum.mjs" "$f"
+  fi
+done

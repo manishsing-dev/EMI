@@ -491,6 +491,7 @@ private fun Portal(
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     },
                     onRefresh = model::refresh,
+                    onScanAgreement = if (state.enrolledByDevice) null else model::redeemQrLink,
                     onSignOut = model::signOut,
                     onLockApp = lockApp,
                     onRaiseDispute = model::raiseDispute,

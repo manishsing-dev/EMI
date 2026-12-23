@@ -11,3 +11,4 @@ supabase/.branches/
 *.keystore
 *.p12
 **/google-services.json
+/dist-android/

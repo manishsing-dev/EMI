@@ -13,6 +13,7 @@ import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.view.Surface
 import android.view.TextureView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,6 +51,7 @@ internal fun QrScannerOverlay(
     subtitle: String = "Point the camera at the QR code shown in the Admin Web portal.",
     onScanned: (String) -> Unit,
     onDismiss: () -> Unit,
+    allowManualAgreementCode: Boolean = false,
 ) {
     val context = LocalContext.current
     var hasPermission by remember {
@@ -58,6 +60,8 @@ internal fun QrScannerOverlay(
         )
     }
     var cameraError by remember { mutableStateOf<String?>(null) }
+    var manualEntry by remember { mutableStateOf(false) }
+    var manualCode by remember { mutableStateOf("") }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -96,6 +100,11 @@ internal fun QrScannerOverlay(
                 }
             }
 
+            if (allowManualAgreementCode) {
+                TextButton(onClick = { manualEntry = !manualEntry; manualCode = "" }) {
+                    Text(if (manualEntry) "Back to camera" else "Enter agreement code")
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -105,6 +114,15 @@ internal fun QrScannerOverlay(
                 contentAlignment = Alignment.Center,
             ) {
                 when {
+                    manualEntry -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(value = manualCode, onValueChange = { manualCode = it.take(128) },
+                            label = { Text("Agreement code") }, singleLine = true)
+                        Button(enabled = Regex("[a-f0-9]{64}").matches(manualCode.trim()), onClick = {
+                            val code = manualCode.trim()
+                            manualCode = ""
+                            onScanned(code)
+                        }) { Text("Link agreement") }
+                    }
                     cameraError != null -> {
                         Column(
                             modifier = Modifier.padding(24.dp),
