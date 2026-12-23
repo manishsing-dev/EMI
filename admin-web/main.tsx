@@ -44,6 +44,7 @@ import {
   buildProvisioningPayload,
   computeFinancialBreakdown,
   customerInvitationPayload,
+  paymentGuidance,
   deriveEnrollmentLifecycle,
   deriveFinancialState,
   maskCredential,
@@ -1969,6 +1970,9 @@ export function App({
                   <div>
                     <span>Financial</span>
                     <strong>{FINANCIAL_STATE_LABELS[deriveFinancialState(current)]}</strong>
+                    <small>{paymentGuidance({ ...current, plan: current.plan.map((row: Row) => ({
+                      day: row.day, amount: row.amount, remaining: row.remaining,
+                    })) }, today)}</small>
                   </div>
                   <div>
                     <span>Enrollment</span>

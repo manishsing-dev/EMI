@@ -293,7 +293,17 @@ private fun Console(state: AdminState, model: AdminModel) {
                                         }
                                     }
                                 }
-                                item { OutlinedButton({ model.events(active) }, enabled = !state.busy) { Text("Check device command history") } }
+                                item { OutlinedButton({ model.events(active) }, enabled = !state.busy) { Text("Refresh check-in and command history") } }
+                                state.checkIn?.takeIf { it.first == active.id }?.second?.let { check ->
+                                    item {
+                                        Record("Check-in at refresh", check.recency(java.time.Instant.now()))
+                                        if (check.timestamp.isNotEmpty()) {
+                                            Record("Last report", listOf(check.timestamp, check.version,
+                                                check.battery, check.network, check.applied).filter(String::isNotBlank).joinToString(" · "))
+                                        }
+                                        Text("Permissions are visible only on the customer phone. A missing check-in cannot confirm removal or reset.")
+                                    }
+                                }
                                 val events = state.events?.takeIf { it.first == active.id }?.second
                                 if (events?.isEmpty() == true) item { Text("No device commands were returned.") }
                                 items(events.orEmpty(), key = DeviceEvent::id) { event ->
@@ -528,6 +538,8 @@ private fun LazyListScope.agreementDetails(agreement: Agreement, workspace: Work
         BalanceCard("Outstanding balance", money(agreement.balance),
             agreement.paid?.let { "${money(it)} in net payments" })
     }
+    item { Record("Payment guidance", agreement.paymentGuidance(workspace.today)) }
+    item { Text("Commercial restrictions disabled. Customers control local alerts and one-time sharing in Support.") }
     if (agreement.onHold) item { Text("This agreement has an unresolved dispute.") }
     if (agreement.closed) item { Text("Closed agreement") }
     if (agreement.enrolled.isNotEmpty()) item { Record("Enrollment", label(agreement.enrolled)) }

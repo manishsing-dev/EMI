@@ -36,7 +36,7 @@ fi
 pushd "$APP_DIR" >/dev/null
 
 if [[ "$MODE" == "debug" ]]; then
-  export EMIGUARD_ENABLE_REAL_RESTRICTIONS="${EMIGUARD_ENABLE_REAL_RESTRICTIONS:-true}"
+  export EMIGUARD_ENABLE_REAL_RESTRICTIONS="${EMIGUARD_ENABLE_REAL_RESTRICTIONS:-false}"
   ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug --stacktrace
   outputs=(build/outputs/apk/debug/*.apk)
   [[ ${#outputs[@]} == 1 && -f "${outputs[0]}" ]] || { echo "Expected one debug APK"; exit 1; }

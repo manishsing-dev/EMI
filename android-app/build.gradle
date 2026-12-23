@@ -1,3 +1,5 @@
+import org.gradle.api.GradleException
+
 plugins {
  id 'com.android.application' version '8.13.1'
  id 'org.jetbrains.kotlin.android' version '2.1.20'
@@ -23,7 +25,6 @@ android {
    def distribution = providers.environmentVariable('EMIGUARD_ANDROID_ENV').orElse('development').get()
    if (!(distribution in ['development', 'staging'])) throw new GradleException('Debug builds must use development or staging.')
    buildConfigField 'String', 'DISTRIBUTION', '"' + (distribution == 'staging' ? 'Staging integration' : 'Development simulation') + '"'
-   buildConfigField 'boolean', 'ENABLE_REAL_RESTRICTIONS', 'false'
   }
   release {
    buildConfigField 'String', 'DISTRIBUTION', '"Production"'
@@ -33,6 +34,7 @@ android {
  namespace 'in.emiguard.portal'
  compileSdk 36
  defaultConfig {
+  testInstrumentationRunner 'in.emiguard.portal.PortalSmokeRunner'
   applicationId 'in.emiguard.portal'
   minSdk 26
   targetSdk 36
@@ -65,8 +67,8 @@ android {
     resValue 'string','gcm_defaultSenderId',firebase.SENDER_ID
   }
   buildConfigField 'boolean','PUSH_CONFIGURED',firebase.APP_ID ? 'true' : 'false'
-  versionCode 18
-  versionName '0.18-shivam'
+  versionCode 19
+  versionName '0.19'
   def configFile = file('../.env.local')
   def config = new Properties()
   if (configFile.exists()) configFile.withReader('UTF-8') { config.load(it) }
@@ -77,9 +79,8 @@ android {
   }
   buildConfigField 'String', 'BACKEND_URL', '"' + backend.replaceAll('/$', '') + '"'
   buildConfigField 'String', 'PUBLISHABLE_KEY', '"' + publicKey + '"'
-  // Device restrictions are enabled by default unless overridden via EMIGUARD_ENABLE_REAL_RESTRICTIONS.
-  def realRestrictions = providers.environmentVariable('EMIGUARD_ENABLE_REAL_RESTRICTIONS').orElse('true').get().toBoolean()
-  buildConfigField 'boolean', 'ENABLE_REAL_RESTRICTIONS', realRestrictions ? 'true' : 'false'
+  // No commercial provider is approved. A build flag cannot grant authorization.
+  buildConfigField 'boolean', 'ENABLE_REAL_RESTRICTIONS', 'false'
  }
  buildFeatures { compose true; buildConfig true }
  compileOptions {

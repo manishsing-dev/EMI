@@ -106,7 +106,7 @@ internal class OfficialDeviceLockManagerProvider(
     val partner: OfficialDlcPartner = OfficialDlcPartner.UNASSIGNED,
 ) : FinancingProvider {
     override val kind = FinancingProviderKind.OFFICIAL_DEVICE_LOCK_MANAGER
-    override val isAuthorizedForConsumerFinancing get() = programAuthorized
+    override val isAuthorizedForConsumerFinancing = false
     override val supportsEmergencyAccess = true
     override fun evaluate(
         commandType: String?,
@@ -116,41 +116,9 @@ internal class OfficialDeviceLockManagerProvider(
         dpd: Int,
         lockLeaseExpired: Boolean,
     ): ProviderDecision {
-        if (!programAuthorized || !report.hasDeviceLockManagerApi) {
-            return ProviderDecision(
-                provider = FinancingProviderKind.UNSUPPORTED,
-                permittedForConsumerFinancing = false,
-                plan = DevicePolicyEngine.buildEnforcementPlan(
-                    PolicyTier.UNRESTRICTED,
-                    isDeviceOwner = false,
-                    onHold = true,
-                    balancePaise = balancePaise,
-                    dpd = dpd,
-                    realRestrictionsEnabled = false,
-                ),
-                reason = "Official DeviceLockManager authorization or API 34+ unavailable.",
-            )
-        }
-        return ProviderDecision(
-            provider = kind,
-            permittedForConsumerFinancing = true,
-            plan = DevicePolicyEngine.evaluateCommandPlan(
-                commandType = commandType,
-                isDeviceOwner = report.isDeviceOwner,
-                onHold = onHold,
-                balancePaise = balancePaise,
-                dpd = dpd,
-                lockLeaseExpired = lockLeaseExpired,
-                realRestrictionsEnabled = true,
-            ) ?: PolicyEnforcementPlan(
-                effectiveTier = PolicyTier.UNRESTRICTED,
-                lockTaskEnabled = false,
-                disallowFactoryReset = false,
-                disallowSafeBoot = false,
-                disallowAppsControl = false,
-                clearDeviceOwner = false,
-            ),
-            reason = "Official DeviceLockManager financing provider authorized.",
+        val reason = if (!programAuthorized) "No approved provider agreement." else "Official provider adapter and device authorization are unverified."
+        return UnsupportedDeviceProvider(reason).evaluate(
+            commandType, report, onHold, balancePaise, dpd, lockLeaseExpired,
         )
     }
 }
@@ -160,7 +128,7 @@ internal class AuthorizedOemFinancingProvider(
     private val oemAgreementActive: Boolean,
 ) : FinancingProvider {
     override val kind = FinancingProviderKind.AUTHORIZED_OEM
-    override val isAuthorizedForConsumerFinancing get() = oemAgreementActive
+    override val isAuthorizedForConsumerFinancing = false
     override val supportsEmergencyAccess = true
     override fun evaluate(
         commandType: String?,
@@ -170,31 +138,9 @@ internal class AuthorizedOemFinancingProvider(
         dpd: Int,
         lockLeaseExpired: Boolean,
     ): ProviderDecision {
-        if (!oemAgreementActive) {
-            return UnsupportedDeviceProvider("No active OEM financing agreement.").evaluate(
-                commandType, report, onHold, balancePaise, dpd, lockLeaseExpired,
-            )
-        }
-        return ProviderDecision(
-            provider = kind,
-            permittedForConsumerFinancing = true,
-            plan = DevicePolicyEngine.evaluateCommandPlan(
-                commandType = commandType,
-                isDeviceOwner = report.isDeviceOwner,
-                onHold = onHold,
-                balancePaise = balancePaise,
-                dpd = dpd,
-                lockLeaseExpired = lockLeaseExpired,
-                realRestrictionsEnabled = true,
-            ) ?: PolicyEnforcementPlan(
-                effectiveTier = PolicyTier.UNRESTRICTED,
-                lockTaskEnabled = false,
-                disallowFactoryReset = false,
-                disallowSafeBoot = false,
-                disallowAppsControl = false,
-                clearDeviceOwner = false,
-            ),
-            reason = "Authorized OEM financing provider active for ${report.manufacturer.displayName}.",
+        val reason = if (!oemAgreementActive) "No approved provider agreement." else "OEM adapter and device authorization are unverified."
+        return UnsupportedDeviceProvider(reason).evaluate(
+            commandType, report, onHold, balancePaise, dpd, lockLeaseExpired,
         )
     }
 }

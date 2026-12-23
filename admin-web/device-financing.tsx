@@ -132,8 +132,8 @@ const TIER_LABELS: Record<DeviceFinancingRow["active_tier"], string> = {
 
 const STAGE_LABELS: Record<DeviceFinancingRow["eligible_stage"], string> = {
   reminders: "0–29 DPD · Reminders only",
-  partial: "30–59 DPD · Partial eligible",
-  full: "60+ DPD · Full eligible",
+  partial: "30–59 DPD · Review required",
+  full: "60+ DPD · Review required",
   hold: "Dispute hold · Unlock required",
   release: "Paid · Release ready",
   released: "Released",
@@ -606,7 +606,7 @@ export function DeviceFinancing({
       saveDemoOverrides(next);
       return next;
     });
-    setFeedback("Simulated 65 DPD + both required notices. Partial Lock, Full Lock, Ring, and Unlock are now ready to test.");
+    setFeedback("Simulated 65 DPD and two notices. Device restrictions remain unavailable.");
   }
 
   async function issueQuickDeviceQr(loanId: string) {
@@ -683,16 +683,25 @@ export function DeviceFinancing({
   }
 
   function actionAvailability(action: DeviceControlAction): string {
-    if (action === "request_partial_restriction" || action === "request_full_restriction") {
-      return "Commercial device restrictions are unavailable.";
-    }
     if (action === "locate_device") return "Background location sharing is unavailable.";
     if (action === "ring_phone") return "Remote ringing is paused until customer-approved assistance is available.";
     if (!selected) return "Select a device.";
     if (selected.compliance_state === "RELEASED_COMPLETED") return "Device confirmed release.";
+    if (action === "request_partial_restriction" || action === "request_full_restriction") {
+      if (selected.on_hold) return "Restrictions are blocked while a dispute is open.";
+      if (selected.balance <= 0) return "Agreement is fully paid.";
+      if (action === "request_partial_restriction") {
+        if (selected.dpd < 30) return "Partial restrictions require 30+ days past due.";
+        if (!selected.has_partial_notice) return "Record a formal partial default notice first.";
+      } else {
+        if (selected.dpd < 60) return "Full restrictions require 60+ days past due.";
+        if (!selected.has_full_advance_notice) return "Record a matured 7-day advance notice first.";
+      }
+      return "Provider approval and verification are required.";
+    }
     if (action === "stop_ring" || action === "restore_access") {
       const heartbeatAt = Date.parse(selected.latest_heartbeat?.recorded_at ?? "");
-      if (!Number.isFinite(heartbeatAt) || nowMs - heartbeatAt > 30 * 60 * 1000) {
+      if (!Number.isFinite(heartbeatAt) || heartbeatAt > nowMs || nowMs - heartbeatAt > 30 * 60 * 1000) {
         return "Device has no recent verified check-in. Ask the customer to open the app or use the recovery options.";
       }
     }
@@ -762,11 +771,9 @@ export function DeviceFinancing({
       <section className="financing-rules">
         <ShieldCheck size={18} aria-hidden="true" />
         <p>
-          <strong>Built-in safety &amp; privacy limits:</strong> 0–29 DPD reminders only (8 AM–7 PM
-          IST) · 30–59 DPD partial restriction after notice · 60+ DPD full Lock Task after 7-day
-          advance notice · Emergency (112/100/108), calls, SMS, &amp; UPI always allowed · 1-hr
-          unlock SLA (₹250/hr compensation capped at principal) · Zero contacts, photos, SMS, or call
-          logs collected. Opt-in recovery location is fetched only on admin request.
+          <strong>Customer assistance</strong> · The customer controls local ringing and one-time
+          location sharing from Support on their phone. This console cannot request coordinates.
+          Device restrictions require 30+/60+ DPD and formal notices. A payment status never confirms device execution.
         </p>
         <div className="financing-hero-actions">
           <button type="button" className="outline" onClick={() => setShowQr((v) => !v)}>
@@ -1093,7 +1100,7 @@ export function DeviceFinancing({
                 <div className="quick-control-strip-head">
                   <span className="device-gate-note">
                     {partialDisabledReason
-                      ? `Locks paused: ${partialDisabledReason}`
+                      ? `Commercial device restrictions are unavailable. ${partialDisabledReason}`
                       : `Full lock paused: ${fullDisabledReason}`}
                   </span>
                   {!api && (
@@ -1199,6 +1206,7 @@ export function DeviceFinancing({
               <div><span>Last heartbeat</span><strong>{selected.latest_heartbeat ? date(selected.latest_heartbeat.recorded_at, true) : "No authenticated check-in"}</strong></div>
               <div><span>Pending operation</span><strong>{selected.pending_command ? ACTION_LABELS[selected.pending_command.action] : "None reported"}</strong></div>
               <div><span>Release</span><strong>{selected.compliance_state === "RELEASED_COMPLETED" ? "Device confirmed" : "Unconfirmed"}</strong></div>
+              <div><span>Phone permissions</span><strong>Check Support on the customer phone</strong></div>
               <div><span>Push health</span><strong>See Integrations</strong></div>
             </div>
           </details>
@@ -1206,7 +1214,11 @@ export function DeviceFinancing({
           <div className="compact-status-grid">
             <div>
               <span>Connection</span>
-              <strong>{selected.latest_heartbeat ? `Last sync ${date(selected.latest_heartbeat.recorded_at, true)}` : "Not synced"}</strong>
+              <strong>{!selected.latest_heartbeat ? "No check-in" :
+                nowMs - Date.parse(selected.latest_heartbeat.recorded_at) >= 0 &&
+                nowMs - Date.parse(selected.latest_heartbeat.recorded_at) <= 1_800_000 ?
+                "Recent check-in" : "Stale or invalid check-in"}</strong>
+              <small>Current connection unconfirmed. Missing reports cannot prove reset or removal.</small>
             </div>
             <div>
               <span>Verified state</span>

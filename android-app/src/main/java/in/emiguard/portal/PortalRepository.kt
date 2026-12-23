@@ -156,6 +156,13 @@ internal class PortalRepository(
             JSONArray(raw)
         }
 
+    suspend fun voidReleaseEligible(loan: String, command: String, credential: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().put("p_agreement", loan).put("p_command_id", command)
+                .put("p_enrollment_token", credential)
+            request("/rest/v1/rpc/device_void_release_eligible", body).trim().toBooleanStrict()
+        }
+
     suspend fun ackCommand(
         agreementId: String,
         commandId: String,

@@ -1,3 +1,5 @@
+See the [current capability verification report](DEVICE_CAPABILITY_MATRIX.md) for the latest test results and limitations.
+
 # Customer connectivity follow-up
 
 The customer app used the selected list position after a successful scan. With multiple agreements this could display an older loan. CustomerActivity now checks the receipt and matches agreement_id against authenticated statement IDs. EmiCustomerApp keeps selection by ID across reordering. A missing linked row prompts refresh without spending another invitation. Pending selection is in memory and does not survive process death. Existing authorized statements remain available.

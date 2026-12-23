@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { bootstrap } from "../admin-web/demo.ts";
 const server = await createServer({
   mode: "auth-test",
-  server: { host: "127.0.0.1", port: 5201 },
+  server: { watch: null, hmr: false, host: "127.0.0.1", port: 5201 },
   define: {
     "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(
       "https://fixture.invalid",

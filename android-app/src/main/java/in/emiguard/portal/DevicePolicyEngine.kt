@@ -94,9 +94,10 @@ internal object DevicePolicyEngine {
         dpd: Int,
         lockLeaseExpired: Boolean = false,
         realRestrictionsEnabled: Boolean = false,
+        verifiedVoidRelease: Boolean = false,
     ): PolicyEnforcementPlan? {
         val requested = tierFromCommand(commandType) ?: return null
-        if (requested == PolicyTier.RELEASED && (balancePaise != 0L || !isDeviceOwner)) return null
+        if (requested == PolicyTier.RELEASED && ((balancePaise != 0L && !verifiedVoidRelease) || !isDeviceOwner)) return null
         // Settlement does not turn an unrelated command into permanent deprovisioning.
         if (requested == PolicyTier.UNRESTRICTED || (balancePaise <= 0L && requested != PolicyTier.RELEASED)) {
             return buildEnforcementPlan(PolicyTier.UNRESTRICTED, isDeviceOwner, onHold, 1L, dpd, lockLeaseExpired, realRestrictionsEnabled)

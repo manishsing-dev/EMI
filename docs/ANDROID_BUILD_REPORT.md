@@ -1,18 +1,21 @@
-# Android test builds
+# Android debug APK verification
 
-Windows Gradle debug builds. Both APKs passed apksigner v2 verification. Customer staging integration uses in.emiguard.portal 0.18-shivam (18). Packaged backend URL and publishable key match local website settings. Firebase configured, delivery unverified. Commercial restrictions off. Admin debug uses in.emiguard.admin.dev 0.1.0. Production signing and bundle excluded. Linux script syntax checked only.
+These debug packages use the website backend. Supabase identifies it as production. Neither package is production signed.
 
 ## EMIGuard-debug.apk
 
-Exported 2026-12-23T17:14:03.149651+00:00
-
-- SHA-256 4e8a335594cfa79fbba54f986fc49ea9d88faf49bf88927f84a98ebc0cc7731c
-- Base64URL ToozVZTPp5-7pU-Yb8SeqdiPr0m_iJJ_hKmOvAzHcxw
-- 31 Android tests passed including the website matrix decoded by ZXing. Lint reported 0 errors and 87 warnings. Emulator sign-in showed Email, Password and the unavailable mobile sign-in notice. The debug build uses the website project, which the CLI labels production.
+- in.emiguard.portal v0.19 (19)
+- APK timestamp UTC 2026-12-23T17:37:53
+- SHA-256 97e63979c7da86b27a37f0ede305a54773c27c0c633630804284cf21e656cb7f
+- Base64URL l-Y5ecfahrJ6N_Dt4wWlR3PCfAxjNjCAQoTPIeZWy38
+- Verified using v2 scheme (APK Signature Scheme v2): true
+- Signer #1 certificate SHA-256 digest: 5421a4e487057b38c42e8f06142414f0679fbaf8c8d38969d0086798c546d454
 
 ## EMIGuard-Admin-debug.apk
 
-Exported 2026-12-23T16:38:15.840352+00:00
-
-- SHA-256 c32ce72ac71b78e343058091109ac342732167138af63c2efe52ac9a6b3559d0
-- Base64URL wyznKscbeONDBYCREJrDQnMhZxOK9jwu_lKsmms1WdA
+- in.emiguard.admin.dev v0.2.0 (2)
+- APK timestamp UTC 2026-12-23T17:33:48
+- SHA-256 79018d5d74504b124b179e97043065287629986fec0816eb0ccc3ef2bf0c4c8f
+- Base64URL eQGNXXRQSxJLF56XBDBlKHYpmG_sCBbrDMw-8r8MTI8
+- Verified using v2 scheme (APK Signature Scheme v2): true
+- Signer #1 certificate SHA-256 digest: 5421a4e487057b38c42e8f06142414f0679fbaf8c8d38969d0086798c546d454

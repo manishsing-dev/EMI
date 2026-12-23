@@ -507,6 +507,7 @@ export function computeFinancialBreakdown(loan: {
 // ---- Independent Agreement / Release / Inventory Lifecycle Architecture ----
 
 export type FinancialAgreementState =
+  | "unknown"
   | "draft"
   | "active"
   | "overdue"
@@ -517,6 +518,7 @@ export type FinancialAgreementState =
   | "archived";
 
 export const FINANCIAL_STATE_LABELS: Record<FinancialAgreementState, string> = {
+  unknown: "Balance unavailable",
   draft: "Draft",
   active: "Active",
   overdue: "Overdue",
@@ -539,7 +541,8 @@ export function deriveFinancialState(loan: {
   if (loan.voided_at) return "voided";
   if (loan.cancelled_at) return "cancelled";
   if (loan.onHold) return "disputed";
-  if (Number(loan.balance || 0) <= 0) return "settled";
+  if (loan.balance == null || !Number.isFinite(loan.balance)) return "unknown";
+  if (loan.balance <= 0) return "settled";
   if (loan.status === "Overdue") return "overdue";
   return "active";
 }
@@ -643,3 +646,30 @@ export function writeInventoryIntegrationSetting(enabled: boolean): void {
 }
 
 
+
+// Read-only schedule guidance. This never authorizes a device command.
+export function paymentGuidance(loan: {
+  voided_at?: string | null; cancelled_at?: string | null; return_closed_at?: string | null;
+  onHold?: boolean; administrativeHold?: boolean; incorrectAgreement?: boolean;
+  balance?: number; graceUntil?: string | null;
+  plan?: {day: string; amount: number; remaining: number}[];
+}, today: string): string {
+  if (loan.voided_at || loan.cancelled_at || loan.return_closed_at || loan.incorrectAgreement)
+    return "Closed or incorrect agreement · Review access restoration and release";
+  if (loan.onHold || loan.administrativeHold) return "On hold · Review access restoration";
+  const rows = loan.plan ?? [];
+  if (loan.balance == null || !Number.isSafeInteger(loan.balance) || !rows.length)
+    return "Schedule unavailable · Review required";
+  const next = rows.find(row => row.remaining > 0);
+  if (loan.balance === 0 && !next)
+    return "Settled · Check release confirmation";
+  if (!next || loan.balance <= 0 || rows.reduce((n,row) => n + row.remaining,0) !== loan.balance)
+    return "Balance mismatch · Review required";
+  const prefix = next.remaining < next.amount ? "Part paid · " : "";
+  if (next.day > today) return prefix + "Upcoming EMI";
+  if (next.day === today) return prefix + "Due today";
+  if (loan.graceUntil && today <= loan.graceUntil) return prefix + "Grace period";
+  const days = (Date.parse(today) - Date.parse(next.day)) / 86400000;
+  if (!Number.isInteger(days) || days < 1) return "Schedule unavailable · Review required";
+  return prefix + days + " days overdue · " + (days < 30 ? "Reminders only" : "Review required");
+}

@@ -5,6 +5,11 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CustomerInvitationTest {
+    @Test fun privateAlertsSuppressInitialAndDuplicateSnapshots() {
+        assertEquals(false, AccountAlerts.changed(null, "one"))
+        assertEquals(false, AccountAlerts.changed("one", "one"))
+        assertEquals(true, AccountAlerts.changed("one", "two"))
+    }
     @Test fun assistanceCooldownAndFixAgeUseElapsedTime() {
         assertEquals(true, AssistanceRules.canStart(null, 0))
         assertEquals(false, AssistanceRules.canStart(1000, 60999))

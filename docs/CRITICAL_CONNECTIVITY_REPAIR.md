@@ -1,3 +1,5 @@
+Current build, assistance and release evidence supersedes the historical findings below. See [capability verification](DEVICE_CAPABILITY_MATRIX.md).
+
 # P0 customer connectivity and device operations
 
 Scope is the EMIGuard main branch, customer Android, management website and existing Supabase contracts. The screenshot shows an active financial agreement, awaiting activation and a green queued-ring message. It does not establish device enrollment or command execution.

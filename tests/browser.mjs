@@ -6,7 +6,7 @@ mkdirSync("docs", { recursive: true });
 if (process.env.AGREEMENT_PREVIEW) mkdirSync("docs/sales-refactor", { recursive: true });
 const server = await createServer({
   mode: "demo",
-  server: { host: "127.0.0.1", port: 5199 },
+  server: { watch: null, hmr: false, host: "127.0.0.1", port: 5199 },
 });
 await server.listen();
 const browser = await chromium.launch({ channel: "msedge" });

@@ -126,6 +126,14 @@ set demo.uid='${ownerId}';`,
       const relCmd = cmds.find((c: any) => c.command_type === "RELEASE_DEVICE");
       assert.ok(relCmd, "Voided enrolled agreement must deliver RELEASE_DEVICE command");
 
+      const [{ snapshot }] = await q(`select public.borrower_status_by_token('${loanId}', '${token}') as snapshot`);
+      assert.ok(Number(snapshot.balance) > 0, "Voiding does not erase the original schedule");
+      const eligible = async (credential: string, command: string) =>
+        (await q(`select public.device_void_release_eligible('${loanId}','${command}','${credential}') as ok`))[0].ok;
+      assert.equal(await eligible("invalid", relCmd.id), false);
+      assert.equal(await eligible(token, devId), false);
+      assert.equal(await eligible(token, relCmd.id), true);
+
       // Cross-shop / wrong token ACK must be rejected
       await assert.rejects(
         () => q(`select public.device_ack_command('${loanId}', '${relCmd.id}', 'ACKED', null, 'wrong-token-00000000')`),
@@ -138,6 +146,7 @@ set demo.uid='${ownerId}';`,
       const [agrAfter] = await q(`select release_status, release_confirmed_at from public.agreements where id='${loanId}'`);
       assert.equal(agrAfter.release_status, "confirmed");
       assert.ok(agrAfter.release_confirmed_at);
+      assert.equal(await eligible(token, relCmd.id), false, "Release retirement disables eligibility");
 
       // Replay ACK is idempotent (no duplicate receipt)
       const digest = createHash("sha256").update(token, "utf8").digest("hex");

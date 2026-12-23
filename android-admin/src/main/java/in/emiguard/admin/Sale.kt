@@ -50,3 +50,17 @@ internal data class StaffMember(val email: String, val role: String)
 internal data class DeviceEvent(val id: String, val kind: String, val status: String, val queued: String, val acknowledgement: String)
 
 internal data class ReleaseState(val status: String, val eligible: Boolean, val reference: String, val confirmedAt: String)
+
+internal data class CheckIn(val timestamp: String, val version: String, val battery: String,
+    val network: String, val applied: String) {
+    fun recency(now: java.time.Instant): String {
+        val recorded = runCatching { java.time.Instant.parse(timestamp) }.getOrNull()
+            ?: return "No verified check-in"
+        val age = java.time.Duration.between(recorded, now)
+        return when {
+            age.isNegative -> "Check device clock"
+            age > java.time.Duration.ofMinutes(30) -> "Check-in stale · Current connection unknown"
+            else -> "Recent check-in · Live connection unconfirmed"
+        }
+    }
+}

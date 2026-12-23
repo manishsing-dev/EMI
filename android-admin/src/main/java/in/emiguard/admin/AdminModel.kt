@@ -26,6 +26,7 @@ internal data class AdminState(
     val quote: List<Instalment>? = null,
     val created: String? = null,
     val staff: List<StaffMember>? = null,
+    val checkIn: Pair<String, CheckIn>? = null,
     val events: Pair<String, List<DeviceEvent>>? = null,
     val release: Pair<String, ReleaseState>? = null,
 )
@@ -89,14 +90,14 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     fun shops() = run { loadShops() }
 
     private suspend fun loadShops() {
-        mutable.update { it.copy(selected = null, workspace = null, updated = null, shops = emptyList(), receipt = null, quote = null, created = null, staff = null, events = null, release = null) }
+        mutable.update { it.copy(selected = null, workspace = null, updated = null, shops = emptyList(), receipt = null, quote = null, created = null, staff = null, checkIn = null, events = null, release = null) }
         val current = active()
         val shops = withContext(Dispatchers.IO) { api.shops(current) }
         mutable.update { it.copy(shops = shops) }
     }
 
     fun select(shop: Shop) = run {
-        mutable.update { it.copy(selected = shop, workspace = null, updated = null, receipt = null, quote = null, created = null, staff = null, events = null, release = null) }
+        mutable.update { it.copy(selected = shop, workspace = null, updated = null, receipt = null, quote = null, created = null, staff = null, checkIn = null, events = null, release = null) }
         refreshWorkspace(shop, 0)
     }
 
@@ -178,8 +179,12 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     fun events(agreement: Agreement) = run {
         val shop = checkNotNull(state.value.selected)
         val current = active()
+        check(shop.branch == null && shop.role in setOf("owner", "cashier"))
+        mutable.update { it.copy(checkIn = null, events = null) }
         val rows = withContext(Dispatchers.IO) { api.deviceEvents(current, shop, agreement) }
-        mutable.update { it.copy(events = agreement.id to rows) }
+        mutable.update { if (it.selected == shop) it.copy(events = agreement.id to rows) else it }
+        val heartbeat = withContext(Dispatchers.IO) { api.checkIn(current, shop, agreement) }
+        mutable.update { if (it.selected == shop) it.copy(checkIn = agreement.id to heartbeat) else it }
     }
     fun release(agreement: Agreement, reason: String? = null) = run {
         val shop = checkNotNull(state.value.selected)

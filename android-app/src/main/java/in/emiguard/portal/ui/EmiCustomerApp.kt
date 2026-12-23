@@ -618,7 +618,21 @@ internal fun EmiCustomerApp(
                             }
                         }
                         if (showShopDisplay) item { ShopWallpaper() }
-                        if (state.deviceOwner) item { SyncStatus(context) }
+                        if (state.deviceOwner) item {
+                            SyncStatus(context)
+                            val alerts = remember { context.getSharedPreferences(AccountAlerts.PREFS, Context.MODE_PRIVATE) }
+                            var optedIn by remember { mutableStateOf(alerts.getBoolean("enabled", false)) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Private account alerts after device sync", modifier = Modifier.weight(1f))
+                                Switch(checked = optedIn, onCheckedChange = {
+                                    optedIn = it
+                                    if (it) {
+                                        alerts.edit().putBoolean("enabled", true).apply()
+                                        if (Build.VERSION.SDK_INT >= 33 && !notificationsGranted) onRequestNotifications()
+                                    } else AccountAlerts.disable(context)
+                                })
+                            }
+                        }
                         if (state.deviceOwner && BuildConfig.PUSH_CONFIGURED) item {
                             val prefs = remember { context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE) }
                             var enabled by remember { mutableStateOf(prefs.getBoolean("push_enabled", true)) }

@@ -137,6 +137,16 @@ internal class AdminApi {
             StaffMember(it.text("email"), it.text("staff_role"))
         }
 
+    fun checkIn(session: Session, shop: Shop, loan: Agreement): CheckIn {
+        check(shop.branch == null && shop.role in setOf("owner", "cashier"))
+        val rows = JSONArray(request("/rest/v1/device_heartbeats?select=recorded_at,app_version,battery_pct,network_type,applied_state" +
+            "&shop=eq.${shop.id}&loan=eq.${loan.id}&order=recorded_at.desc&limit=1", session.access))
+        val row = rows.optJSONObject(0) ?: return CheckIn("", "", "", "", "")
+        val battery = row.optInt("battery_pct", -1).takeIf { it in 0..100 }?.let { "$it%" } ?: "Battery unknown"
+        return CheckIn(row.text("recorded_at"), row.text("app_version"), battery,
+            row.text("network_type"), row.text("applied_state"))
+    }
+
     fun deviceEvents(session: Session, shop: Shop, loan: Agreement): List<DeviceEvent> =
         JSONArray(request("/rest/v1/device_commands?select=id,command_type,status,queued_at,acked_at" +
             "&shop=eq.${shop.id}&loan=eq.${loan.id}&order=seq.desc&limit=30", session.access)).objects().map {

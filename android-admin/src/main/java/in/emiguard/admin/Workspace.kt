@@ -48,7 +48,7 @@ internal data class Workspace(
                 Agreement(id, it.text("name"), it.text("model"), schedule.sumOf(Instalment::remaining), dpd,
                     id in holds, it.text("branch"), it.text("enrollment_status"), it.text("release_status"),
                     it.text("customer"), schedule, paid, it.getLong("price") - it.getLong("deposit"),
-                    !it.isNull("return_closed_at") || !it.isNull("cancelled_at"))
+                    !it.isNull("return_closed_at") || !it.isNull("cancelled_at") || !it.isNull("voided_at"))
             }
             val devices = data.rows("devices").map {
                 Device(it.getString("id"), listOf(it.text("brand"), it.text("model")).filter(String::isNotBlank).joinToString(" "),
@@ -99,3 +99,22 @@ internal fun money(paise: Long): String =
     NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN")).format(BigDecimal.valueOf(paise, 2))
 
 
+
+
+internal fun Agreement.paymentGuidance(today: LocalDate?): String {
+    if (closed) return "Closed agreement · Review access restoration and release"
+    if (onHold) return "On hold · Review access restoration"
+    if (today == null || schedule.isEmpty()) return "Schedule unavailable · Review required"
+    val next = schedule.firstOrNull { it.remaining > 0 }
+    if (balance == 0L && next == null) return "Settled · Check release confirmation"
+    if (next == null || balance <= 0 || schedule.sumOf { it.remaining } != balance)
+        return "Balance mismatch · Review required"
+    val prefix = if (next.remaining < next.amount) "Part paid · " else ""
+    val days = today.toEpochDay() - next.date.toEpochDay()
+    return prefix + when {
+        days < 0 -> "Upcoming EMI"
+        days == 0L -> "Due today"
+        days < 30 -> "$days days overdue · Reminders only"
+        else -> "$days days overdue · Review required"
+    }
+}

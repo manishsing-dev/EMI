@@ -6,6 +6,8 @@ import jsQR from "jsqr";
 import { encodeQrMatrix } from "../admin-web/qr-encoder.ts";
 import {
   customerInvitationPayload,
+  paymentGuidance,
+  deriveFinancialState,
   buildCustomerLinkUrl,
   buildEnrollmentReferenceCode,
   buildProvisioningPayload,
@@ -231,4 +233,19 @@ test("parseQrPayloadKind & buildCustomerLinkUrl strictly separate all QR payload
 test("owner QR contains no loan, customer or amount and rejects recipient injection",()=>{
  assert.equal(ownerUpiUri(" shop@bank ","Shivam & Co"),"upi://pay?pa=shop%40bank&pn=Shivam%20%26%20Co&cu=INR");
  for(const id of ["","shop","shop@bank&am=1","a@@b","shop@bank?pa=other"])assert.equal(ownerUpiUri(id,"Shop"),null);
+});
+
+test("payment guidance keeps holds, corrections and unverified balances distinct from settlement", () => {
+  const today="2026-12-23";
+  const loan={balance:40, plan:[{day:today, amount:100,remaining:40}]};
+  assert.equal(deriveFinancialState({}),"unknown");
+  assert.equal(paymentGuidance(loan,today),"Part paid · Due today");
+  assert.equal(paymentGuidance(loan,"2026-12-22"),"Part paid · Upcoming EMI");
+  assert.match(paymentGuidance(loan,"2026-12-24"),/Reminders/);
+  assert.match(paymentGuidance(loan,"2027-01-22"),/Review/);
+  assert.match(paymentGuidance({...loan,graceUntil:"2026-12-25"},"2026-12-24"),/Grace/);
+  for(const flags of [{onHold:true},{administrativeHold:true},{incorrectAgreement:true},{voided_at:today},{cancelled_at:today}])
+    assert.match(paymentGuidance({...loan,...flags},today),/restoration/);
+  assert.match(paymentGuidance({...loan,balance:0},today),/mismatch/);
+  assert.match(paymentGuidance({balance:0,plan:[{day:today,amount:100,remaining:0}]},today),/Settled/);
 });

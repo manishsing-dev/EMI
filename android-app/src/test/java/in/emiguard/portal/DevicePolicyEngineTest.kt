@@ -7,6 +7,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DevicePolicyEngineTest {
+    @Test fun voidRequiresVerifiedExceptionAndOwnership() {
+        assertTrue(DevicePolicyEngine.evaluateCommandPlan("RELEASE_DEVICE", true, false, 500L, 0,
+            verifiedVoidRelease = true)!!.clearDeviceOwner)
+        assertNull(DevicePolicyEngine.evaluateCommandPlan("RELEASE_DEVICE", false, false, 500L, 0,
+            verifiedVoidRelease = true))
+        assertFalse(DevicePolicyEngine.evaluateCommandPlan("UNLOCK", true, false, 500L, 0,
+            verifiedVoidRelease = true)!!.clearDeviceOwner)
+    }
+
     @Test
     fun releaseRequiresExplicitCommandOwnershipAndSettlement() {
         assertNull(DevicePolicyEngine.evaluateCommandPlan("RELEASE_DEVICE", true, false, 1L, 0))

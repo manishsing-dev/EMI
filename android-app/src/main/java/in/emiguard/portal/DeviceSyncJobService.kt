@@ -107,6 +107,10 @@ class DeviceSyncJobService : JobService() {
                     val id = cmd.getString("id")
                     val type = cmd.getString("command_type")
 
+                    if (type == "PARTIAL_RESTRICT" || type == "FULL_RESTRICT") {
+                        repo.ackCommand(loanId, id, "FAILED", "Commercial provider unavailable", token)
+                        continue
+                    }
                     if (DevicePolicyEngine.isRingCommand(type)) {
                         if (type == "RING_PHONE") {
                             repo.ackCommand(loanId, id, "FAILED", "Customer-approved ringing is unavailable", token)
@@ -123,7 +127,12 @@ class DeviceSyncJobService : JobService() {
                         continue
                     }
 
+                    // Do not infer a void from free text or a local balance. A missing RPC
+                    // leaves the delivery pending for retry, never a false release ACK.
+                    val verifiedVoid = type == "RELEASE_DEVICE" && isOwner && balancePaise != 0L &&
+                        repo.voidReleaseEligible(loanId, id, token)
                     val plan = DevicePolicyEngine.evaluateCommandPlan(
+                        verifiedVoidRelease = verifiedVoid,
                         commandType = type,
                         isDeviceOwner = isOwner,
                         onHold = onHold,
@@ -190,6 +199,7 @@ class DeviceSyncJobService : JobService() {
                         }
                     }
                 }
+                runCatching { AccountAlerts.update(this@DeviceSyncJobService, liveStatus) }
                 if (BuildConfig.PUSH_CONFIGURED) runCatching {
                     SyncWake.registrationToken(this@DeviceSyncJobService)?.let {
                         repo.pushRegistration(loanId, token, registration = it)
@@ -249,6 +259,7 @@ class DeviceSyncJobService : JobService() {
             prefs.all.keys.filter(SecureDpcStore::isManagementKey).forEach { edit.remove(it) }
             check(edit.commit())
             DeviceIdentity.deleteKeyPair()
+            runCatching { AccountAlerts.released(context) }
             cancelAll(context)
         }
 

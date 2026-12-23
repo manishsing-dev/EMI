@@ -1,16 +1,33 @@
-# Feature status registry
+# EMIGuard capability verification
 
-| Capability | Status | Evidence or gate |
-|---|---|---|
-| Invitation ownership and statement retrieval | Implemented and integration verified locally | phone-auth.test.ts with PGlite |
-| Android scan through live dashboard | Hardware testing required | Two authenticated staging identities needed |
-| Enrollment and heartbeat | Partially implemented | Local RPC tests, live managed device pending |
-| Push delivery | Configuration required | Android config present, dispatcher and delivery unverified |
-| Camera and notifications | Permission required | OS runtime grants |
-| Commercial locks | Intentionally disabled | Provider onboarding, legal approval and hardware verification required |
-| Remote ring and location | Intentionally disabled | Consent and verified assistance flow absent |
-| Stop ring and access restoration | Hardware testing required | Local stop and policy paths only |
-| Settled and void release | Implemented and integration verified locally | Database fixtures only |
-| Owner removal, credential retirement, uninstall | Hardware testing required | No managed test handset |
-| Unified capability registry across clients | Partially implemented | Separate client and server guards remain |
-| Reconciliation after reset | Hardware testing required | Missing check-ins alone cannot prove reset |
+## Evidence boundaries
+
+No physical Android device was attached. Every row below lacks physical verification. The API 37 emulator ran customer v0.19 and administrator v0.2.0. PGlite used isolated fixtures. Website tests used simulated authentication and HTTP. Supabase administration in this follow-up was read-only. The environment named staging in the repository points at a project Supabase labels production. No customer account was impersonated, live invitation consumed, command sent or data reset.
+
+| Feature | Previous behavior and cause | Implementation and verification | Current status and missing evidence |
+|---|---|---|---|
+| Account, session and OTP | SMS selected despite disabled provider | Settings check and email-first flow. Emulator showed sign-in and phone disabled. PortalSmokeRunner restored a new repository from an in-memory session and signed out. | Email flow integration verified with fixtures. SMS configuration required. Live account and process restart unverified. |
+| Customer QR, manual entry, EMI | Multiple QR types, dropped receipt ID and phone-only sale email mismatch | Website validates loan, kind and expiry. ZXing decoded the website test matrix. Android fixture rejected UUID, selected agreement B, allocated partial payment and returned the expected balance. PGlite checked verified identities, schedule, replays and isolation. | Integration verified locally. Manual paste uses the same validator. Camera, manual UI and signed-in hosted round trip need designated accounts. |
+| Enrollment, device sync and heartbeat | Queued requests could be mistaken for successful check-ins | Scoped admin check-in, stale and future timestamp checks, separate command history. One recent heartbeat and one registered token in hosted aggregate at inspection. | Hardware testing required. A heartbeat cannot establish current reachability or ownership on its own. |
+| Customer ringing, stop, vibration | No customer start path. Synchronous media preparation and incomplete error cleanup | Support starts local async alarm playback with a stop notification, current device volume, vibration request and 30-second limit. One minute cooldown in process. Emulator denied-notification path passed. | Implemented, hardware verification pending. No remote start, no claim of audible sound or confirmed vibration. Remote stop remains subject to existing authorization and heartbeat. |
+| One-time location, GPS and accuracy | Background collection disabled, helper could return stale data | Customer opens foreground preview, grants location and selects a recipient. Fix age capped at 60 seconds, preview cleared on pause. Emulator denied-permission path passed. | Hardware verification pending. No server history, background requests, admin tracking or confirmed delivery. Last shared coordinates intentionally unavailable. |
+| Health and permissions | No consolidated local view | Support shows OS battery, charging, network validation, GPS and permissions. Admin clients show last heartbeat network, battery, app version and time. | Local display implemented. Charging and permission details remain on phone. No live battery or permission feed. |
+| Financial evaluation | Missing balances could look settled. Delinquency thresholds sounded like authorization. | Admin clients display schedule-based reminders and review guidance. Tests cover partial, due, future, overdue, settled, holds, corrections and voids. Missing schedule remains unknown. | Integration verified with fixtures. Grace and administrative flags are inputs only where provided. No independent early settlement or administrative hold feed was found. |
+| Commercial restrictions | Concurrent changes enabled build defaults and supplied a conflicting migration | Restored disabled CI and build settings. Client refuses restrictive plans and acknowledges blocked commands as failed. Provider placeholders cannot assert approval. Hosted guard still checks both restrictions. | Official provider, legal approval and hardware verification required. No restriction exercised. |
+| Access restoration | Risk of conflating unlock with permanent release | Explicit unlock remains independent from provider and settlement. Tests cover command gating and offline restoration validation. | Managed handset and authorized live recovery required. Expired enrollment needs legitimate re-enrollment. No credential bypass. |
+| Voids, settlement and inventory | Voided agreement retained a positive schedule. Android rejected release even though SQL allowed the ACK. | Local 01700 validates credential, delivered command, void, pending control and zero net payments. PGlite verified inventory hold, wrong token, wrong command, correct ACK, retirement and duplicate ACK. | Local integration verified. Hosted 01700 blocked on recoverable backup. No live release confirmed. |
+| Credential retirement and removal | Shared preference clear deleted customer sign-in. Some scheduled wake jobs survived. | Release cleanup preserves encrypted customer session, clears management state and cancels jobs for this service. Unit tests passed. | Hardware verification pending for policy removal, offline retry and ordinary uninstall. No automatic reset/removal attribution from silent devices. |
+| Private notifications | No opt-in generic alert after authenticated background updates | Device-owner account alert preference, snapshot deduplication, daily due reminder, post-release generic notice. No amounts or names on notifications. Unit tests cover change detection. | Local implementation, hardware verification pending. Receipt-specific, security and separate enrollment event notifications are incomplete. |
+| Firebase | FCM registration does not guarantee dispatch | Active push-dispatch v1. Hosted metadata lacked FIREBASE_SERVICE_ACCOUNT and dispatch secret or digest. Thirteen jobs, zero synced at inspection. | Configuration required. No real FCM delivery confirmed. No message sent to the registered device. |
+| Admin console | Native app lacked heartbeat context | Role and shop scoped check-in alongside command history and release status. Browser and native labels distinguish check-in from live connection. | Browser regression and native unit tests passed. Admin emulator sign-in only. Full audit and operation parity remain incomplete. |
+
+## Provider and rollout requirements
+
+Android's [DeviceLockManager reference](https://developer.android.com/reference/android/devicelock/DeviceLockManager) describes the program-managed kiosk role, supported platform service and MANAGE_DEVICE_LOCK_STATE permission. API level alone cannot establish eligibility. No authorized OEM SDK, provider-issued enrollment configuration, contract, signing identity or approved partner credentials were supplied. The Globetek and Trustonic names in the repository are placeholders. The exact commercial SDK and partner credentials depend on an executed provider agreement. Keep the management provider unavailable until provider, legal and device evidence are documented.
+
+## Checks and artifacts
+
+- Node serial suite passed 79 tests after a parallel run exhausted memory. TypeScript, Vite and browser scenarios passed. Browser tests now ignore build output reloads.
+- Customer unit tests passed 35 tests and lint reported zero errors and 88 warnings. Admin passed five tests with zero lint errors and five warnings.
+- Both final artifacts passed package identity, source freshness, v2 signing and checksum verification. [APK report](ANDROID_BUILD_REPORT.md) records both byte hashes and certificate fingerprints. No production signing or AAB export. There is no isolated administrator staging configuration.
+- [Supabase](SUPABASE_MIGRATION_STATUS.md), [release](DEVICE_RELEASE_VERIFICATION.md), [privacy](DEVICE_PRIVACY_REPORT.md), [physical QA](DEVICE_PHYSICAL_QA_REPORT.md).

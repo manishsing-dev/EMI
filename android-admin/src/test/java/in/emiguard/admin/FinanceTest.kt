@@ -6,6 +6,24 @@ import org.junit.Test
 import java.time.LocalDate
 
 class FinanceTest {
+    @Test fun staleCheckInCannotClaimLiveConnectivity() {
+        val now = java.time.Instant.parse("2026-12-23T10:00:00Z")
+        val report = CheckIn(now.minusSeconds(1801).toString(), "", "", "", "")
+        assertEquals("Check-in stale · Current connection unknown", report.recency(now))
+        assertEquals("Check device clock", report.copy(timestamp=now.plusSeconds(1).toString()).recency(now))
+        assertEquals("No verified check-in", report.copy(timestamp="").recency(now))
+    }
+
+    @Test fun guidanceRequiresScheduleAndHonorsHolds() {
+        val day = LocalDate.of(2026, 12, 23)
+        val loan = Agreement("id", "name", "phone", 40L, 0, false, "shop",
+            schedule = listOf(Instalment(day, 100, 40)))
+        assertEquals("Part paid · Due today", loan.paymentGuidance(day))
+        assertEquals("Part paid · 30 days overdue · Review required", loan.paymentGuidance(day.plusDays(30)))
+        assertEquals("On hold · Review access restoration", loan.copy(onHold = true).paymentGuidance(day))
+        assertEquals("Schedule unavailable · Review required", loan.paymentGuidance(null))
+    }
+
     @Test fun parsesCashAsExactPaise() {
         assertEquals(1001L, cashPaise("10.01"))
         assertEquals(10L, cashPaise(" 0.10 "))
