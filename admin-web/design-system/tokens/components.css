@@ -1,0 +1,147 @@
+/* ==========================================================================
+   EMIGuard Design System — Layer 3: Component Tokens
+   Every reusable UI primitive consumes these tokens or Layer 2 semantics.
+   ========================================================================== */
+
+:root {
+  /* ---- Buttons ---- */
+  --btn-height: var(--density-control-h);
+  --btn-height-sm: var(--density-control-h-sm);
+  --btn-height-lg: var(--density-control-h-lg);
+  --btn-px: var(--density-control-px);
+  --btn-radius: var(--radius-md);
+  --btn-font-size: var(--p-text-sm);
+  --btn-font-weight: var(--p-weight-semibold);
+  --btn-gap: var(--p-space-2);
+
+  /* ---- Inputs & Select Controls ---- */
+  --input-height: var(--density-control-h);
+  --input-px: var(--p-space-3);
+  --input-radius: var(--radius-md);
+  --input-bg: var(--color-input-bg);
+  --input-border: var(--color-input-border);
+  --input-font-size: var(--p-text-sm);
+  --input-font-size-mobile: var(--p-text-lg); /* prevents iOS zoom on focus */
+
+  /* ---- Checkboxes, Radios & Switches ---- */
+  --check-size: 16px;
+  --check-radius: var(--radius-xs);
+  --switch-w: 36px;
+  --switch-h: 20px;
+  --switch-thumb: 16px;
+
+  /* ---- Tables & DataGrid ---- */
+  --grid-header-h: var(--density-table-head-h);
+  --grid-row-h: var(--density-table-row-h);
+  --grid-cell-px: var(--density-table-px);
+  --grid-cell-py: var(--density-table-py);
+  --grid-font-size: var(--density-table-font);
+  --grid-header-bg: var(--color-surface-sunken);
+  --grid-row-bg: var(--color-surface);
+  --grid-row-hover-bg: var(--color-surface-hover);
+  --grid-row-selected-bg: var(--color-surface-selected);
+  --grid-border: var(--color-border-default);
+  --grid-max-height: 65vh;
+
+  /* ---- Cards ---- */
+  --card-bg: var(--color-surface);
+  --card-border: var(--color-border-default);
+  --card-radius: var(--radius-xl);
+  --card-pad: var(--density-card-pad);
+  --card-pad-sm: var(--density-card-pad-sm);
+  --card-shadow: var(--shadow-card);
+
+  /* ---- Sidebar ---- */
+  --sidebar-bg: var(--color-rail-bg);
+  --sidebar-w: var(--sidebar-width);
+  --sidebar-item-h: var(--density-nav-item-h);
+  --sidebar-item-px: var(--p-space-3);
+  --sidebar-item-radius: var(--radius-md);
+
+  /* ---- Header ---- */
+  --header-bg: var(--color-rail-bg);
+  --header-h: var(--density-header-h);
+  --header-px: var(--p-space-4);
+  --header-border: var(--color-rail-border);
+
+  /* ---- Dialogs ---- */
+  --dialog-bg: var(--color-surface);
+  --dialog-border: var(--color-border-default);
+  --dialog-radius: var(--radius-2xl);
+  --dialog-pad: var(--p-space-5);
+  --dialog-shadow: var(--shadow-dialog);
+  --dialog-width-sm: 440px;
+  --dialog-width-md: 560px;
+  --dialog-width-lg: 820px;
+
+  /* ---- Drawers & Bottom Sheets ---- */
+  --drawer-bg: var(--color-surface);
+  --drawer-border: var(--color-border-default);
+  --drawer-shadow: var(--shadow-dialog);
+  --drawer-width: min(460px, 94vw);
+  --sheet-radius: var(--radius-2xl);
+
+  /* ---- Tooltips ---- */
+  --tooltip-bg: var(--color-tooltip-bg);
+  --tooltip-fg: var(--color-tooltip-fg);
+  --tooltip-radius: var(--radius-sm);
+  --tooltip-px: var(--p-space-2);
+  --tooltip-py: var(--p-space-1-5);
+  --tooltip-font: var(--p-text-xs);
+
+  /* ---- Badges & Status Pills ---- */
+  --badge-h: 22px;
+  --badge-px: var(--p-space-2);
+  --badge-radius: var(--p-radius-full);
+  --badge-font: var(--p-text-2xs);
+  --badge-weight: var(--p-weight-semibold);
+
+  /* ---- Tabs ---- */
+  --tab-h: 34px;
+  --tab-px: var(--p-space-3);
+  --tab-radius: var(--radius-md);
+  --tab-bg: var(--color-surface-sunken);
+  --tab-active-bg: var(--color-surface);
+  --tab-active-fg: var(--color-text-primary);
+
+  /* ---- Pagination ---- */
+  --pagination-btn-h: var(--density-control-h-sm);
+  --pagination-gap: var(--p-space-2);
+
+  /* ---- Toasts ---- */
+  --toast-bg: var(--color-surface-elevated);
+  --toast-border: var(--color-border-default);
+  --toast-radius: var(--radius-lg);
+  --toast-shadow: var(--shadow-popover);
+  --toast-pad: var(--p-space-3) var(--p-space-4);
+
+  /* ---- Charts ---- */
+  --chart-height: 180px;
+  --chart-stroke-w: 2.5;
+  --chart-grid-color: var(--color-chart-grid);
+
+  /* ---- Skeleton Loaders ---- */
+  --skeleton-bg: var(--color-skeleton-base);
+  --skeleton-shine: var(--color-skeleton-shine);
+  --skeleton-radius: var(--radius-sm);
+
+  /* ---- Mobile Navigation ---- */
+  --mobile-nav-h: 58px;
+  --mobile-nav-bg: var(--color-rail-bg);
+}
+
+/* Record-scale legacy aliases */
+:root,
+.app {
+  --control-height: var(--btn-height);
+  --control-height-touch: 44px;
+  --control-radius: var(--btn-radius);
+  --table-row-height: var(--grid-row-h);
+  --table-heading-height: var(--grid-header-h);
+  --section-heading-size: var(--type-section-title);
+  --page-heading-size: var(--type-page-title);
+  --record-text: var(--type-body);
+  --record-caption: var(--type-caption);
+  --record-radius: var(--radius-lg);
+  --record-gap: var(--density-section-gap);
+}

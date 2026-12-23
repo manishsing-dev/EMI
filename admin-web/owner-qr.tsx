@@ -6,7 +6,7 @@ import {ownerUpiUri} from "./upi";
 export function OwnerQr({vpa,shop}:{vpa:string;shop:string}) {
   const uri=ownerUpiUri(vpa,shop);
   if(!uri)return <p role="status">No valid owner UPI ID is configured.</p>;
-  return <div style={{display:"grid",justifyItems:"center",gap:10,textAlign:"center",overflowWrap:"anywhere",maxWidth:"100%"}}>
+  return <div className="u-qr-card">
     <QrCodeSvg value={uri} size={216} label="Owner UPI QR code"/>
     <strong>{shop}</strong>
     <code>{vpa.trim()}</code>

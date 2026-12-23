@@ -1,0 +1,12 @@
+{
+  "durationMs": {
+    "instant": 0,
+    "fast": 120,
+    "base": 180,
+    "slow": 280
+  },
+  "easing": {
+    "standard": "cubic-bezier(0.2, 0, 0, 1)",
+    "out": "cubic-bezier(0, 0, 0.2, 1)"
+  }
+}

@@ -1,0 +1,78 @@
+/* ==========================================================================
+   EMIGuard Design System — Global Density Modes
+   Default desktop density: compact (high-productivity fintech admin).
+   Modes: [data-density="compact" | "comfortable" | "spacious"]
+   Mobile viewports (<= 768px) always enforce >= 44px accessible touch targets.
+   ========================================================================== */
+
+:root,
+[data-density="compact"] {
+  --density-control-h: 34px;
+  --density-control-h-sm: 30px;
+  --density-control-h-lg: 40px;
+  --density-control-px: var(--p-space-3);
+  --density-card-pad: var(--p-space-4);
+  --density-card-pad-sm: var(--p-space-3);
+  --density-table-row-h: 40px;
+  --density-table-head-h: 36px;
+  --density-table-px: var(--p-space-3);
+  --density-table-py: var(--p-space-2);
+  --density-table-font: var(--p-text-sm);
+  --density-form-gap: var(--p-space-3);
+  --density-section-gap: var(--p-space-4);
+  --density-grid-gap: var(--p-space-3);
+  --density-nav-item-h: 36px;
+  --density-header-h: 56px;
+}
+
+[data-density="comfortable"] {
+  --density-control-h: 38px;
+  --density-control-h-sm: 32px;
+  --density-control-h-lg: 44px;
+  --density-control-px: var(--p-space-3-5);
+  --density-card-pad: var(--p-space-5);
+  --density-card-pad-sm: var(--p-space-4);
+  --density-table-row-h: 46px;
+  --density-table-head-h: 40px;
+  --density-table-px: var(--p-space-4);
+  --density-table-py: var(--p-space-2-5);
+  --density-table-font: var(--p-text-base);
+  --density-form-gap: var(--p-space-3-5);
+  --density-section-gap: var(--p-space-5);
+  --density-grid-gap: var(--p-space-4);
+  --density-nav-item-h: 40px;
+  --density-header-h: 60px;
+}
+
+[data-density="spacious"] {
+  --density-control-h: 44px;
+  --density-control-h-sm: 36px;
+  --density-control-h-lg: 48px;
+  --density-control-px: var(--p-space-4);
+  --density-card-pad: var(--p-space-6);
+  --density-card-pad-sm: var(--p-space-5);
+  --density-table-row-h: 54px;
+  --density-table-head-h: 44px;
+  --density-table-px: var(--p-space-5);
+  --density-table-py: var(--p-space-3-5);
+  --density-table-font: var(--p-text-base);
+  --density-form-gap: var(--p-space-4);
+  --density-section-gap: var(--p-space-6);
+  --density-grid-gap: var(--p-space-5);
+  --density-nav-item-h: 44px;
+  --density-header-h: 64px;
+}
+
+/* Mobile & touch accessibility invariant: minimum 44px targets regardless of desktop density */
+@media (max-width: 768px) {
+  :root,
+  [data-density="compact"],
+  [data-density="comfortable"],
+  [data-density="spacious"] {
+    --density-control-h: 44px;
+    --density-control-h-sm: 40px;
+    --density-control-h-lg: 48px;
+    --density-nav-item-h: 44px;
+    --density-table-row-h: 48px;
+  }
+}

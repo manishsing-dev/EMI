@@ -827,7 +827,7 @@ export function DeviceFinancing({
             </div>
           )}
 
-          <div className="financing-kpis" style={{ marginBottom: 12 }}>
+          <div className="financing-kpis u-mb-3">
             <div>
               <span>Connectivity / Last Sync</span>
               <strong>{selected.latest_heartbeat ? date(selected.latest_heartbeat.recorded_at, true) : "Unavailable"}</strong>
@@ -847,8 +847,8 @@ export function DeviceFinancing({
           </div>
 
           {owner && api?.setManualControlMode && (
-            <div className="financing-notice" role="status" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-              <label className="check" style={{ margin: 0 }}>
+            <div className="financing-notice u-flex-between" role="status">
+              <label className="check u-m-0">
                 <input
                   type="checkbox"
                   checked={manualMode}
@@ -877,13 +877,13 @@ export function DeviceFinancing({
             <div className="financing-alert" role="alertdialog" aria-label="Confirm device request">
               <div>
                 <strong>Confirm request: {ACTION_LABELS[confirmAction]}</strong>
-                <p style={{ margin: "4px 0" }}>
+                <p className="u-my-1">
                   Customer: {selected.customer_name} · Device: {selected.model} (•••• {selected.serial_tail}) · Reason: {reason || "(enter reason above)"}
                 </p>
                 <small>
                   Real commercial financing restrictions remain DISABLED pending official Google DLC authorization (EMIA-010). This submits an audited request only — it does NOT confirm physical lock/unlock on hardware.
                 </small>
-                <div className="financing-hero-actions" style={{ marginTop: 8 }}>
+                <div className="financing-hero-actions u-mt-2">
                   <button
                     type="button"
                     className="primary"

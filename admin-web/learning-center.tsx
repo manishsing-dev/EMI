@@ -298,11 +298,11 @@ export default function LearningCenter({
           {phoneTab === "login" && (
             <div className="lc-phone-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <strong>EMIGuard Sign-in</strong>
-              <span style={{ color: "#64748b" }}>Linked account: demo@customer.invalid</span>
+              <span style={{ color: "var(--p-device-muted)" }}>Linked account: demo@customer.invalid</span>
               <button
                 type="button"
                 className="primary"
-                style={{ width: "100%", borderRadius: 99, padding: "8px 12px", background: "#1d332b", color: "#fff" }}
+                style={{ width: "100%", borderRadius: 99, padding: "8px 12px", background: "var(--p-device-hero)", color: "var(--p-neutral-0)" }}
                 onClick={() => {
                   setSimLinked(true);
                   markSimStep(13);
@@ -311,14 +311,14 @@ export default function LearningCenter({
               >
                 Simulate Sign In
               </button>
-              <small style={{ color: "#64748b" }}>Uses Keystore AES-256-GCM token storage on real Android.</small>
+              <small style={{ color: "var(--p-device-muted)" }}>Uses Keystore AES-256-GCM token storage on real Android.</small>
             </div>
           )}
           {phoneTab === "home" && (
             <>
               <div>
                 <div style={{ fontWeight: 700, fontSize: 15 }}>Hello, {customerName.split(" ")[0] || "Customer"}</div>
-                <div style={{ color: "#64748b", fontSize: 11 }}>{shopName}</div>
+                <div style={{ color: "var(--p-device-muted)", fontSize: 11 }}>{shopName}</div>
               </div>
               <div className="lc-phone-hero">
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, opacity: 0.85 }}>
@@ -328,19 +328,19 @@ export default function LearningCenter({
                 <span style={{ fontSize: 10, opacity: 0.8 }}>Outstanding balance</span>
                 <strong>{inr(outstanding)}</strong>
                 <div className="lc-phone-progress">
-                  <span style={{ width: `${pct}%`, background: outstanding === 0 ? "#4ade80" : "#c4551a" }} />
+                  <span style={{ width: `${pct}%`, background: outstanding === 0 ? "var(--p-emerald-400)" : "var(--p-device-accent)" }} />
                 </div>
                 <span style={{ fontSize: 10, opacity: 0.85 }}>
                   Paid {inr(paidTotal)} of {inr(schedule.totalRepayment)}
                 </span>
                 {outstanding === 0 ? (
-                  <span style={{ background: "#236b4d", borderRadius: 99, padding: "3px 8px", width: "fit-content", fontSize: 10 }}>
+                  <span style={{ background: "var(--p-emerald-800)", borderRadius: 99, padding: "3px 8px", width: "fit-content", fontSize: 10 }}>
                     {simAgreementClosed ? "RELEASED_COMPLETED" : "UNLOCK_PENDING (ACK next)"}
                   </span>
                 ) : (
                   <button
                     type="button"
-                    style={{ background: "#c4551a", color: "#fff", borderRadius: 99, padding: "5px 10px", width: "fit-content", fontSize: 10 }}
+                    style={{ background: "var(--p-device-accent)", color: "var(--p-neutral-0)", borderRadius: 99, padding: "5px 10px", width: "fit-content", fontSize: 10 }}
                     onClick={() => setPhoneTab("payments")}
                   >
                     Pay now via UPI →
@@ -358,7 +358,7 @@ export default function LearningCenter({
                         : "Release queued (UNLOCK_PENDING)"
                       : "Unrestricted · Simulated mode"}
                 </div>
-                <div style={{ fontSize: 10, color: "#64748b", marginTop: 4 }}>
+                <div style={{ fontSize: 10, color: "var(--p-device-muted)", marginTop: 4 }}>
                   Emergency 112 · 100 · 108 always active. Zero contacts/SMS/GPS access.
                 </div>
               </div>
@@ -377,7 +377,7 @@ export default function LearningCenter({
                       display: "flex",
                       justifyContent: "space-between",
                       padding: "5px 0",
-                      borderBottom: "1px solid #f1f5f9",
+                      borderBottom: "1px solid var(--p-device-subtle)",
                       fontSize: 11,
                     }}
                   >
@@ -394,7 +394,7 @@ export default function LearningCenter({
             <div className="lc-phone-card" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <strong>Payment History ({simPayments.length})</strong>
               {simPayments.length === 0 ? (
-                <span style={{ color: "#64748b", fontSize: 11 }}>Post a simulated payment in the admin panel to see it sync here live.</span>
+                <span style={{ color: "var(--p-device-muted)", fontSize: 11 }}>Post a simulated payment in the admin panel to see it sync here live.</span>
               ) : (
                 simPayments.map((p) => (
                   <div
@@ -414,15 +414,15 @@ export default function LearningCenter({
                   </div>
                 ))
               )}
-              <small style={{ color: "#64748b" }}>Shop UPI: shivam.demo@upi (manual verification)</small>
+              <small style={{ color: "var(--p-device-muted)" }}>Shop UPI: shivam.demo@upi (manual verification)</small>
             </div>
           )}
           {phoneTab === "support" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div className="lc-phone-card">
                 <strong>Grievance Officer (GRO)</strong>
-                <div style={{ fontSize: 11, color: "#64748b" }}>Demo GRO · gro@shivam.invalid</div>
-                <div style={{ fontSize: 11, color: "#64748b" }}>Always-on: 112 · 100 · 108</div>
+                <div style={{ fontSize: 11, color: "var(--p-device-muted)" }}>Demo GRO · gro@shivam.invalid</div>
+                <div style={{ fontSize: 11, color: "var(--p-device-muted)" }}>Always-on: 112 · 100 · 108</div>
               </div>
               <div className="lc-phone-card">
                 <strong>Dispute & Device Info</strong>
@@ -431,7 +431,7 @@ export default function LearningCenter({
                 </div>
                 <button
                   type="button"
-                  style={{ background: simDisputeOpen ? "#236b4d" : "#c4551a", color: "#fff", borderRadius: 99, padding: "5px 10px", fontSize: 11 }}
+                  style={{ background: simDisputeOpen ? "var(--p-emerald-800)" : "var(--p-device-accent)", color: "var(--p-neutral-0)", borderRadius: 99, padding: "5px 10px", fontSize: 11 }}
                   onClick={() => {
                     setSimDisputeOpen((v) => !v);
                     markSimStep(18);
@@ -783,7 +783,7 @@ export default function LearningCenter({
                 </label>
                 <label className="lc-field">Reference ID<input value={payRef} onChange={(e) => setPayRef(e.target.value)} /></label>
               </div>
-              {payError && <div style={{ color: "#b91c1c", fontSize: 12 }}>{payError}</div>}
+              {payError && <div style={{ color: "var(--color-danger-fg)", fontSize: 12 }}>{payError}</div>}
               <div className="lc-btn-row">
                 <button type="button" className="primary" onClick={() => postSimPayment()}>Record payment</button>
                 <button type="button" className="outline" onClick={() => postSimPayment(Math.min(500, outstanding))}>Partial ₹500</button>
@@ -1075,7 +1075,7 @@ export default function LearningCenter({
                 onClick={() => openModule(m.id)}
               >
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  {done ? <CheckCircle2 style={{ width: 15, height: 15, color: "#2f855a" }} /> : <Smartphone style={{ width: 14, height: 14, opacity: 0.45 }} />}
+                  {done ? <CheckCircle2 style={{ width: 15, height: 15, color: "var(--color-success-solid)" }} /> : <Smartphone style={{ width: 14, height: 14, opacity: 0.45 }} />}
                   {m.shortTitle}
                 </span>
                 <span className="lc-mod-meta">{m.durationMin}m</span>

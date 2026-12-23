@@ -25,10 +25,9 @@ import androidx.compose.ui.unit.dp
 
 internal enum class EmiNavTab(val label: String, val icon: EmiIconKind) {
     HOME("Home", EmiIconKind.HOME),
-    EMI("EMI", EmiIconKind.EMI),
     PAYMENTS("Payments", EmiIconKind.PAYMENTS),
     DEVICE("My Device", EmiIconKind.DEVICE),
-    PROFILE("Profile", EmiIconKind.PROFILE),
+    SUPPORT("Support", EmiIconKind.HELP),
 }
 
 internal enum class EmiBadgeTone { SUCCESS, WARNING, DANGER, INFO, NEUTRAL }

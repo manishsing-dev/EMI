@@ -2,46 +2,57 @@
   margin: 0;
   display: grid;
   place-items: center;
-  padding: 18px;
+  min-height: 100dvh;
+  padding: var(--space-4);
   background:
-    radial-gradient(ellipse at 50% 0, #fff1e6, transparent 65%), #f6f7f9;
+    radial-gradient(ellipse at 50% 0, var(--color-accent-soft), transparent 65%),
+    var(--color-bg-primary);
 }
 .auth section {
   width: min(100%, 420px);
-  padding: 30px;
+  padding: var(--space-7);
   display: grid;
-  gap: 20px;
-  box-shadow: 0 12px 48px #18273b0c;
+  gap: var(--space-5);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-elevated);
 }
 .auth .brand {
   padding: 0;
   min-height: 36px;
 }
 .auth h1 {
-  font-size: 24px;
+  font-size: var(--type-page-title);
 }
 .auth form {
   display: grid;
-  gap: 18px;
+  gap: var(--space-4);
 }
 .auth p {
-  color: #586578;
-  line-height: 1.55;
+  color: var(--color-text-muted);
+  line-height: var(--p-leading-relaxed);
 }
 .auth [role="alert"] {
-  color: #b32932;
+  color: var(--color-danger-fg);
 }
 .auth img {
   justify-self: center;
+  border-radius: var(--radius-md);
 }
 .auth input {
-  padding: 13px;
+  padding: var(--space-3);
 }
 .auth .primary {
-  background: #cc4707;
+  background: var(--color-action-brand-bg);
+  color: var(--color-action-brand-fg);
+  border-color: transparent;
+}
+.auth .primary:hover:not(:disabled) {
+  background: var(--color-action-brand-hover);
 }
 .auth .link {
-  color: #b53d04;
+  color: var(--color-text-link);
 }
 .profile div,
 .shop div {
@@ -54,5 +65,5 @@
 .staff {
   display: grid;
   max-width: 500px;
-  gap: 16px;
+  gap: var(--space-4);
 }

@@ -1,39 +1,34 @@
 /* Retail workspace */
 @media screen {
   .app {
-    --nav: 218px;
-    --amber: #ffbd52;
-    --rail: #191a1e;
-    --shadow: 0 3px 5px #25211b04, 0 10px 28px #25211b06;
+    --nav: var(--sidebar-width);
+    --amber: var(--color-rail-accent);
+    --rail: var(--color-rail-bg);
+    --shadow: var(--shadow-card);
     background: var(--rail);
   }
   .app:not(.dark) {
-    --bg: #f7f7f6;
-    --border: #e7e6e4;
-    --accent: #ac4906;
-    --soft: #fff0db;
-    --muted: #646972;
-    color: #201f23;
-  }
+  color: var(--color-text-primary);
+}
   .app aside,
   .app main > header {
-    --muted: #c5c6cb;
+    --muted: var(--color-rail-text-muted);
     --accent: var(--amber);
-    --border: #37383f;
-    --soft: #343439;
-    color: #fafafa;
+    --border: var(--color-rail-border);
+    --soft: var(--color-rail-hover);
+    color: var(--color-rail-text);
     background: var(--rail);
     border: none;
   }
   .app aside {
     padding-inline: 13px;
     scrollbar-width: thin;
-    scrollbar-color: #48494d transparent;
+    scrollbar-color: var(--color-rail-scrollbar) transparent;
   }
   .app aside .brand {
     height: 68px;
     min-height: 68px;
-    color: #fff;
+    color: var(--color-rail-text);
     letter-spacing: -1px;
   }
   .app aside .brand :is(svg, span),
@@ -43,9 +38,9 @@
   .app aside .shop,
   .app aside .profile,
   .app aside .outline {
-    background: #25262b;
-    color: #fff;
-    border: 1px solid #37383d;
+    background: var(--color-rail-elevated);
+    color: var(--color-rail-text);
+    border: 1px solid var(--color-rail-border);
     border-radius: 13px;
   }
   .app aside .shop {
@@ -55,7 +50,7 @@
   }
   .app aside nav small {
     margin: 19px 12px 6px;
-    color: #a5a6b1;
+    color: var(--color-rail-text-subtle);
     font-size: 10px;
   }
   .app aside nav button {
@@ -66,7 +61,7 @@
     padding-inline: 12px;
   }
   .app aside nav button.active {
-    background: #353436;
+    background: var(--color-rail-active);
     color: var(--amber);
     box-shadow: inset 3px 0 var(--amber);
   }
@@ -83,8 +78,8 @@
     gap: 18px;
   }
   .app header .search {
-    background: #2a2b30;
-    border: 1px solid #393a40;
+    background: var(--color-rail-elevated);
+    border: 1px solid var(--color-rail-border);
     padding: 0 13px;
     border-radius: 13px;
     max-width: 540px;
@@ -98,7 +93,7 @@
     background: transparent;
   }
   .app header .search input::placeholder {
-    color: #c1c2c8;
+    color: var(--color-rail-text-muted);
   }
   .app header .branch select,
   .app header .lc-help-btn,
@@ -107,7 +102,7 @@
     color: white;
   }
   .app header option {
-    background: #25262b;
+    background: var(--color-rail-elevated);
     color: white;
   }
   .app main > article {
@@ -135,12 +130,12 @@
     height: 14px;
   }
   .app .primary {
-    background: #222328;
-    color: #fff;
-    border: 1px solid #222328;
+    background: var(--color-hero-bg);
+    color: var(--color-action-primary-fg);
+    border: 1px solid var(--color-hero-bg);
     border-radius: 12px;
     padding: 11px 16px;
-    box-shadow: 0 3px 6px #0001;
+    box-shadow: var(--shadow-card);
   }
   .app .primary svg {
     color: var(--amber);
@@ -148,8 +143,13 @@
   .app.dark .primary,
   .app dialog .primary {
     background: var(--amber);
-    color: #211909;
+    color: var(--p-amber-950);
     border-color: transparent;
+  }
+  .app.dark .primary:hover,
+  .app dialog .primary:hover {
+    color: var(--p-amber-950);
+    filter: brightness(0.96);
   }
   .app.dark .primary svg,
   .app dialog .primary svg {
@@ -173,15 +173,15 @@
   }
   .app .metrics button:first-child {
     background:
-      radial-gradient(ellipse at 112% 115%, #765025 0%, transparent 52%),
-      #222328;
+      radial-gradient(ellipse at 112% 115%, var(--color-hero-glow) 0%, transparent 52%),
+      var(--color-hero-bg);
     color: white;
-    --muted: #e4e3e0;
-    border-color: #222328;
+    --muted: var(--color-text-on-hero-muted);
+    border-color: var(--color-hero-bg);
   }
   .app .metrics button:first-child em {
     color: var(--amber);
-    background: #ffffff16;
+    background: color-mix(in srgb, var(--p-neutral-0) 9%, transparent);
   }
   .app .metrics strong {
     display: block;
@@ -202,11 +202,11 @@
     color: var(--ink, inherit);
   }
   .app:not(.dark) .pulse-stats strong {
-    color: #222328;
+    color: var(--color-hero-bg);
   }
   .app .metrics button:hover,
   .directory.grid tbody tr:hover {
-    border-color: #e9b165;
+    border-color: var(--color-card-hover-border);
   }
   .app .directory {
     display: block;
@@ -257,7 +257,7 @@
   .view-switch button[aria-pressed="true"] {
     background: var(--card);
     color: var(--accent);
-    box-shadow: 0 1px 5px #0002;
+    box-shadow: var(--shadow-card);
   }
   .directory-pages {
     justify-content: center;
@@ -284,10 +284,10 @@
     white-space: normal;
   }
   .app .directory .record-actions .link:last-child {
-    color: #be4037;
+    color: var(--color-danger-fg);
   }
   .app.dark .directory .record-actions .link:last-child {
-    color: #ffaca0;
+    color: var(--color-danger-fg);
   }
   .directory .record-chip {
     background: var(--soft);
@@ -303,13 +303,13 @@
       [data-status="Completed"],
       [data-status="Active"]
     ) {
-    background: #dff6eb;
-    color: #14664a;
+    background: var(--color-success-bg);
+    color: var(--color-success-fg);
   }
   .directory
     .record-chip:is([data-status="Overdue"], [data-status="Disputed"]) {
-    background: #ffe9e5;
-    color: #9e3028;
+    background: var(--color-danger-bg);
+    color: var(--color-danger-fg);
   }
   .directory .record-chip[data-status="No agreement"] {
     background: var(--bg);
@@ -321,8 +321,8 @@
     text-align: left;
   }
   .app .customers td:first-child .avatar {
-    color: #904602;
-    background: #ffedcf;
+    color: var(--color-avatar-4-fg);
+    background: var(--color-avatar-4-bg);
     flex: none;
   }
   .directory.grid table,
@@ -355,7 +355,7 @@
     min-width: 0;
   }
   .app .directory.grid tbody tr:hover {
-    border-color: #e9b165;
+    border-color: var(--color-card-hover-border);
   }
   .app .directory.grid td {
     display: block;
@@ -404,13 +404,13 @@
   .app dialog[open] {
     border: 1px solid var(--border);
     border-radius: 22px;
-    box-shadow: 0 30px 100px #12131942;
+    box-shadow: var(--shadow-dialog);
     max-height: 92dvh;
     padding: 22px;
     scrollbar-width: thin;
   }
   .app dialog::backdrop {
-    background: #14151b80;
+    background: var(--color-backdrop);
     backdrop-filter: blur(5px);
   }
   .app dialog > .row:first-child {
@@ -431,7 +431,7 @@
     min-width: 0;
   }
   .app dialog :is(input, select, textarea):focus {
-    outline: 2px solid #efa331;
+    outline: 2px solid var(--color-focus-ring);
     outline-offset: 1px;
   }
   .app .wizard-shell {
@@ -485,9 +485,9 @@
   .app .wizard-step.active .wizard-step-num,
   .app .wizard-step.done .wizard-step-num {
     background: var(--amber);
-    color: #342108;
+    color: var(--color-text-on-accent);
     border-color: transparent;
-    box-shadow: 0 4px 12px #f7a03238;
+    box-shadow: 0 0 0 3px var(--color-focus-halo);
   }
   .app .wizard-panel {
     padding: 4px;
@@ -693,16 +693,25 @@
 @media screen and (max-width: 760px) {
   .app main > header {
     display: grid;
-    grid-template-columns: 40px 1fr auto 40px;
-    gap: 6px;
-    padding: 8px 12px 12px;
+    grid-template-columns: 40px minmax(0, 1fr) 40px 40px 40px;
+    align-items: center;
+    gap: var(--space-1-5);
+    padding: var(--space-2) var(--space-3) var(--space-3);
     height: auto;
   }
   .app header .mobile,
-  .app header .bell {
+  .app header .bell,
+  .app header .lc-help-btn {
     height: 40px;
     width: 40px;
+    padding: 0;
     justify-content: center;
+  }
+  .app header .lc-help-btn span {
+    display: none;
+  }
+  .app header .bell {
+    border-left: none;
   }
   .app header .branch {
     justify-self: start;
@@ -736,10 +745,7 @@
 
 @media screen {
   .app {
-    --record-text: 14px;
-    --record-caption: 12px;
-    --record-radius: 14px;
-    --record-gap: 16px;
+    /* Record tokens inherited from design-system/tokens/components.css */
   }
   .app table :is(th, td, th button, td button, td a, td strong, td small, td span, td .person) {
     font-size: var(--record-text) !important;
@@ -779,10 +785,10 @@
     border: 0;
   }
   .app .agreement-hero :is(small,.agreement-progress-meta) {
-    color: #d1d3db;
+    color: var(--color-text-on-hero-muted);
     font-size: var(--record-caption);
   }
-  .app .agreement-hero .progress-mini { background: #414248; height: 6px; }
+  .app .agreement-hero .progress-mini { background: var(--color-hero-track); height: 6px; }
   .app .agreement-hero .progress-mini > * { background: var(--amber); }
   .app .terms-grid {
     grid-template-columns: repeat(4,minmax(0,1fr));
@@ -865,14 +871,7 @@
 
 @media screen {
   .app {
-    --control-height: 36px;
-    --control-height-touch: 44px;
-    --control-radius: 8px;
-    --table-row-height: 44px;
-    --table-heading-height: 40px;
-    --section-heading-size: 16px;
-    --page-heading-size: 24px;
-    --record-gap: 16px;
+    /* Density tokens inherited from design-system/tokens/density.css & components.css */
   }
   .app main h1 { font-size: var(--page-heading-size); }
   .app main :is(section h2, dialog h3) { font-size: var(--section-heading-size); }

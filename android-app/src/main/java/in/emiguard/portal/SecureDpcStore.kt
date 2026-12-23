@@ -159,6 +159,53 @@ internal class SecureDpcStore(
         kv.remove(KEY_ENCRYPTED_REFRESH)
     }
 
+    /** Stores encrypted agreement ID bound to this device's enrollment token. */
+    fun saveEnrolledAgreement(agreementId: String, enrollmentToken: String, keyFingerprint: String? = null) {
+        val id = agreementId.trim()
+        val tok = enrollmentToken.trim()
+        if (id.isEmpty() || tok.isEmpty()) return
+        kv.put(KEY_ENCRYPTED_AGREEMENT, cipher.encrypt(id))
+        saveEnrollmentToken(tok)
+        if (!keyFingerprint.isNullOrBlank()) {
+            kv.put(KEY_KEY_FINGERPRINT, keyFingerprint)
+        }
+    }
+
+    fun readEnrolledAgreement(): Pair<String, String>? {
+        val encId = kv.get(KEY_ENCRYPTED_AGREEMENT) ?: return null
+        val id = cipher.decrypt(encId)?.takeIf { it.isNotBlank() } ?: return null
+        val tok = readEnrollmentToken()?.takeIf { it.isNotBlank() } ?: return null
+        return id to tok
+    }
+
+    fun readKeyFingerprint(): String? = kv.get(KEY_KEY_FINGERPRINT)
+
+    /** Stores an encrypted JSON snapshot for safe offline display (State C). */
+    fun saveCachedSnapshot(rawJson: String, syncedAtMillis: Long) {
+        val wrapped = org.json.JSONObject()
+            .put("synced_at", syncedAtMillis)
+            .put("payload", rawJson)
+            .toString()
+        kv.put(KEY_ENCRYPTED_SNAPSHOT, cipher.encrypt(wrapped))
+    }
+
+    fun readCachedSnapshot(): Pair<String, Long>? = runCatching {
+        val enc = kv.get(KEY_ENCRYPTED_SNAPSHOT) ?: return@runCatching null
+        val dec = cipher.decrypt(enc) ?: return@runCatching null
+        val obj = org.json.JSONObject(dec)
+        val payload = obj.getString("payload")
+        val synced = obj.getLong("synced_at")
+        payload to synced
+    }.getOrNull()
+
+    fun clearEnrolledState() {
+        kv.remove(KEY_ENCRYPTED_AGREEMENT)
+        kv.remove(KEY_ENCRYPTED_SNAPSHOT)
+        kv.remove(KEY_KEY_FINGERPRINT)
+        clearEnrollmentToken()
+        clearSession()
+    }
+
     fun clearAll() {
         kv.clear()
     }
@@ -168,6 +215,9 @@ internal class SecureDpcStore(
         internal const val KEY_LEGACY_TOKEN = "enrollment_token"
         internal const val KEY_ENCRYPTED_ACCESS = "enc_session_access_v1"
         internal const val KEY_ENCRYPTED_REFRESH = "enc_session_refresh_v1"
+        internal const val KEY_ENCRYPTED_AGREEMENT = "enc_agreement_id_v1"
+        internal const val KEY_ENCRYPTED_SNAPSHOT = "enc_cached_snapshot_v1"
+        internal const val KEY_KEY_FINGERPRINT = "device_key_fp_v1"
 
         fun from(context: Context): SecureDpcStore = SecureDpcStore(
             SharedPrefsKv(context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)),

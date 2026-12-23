@@ -59,6 +59,10 @@ import androidx.lifecycle.AndroidViewModel
 
 internal data class PortalState(
     val signedIn: Boolean = false,
+    val enrolledByDevice: Boolean = false,
+    val offline: Boolean = false,
+    val revoked: Boolean = false,
+    val startupState: AppStartupState = AppStartupState.FIRST_INSTALL,
     val busy: Boolean = false,
     val agreements: JSONArray = JSONArray(),
     val policies: Map<String, JSONObject> = emptyMap(),
@@ -69,8 +73,9 @@ internal data class PortalState(
 )
 
 internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
+    private val secureStore = SecureDpcStore.from(app)
     private val repository = PortalRepository(
-        sessionStore = EncryptedPortalSessionStore(SecureDpcStore.from(app)),
+        sessionStore = EncryptedPortalSessionStore(secureStore),
     )
     private val mutable = MutableStateFlow(
         PortalState(deviceOwner = DeviceControlManager.isDeviceOwner(app))
@@ -78,10 +83,69 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     val state = mutable.asStateFlow()
 
     init {
-        if (repository.restoreSession()) {
-            mutable.value = mutable.value.copy(signedIn = true)
+        val enrolled = secureStore.readEnrolledAgreement()
+        if (enrolled != null) {
+            // State B: Auto-restore device-bound enrollment without showing a login screen
+            val cached = secureStore.readCachedSnapshot()
+            if (cached != null) {
+                runCatching {
+                    val (agreements, policies) = EnrollmentParser.normalizeBorrowerStatus(JSONObject(cached.first))
+                    mutable.value = mutable.value.copy(
+                        signedIn = true,
+                        enrolledByDevice = true,
+                        agreements = agreements,
+                        policies = policies,
+                        lastSync = cached.second,
+                        startupState = EnrollmentParser.resolveStartupState(
+                            hasEnrollment = true,
+                            revoked = false,
+                            offline = false,
+                            balancePaise = policies.values.firstOrNull()?.optLong("balance", -1L),
+                        ),
+                    )
+                }
+            } else {
+                mutable.value = mutable.value.copy(signedIn = true, enrolledByDevice = true, startupState = AppStartupState.ENROLLED)
+            }
+            refresh()
+        } else if (repository.restoreSession()) {
+            mutable.value = mutable.value.copy(signedIn = true, startupState = AppStartupState.ENROLLED)
             refresh()
         }
+    }
+
+    /** Enrolls this installation using a single-use/short-lived activation payload bound with AndroidKeyStore ECDSA key pair. */
+    fun activateDevice(rawPayload: String, fallbackAgreementId: String = "") = launch(R.string.sync_failed) {
+        val parsed = EnrollmentParser.parseActivationInput(rawPayload, fallbackAgreementId)
+            ?: throw IllegalArgumentException("Invalid activation code")
+        val status = repository.borrowerStatusByToken(parsed.agreementId, parsed.enrollmentToken)
+        val fingerprint = DeviceIdentity.ensureKeyPairFingerprint()
+        secureStore.saveEnrolledAgreement(parsed.agreementId, parsed.enrollmentToken, fingerprint)
+        val now = System.currentTimeMillis()
+        secureStore.saveCachedSnapshot(status.toString(), now)
+        runCatching { DeviceSyncJobService.wake(getApplication()) }
+        val (agreements, policies) = EnrollmentParser.normalizeBorrowerStatus(status)
+        val balance = policies.values.firstOrNull()?.optLong("balance", -1L)
+        mutable.value = mutable.value.copy(
+            signedIn = true,
+            enrolledByDevice = true,
+            offline = false,
+            revoked = false,
+            agreements = agreements,
+            policies = policies,
+            lastSync = now,
+            error = null,
+            startupState = EnrollmentParser.resolveStartupState(true, false, false, balance),
+        )
+    }
+
+    fun clearEnrollmentForRecovery() {
+        secureStore.clearEnrolledState()
+        DeviceIdentity.deleteKeyPair()
+        mutable.value = PortalState(
+            deviceOwner = DeviceControlManager.isDeviceOwner(getApplication()),
+            startupState = AppStartupState.FIRST_INSTALL,
+        )
     }
 
     fun signIn(email: String, password: String) = launch(R.string.login_failed) {
@@ -168,11 +232,53 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun signOut() = launch(R.string.sync_failed) {
         mutable.value = PortalState(busy = true, deviceOwner = DeviceControlManager.isDeviceOwner(getApplication()))
+        secureStore.clearEnrolledState()
+        DeviceIdentity.deleteKeyPair()
         repository.signOut()
     }
 
     private suspend fun sync() {
         val context = getApplication<Application>()
+        val enrolled = secureStore.readEnrolledAgreement()
+        if (enrolled != null && mutable.value.enrolledByDevice) {
+            try {
+                val status = repository.borrowerStatusByToken(enrolled.first, enrolled.second)
+                val now = System.currentTimeMillis()
+                secureStore.saveCachedSnapshot(status.toString(), now)
+                val (records, policyMap) = EnrollmentParser.normalizeBorrowerStatus(status)
+                val balance = policyMap.values.firstOrNull()?.optLong("balance", -1L)
+                mutable.value = mutable.value.copy(
+                    agreements = records,
+                    policies = policyMap,
+                    deviceOwner = DeviceControlManager.isDeviceOwner(context),
+                    offline = false,
+                    revoked = false,
+                    error = null,
+                    lastSync = now,
+                    startupState = EnrollmentParser.resolveStartupState(true, false, false, balance),
+                )
+            } catch (failure: PortalRequestFailed) {
+                if (failure.status in listOf(401, 403, 404)) {
+                    // State D: Revoked or expired enrollment
+                    mutable.value = mutable.value.copy(
+                        revoked = true,
+                        offline = false,
+                        signedIn = false,
+                        startupState = AppStartupState.REVOKED_OR_EXPIRED,
+                    )
+                    return
+                }
+                throw failure
+            } catch (_: java.io.IOException) {
+                // State C: Offline — retain encrypted cached snapshot with staleness notice
+                mutable.value = mutable.value.copy(
+                    offline = true,
+                    startupState = AppStartupState.OFFLINE,
+                )
+                return
+            }
+            return
+        }
         val records = repository.statements()
         val policyMap = mutableMapOf<String, JSONObject>()
         runCatching { repository.devicePolicies() }.getOrNull()?.let { rows ->
@@ -183,12 +289,15 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 // Customer sessions display policy only. The enrolled sync job verifies each command.
             }
         }
+        val balance = policyMap.values.firstOrNull()?.optLong("balance", -1L)
         mutable.value = mutable.value.copy(
             agreements = records,
             policies = policyMap,
             deviceOwner = DeviceControlManager.isDeviceOwner(context),
+            offline = false,
             error = null,
             lastSync = System.currentTimeMillis(),
+            startupState = EnrollmentParser.resolveStartupState(true, false, false, balance),
         )
     }
 
@@ -290,11 +399,35 @@ private fun Portal(
     var diagnostics by remember { mutableStateOf(false) }
     var setup by remember { mutableStateOf(false) }
     var recovering by remember { mutableStateOf(false) }
+    var showLegacySignIn by rememberSaveable { mutableStateOf(false) }
+    var activationAgreement by rememberSaveable { mutableStateOf("") }
+    var activationCode by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(state.notice) {
         if (state.notice == R.string.check_customer_email) creatingAccount = false
     }
     if (setup) {
         RetailSetup(onExit = { setup = false })
+        return
+    }
+    // State D: Enrollment revoked or expired — clear recovery screen
+    if (state.revoked) {
+        val tokens = emiTokens(themeMode)
+        Column(
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ShopHeader()
+            Text("Enrollment expired or revoked", style = MaterialTheme.typography.headlineSmall, color = tokens.danger)
+            Text(
+                "This device's previous enrollment token is no longer active. Request a fresh activation code or QR from your shop to re-enroll securely.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            EmiPrimaryButton("Re-enroll this device", modifier = Modifier.fillMaxWidth()) {
+                model.clearEnrollmentForRecovery()
+            }
+        }
         return
     }
     if (state.signedIn && !recovering) {
@@ -339,6 +472,62 @@ private fun Portal(
             item { PasswordRecovery(email) { recovering = false } }
         } else {
             item {
+                // State A: Device-enrollment-first Welcome screen (no forced email/password login)
+                Surface(
+                    Modifier.fillMaxWidth(),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, tokens.border),
+                ) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Activate your EMIGuard device", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "Enter the Agreement ID and single-use activation code (or paste the QR payload) from your retailer to link this device securely. No repeated sign-in is required after activation.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        EmiTextField(
+                            activationAgreement,
+                            { activationAgreement = it.trim() },
+                            "Agreement ID (UUID, optional if included in code)",
+                        )
+                        EmiTextField(
+                            activationCode,
+                            { activationCode = it },
+                            "Activation code or scanned QR payload",
+                            singleLine = false,
+                        )
+                        EmiPrimaryButton(
+                            label = "Activate & open dashboard",
+                            busy = state.busy,
+                            enabled = activationCode.trim().length >= 12,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            model.activateDevice(activationCode, activationAgreement)
+                        }
+                        Text(
+                            "How enrollment works: 1) Retailer creates your EMI sale · 2) Retailer shares a short-lived code/QR · 3) This app generates a hardware-backed Keystore key and opens your dashboard automatically.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(50.dp),
+                            enabled = !state.busy,
+                            onClick = { setup = true },
+                        ) {
+                            Text(stringResource(R.string.retail_setup))
+                        }
+                        TextButton(
+                            onClick = { showLegacySignIn = !showLegacySignIn },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        ) {
+                            Text(if (showLegacySignIn) "Hide existing account sign-in" else "Already have Mobile OTP or Email sign-in?")
+                        }
+                    }
+                }
+            }
+            if (showLegacySignIn) item {
                 Surface(
                     Modifier.fillMaxWidth(),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),

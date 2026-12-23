@@ -1,0 +1,29 @@
+/* ==========================================================================
+   EMIGuard Design System — Spacing Scale (4px grid)
+   ========================================================================== */
+
+:root {
+  --space-0: var(--p-space-0);
+  --space-0-5: var(--p-space-0-5);
+  --space-1: var(--p-space-1);
+  --space-1-5: var(--p-space-1-5);
+  --space-2: var(--p-space-2);
+  --space-2-5: var(--p-space-2-5);
+  --space-3: var(--p-space-3);
+  --space-3-5: var(--p-space-3-5);
+  --space-4: var(--p-space-4);
+  --space-5: var(--p-space-5);
+  --space-6: var(--p-space-6);
+  --space-7: var(--p-space-7);
+  --space-8: var(--p-space-8);
+  --space-10: var(--p-space-10);
+  --space-12: var(--p-space-12);
+  --space-16: var(--p-space-16);
+
+  /* Layout Rhythm */
+  --layout-page-pad: clamp(var(--p-space-3), 2vw, var(--p-space-6));
+  --layout-section-gap: var(--density-section-gap, var(--p-space-4));
+  --layout-grid-gap: var(--density-grid-gap, var(--p-space-3));
+  --layout-inline-gap: var(--p-space-2);
+  --layout-max-width: 1680px;
+}

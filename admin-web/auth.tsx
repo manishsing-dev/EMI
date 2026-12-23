@@ -399,7 +399,7 @@ export function Auth({
               <p>
                 Ask the shop administrator to assign your verified account to a
                 shop. Your account ID is{" "}
-                <code style={{ overflowWrap: "anywhere" }}>
+                <code className="u-wrap">
                   {account.current}
                 </code>
                 .

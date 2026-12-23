@@ -3,10 +3,25 @@
   <head>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ea580c' d='M12 1L22 5V12Q22 19 12 23Q2 19 2 12V5Z'/%3E%3Cpath stroke='white' stroke-width='2' fill='none' d='M7 11L11 15L17 8'/%3E%3C/svg%3E"/>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <title>EMIGuard · Retail workspace</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("theme");
+          var sys = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var resolved = (t === "dark" || t === "true") ? "dark" : (t === "light" || t === "false") ? "light" : (sys ? "dark" : "light");
+          var d = localStorage.getItem("emiguard-density");
+          document.documentElement.setAttribute("data-theme", resolved);
+          document.documentElement.setAttribute("data-theme-mode", (t === "dark" || t === "true") ? "dark" : (t === "light" || t === "false") ? "light" : "system");
+          document.documentElement.setAttribute("data-density", (d === "comfortable" || d === "spacious") ? d : "compact");
+          document.documentElement.style.colorScheme = resolved;
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body style="margin: 0">
+  <body>
     <div id="root">Opening EMIGuard…</div>
     <script type="module" src="/admin-web/main.tsx"></script>
   </body>

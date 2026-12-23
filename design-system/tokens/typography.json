@@ -1,0 +1,18 @@
+{
+  "fontFamily": {
+    "sans": "Inter Variable",
+    "mono": "ui-monospace"
+  },
+  "scale": {
+    "micro": 11,
+    "caption": 12,
+    "bodySm": 13,
+    "body": 14,
+    "cardTitle": 15,
+    "sectionTitle": 16,
+    "amountMd": 18,
+    "pageTitle": 24,
+    "amountLg": 28
+  },
+  "tabularNumerals": true
+}

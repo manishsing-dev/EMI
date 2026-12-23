@@ -1,9 +1,10 @@
 .integrations {
-  padding: 1rem;
-  border: 1px solid #8294ab55;
-  border-radius: 16px;
-  margin-block: 1rem;
-  line-height: 1.5;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  margin-block: var(--space-4);
+  line-height: var(--p-leading-normal);
   overflow-wrap: anywhere;
 }
 .integrations fieldset {
@@ -12,41 +13,43 @@
   min-width: 0;
 }
 .integrations :is(h2, h3) {
-  margin: 0 0 0.5rem;
-  font-size: 1rem;
+  margin: 0 0 var(--space-2);
+  font-size: var(--type-section-title);
 }
 .integrations p {
-  font-size: 0.875rem;
-  margin: 0.6rem 0;
+  font-size: var(--type-body);
+  color: var(--color-text-secondary);
+  margin: var(--space-2) 0;
 }
 .integrations a {
-  color: inherit;
+  color: var(--color-text-link);
   text-decoration: underline;
 }
 .provider-list {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
 }
 .provider-list article {
-  background: #8294ab10;
-  border-radius: 12px;
-  padding: 1rem;
-  font-size: 0.85rem;
+  background: var(--color-surface-sunken);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  font-size: var(--type-body-sm);
 }
 .provider-list input {
   display: block;
   width: 100%;
   min-width: 0;
-  margin-top: 0.35rem;
+  margin-top: var(--space-1-5);
 }
 .integrations button {
-  margin: 0.6rem 0.4rem 0 0;
+  margin: var(--space-2) var(--space-1-5) 0 0;
 }
 .integrations summary {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--p-weight-semibold);
 }
 .integrations [role="status"] {
-  margin-top: 0.5rem;
+  margin-top: var(--space-2);
 }

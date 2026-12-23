@@ -2,10 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <title>EMIGuard · My statement</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("theme");
+          var sys = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var resolved = (t === "dark" || t === "true") ? "dark" : (t === "light" || t === "false") ? "light" : (sys ? "dark" : "light");
+          document.documentElement.setAttribute("data-theme", resolved);
+          document.documentElement.style.colorScheme = resolved;
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body style="margin: 0">
+  <body>
     <div id="root"></div>
     <script type="module" src="./portal.tsx"></script>
   </body>

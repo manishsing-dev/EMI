@@ -1,0 +1,161 @@
+/* ==========================================================================
+   EMIGuard Design System — Light Theme (Layer 2: Semantic Mapping)
+   Applied by default on :root / [data-theme="light"] / .app:not(.dark)
+   ========================================================================== */
+
+:root,
+[data-theme="light"],
+.app:not(.dark) {
+  color-scheme: light;
+
+  /* ---- Backgrounds & Surfaces ---- */
+  --color-bg-primary: var(--p-neutral-50);
+  --color-bg-secondary: var(--p-neutral-100);
+  --color-bg-tertiary: var(--p-neutral-150);
+  --color-bg-inverse: var(--p-rail-900);
+
+  --color-surface: var(--p-neutral-0);
+  --color-surface-subtle: var(--p-neutral-25);
+  --color-surface-sunken: var(--p-neutral-50);
+  --color-surface-elevated: var(--p-neutral-0);
+  --color-surface-hover: var(--p-neutral-100);
+  --color-surface-active: var(--p-neutral-150);
+  --color-surface-selected: var(--p-brand-50);
+
+  /* ---- Navigation Rail (consistent dark executive rail) ---- */
+  --color-rail-bg: var(--p-rail-900);
+  --color-rail-elevated: var(--p-rail-800);
+  --color-rail-hover: var(--p-rail-750);
+  --color-rail-active: var(--p-rail-750);
+  --color-rail-border: var(--p-rail-700);
+  --color-rail-text: var(--p-rail-50);
+  --color-rail-text-muted: var(--p-rail-300);
+  --color-rail-text-subtle: var(--p-rail-400);
+  --color-rail-accent: var(--p-amber-400);
+  --color-rail-scrollbar: var(--p-rail-600);
+
+  /* ---- Text ---- */
+  --color-text-primary: var(--p-neutral-900);
+  --color-text-secondary: var(--p-neutral-700);
+  --color-text-muted: var(--p-neutral-600);
+  --color-text-subtle: var(--p-neutral-500);
+  --color-text-disabled: var(--p-neutral-400);
+  --color-text-inverse: var(--p-neutral-0);
+  --color-text-on-accent: var(--p-neutral-0);
+  --color-text-on-hero: var(--p-neutral-0);
+  --color-text-on-hero-muted: var(--p-neutral-300);
+  --color-text-link: var(--p-brand-700);
+
+  /* ---- Actions & Brand ---- */
+  --color-accent: var(--p-brand-700);
+  --color-accent-bright: var(--p-brand-500);
+  --color-accent-hover: var(--p-brand-800);
+  --color-accent-soft: var(--p-brand-50);
+  --color-accent-border: var(--p-brand-200);
+
+  --color-action-primary-bg: var(--p-rail-800);
+  --color-action-primary-hover: var(--p-rail-950);
+  --color-action-primary-fg: var(--p-neutral-0);
+  --color-action-primary-border: var(--p-rail-800);
+  --color-action-primary-icon: var(--p-amber-400);
+
+  --color-action-brand-bg: var(--p-brand-600);
+  --color-action-brand-hover: var(--p-brand-700);
+  --color-action-brand-fg: var(--p-neutral-0);
+
+  --color-action-secondary-bg: var(--p-neutral-0);
+  --color-action-secondary-hover: var(--p-neutral-100);
+  --color-action-secondary-fg: var(--p-neutral-800);
+  --color-action-secondary-border: var(--p-neutral-200);
+
+  --color-action-danger-bg: var(--p-rose-500);
+  --color-action-danger-hover: var(--p-rose-600);
+  --color-action-danger-fg: var(--p-neutral-0);
+  --color-action-danger-soft-fg: var(--p-rose-600);
+  --color-action-danger-border: var(--p-rose-200);
+
+  /* ---- Borders & Focus ---- */
+  --color-border-default: var(--p-neutral-150);
+  --color-border-subtle: var(--p-neutral-100);
+  --color-border-strong: var(--p-neutral-300);
+  --color-focus-ring: var(--p-amber-600);
+  --color-focus-halo: rgba(232, 89, 12, 0.22);
+
+  /* ---- Inputs ---- */
+  --color-input-bg: var(--p-neutral-0);
+  --color-input-bg-alt: var(--p-neutral-50);
+  --color-input-border: var(--p-neutral-200);
+  --color-input-border-hover: var(--p-neutral-300);
+  --color-input-border-focus: var(--p-brand-600);
+  --color-input-placeholder: var(--p-neutral-500);
+  --color-input-disabled-bg: var(--p-neutral-100);
+
+  /* ---- Status: Success ---- */
+  --color-success-fg: var(--p-emerald-700);
+  --color-success-bg: var(--p-emerald-50);
+  --color-success-border: var(--p-emerald-200);
+  --color-success-solid: var(--p-emerald-600);
+
+  /* ---- Status: Warning ---- */
+  --color-warning-fg: var(--p-amber-800);
+  --color-warning-bg: var(--p-amber-50);
+  --color-warning-border: var(--p-amber-200);
+  --color-warning-solid: var(--p-amber-600);
+
+  /* ---- Status: Danger ---- */
+  --color-danger-fg: var(--p-rose-600);
+  --color-danger-bg: var(--p-rose-50);
+  --color-danger-border: var(--p-rose-200);
+  --color-danger-solid: var(--p-rose-500);
+
+  /* ---- Status: Info ---- */
+  --color-info-fg: var(--p-blue-700);
+  --color-info-bg: var(--p-blue-50);
+  --color-info-border: var(--p-blue-200);
+  --color-info-solid: var(--p-blue-500);
+
+  /* ---- Status: Neutral ---- */
+  --color-neutral-fg: var(--p-neutral-600);
+  --color-neutral-bg: var(--p-neutral-100);
+  --color-neutral-border: var(--p-neutral-200);
+
+  /* ---- Overlays & Shadows ---- */
+  --color-backdrop: rgba(15, 20, 30, 0.5);
+  --color-tooltip-bg: var(--p-neutral-850);
+  --color-tooltip-fg: var(--p-neutral-0);
+  --color-skeleton-base: var(--p-neutral-150);
+  --color-skeleton-shine: var(--p-neutral-50);
+
+  --color-hero-bg: var(--p-rail-800);
+  --color-hero-border: var(--p-rail-800);
+  --color-hero-track: var(--p-rail-700);
+  --color-hero-glow: rgba(245, 158, 11, 0.28);
+
+  --color-card-hover-border: var(--p-amber-400);
+  --shadow-card: var(--p-shadow-xs);
+  --shadow-elevated: var(--p-shadow-md);
+  --shadow-popover: var(--p-shadow-lg);
+  --shadow-dialog: var(--p-shadow-xl);
+
+  /* ---- Charts ---- */
+  --color-chart-1: var(--p-brand-500);
+  --color-chart-2: var(--p-amber-400);
+  --color-chart-3: var(--p-rose-500);
+  --color-chart-4: var(--p-emerald-500);
+  --color-chart-5: var(--p-blue-500);
+  --color-chart-6: var(--p-violet-700);
+  --color-chart-area: var(--p-brand-400);
+  --color-chart-grid: var(--p-neutral-150);
+
+  /* ---- Avatars ---- */
+  --color-avatar-0-bg: var(--p-violet-50);
+  --color-avatar-0-fg: var(--p-violet-700);
+  --color-avatar-1-bg: var(--p-blue-100);
+  --color-avatar-1-fg: var(--p-blue-700);
+  --color-avatar-2-bg: var(--p-teal-50);
+  --color-avatar-2-fg: var(--p-teal-700);
+  --color-avatar-3-bg: var(--p-pink-50);
+  --color-avatar-3-fg: var(--p-pink-700);
+  --color-avatar-4-bg: var(--p-amber-100);
+  --color-avatar-4-fg: var(--p-amber-800);
+}

@@ -1,0 +1,398 @@
+import { useMemo, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, SlidersHorizontal } from "lucide-react";
+import { cn, csvCell } from "../utilities/format";
+import { Button } from "./Button";
+import { EmptyState, ErrorState, Skeleton } from "./Feedback";
+import { Pagination } from "./Layout";
+import { SearchInput } from "./FormControls";
+
+export type ColumnPriority = 1 | 2 | 3;
+
+export interface DataGridColumn<T> {
+  label: string;
+  value: (item: T) => string | number;
+  render?: (item: T) => ReactNode;
+  action?: boolean;
+  align?: "left" | "center" | "right";
+  numeric?: boolean;
+  /** 1 = essential (always shown on mobile card), 2 = tablet+, 3 = desktop only */
+  priority?: ColumnPriority;
+  pinned?: boolean;
+  width?: number;
+}
+
+export interface DataGridProps<T extends { id: string }> {
+  name: string;
+  items: T[];
+  columns: DataGridColumn<T>[];
+  allowExport?: boolean;
+  loading?: boolean;
+  error?: string;
+  onRetry?: () => void;
+  bulkActions?: (selectedItems: T[], clearSelection: () => void) => ReactNode;
+  emptyTitle?: string;
+  emptyDescription?: string;
+  toolbarExtra?: ReactNode;
+  mobileCards?: boolean;
+  defaultPageSize?: number;
+  className?: string;
+}
+
+export function DataGrid<T extends { id: string }>({
+  name,
+  items,
+  columns,
+  allowExport = false,
+  loading = false,
+  error,
+  onRetry,
+  bulkActions,
+  emptyTitle = "No matching records",
+  emptyDescription,
+  toolbarExtra,
+  mobileCards = true,
+  defaultPageSize = 25,
+  className,
+}: DataGridProps<T>) {
+  const [query, setQuery] = useState("");
+  const [filterCol, setFilterCol] = useState(-1);
+  const [sort, setSort] = useState({ index: -1, direction: 1 as 1 | -1 });
+  const [page, setPage] = useState(0);
+  const [limit, setLimit] = useState(defaultPageSize);
+  const [widths, setWidths] = useState<Record<number, number>>({});
+  const [hidden, setHidden] = useState<number[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+
+  const visibleColumns = useMemo(
+    () => columns.map((c, i) => ({ ...c, i })).filter((c) => !hidden.includes(c.i)),
+    [columns, hidden],
+  );
+
+  const filteredRows = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return items;
+    return items.filter((item) =>
+      columns.some(
+        (c, i) =>
+          !c.action &&
+          (filterCol < 0 || filterCol === i) &&
+          String(c.value(item)).toLowerCase().includes(needle),
+      ),
+    );
+  }, [items, columns, query, filterCol]);
+
+  const sortedRows = useMemo(() => {
+    if (sort.index < 0) return filteredRows;
+    const col = columns[sort.index];
+    if (!col) return filteredRows;
+    return [...filteredRows].sort((a, b) => {
+      const x = col.value(a);
+      const y = col.value(b);
+      return (
+        sort.direction *
+        (typeof x === "number" && typeof y === "number"
+          ? x - y
+          : String(x).localeCompare(String(y), "en", { numeric: true }))
+      );
+    });
+  }, [filteredRows, columns, sort]);
+
+  const lastPage = Math.max(0, Math.ceil(sortedRows.length / limit) - 1);
+  const currentPage = Math.min(page, lastPage);
+  const pageSlice = sortedRows.slice(currentPage * limit, (currentPage + 1) * limit);
+  const showSelection = allowExport || Boolean(bulkActions);
+  const selectedItems = useMemo(
+    () => sortedRows.filter((item) => selected.includes(item.id)),
+    [sortedRows, selected],
+  );
+
+  function exportCsv() {
+    const exportCols = visibleColumns.filter((c) => !c.action);
+    const body = [
+      exportCols.map((c) => c.label),
+      ...(selectedItems.length ? selectedItems : sortedRows).map((item) =>
+        exportCols.map((c) => c.value(item)),
+      ),
+    ];
+    const url = URL.createObjectURL(
+      new Blob([body.map((row) => row.map(csvCell).join(",")).join("\r\n")], {
+        type: "text/csv;charset=utf-8",
+      }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${name.toLowerCase().replace(/\s+/g, "-")}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  return (
+    <div className={cn("records-grid ds-datagrid", mobileCards && "ds-datagrid-responsive", className)}>
+      <div className="grid-tools ds-datagrid-toolbar">
+        <select
+          className="ds-select"
+          value={filterCol}
+          aria-label={`Search field for ${name}`}
+          onChange={(e) => {
+            setFilterCol(Number(e.target.value));
+            setPage(0);
+          }}
+        >
+          <option value={-1}>All fields</option>
+          {columns.map(
+            (c, i) =>
+              !c.action && (
+                <option key={c.label} value={i}>
+                  {c.label}
+                </option>
+              ),
+          )}
+        </select>
+
+        <SearchInput
+          label={`Filter ${name}`}
+          placeholder="Filter records…"
+          value={query}
+          onChange={(next) => {
+            setQuery(next);
+            setPage(0);
+            setSelected([]);
+          }}
+          className="ds-datagrid-search"
+        />
+
+        {toolbarExtra}
+
+        <details className="ds-col-picker">
+          <summary className="ds-btn ds-btn-outline ds-btn-sm">
+            <SlidersHorizontal size={14} aria-hidden="true" />
+            <span>Columns</span>
+          </summary>
+          <div className="ds-col-picker-panel">
+            {columns.map(
+              (c, i) =>
+                !c.action && (
+                  <label key={c.label} className="ds-check">
+                    <input
+                      type="checkbox"
+                      checked={!hidden.includes(i)}
+                      disabled={
+                        !hidden.includes(i) &&
+                        visibleColumns.filter((v) => !v.action).length === 1
+                      }
+                      onChange={(e) =>
+                        setHidden(
+                          e.target.checked
+                            ? hidden.filter((v) => v !== i)
+                            : [...hidden, i],
+                        )
+                      }
+                    />
+                    <span>{c.label}</span>
+                  </label>
+                ),
+            )}
+          </div>
+        </details>
+
+        {allowExport && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!sortedRows.length}
+            leftIcon={<Download size={14} />}
+            onClick={exportCsv}
+          >
+            Export {selectedItems.length || sortedRows.length}
+          </Button>
+        )}
+      </div>
+
+      {selectedItems.length > 0 && bulkActions && (
+        <div className="ds-bulk-bar" role="status">
+          <span className="ds-caption ds-numeric">
+            {selectedItems.length} selected
+          </span>
+          <div className="ds-bulk-actions">
+            {bulkActions(selectedItems, () => setSelected([]))}
+          </div>
+        </div>
+      )}
+
+      {error ? (
+        <ErrorState description={error} onRetry={onRetry} />
+      ) : loading ? (
+        <div className="ds-datagrid-skeleton" role="status" aria-label={`Loading ${name}`}>
+          {Array.from({ length: 5 }, (_, idx) => (
+            <Skeleton key={idx} height={36} width="100%" />
+          ))}
+        </div>
+      ) : (
+        <div className="scroll ds-datagrid-scroll" tabIndex={0} aria-label={name}>
+          <table className="ds-table">
+            <thead>
+              <tr>
+                {showSelection && (
+                  <th className="ds-th-check">
+                    <input
+                      type="checkbox"
+                      aria-label="Select page"
+                      checked={
+                        pageSlice.length > 0 &&
+                        pageSlice.every((r) => selected.includes(r.id))
+                      }
+                      onChange={(e) =>
+                        setSelected(
+                          e.target.checked
+                            ? [...new Set([...selected, ...pageSlice.map((r) => r.id)])]
+                            : selected.filter((id) => !pageSlice.some((r) => r.id === id)),
+                        )
+                      }
+                    />
+                  </th>
+                )}
+                {visibleColumns.map((c) => {
+                  const sorted = sort.index === c.i;
+                  const alignClass =
+                    c.align === "right" || c.numeric
+                      ? "ds-align-right"
+                      : c.align === "center"
+                        ? "ds-align-center"
+                        : undefined;
+                  return (
+                    <th
+                      key={c.label}
+                      data-priority={c.priority ?? 1}
+                      style={
+                        widths[c.i] || c.width
+                          ? { minWidth: widths[c.i] ?? c.width }
+                          : undefined
+                      }
+                      className={cn(alignClass, c.pinned && "ds-col-pinned")}
+                      aria-sort={
+                        sorted
+                          ? sort.direction === 1
+                            ? "ascending"
+                            : "descending"
+                          : undefined
+                      }
+                    >
+                      {c.action ? (
+                        c.label
+                      ) : (
+                        <button
+                          type="button"
+                          className="ds-sort-btn"
+                          onClick={() => {
+                            setSort({
+                              index: c.i,
+                              direction: sorted && sort.direction === 1 ? -1 : 1,
+                            });
+                            setPage(0);
+                          }}
+                        >
+                          <span>{c.label}</span>
+                          {sorted ? (
+                            sort.direction === 1 ? (
+                              <ArrowUp size={13} aria-hidden="true" />
+                            ) : (
+                              <ArrowDown size={13} aria-hidden="true" />
+                            )
+                          ) : (
+                            <ArrowUpDown size={13} aria-hidden="true" className="ds-sort-idle" />
+                          )}
+                        </button>
+                      )}
+                      <span
+                        className="column-resize"
+                        aria-hidden="true"
+                        onPointerDown={(e) => {
+                          const el = e.currentTarget;
+                          el.setPointerCapture(e.pointerId);
+                          const start = e.clientX;
+                          const width = el.parentElement!.clientWidth;
+                          el.onpointermove = (ev) =>
+                            setWidths((w) => ({
+                              ...w,
+                              [c.i]: Math.max(80, Math.min(680, width + ev.clientX - start)),
+                            }));
+                          el.onlostpointercapture = () => {
+                            el.onpointermove = null;
+                          };
+                        }}
+                      />
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {pageSlice.map((item) => {
+                const isSelected = selected.includes(item.id);
+                return (
+                  <tr key={item.id} className={isSelected ? "is-selected" : undefined}>
+                    {showSelection && (
+                      <td className="ds-td-check" data-label="Select">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${item.id}`}
+                          checked={isSelected}
+                          onChange={(e) =>
+                            setSelected(
+                              e.target.checked
+                                ? [...selected, item.id]
+                                : selected.filter((id) => id !== item.id),
+                            )
+                          }
+                        />
+                      </td>
+                    )}
+                    {visibleColumns.map((c) => {
+                      const alignClass =
+                        c.align === "right" || c.numeric
+                          ? "ds-align-right"
+                          : c.align === "center"
+                            ? "ds-align-center"
+                            : undefined;
+                      return (
+                        <td
+                          key={c.label}
+                          data-label={c.label}
+                          data-priority={c.priority ?? 1}
+                          className={cn(
+                            alignClass,
+                            c.numeric && "ds-numeric",
+                            c.pinned && "ds-col-pinned",
+                            c.action && "ds-td-actions",
+                          )}
+                        >
+                          {c.render ? c.render(item) : c.value(item)}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!sortedRows.length && (
+            <EmptyState title={emptyTitle} description={emptyDescription} />
+          )}
+        </div>
+      )}
+
+      <Pagination
+        page={currentPage}
+        totalPages={lastPage + 1}
+        totalItems={sortedRows.length}
+        pageSize={limit}
+        onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setLimit(next);
+          setPage(0);
+        }}
+        className="ds-datagrid-footer"
+      />
+    </div>
+  );
+}

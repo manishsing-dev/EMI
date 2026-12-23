@@ -2,7 +2,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { ShieldCheck } from "lucide-react";
 import "@fontsource-variable/inter";
+import "../admin-web/design-system/utilities/design-system.css";
 import "../admin-web/style.css";
+import "../admin-web/retail.css";
 import { money, date } from "../admin-web/charts";
 import { connect } from "../admin-web/hosted";
 import { OwnerQr } from "../admin-web/owner-qr";
@@ -148,7 +150,7 @@ function Portal() {
 
   return (
     <div className="app">
-      <article style={{ maxWidth: 740 }}>
+      <article className="u-portal-container">
         <div className="brand">
           <ShieldCheck />
           EMI<span>Guard</span>
@@ -322,7 +324,7 @@ function Portal() {
               <label>
                 Statement file{" "}
                 <input
-                  style={{ maxWidth: "100%" }}
+                  className="u-max-full"
                   type="file"
                   accept=".json"
                   onChange={async (e) => {

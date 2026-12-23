@@ -1,0 +1,66 @@
+/* ==========================================================================
+   EMIGuard Design System — Layer 2: Semantic Aliases & Legacy Bridge
+   Connects semantic tokens to the existing .app custom property names so
+   every legacy and modern screen switches theme and density seamlessly.
+   ========================================================================== */
+
+:root,
+.app {
+  /* Legacy workspace bridge — always theme-aware */
+  --bg: var(--color-bg-primary);
+  --card: var(--color-surface);
+  --border: var(--color-border-default);
+  --muted: var(--color-text-muted);
+  --accent: var(--color-accent);
+  --soft: var(--color-accent-soft);
+  --rail: var(--color-rail-bg);
+  --amber: var(--color-rail-accent);
+  --shadow: var(--shadow-card);
+  --ink: var(--color-text-primary);
+
+  /* Global semantic surface roles */
+  --surface-page: var(--color-bg-primary);
+  --surface-card: var(--color-surface);
+  --surface-elevated: var(--color-surface-elevated);
+  --surface-sunken: var(--color-surface-sunken);
+  --surface-hover: var(--color-surface-hover);
+  --surface-active: var(--color-surface-active);
+  --surface-selected: var(--color-surface-selected);
+
+  /* Global semantic borders */
+  --border-width: var(--p-border-1);
+  --border-width-strong: var(--p-border-2);
+  --border-color: var(--color-border-default);
+  --border-color-subtle: var(--color-border-subtle);
+  --border-color-strong: var(--color-border-strong);
+
+  /* Global semantic focus */
+  --focus-ring-color: var(--color-focus-ring);
+  --focus-ring-width: var(--p-border-2);
+  --focus-ring-offset: var(--p-space-0-5);
+
+  /* Global semantic radii */
+  --radius-xs: var(--p-radius-xs);
+  --radius-sm: var(--p-radius-sm);
+  --radius-md: var(--p-radius-md);
+  --radius-lg: var(--p-radius-lg);
+  --radius-xl: var(--p-radius-xl);
+  --radius-2xl: var(--p-radius-2xl);
+  --radius-full: var(--p-radius-full);
+
+  /* Global semantic z-index */
+  --z-base: var(--p-z-base);
+  --z-sticky: var(--p-z-sticky);
+  --z-nav: var(--p-z-nav);
+  --z-backdrop: var(--p-z-backdrop);
+  --z-drawer: var(--p-z-drawer);
+  --z-dropdown: var(--p-z-dropdown);
+  --z-dialog: var(--p-z-dialog);
+  --z-popover: var(--p-z-popover);
+  --z-toast: var(--p-z-toast);
+  --z-tour: var(--p-z-tour);
+
+  /* Opacity aliases */
+  --opacity-disabled: var(--p-opacity-disabled);
+  --opacity-muted: var(--p-opacity-muted);
+}

@@ -1,0 +1,46 @@
+/* ==========================================================================
+   EMIGuard Design System — Motion & Reduced-Motion Support
+   ========================================================================== */
+
+:root {
+  --motion-fast: var(--p-duration-fast) var(--p-ease-standard);
+  --motion-base: var(--p-duration-base) var(--p-ease-standard);
+  --motion-slow: var(--p-duration-slow) var(--p-ease-out);
+}
+
+@keyframes ds-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes ds-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ds-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

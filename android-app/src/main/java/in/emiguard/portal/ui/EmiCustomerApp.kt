@@ -74,6 +74,7 @@ internal fun EmiCustomerApp(
     val tokens = emiTokens(themeMode)
     val context = LocalContext.current
     var activeTab by rememberSaveable { mutableStateOf(EmiNavTab.HOME) }
+    var paymentSection by rememberSaveable { mutableStateOf("schedule") }
     var selectedIdx by rememberSaveable { mutableIntStateOf(0) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
     var showTutorialsSheet by remember { mutableStateOf(false) }
@@ -154,6 +155,14 @@ internal fun EmiCustomerApp(
                 EmiFormat.summarize(schedulePairs, paidTotal)
             }
             val agreementId = activeRecord.getString("id")
+            val agreementRef = agreementId.take(8).uppercase()
+            val lastPayment = remember(entriesJson) {
+                if (entriesJson.length() == 0) null
+                else (0 until entriesJson.length())
+                    .map { entriesJson.getJSONObject(it) }
+                    .maxByOrNull { it.optString("day") }
+            }
+            val remainingCount = (summary.totalCount - summary.completedCount).coerceAtLeast(0)
             val shopName = activePolicy?.optString("shop_name")?.takeIf { it.isNotBlank() && it != "null" } ?: activeRecord.optString("shop")
             val customerName = activeRecord.optString("customer")
             val deviceModel = activeRecord.optString("device")
@@ -181,6 +190,52 @@ internal fun EmiCustomerApp(
                 contentPadding = PaddingValues(horizontal = EmiSpacing.lg, vertical = EmiSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(EmiSpacing.md),
             ) {
+                // State C: Offline stale-data banner
+                if (state.offline) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(EmiRadius.md),
+                            color = tokens.warningSoft,
+                            border = BorderStroke(1.dp, tokens.warning.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(EmiSpacing.md),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Offline · Showing saved data", style = MaterialTheme.typography.titleSmall, color = tokens.warning)
+                                    Text("Last synced: $lastSyncText. Balances may be outdated.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(onClick = onRefresh, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
+                                    Text("Retry", color = tokens.warning)
+                                }
+                            }
+                        }
+                    }
+                }
+                // State E: EMI fully completed celebration card
+                if (summary.balancePaise == 0L) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(EmiRadius.lg),
+                            color = tokens.successSoft,
+                            border = BorderStroke(1.dp, tokens.success.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Congratulations — EMI Completed!", style = MaterialTheme.typography.titleMedium, color = tokens.success)
+                                Text(
+                                    "Total paid: ${EmiFormat.inr(summary.paidPaise)}. " +
+                                        if (releaseConfirmed) "Device release has been confirmed." else "Device release acknowledgment is pending confirmation.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
                 // Global error / notice feedback
                 state.error?.let { err ->
                     item { EmiErrorState(stringResource(err), tokens, onRetry = onRefresh) }
@@ -206,7 +261,7 @@ internal fun EmiCustomerApp(
                                 tokens = tokens,
                                 onRefresh = onRefresh,
                                 onOpenNotifications = { showNotificationsSheet = true },
-                                onOpenProfile = { activeTab = EmiNavTab.PROFILE },
+                                onOpenProfile = { activeTab = EmiNavTab.SUPPORT },
                             )
                         }
                         if (count > 1) {
@@ -237,16 +292,38 @@ internal fun EmiCustomerApp(
                         }
                         item {
                             EmiBalanceCard(
-                                deviceName = deviceModel,
+                                deviceName = "$deviceModel · #$agreementRef",
                                 balanceText = EmiFormat.inr(summary.balancePaise),
                                 nextDueText = summary.nextDue?.let { EmiFormat.inr(it.remainingPaise) },
                                 nextDueDate = summary.nextDue?.day,
                                 progress = summary.progress,
-                                paidSummary = "Paid ${EmiFormat.inr(summary.paidPaise)} of ${EmiFormat.inr(summary.totalPaise)}",
+                                paidSummary = "Paid ${EmiFormat.inr(summary.paidPaise)} of ${EmiFormat.inr(summary.totalPaise)} · ${summary.completedCount} done, $remainingCount left",
                                 primaryActionLabel = if (summary.balancePaise > 0L) "Show owner UPI QR" else null,
                                 tokens = tokens,
                                 onPrimaryAction = { showPaymentInfoSheet = true },
                             )
+                        }
+                        if (lastPayment != null) {
+                            item {
+                                Surface(
+                                    shape = RoundedCornerShape(EmiRadius.md),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, tokens.border),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = EmiSpacing.lg, vertical = EmiSpacing.md),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column {
+                                            Text("Last payment", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(lastPayment.optString("day") + " · " + lastPayment.optString("reference"), style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Text(EmiFormat.inr(lastPayment.optLong("amount")), style = MaterialTheme.typography.titleSmall, color = tokens.success)
+                                    }
+                                }
+                            }
                         }
                         if (isWide) {
                             item {
@@ -278,13 +355,13 @@ internal fun EmiCustomerApp(
                                 )
                             }
                         }
-                        // Quick Actions
+                        // Quick Actions (aligned to 4 primary destinations)
                         item {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
                                 QuickActionPill(Modifier.weight(1f), "UPI QR", EmiIconKind.UPI, tokens) { showPaymentInfoSheet = true }
-                                QuickActionPill(Modifier.weight(1f), "Schedule", EmiIconKind.EMI, tokens) { activeTab = EmiNavTab.EMI }
-                                QuickActionPill(Modifier.weight(1f), "History", EmiIconKind.PAYMENTS, tokens) { activeTab = EmiNavTab.PAYMENTS }
-                                QuickActionPill(Modifier.weight(1f), "Support", EmiIconKind.PHONE, tokens) { activeTab = EmiNavTab.DEVICE }
+                                QuickActionPill(Modifier.weight(1f), "Schedule", EmiIconKind.EMI, tokens) { paymentSection = "schedule"; activeTab = EmiNavTab.PAYMENTS }
+                                QuickActionPill(Modifier.weight(1f), "History", EmiIconKind.PAYMENTS, tokens) { paymentSection = "history"; activeTab = EmiNavTab.PAYMENTS }
+                                QuickActionPill(Modifier.weight(1f), "Support", EmiIconKind.PHONE, tokens) { activeTab = EmiNavTab.SUPPORT }
                             }
                         }
                         if (!isWide) {
@@ -312,7 +389,7 @@ internal fun EmiCustomerApp(
                         }
                         // Upcoming installments (next 3)
                         val upcoming = installments.filter { !it.isPaid }.take(3)
-                        item { EmiSectionHeader("Upcoming installments", "View all") { activeTab = EmiNavTab.EMI } }
+                        item { EmiSectionHeader("Upcoming installments", "View all") { paymentSection = "schedule"; activeTab = EmiNavTab.PAYMENTS } }
                         if (upcoming.isEmpty()) {
                             item { EmiEmptyState("All installments paid", "Your agreement balance is ₹0. Thank you!", EmiIconKind.CHECK, tokens) }
                         } else {
@@ -320,8 +397,22 @@ internal fun EmiCustomerApp(
                         }
                     }
 
-                    EmiNavTab.EMI -> {
-                        item { EmiSectionHeader("EMI Agreement", if (expandTerms) "Hide terms" else "Show terms") { expandTerms = !expandTerms } }
+                    EmiNavTab.PAYMENTS -> {
+                        item { EmiSectionHeader("Payments & EMI schedule", if (expandTerms) "Hide terms" else "Show terms") { expandTerms = !expandTerms } }
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                                FilterChip(
+                                    selected = paymentSection == "schedule",
+                                    onClick = { paymentSection = "schedule" },
+                                    label = { Text("Schedule (${installments.size})") },
+                                )
+                                FilterChip(
+                                    selected = paymentSection == "history",
+                                    onClick = { paymentSection = "history" },
+                                    label = { Text("History (${entriesJson.length()})") },
+                                )
+                            }
+                        }
                         item {
                             EmiProgressCard(
                                 EmiFormat.inr(summary.totalPaise), EmiFormat.inr(summary.paidPaise),
@@ -334,7 +425,7 @@ internal fun EmiCustomerApp(
                                 Surface(shape = RoundedCornerShape(EmiRadius.lg), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, tokens.border), modifier = Modifier.fillMaxWidth()) {
                                     Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text("Device: $deviceModel", style = MaterialTheme.typography.bodyMedium)
-                                        Text("Agreement ID: ${agreementId.take(8).uppercase()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Agreement ID: $agreementRef", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text("Statement date: ${activeRecord.optString("as_of")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text("Original selling price: ${EmiFormat.inr(activeRecord.optLong("price"))}", style = MaterialTheme.typography.bodySmall)
                                         Text("Down payment: ${EmiFormat.inr(activeRecord.optLong("deposit"))}", style = MaterialTheme.typography.bodySmall)
@@ -351,67 +442,39 @@ internal fun EmiCustomerApp(
                                     enabled = downloadEnabled,
                                     onClick = { onDownload(agreementId, null) },
                                 ) { Text("Save agreement") }
-                                OutlinedButton(
-                                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
-                                    shape = RoundedCornerShape(EmiRadius.pill),
-                                    onClick = { showDispute = !showDispute },
-                                ) { Text(if (showDispute) "Cancel" else "Raise dispute") }
-                            }
-                        }
-                        if (showDispute) {
-                            item {
-                                Surface(shape = RoundedCornerShape(EmiRadius.lg), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, tokens.border), modifier = Modifier.fillMaxWidth()) {
-                                    Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
-                                        Text("Dispute assistance", style = MaterialTheme.typography.titleSmall)
-                                        EmiTextField(disputeReason, { disputeReason = it.take(2000) }, stringResource(R.string.dispute_reason), singleLine = false)
-                                        EmiPrimaryButton(stringResource(R.string.submit_dispute), enabled = downloadEnabled && disputeReason.trim().length >= 5, modifier = Modifier.fillMaxWidth()) {
-                                            onRaiseDispute(agreementId, disputeReason)
-                                            disputeReason = ""
-                                            showDispute = false
-                                        }
-                                    }
+                                if (summary.balancePaise > 0L) {
+                                    EmiPrimaryButton("Pay via UPI", modifier = Modifier.weight(1f)) { showPaymentInfoSheet = true }
                                 }
                             }
                         }
-                        item { EmiSectionHeader("Installment schedule (${installments.size})") }
-                        items(installments, key = { "sch-${it.seq}" }) { inst -> EmiInstallmentCard(inst, tokens) }
-                    }
-
-                    EmiNavTab.PAYMENTS -> {
-                        item { EmiSectionHeader("Payments & receipts") }
-                        item {
-                            Surface(shape = RoundedCornerShape(EmiRadius.lg), color = tokens.infoSoft, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(EmiSpacing.md), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("Manual payment verification", style = MaterialTheme.typography.titleSmall, color = tokens.info)
-                                    Text("Scan the owner’s QR and keep the transaction reference for shop verification.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (summary.balancePaise > 0L) {
-                                        EmiPrimaryButton("View payment instructions", modifier = Modifier.fillMaxWidth()) { showPaymentInfoSheet = true }
-                                    }
-                                }
-                            }
-                        }
-                        if (entriesJson.length() == 0) {
-                            item {
-                                EmiEmptyState(
-                                    title = stringResource(R.string.no_payments),
-                                    body = "Confirmed cash, UPI, or bank transfer payments appear here with receipts.",
-                                    icon = EmiIconKind.PAYMENTS,
-                                    tokens = tokens,
-                                )
-                            }
+                        if (paymentSection == "schedule") {
+                            item { EmiSectionHeader("Installment schedule (${installments.size})") }
+                            items(installments, key = { "sch-${it.seq}" }) { inst -> EmiInstallmentCard(inst, tokens) }
                         } else {
-                            items(entriesJson.length()) { i ->
-                                val e = entriesJson.getJSONObject(i)
-                                val ref = e.getString("reference")
-                                EmiPaymentCard(
-                                    reference = ref,
-                                    day = e.getString("day"),
-                                    amountText = EmiFormat.inr(e.getLong("amount")),
-                                    statusLabel = "Recorded",
-                                    enabled = downloadEnabled,
-                                    tokens = tokens,
-                                    onReceipt = { onDownload(agreementId, ref) },
-                                )
+                            item { EmiSectionHeader("Recorded payments & receipts") }
+                            if (entriesJson.length() == 0) {
+                                item {
+                                    EmiEmptyState(
+                                        title = stringResource(R.string.no_payments),
+                                        body = "Confirmed cash, UPI, or bank transfer payments appear here with receipts.",
+                                        icon = EmiIconKind.PAYMENTS,
+                                        tokens = tokens,
+                                    )
+                                }
+                            } else {
+                                items(entriesJson.length()) { i ->
+                                    val e = entriesJson.getJSONObject(i)
+                                    val ref = e.getString("reference")
+                                    EmiPaymentCard(
+                                        reference = ref,
+                                        day = e.getString("day"),
+                                        amountText = EmiFormat.inr(e.getLong("amount")),
+                                        statusLabel = "Recorded",
+                                        enabled = downloadEnabled,
+                                        tokens = tokens,
+                                        onReceipt = { onDownload(agreementId, ref) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -426,7 +489,11 @@ internal fun EmiCustomerApp(
                                 statusLabel = statusLabel,
                                 statusTone = statusTone,
                                 lastSyncText = lastSyncText,
-                                modeLabel = if (state.deviceOwner) "Authorized test mode (commercial restrictions disabled)" else "Standard EMIGuard customer app",
+                                modeLabel = buildString {
+                                    append(if (state.enrolledByDevice) "Device-bound enrollment · Auto-synced" else "Linked account session")
+                                    append(" · ")
+                                    append(if (state.deviceOwner) "Authorized test mode (commercial restrictions disabled)" else "Standard EMIGuard customer app")
+                                },
                                 tokens = tokens,
                             )
                         }
@@ -474,9 +541,36 @@ internal fun EmiCustomerApp(
                         }
                     }
 
-                    EmiNavTab.PROFILE -> {
+                    EmiNavTab.SUPPORT -> {
                         item { ShopHeader() }
-                        item { EmiSectionHeader("Account & device") }
+                        item { EmiSectionHeader("Shop support & account") }
+                        item {
+                            EmiSupportCard(
+                                groName = groName, groPhone = groPhone, groEmail = groEmail, tokens = tokens,
+                                onCall = { openDial(context, it) }, onEmail = { openMail(context, it) }, onEmergencyDial = { openDial(context, it) },
+                            )
+                        }
+                        item {
+                            Surface(shape = RoundedCornerShape(EmiRadius.lg), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, tokens.border), modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                                    Text("Payment dispute & lost-device help", style = MaterialTheme.typography.titleSmall)
+                                    Text("Report a billing question or notify your shop if this device is lost or stolen. Reporting never deletes receipts or agreement history.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    OutlinedButton(
+                                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                                        shape = RoundedCornerShape(EmiRadius.pill),
+                                        onClick = { showDispute = !showDispute },
+                                    ) { Text(if (showDispute) "Cancel report" else "Raise dispute / report issue") }
+                                    if (showDispute) {
+                                        EmiTextField(disputeReason, { disputeReason = it.take(2000) }, stringResource(R.string.dispute_reason), singleLine = false)
+                                        EmiPrimaryButton(stringResource(R.string.submit_dispute), enabled = downloadEnabled && disputeReason.trim().length >= 5, modifier = Modifier.fillMaxWidth()) {
+                                            onRaiseDispute(agreementId, disputeReason)
+                                            disputeReason = ""
+                                            showDispute = false
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         item { Text("EMIGuard · " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodySmall) }
                         item { OutlinedButton(onClick = onLockApp) { Text("Lock app") } }
                         item {

@@ -4,7 +4,7 @@ import { Operations } from "./operations";
 import { Archive } from "./archive";
 import { Shifts } from "./shifts";
 import { PortfolioPulse } from "./portfolio-pulse";
-import { useState, useEffect, useRef, lazy, Suspense, type FormEvent } from "react";
+import { useState, useEffect, useRef, lazy, Suspense, Fragment, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Staff } from "./staff";
 import { ComplianceSettings } from "./compliance-settings";
@@ -17,6 +17,15 @@ const Returns = lazy(()=>import("./returns").then(m=>({default:m.Returns})));
 import {OwnerPayments} from "./owner-qr";
 const PushConsole = lazy(()=>import("./push-console").then(m=>({default:m.PushConsole})));
 const LearningCenter = lazy(() => import("./learning-center"));
+const DesignSystemPreview = lazy(() => import("./design-system-preview"));
+import {
+  DesignSystemProvider,
+  StatusBadge,
+  useDesignSystem,
+  type DensityMode,
+  type ThemeMode,
+} from "./design-system";
+import { buildSaleTimeline, enrollmentStepIndex } from "./sale-timeline";
 import { FinancialCopy, KycFiles } from "./documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
 import { NewSaleWizard, type RegistrationPrefill } from "./new-sale-wizard";
@@ -61,8 +70,12 @@ import {
   UserCheck,
   BookOpen,
   HelpCircle,
+  Sun,
+  Moon,
+  Palette,
 } from "lucide-react";
 import "@fontsource-variable/inter";
+import "./design-system/utilities/design-system.css";
 import "./style.css";
 import "./retail.css";
 import {useDirectory} from "./directory";
@@ -90,6 +103,7 @@ const pages = [
   "Push diagnostics",
   "Payments",
   "Returns & refunds",
+  "Design system",
 ];
 const icons = [
   LayoutDashboard,
@@ -108,6 +122,7 @@ const icons = [
   Bell,
   HandCoins,
   Files,
+  Palette,
 ];
 
 const mask = (s: string) => "•••• " + s.slice(-4);
@@ -159,8 +174,8 @@ export function App({
     [voidOpen, setVoidOpen] = useState(false),
     [voidReason, setVoidReason] = useState(""),
     [voidBusy, setVoidBusy] = useState(false),
-    [count, limit] = useState(12),
-    [dark, theme] = useState(localStorage.theme === "dark");
+    [count, limit] = useState(12);
+  const { isDark: dark, themeMode, setThemeMode, toggleTheme, density, setDensity } = useDesignSystem();
   const [compact, setCompact] = useState(localStorage.navCompact === "yes");
   const [savingSale, setSavingSale] = useState(false);
   const working = busy || savingSale || enrollmentBusy || voidBusy;
@@ -260,8 +275,28 @@ export function App({
   const current = loans.find((x) => x.id === id);
   const entry = payments.find((x) => x.id === receipt);
   const [saleView, setSaleView] = useState<"sales" | "incidents" | "returns">("sales");
+  const [saleTab, setSaleTab] = useState<"overview" | "payments" | "schedule" | "device" | "customer" | "activity">("overview");
+  const [enrollFilter, setEnrollFilter] = useState("");
   const [showSaleDevice, setShowSaleDevice] = useState(false);
   const [releaseShortcut, setReleaseShortcut] = useState(false);
+  // Support direct deep links (?sale=<id>&tab=<tab> or /sales/:saleId) on mount
+  useEffect(() => {
+    try {
+      const pathMatch = location.pathname.match(/\/sales\/([^/]+)/);
+      const params = new URLSearchParams(location.search);
+      const deepSale = pathMatch?.[1] || params.get("sale");
+      const deepTab = params.get("tab") as typeof saleTab | null;
+      if (deepSale && data.loans.some((l) => l.id === deepSale)) {
+        pick(deepSale);
+        if (deepTab && ["overview", "payments", "schedule", "device", "customer", "activity"].includes(deepTab)) {
+          setSaleTab(deepTab);
+        }
+        show("Agreement details");
+      }
+    } catch {
+      // ignore invalid URL
+    }
+  }, []);
   const go = (i: number, f = "", monthly = false) => {
     setSaleView("sales");
     setPage(i);
@@ -273,9 +308,10 @@ export function App({
     limit(12);
     window.scrollTo(0, 0);
   };
-  const open = (l: Row, m = "Agreement details") => {
-    setShowSaleDevice(false);
+  const open = (l: Row, m = "Agreement details", tab: typeof saleTab = "overview") => {
+    setShowSaleDevice(tab === "device");
     setReleaseShortcut(false);
+    setSaleTab(tab);
     pick(l.id);
     show(m);
   };
@@ -299,7 +335,8 @@ export function App({
     .filter(
       (l) =>
         match(l.name, l.model, l.phone.slice(-4), l.id.slice(0, 8)) &&
-        matchesFilter(l, filter),
+        matchesFilter(l, filter) &&
+        (!enrollFilter || String(l.enrollment_status || "pending_scan") === enrollFilter),
     )
     .sort((a, b) => (a.next?.day || "z").localeCompare(b.next?.day || "z"));
   const emiFilterPills = [
@@ -466,11 +503,14 @@ export function App({
   }
   function plan(items: Row[]) {
     return table(
-      ["EMI", "Due date", "Amount", "Paid", "Status"],
+      ["EMI", "Due date", "Amount", "Paid", "Remaining", "Overdue", "Status", "Action"],
       items.map((x) => {
         const paid = Number(x.paid || 0);
-        const isPaid = paid >= Number(x.amount);
+        const amount = Number(x.amount);
+        const rem = Math.max(0, amount - paid);
+        const isPaid = paid >= amount;
         const isPartial = paid > 0 && !isPaid;
+        const dpd = !isPaid && x.day < today ? Math.max(1, Math.floor((Date.parse(today) - Date.parse(x.day)) / 86400000)) : 0;
         const label = isPaid
           ? "Paid"
           : x.day < today
@@ -491,12 +531,19 @@ export function App({
               : "st-active";
         return (
           <tr key={x.seq}>
-            <td>#{x.seq}</td>
+            <td className="ds-numeric">#{x.seq}</td>
             <td>{date(x.day, true)}</td>
-            <td>{money(x.amount)}</td>
-            <td>{money(paid)}</td>
+            <td className="ds-numeric">{money(amount)}</td>
+            <td className="ds-numeric">{money(paid)}</td>
+            <td className="ds-numeric">{money(rem)}</td>
+            <td className="ds-numeric">{dpd > 0 ? `${dpd}d` : "—"}</td>
             <td>
               <span className={`financing-state-pill ${cls}`}>{label}</span>
+            </td>
+            <td>
+              {!isPaid && current && !current.onHold ? (
+                <button type="button" className="link" onClick={() => show("Record payment")}>Collect</button>
+              ) : "—"}
             </td>
           </tr>
         );
@@ -742,9 +789,10 @@ export function App({
         </div>
         <nav>
           {([0, 3, 1, 2, 4, 12, 6, 7, -1] as const).map((section) => {
-            const secondary = [5, 8, 9, 10, 11, 13, 14];
+            const secondary = [5, 8, 9, 10, 11, 13, 14, 16];
             const links = (section === -1 ? secondary : [section]).map((i) => {
             const p = pages[i];
+            if (i === 16 && !owner && !import.meta.env.DEV) return null;
             if (i === 14 && (!owner || !workspace.compliance)) return null;
             if (i === 13 && !workspace.push) return null;
             if (i === 12 && !workspace.shift) return null;
@@ -773,10 +821,26 @@ export function App({
             );
             });
             return section === -1 ? (
-              <details className="secondary-nav" key="tools" open={secondary.includes(page) || undefined}>
-                <summary>More tools</summary>
-                {links}
-              </details>
+              <Fragment key="staff-tools">
+                {owner && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      go(7);
+                      window.setTimeout(() => {
+                        document.getElementById("staff-branches-anchor")?.scrollIntoView({ behavior: "smooth" });
+                      }, 120);
+                    }}
+                  >
+                    <UserCheck />
+                    Staff &amp; Branches
+                  </button>
+                )}
+                <details className="secondary-nav" open={secondary.includes(page) || undefined}>
+                  <summary>More tools</summary>
+                  {links}
+                </details>
+              </Fragment>
             ) : links;
           })}
         </nav>
@@ -791,8 +855,7 @@ export function App({
         </button>
         {signOut && (
           <button
-            className="outline"
-            style={{ marginBottom: 14 }}
+            className="outline u-signout-btn"
             onClick={signOut}
           >
             Sign out
@@ -862,6 +925,15 @@ export function App({
             <span>Help</span>
           </button>
           <button
+            type="button"
+            className="lc-help-btn"
+            aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+            title={dark ? "Light theme" : "Dark theme"}
+            onClick={toggleTheme}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+          <button
             className="bell"
             aria-label="Collection alerts"
             onClick={() => show("Collection alerts")}
@@ -873,7 +945,7 @@ export function App({
         <article data-page={page}>
           <div className="row title">
             <div>
-              <h1>{pages[page]}</h1>
+              <h1>{page === 3 ? "Sales & EMI" : pages[page]}</h1>
               {workspace.watch && <small className="sync-state" role="status" data-live={connection==="Live"&&!syncError}>
                 {syncError ? "Refresh failed · Retrying" : connection}
               </small>}
@@ -1069,18 +1141,24 @@ export function App({
               </div>
               {page === 3 ? (
                 <Grid<Row & { id: string }> name="Sales" items={rows.map((sale) => ({ ...sale, id: sale.id }))} allowExport={owner} columns={[
-                  { label: "Sale ID", value: (sale) => sale.id.slice(0, 8) },
-                  { label: "Customer", value: (sale) => sale.name, render: person },
-                  { label: "Mobile", value: (sale) => mask(sale.phone) },
-                  { label: "Device", value: (sale) => sale.model },
-                  { label: "Sale amount", value: (sale) => sale.price, render: (sale) => money(sale.price) },
-                  { label: "Outstanding", value: (sale) => sale.balance, render: (sale) => money(sale.balance) },
-                  { label: "Next EMI", value: (sale) => sale.next?.day || "", render: (sale) => sale.next ? date(sale.next.day, true) : "—" },
-                  { label: "Payment status", value: (sale) => sale.onHold ? "Hold" : sale.status },
+                  { label: "Sale ID", value: (sale) => sale.id.slice(0, 8), priority: 1, render: (sale) => (
+                    <button type="button" className="link ds-mono" onClick={() => open(sale)}>{sale.id.slice(0, 8)}</button>
+                  ) },
+                  { label: "Customer", value: (sale) => sale.name, render: person, priority: 1 },
+                  { label: "Mobile", value: (sale) => mask(sale.phone), priority: 3 },
+                  { label: "Device", value: (sale) => sale.model, priority: 2 },
+                  { label: "Sale amount", value: (sale) => sale.price, render: (sale) => money(sale.price), numeric: true, priority: 3 },
+                  { label: "Down payment", value: (sale) => sale.deposit, render: (sale) => money(sale.deposit), numeric: true, priority: 3 },
+                  { label: "Financed", value: (sale) => sale.price - sale.deposit, render: (sale) => money(sale.price - sale.deposit), numeric: true, priority: 3 },
+                  { label: "Paid", value: (sale) => sale.paid, render: (sale) => money(sale.paid), numeric: true, priority: 2 },
+                  { label: "Outstanding", value: (sale) => sale.balance, render: (sale) => money(sale.balance), numeric: true, priority: 1 },
+                  { label: "Next EMI", value: (sale) => sale.next?.day || "", render: (sale) => sale.next ? date(sale.next.day, true) : "—", priority: 2 },
+                  { label: "Payment status", value: (sale) => sale.onHold ? "Hold" : sale.status, render: (sale) => <StatusBadge status={sale.onHold ? "Hold" : sale.status} />, priority: 1 },
+                  { label: "Enrollment", value: (sale) => ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending", render: (sale) => <StatusBadge status={String(sale.enrollment_status || "pending_scan")} label={ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending"} />, priority: 3 },
                   { label: "Actions", action: true, value: () => "", render: (sale) => (
                     <div className="sale-row-actions">
                       {sale.balance > 0 && !sale.onHold && <button type="button" className="link" onClick={() => open(sale, "Record payment")}>Collect</button>}
-                      {!clerk && <button type="button" className="link" onClick={() => { open(sale); setShowSaleDevice(true); }}>Manage device</button>}
+                      {!clerk && <button type="button" className="link" onClick={() => { open(sale, "Agreement details", "device"); setShowSaleDevice(true); }}>Manage device</button>}
                     </div>
                   ) },
                 ]} />
@@ -1215,6 +1293,27 @@ export function App({
               </button>
             </section>
           )}
+          {page === 3 && (
+            <div className="ds-filter-bar u-mb-3">
+              <label className="ds-label">
+                Enrollment filter{" "}
+                <select
+                  className="ds-select ds-select-sm"
+                  aria-label="Filter sales by enrollment status"
+                  value={enrollFilter}
+                  onChange={(e) => setEnrollFilter(e.target.value)}
+                >
+                  <option value="">All enrollment states</option>
+                  {(Object.keys(ENROLLMENT_LABELS) as EnrollmentStatus[]).map((st) => (
+                    <option key={st} value={st}>
+                      {ENROLLMENT_LABELS[st]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {page === 7 && <div id="staff-branches-anchor" />}
           {page === 7 && workspace.integrations && <Integrations key={shop} api={workspace.integrations}/>}
           {page === 7 && workspace.branchAdmin && <BranchAdmin api={workspace.branchAdmin} branches={branches} revision={staffRevision} />}
           {page === 7 && workspace.staff && <Staff key={shop+"-"+branch} revision={staffRevision} workspace={workspace} loans={list} reload={async()=>refresh(await snapshot())} inventory={()=>{find("");setPage(2)}} />}
@@ -1248,8 +1347,13 @@ export function App({
               />
             </Suspense>
           )}
+          {page === 16 && (
+            <Suspense fallback={<div className="loading">Loading design system…</div>}>
+              <DesignSystemPreview />
+            </Suspense>
+          )}
           {page === 7 && (
-            <section className="panel">
+            <section className="panel u-stack-md">
               <h2>{workspace.name}</h2>
               <p>
                 {workspace.user} · {role}
@@ -1267,14 +1371,37 @@ export function App({
                   Switch shop
                 </button>
               )}
+              <div className="settings-grid">
+                <label>
+                  Appearance theme
+                  <select
+                    aria-label="Appearance theme"
+                    value={themeMode}
+                    onChange={(e) => setThemeMode(e.target.value as ThemeMode)}
+                  >
+                    <option value="system">System default</option>
+                    <option value="light">Light theme</option>
+                    <option value="dark">Dark theme</option>
+                  </select>
+                </label>
+                <label>
+                  Display density
+                  <select
+                    aria-label="Display density"
+                    value={density}
+                    onChange={(e) => setDensity(e.target.value as DensityMode)}
+                  >
+                    <option value="compact">Compact (default)</option>
+                    <option value="comfortable">Comfortable</option>
+                    <option value="spacious">Spacious</option>
+                  </select>
+                </label>
+              </div>
               <label className="check">
                 <input
                   type="checkbox"
                   checked={dark}
-                  onChange={() => {
-                    theme(!dark);
-                    localStorage.theme = String(!dark);
-                  }}
+                  onChange={toggleTheme}
                 />
                 Dark theme
               </label>
@@ -1648,7 +1775,34 @@ export function App({
                 </div>
               </div>
 
-              <div className="terms-grid">
+              <nav className="ds-tabs ds-tabs-pills sale-workspace-tabs" aria-label="Sale workspace sections">
+                {([
+                  ["overview", "Overview"],
+                  ["payments", `Payments (${current.entries.length})`],
+                  ["schedule", `EMI Schedule (${current.plan.length})`],
+                  ["device", "Device & Enrollment"],
+                  ["customer", "Customer & Documents"],
+                  ["activity", "Activity & Incidents"],
+                ] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={saleTab === key}
+                    className={saleTab === key ? "ds-tab is-active" : "ds-tab"}
+                    onClick={() => {
+                      setSaleTab(key);
+                      if (key === "device") setShowSaleDevice(true);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </nav>
+
+              {(saleTab === "overview") && (
+              <>
+              <div id="sale-terms" className="terms-grid sale-section-block">
                 <div><small>Sale price</small><span>{money(current.price)}</span></div>
                 <div><small>Down payment</small><span>{money(current.deposit)}</span></div>
                 <div><small>Interest</small><span>{current.method} {current.bps / 100}%</span></div>
@@ -1670,7 +1824,33 @@ export function App({
                   </small>
                 </div>
               )}
+              <div className="agreement-enroll-bar">
+                <div className="u-flex-between">
+                  <small className="agreement-kicker">
+                    Enrollment progress · Step {enrollmentStepIndex(current.enrollment_status)} of 3
+                  </small>
+                  <StatusBadge
+                    status={String(current.enrollment_status || "pending_scan")}
+                    label={ENROLLMENT_LABELS[(current.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending Scan"}
+                  />
+                </div>
+                <div className="wizard-steps wizard-steps-3" aria-label="Enrollment progress">
+                  {["1. Sale created", "2. QR / token", "3. Enrolled"].map((label, idx) => {
+                    const step = enrollmentStepIndex(current.enrollment_status);
+                    return (
+                      <div key={label} className={idx + 1 < step ? "wizard-step done" : idx + 1 === step ? "wizard-step active" : "wizard-step"}>
+                        <span className="wizard-step-num">{idx + 1}</span>
+                        <span>{label.slice(3)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              </>
+              )}
 
+              {(saleTab === "overview" || saleTab === "device") && (
+              <div id="sale-device" className="sale-section-block">
               {!clerk && (
                 <div className="control-entry">
                   <div><strong>Device access</strong>
@@ -1688,10 +1868,13 @@ export function App({
                   workspace={workspace} loans={[current]} revision={deviceRevision} focusRelease={releaseShortcut}
                   today={today} branch="" search="" onOpenAgreement={open} />
               )}
-              {workspace.securityIncidents && (
+              </div>
+              )}
+              {workspace.securityIncidents && (saleTab === "device" || saleTab === "activity") && (
                 <SaleSecurityIncidents key={current.id} loan={current.id} api={workspace.securityIncidents} />
               )}
-              <div className="agreement-enroll-bar">
+              {saleTab === "device" && (
+              <div id="sale-enrollment" className="agreement-enroll-bar sale-section-block">
                 <div className="row">
                   <div>
                     <small className="agreement-kicker">Device enrollment status</small>
@@ -1813,7 +1996,7 @@ export function App({
                           </div>}
                         </>}
                         {owner && workspace.deviceRegistry?.issueQrSession && (
-                          <div className="wizard-btn-row" style={{ marginTop: 6 }}>
+                          <div className="wizard-btn-row u-mt-2">
                             <button
                               type="button"
                               className="outline"
@@ -1939,6 +2122,7 @@ export function App({
                   </div>
                 )}
               </div>
+              )}
 
               <div className="agreement-meta-line">
                 <small>
@@ -1957,7 +2141,19 @@ export function App({
                 )}
               </div>
 
-              <div className="agreement-schedule"><h3>Payment schedule</h3>{plan(current.plan)}</div>
+              {(saleTab === "overview" || saleTab === "schedule") && (
+              <div id="sale-schedule" className="agreement-schedule sale-section-block">
+                <div className="u-flex-between">
+                  <h3>Payment schedule</h3>
+                  {current.balance > 0 && !current.onHold && (
+                    <button type="button" className="link" onClick={() => show("Record payment")}>
+                      Collect next installment
+                    </button>
+                  )}
+                </div>
+                {plan(current.plan)}
+              </div>
+              )}
 
               <div className="agreement-actions">
                 {current.balance > 0 && !current.onHold && (
@@ -1965,6 +2161,16 @@ export function App({
                 )}
                 {workspace.returns && <button type="button" className="outline" onClick={() => show("Return or replace device")}>Return or replace device</button>}
                 {print}
+                <button
+                  type="button"
+                  className="outline"
+                  onClick={() => {
+                    const shareUrl = `${location.origin}${location.pathname}?sale=${current.id}&tab=${saleTab}`;
+                    void navigator.clipboard?.writeText(shareUrl).catch(() => {});
+                  }}
+                >
+                  Copy sale link
+                </button>
                 {owner && workspace.compliance && (
                   <>
                     <button
@@ -2036,7 +2242,7 @@ export function App({
                 )}
               </div>
 
-              {workspace.documents && (
+              {(saleTab === "overview" || saleTab === "customer") && workspace.documents && (
                 <FinancialCopy
                   api={workspace.documents}
                   kind="agreement"
@@ -2044,8 +2250,74 @@ export function App({
                 />
               )}
 
+              {saleTab === "customer" && (
+                <div className="agreement-enroll-bar sale-section-block">
+                  <h3>Customer &amp; verification</h3>
+                  <div className="terms-grid">
+                    <div><small>Name</small><span>{current.name}</span></div>
+                    <div><small>Mobile</small><span>{mask(current.phone)}</span></div>
+                    <div><small>Branch</small><span>{current.branch}</span></div>
+                    <div><small>Signed by</small><span>{current.signer}</span></div>
+                  </div>
+                  {owner && workspace.documents && (
+                    <KycFiles key={current.customer} customer={current.customer} api={workspace.documents} />
+                  )}
+                </div>
+              )}
+
+              {saleTab === "payments" && (
+              <div id="sale-payments" className="sale-section-block">
+                <div className="agreement-subhead">Payments &amp; receipts ({current.entries.length})</div>
+                <Grid<Row & { id: string }>
+                  name="Sale payments"
+                  allowExport={owner}
+                  items={(current.entries as Row[]).map((e) => ({ ...e, id: e.id }))}
+                  columns={[
+                    { label: "Reference", value: (e) => e.ref, priority: 1 },
+                    { label: "Date", value: (e) => e.day, render: (e) => date(e.day, true), priority: 1 },
+                    { label: "Amount", value: (e) => Number(e.amount), render: (e) => money(e.amount), numeric: true, priority: 1 },
+                    { label: "Type", value: (e) => e.undo ? "Reversal" : "Payment", render: (e) => <StatusBadge status={e.undo ? "Rejected" : "Paid"} label={e.undo ? "Reversal" : "Recorded"} />, priority: 2 },
+                    { label: "Actions", action: true, value: () => "", render: (e) => (
+                      <div className="sale-row-actions">
+                        <button type="button" className="link" onClick={() => { pick(e.loan); setReceipt(e.id); show("Cash receipt"); }}>
+                          View receipt
+                        </button>
+                        {owner && !e.undo && !payments.some((p) => p.undo === e.id) && (
+                          <button type="button" className="link" onClick={() => { pick(e.loan); setReceipt(e.id); show("Reverse payment"); }}>
+                            Reverse
+                          </button>
+                        )}
+                      </div>
+                    ) },
+                  ]}
+                />
+              </div>
+              )}
+
+              {saleTab === "overview" && (
+              <div id="sale-payments" className="sale-section-block">
               <div className="agreement-subhead">Payments &amp; receipts ({current.entries.length})</div>
               {history(current.entries)}
+              </div>
+              )}
+
+              {saleTab === "activity" && (
+                <div className="agreement-enroll-bar sale-section-block">
+                  <h3>Activity timeline</h3>
+                  <ul className="financing-log">
+                    {buildSaleTimeline(current).map((ev) => (
+                      <li key={ev.id}>
+                        <strong>{ev.title}</strong>
+                        <small>
+                          {ev.at ? new Date(ev.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "—"} · {ev.actor}
+                          {ev.reference ? ` · Ref ${ev.reference}` : ""}
+                        </small>
+                        <div>{ev.detail}</div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {current.cases.length > 0 && (
                 <div className="agreement-cases">
@@ -2188,7 +2460,9 @@ if (import.meta.env.MODE === "demo") {
     .then(async ({ demoWorkspace }) => {
       const workspace = await demoWorkspace();
       root.render(
-        <App initial={await workspace.snapshot()} workspace={workspace} />,
+        <DesignSystemProvider>
+          <App initial={await workspace.snapshot()} workspace={workspace} />
+        </DesignSystemProvider>,
       );
     })
     .catch(() =>
@@ -2198,6 +2472,12 @@ if (import.meta.env.MODE === "demo") {
     );
 } else {
   import("./auth")
-    .then(({ Auth }) => root.render(<Auth Dashboard={App} />))
+    .then(({ Auth }) =>
+      root.render(
+        <DesignSystemProvider>
+          <Auth Dashboard={App} />
+        </DesignSystemProvider>,
+      ),
+    )
     .catch(() => root.render(<p>Unable to load sign-in. Reload the page.</p>));
 }

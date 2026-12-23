@@ -10,7 +10,12 @@ export const date = (day: string, year = false) =>
     year: year ? "numeric" : undefined,
   });
 export const statuses = ["On track", "Due today", "Overdue", "Completed"];
-const colors = ["#fa641f", "#ffb942", "#ef5360", "#19aa86"];
+const chartColors = [
+  "var(--color-chart-1)",
+  "var(--color-chart-2)",
+  "var(--color-chart-3)",
+  "var(--color-chart-4)",
+];
 export function Breakdown({
   loans,
   open,
@@ -27,7 +32,7 @@ export function Breakdown({
       <h2>Agreement status</h2>
       <div className="breakdown">
         <div className="ring">
-          <svg viewBox="0 0 120 120">
+          <svg viewBox="0 0 120 120" role="img" aria-label="Agreement status breakdown">
             {counts.map((n, i) => {
               const width = (n * 100) / (loans.length || 1);
               const start = offset;
@@ -40,7 +45,7 @@ export function Breakdown({
                   r="51"
                   fill="none"
                   strokeWidth="14"
-                  stroke={colors[i]}
+                  stroke={chartColors[i]}
                   pathLength="100"
                   strokeDasharray={Math.max(0, width - 0.65) + " 100"}
                   strokeDashoffset={-start}
@@ -50,16 +55,16 @@ export function Breakdown({
             })}
           </svg>
           <div>
-            <strong>{loans.length}</strong>
+            <strong className="ds-numeric">{loans.length}</strong>
             <small>Agreements</small>
           </div>
         </div>
         <div className="legend">
           {statuses.map((s, i) => (
             <button key={s} onClick={() => open(s)}>
-              <i style={{ background: colors[i] }} />
+              <i style={{ background: chartColors[i] }} />
               {s}
-              <b>{counts[i]}</b>
+              <b className="ds-numeric">{counts[i]}</b>
             </button>
           ))}
         </div>
@@ -132,7 +137,7 @@ export function Trend({ entries, today }: { entries: Row[]; today: string }) {
       <div className="plot" onPointerLeave={() => setHover(undefined)}>
         {[0, 1, 2, 3, 4].map((i) => (
           <div key={i} className="gridline" style={{ top: i * 25 + "%" }}>
-            <span>{i === 4 ? "₹0" : "₹" + (max * (4 - i)) / 400000 + "k"}</span>
+            <span className="ds-numeric">{i === 4 ? "₹0" : "₹" + (max * (4 - i)) / 400000 + "k"}</span>
           </div>
         ))}
         <svg
@@ -142,14 +147,14 @@ export function Trend({ entries, today }: { entries: Row[]; today: string }) {
         >
           <defs>
             <linearGradient id="fill" x2="0" y2="1">
-              <stop stopColor="#ff762d" stopOpacity=".29" />
-              <stop offset="1" stopColor="#ff762d" stopOpacity=".02" />
+              <stop stopColor="var(--color-chart-area)" stopOpacity=".29" />
+              <stop offset="1" stopColor="var(--color-chart-area)" stopOpacity=".02" />
             </linearGradient>
           </defs>
           <path d={path + " L600 160 H0 Z"} fill="url(#fill)" />
           <path
             d={path}
-            stroke="#f56318"
+            stroke="var(--color-chart-1)"
             fill="none"
             strokeWidth="3"
             vectorEffect="non-scaling-stroke"
@@ -172,7 +177,7 @@ export function Trend({ entries, today }: { entries: Row[]; today: string }) {
         ))}
         {hover !== undefined && (
           <div
-            className="tip"
+            className="tip ds-numeric"
             style={{
               left: Math.min(80, Math.max(20, X(hover) / 6)) + "%",
               top: Y(hover) - 10,

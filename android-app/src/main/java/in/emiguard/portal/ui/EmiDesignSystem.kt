@@ -27,27 +27,43 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/**
+ * Shared EMIGuard Design System tokens mapped to Jetpack Compose Material 3.
+ * Aligned with web design-system Layer 1/2/3 tokens (admin-web/design-system/tokens/):
+ * - Brand accent: Ember (#E8590C / #D95314 light, #FFBD52 / #FF9254 dark)
+ * - Spacing grid: 4dp base increments (matching web --p-space-* 4px scale)
+ * - Status hues: Emerald success, Amber warning, Rose danger, Cobalt info
+ * - Minimum touch target invariant: 48dp regardless of desktop density
+ */
 internal enum class EmiThemeMode(val wire: String) {
     SYSTEM("system"),
     LIGHT("light"),
     DARK("dark"),
 }
 
+internal enum class EmiDensityMode(val wire: String) {
+    COMPACT("compact"),
+    COMFORTABLE("comfortable"),
+    SPACIOUS("spacious"),
+}
+
 internal object EmiSpacing {
-    val xs = 4.dp
-    val sm = 8.dp
-    val md = 12.dp
-    val lg = 16.dp
-    val xl = 20.dp
-    val xxl = 24.dp
+    val xs = EmiGeneratedTokens.Spacing.s1
+    val sm = EmiGeneratedTokens.Spacing.s2
+    val md = EmiGeneratedTokens.Spacing.s3
+    val lg = EmiGeneratedTokens.Spacing.s4
+    val xl = EmiGeneratedTokens.Spacing.s5
+    val xxl = EmiGeneratedTokens.Spacing.s6
+    val minTouchTarget = EmiGeneratedTokens.Spacing.minTouch
 }
 
 internal object EmiRadius {
-    val sm = 12.dp
-    val md = 16.dp
-    val lg = 20.dp
+    val xs = EmiGeneratedTokens.Radius.rxs
+    val sm = EmiGeneratedTokens.Radius.rlg
+    val md = EmiGeneratedTokens.Radius.rxl
+    val lg = EmiGeneratedTokens.Radius.r2Xl
     val xl = 24.dp
-    val pill = 50.dp
+    val pill = EmiGeneratedTokens.Radius.rfull
 }
 
 @Immutable

@@ -70,7 +70,7 @@ export function Staff({
         </p>
         {people.map((p) => (
           <p key={p.account} className="row">
-            <span style={{ overflowWrap: "anywhere" }}>
+            <span className="u-wrap">
               {p.email} · {p.staff_role}
             </span>
             {p.staff_role !== "owner" && (

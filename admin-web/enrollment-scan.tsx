@@ -78,7 +78,7 @@ export function EnrollmentScan({ busy }: { busy: boolean }) {
   return <>
     <p>Scan the QR on Android’s registration confirmation, or paste the registration reference.</p>
     {camera && <video ref={video} muted playsInline aria-label="Registration QR camera preview"
-      style={{ maxWidth: "100%", maxHeight: 240, background: "#111" }} />}
+      className="u-scan-video" />}
     <button type="button" className="outline" disabled={busy} onClick={() => {
       setMessage("");
       setCamera(!camera);

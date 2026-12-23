@@ -1,0 +1,7 @@
+{
+  "button": { "heightCompact": 34, "heightComfortable": 38, "heightSpacious": 44, "radius": 8 },
+  "input": { "heightCompact": 34, "heightComfortable": 38, "heightSpacious": 44, "radius": 8 },
+  "dataGrid": { "headCompact": 36, "rowCompact": 40, "rowComfortable": 46, "rowSpacious": 54 },
+  "card": { "radius": 16, "padCompact": 16, "padComfortable": 20, "padSpacious": 24 },
+  "badge": { "height": 22, "radius": 9999 }
+}
