@@ -24,6 +24,15 @@ android {
    if (!(distribution in ['development', 'staging'])) throw new GradleException('Debug builds must use development or staging.')
    buildConfigField 'String', 'DISTRIBUTION', '"' + (distribution == 'staging' ? 'Staging integration' : 'Development simulation') + '"'
   }
+  stagingRelease {
+   debuggable false
+   minifyEnabled true
+   shrinkResources true
+   proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+   buildConfigField 'String', 'DISTRIBUTION', '"Staging QA"'
+   matchingFallbacks = ['release']
+   if (signingReady) signingConfig signingConfigs.production
+  }
   release {
    debuggable false
    minifyEnabled true
@@ -120,6 +129,21 @@ dependencies {
 }
 
 tasks.configureEach { task ->
+ if (task.name == 'preStagingReleaseBuild') {
+  task.doFirst {
+   if (!signingReady || !file(releaseSecrets.KEYSTORE).isFile()) {
+    throw new GradleException('Release signing credentials are required for stagingRelease.')
+   }
+   def origin = providers.environmentVariable('EMIGUARD_BACKEND_URL').orNull
+   def key = providers.environmentVariable('EMIGUARD_PUBLISHABLE_KEY').orNull
+   if (!origin || !origin.matches('https://[A-Za-z0-9.-]+(:[0-9]+)?/?') || !key || !key.matches('sb_publishable_[A-Za-z0-9_-]+')) {
+    throw new GradleException('Explicit HTTPS staging backend URL and publishable key are required.')
+   }
+   if (providers.environmentVariable('EMIGUARD_PROFILE').orElse('production').get().toLowerCase() != 'production') {
+    throw new GradleException('Signed staging QA release must keep commercial restriction flags disabled (EMIGUARD_PROFILE=production).')
+   }
+  }
+ }
  if (task.name == 'preReleaseBuild') {
   task.doFirst {
    if (!signingReady || !file(releaseSecrets.KEYSTORE).isFile()) {

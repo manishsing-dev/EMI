@@ -59,6 +59,15 @@ android {
             applicationIdSuffix '.staging'
             configureBackend(delegate, 'STAGING')
         }
+        stagingRelease {
+            debuggable false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            matchingFallbacks = ['release']
+            if (signingReady) signingConfig signingConfigs.production
+            configureBackend(delegate, 'STAGING')
+        }
         release {
             debuggable false
             minifyEnabled true
@@ -78,6 +87,11 @@ android {
 tasks.configureEach {
     if (name == 'preStagingBuild') doFirst {
         if (!config('STAGING')[0]) throw new GradleException('Staging backend configuration is required.')
+    }
+    if (name == 'preStagingReleaseBuild') doFirst {
+        if (!signingReady || !config('STAGING')[0] || !config('STAGING')[1]) {
+            throw new GradleException('Staging backend configuration and admin release signing are required for stagingRelease.')
+        }
     }
     if (name == 'preReleaseBuild') doFirst {
         if (!signingReady || !config('PRODUCTION')[0]) {
