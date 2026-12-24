@@ -26,6 +26,8 @@ jobs:
             echo "Potential secret detected!"
             exit 1
           fi
+      - name: Verify generated restriction flags
+        run: node scripts/generate-restriction-flags.mjs --check
       - name: Type check
         run: npx tsc --noEmit
       - name: Design token lint
@@ -51,7 +53,7 @@ jobs:
         env:
           EMIGUARD_BACKEND_URL: "https://ci-fixture.supabase.co"
           EMIGUARD_PUBLISHABLE_KEY: "sb_publishable_ci_fixture_key"
-          EMIGUARD_ENABLE_REAL_RESTRICTIONS: "false"
+          EMIGUARD_PROFILE: "production"
         run: ./gradlew testDebugUnitTest assembleDebug lintDebug --stacktrace
       - name: Stage downloadable APK artifact
         run: |

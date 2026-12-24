@@ -77,9 +77,28 @@ android {
   }
   buildConfigField 'String', 'BACKEND_URL', '"' + backend.replaceAll('/$', '') + '"'
   buildConfigField 'String', 'PUBLISHABLE_KEY', '"' + publicKey + '"'
-  // Device restrictions default to false unless explicitly enabled via EMIGUARD_ENABLE_REAL_RESTRICTIONS.
-  def realRestrictions = providers.environmentVariable('EMIGUARD_ENABLE_REAL_RESTRICTIONS').orElse('false').get().toBoolean()
+  // Single source of truth: config/device-restriction-config.json (production defaults all flags false).
+  def restrictionConfig = new groovy.json.JsonSlurper().parse(file('../config/device-restriction-config.json'))
+  def restrictionProfile = providers.environmentVariable('EMIGUARD_PROFILE').orElse('production').get().toLowerCase()
+  if (!(restrictionProfile in ['staging', 'production'])) {
+    throw new GradleException("Invalid EMIGUARD_PROFILE '${restrictionProfile}'. Must be staging or production.")
+  }
+  def profileFlags = restrictionConfig.profiles[restrictionProfile]
+  def envOverride = providers.environmentVariable('EMIGUARD_ENABLE_REAL_RESTRICTIONS').orNull
+  def realRestrictions = (restrictionProfile == 'staging' && envOverride != 'false') ? profileFlags.realRestrictionsEnabled : false
+  if (restrictionProfile == 'production' && envOverride == 'true') {
+    throw new GradleException('Production profile forbids enabling real restrictions until approved.')
+  }
+  buildConfigField 'String', 'RESTRICTION_PROFILE', '"' + restrictionProfile + '"'
   buildConfigField 'boolean', 'ENABLE_REAL_RESTRICTIONS', realRestrictions ? 'true' : 'false'
+  buildConfigField 'boolean', 'FLAG_BLOCK_FACTORY_RESET_DURING_EMI', profileFlags.blockFactoryResetDuringEmi ? 'true' : 'false'
+  buildConfigField 'boolean', 'FLAG_BLOCK_SAFE_BOOT_DURING_EMI', profileFlags.blockSafeBootDuringEmi ? 'true' : 'false'
+  buildConfigField 'boolean', 'FLAG_BLOCK_APPS_CONTROL_DURING_EMI', profileFlags.blockAppsControlDuringEmi ? 'true' : 'false'
+  buildConfigField 'boolean', 'FLAG_BLOCK_UNINSTALL_DURING_EMI', profileFlags.blockUninstallDuringEmi ? 'true' : 'false'
+  buildConfigField 'boolean', 'FLAG_APPLY_PROTECTION_ON_PROVISIONING', profileFlags.applyProtectionOnProvisioning ? 'true' : 'false'
+  buildConfigField 'boolean', 'FLAG_ENFORCE_PROTECTION_ON_SYNC', profileFlags.enforceProtectionOnSync ? 'true' : 'false'
+  buildConfigField 'boolean', 'FLAG_AUTO_ENTER_LOCK_TASK_ON_RESUME', profileFlags.autoEnterLockTaskOnResume ? 'true' : 'false'
+  buildConfigField 'boolean', 'FLAG_ALLOW_REMOTE_LOCK_COMMANDS', profileFlags.allowRemoteLockCommands ? 'true' : 'false'
  }
  buildFeatures { compose true; buildConfig true }
  compileOptions {

@@ -44,8 +44,8 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Push-Location $AppDir
 try {
     if ($Mode -eq "debug") {
-        if (-not $env:EMIGUARD_ENABLE_REAL_RESTRICTIONS) {
-            $env:EMIGUARD_ENABLE_REAL_RESTRICTIONS = "true"
+        if (-not $env:EMIGUARD_PROFILE) {
+            $env:EMIGUARD_PROFILE = "production"
         }
         $ApkOutDir = "build\outputs\apk\debug"
         if (Test-Path $ApkOutDir) { Remove-Item "$ApkOutDir\*.apk" -Force -ErrorAction SilentlyContinue }

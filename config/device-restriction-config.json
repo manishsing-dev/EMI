@@ -1,0 +1,34 @@
+{
+  "$schema": "https://emiguard.local/schemas/device-restriction-config.v1.json",
+  "version": 1,
+  "description": "Single source of truth for EMIGuard device restriction flags. Run `node scripts/generate-restriction-flags.mjs` after editing.",
+  "invariants": {
+    "unlockAlwaysAllowed": true,
+    "stopRingAlwaysAllowed": true,
+    "releaseAlwaysAllowed": true
+  },
+  "profiles": {
+    "staging": {
+      "realRestrictionsEnabled": true,
+      "blockFactoryResetDuringEmi": true,
+      "blockSafeBootDuringEmi": true,
+      "blockAppsControlDuringEmi": true,
+      "blockUninstallDuringEmi": true,
+      "applyProtectionOnProvisioning": true,
+      "enforceProtectionOnSync": true,
+      "autoEnterLockTaskOnResume": true,
+      "allowRemoteLockCommands": true
+    },
+    "production": {
+      "realRestrictionsEnabled": false,
+      "blockFactoryResetDuringEmi": false,
+      "blockSafeBootDuringEmi": false,
+      "blockAppsControlDuringEmi": false,
+      "blockUninstallDuringEmi": false,
+      "applyProtectionOnProvisioning": false,
+      "enforceProtectionOnSync": false,
+      "autoEnterLockTaskOnResume": false,
+      "allowRemoteLockCommands": false
+    }
+  }
+}

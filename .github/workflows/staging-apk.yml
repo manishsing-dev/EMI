@@ -42,7 +42,7 @@ jobs:
         env:
           EMIGUARD_BACKEND_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://staging-placeholder.supabase.co' }}
           EMIGUARD_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_staging_placeholder' }}
-          EMIGUARD_ENABLE_REAL_RESTRICTIONS: "true"
+          EMIGUARD_PROFILE: "staging"
           EMIGUARD_ANDROID_ENV: staging
         run: |
           chmod +x ./gradlew

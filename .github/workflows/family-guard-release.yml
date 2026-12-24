@@ -32,7 +32,7 @@ jobs:
         env:
           EMIGUARD_BACKEND_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://staging-placeholder.supabase.co' }}
           EMIGUARD_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_ci_placeholder' }}
-          EMIGUARD_ENABLE_REAL_RESTRICTIONS: "false"
+          EMIGUARD_PROFILE: "production"
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
       - name: Compute debug APK SHA-256 checksum
         run: |
@@ -60,7 +60,7 @@ jobs:
           EMIGUARD_BACKEND_URL: ${{ secrets.EMIGUARD_BACKEND_URL }}
           EMIGUARD_PRODUCTION_ORIGIN: ${{ secrets.EMIGUARD_PRODUCTION_ORIGIN }}
           EMIGUARD_PUBLISHABLE_KEY: ${{ secrets.EMIGUARD_PUBLISHABLE_KEY }}
-          EMIGUARD_ENABLE_REAL_RESTRICTIONS: "false"
+          EMIGUARD_PROFILE: "production"
         run: |
           if [ -z "$EMIGUARD_KEYSTORE" ] || [ -z "$EMIGUARD_BACKEND_URL" ]; then
             echo "Release signing secrets not configured — debug APK uploaded above. See docs/FAMILY_GUARD_PHASE2_DELIVERY.md."
