@@ -19,7 +19,7 @@
 7. **Web environment & build gates**: `import.meta.env.DEV` (Design System page in `admin-web/main.tsx:870`), `import.meta.env.PROD` (Service Worker registration in `admin-web/main.tsx:3073`), `import.meta.env.MODE === "demo"` (`admin-web/main.tsx:3072`, `customer-web/portal.tsx:58`), `import.meta.env.BASE_URL` (`admin-web/main.tsx:2655,3076`, `admin-web/auth.tsx:297,320`), `family-guard/supabase.ts:19-30`, and `SESSION_IDLE_MS` (60 hours in `admin-web/auth.tsx:33`).
 8. **Edge Function secrets & env vars**: `STAFF_ORIGIN`, `INTEGRATION_SHOP_ID`, `PUSH_DISPATCH_SHA256`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_SHOP_ID`, `RAZORPAY_TEST_KEY_ID`, `RAZORPAY_TEST_KEY_SECRET`, `RAZORPAY_TEST_ACCOUNT_ID`, `RAZORPAY_TEST_WEBHOOK_SECRET`, `RESTORE_SIGNING_PRIVATE_KEY`.
 9. **Ops & distribution script env vars**: `EMIGUARD_ENROLLMENT_TOKEN` (`scripts/emergency-unlock-code.mjs:13`), `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` (`scripts/send-apk-telegram.mjs:13-14`), `GOOGLE_APPLICATION_CREDENTIALS` (`scripts/configure-staging-push.ps1:17`), `ANDROID_HOME` (`scripts/verify-release-apk.ps1:14`).
-10. **All 5 GitHub Actions workflows** (`ci.yml`, `admin-android.yml`, `staging-apk.yml`, `static.yml`, `family-guard-release.yml`) including `inputs.staging_profile`, `inputs.build_label`, `inputs.build_variant`, and fallback placeholder values.
+10. **GitHub Actions workflows** (`ci.yml`, `admin-android.yml`, `staging-apk.yml`, `static.yml`, `family-guard-release.yml`, `qa-auto-release.yml`) including manual inputs, staging variables, and release artifact rules.
 11. **Unused generated SQL helpers & disabled draft file**:
     - `emilock_private.restriction_profile_enabled(text)` and `emilock_private.restriction_profile_flags(text)` in `supabase/generated/restriction_flags.sql:5-21` are **generated helpers not called by any migration or runtime RPC**.
     - `supabase/20261223001700_enable_device_restrictions.sql.disabled` is a disabled draft left outside `supabase/migrations/`.
@@ -176,17 +176,19 @@ VERIFICATION STATUS: `ENABLED_NOT_VERIFIED`
 
 ---
 
-FEATURE: `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` (Connected Web Mode vs Demo Mode)
+FEATURE: `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` / `VITE_EMIGUARD_PROFILE` / `VITE_EMIGUARD_PRODUCTION_URL` (Connected Web Mode vs Demo Mode)
 FILE: `vite.config.ts` / `admin-web/main.tsx` / `admin-web/hosted.ts` / `customer-web/portal.tsx` / `family-guard/supabase.ts`
 LINE: `vite.config.ts:5-25`, `admin-web/main.tsx:189,289,3069-3072`, `admin-web/hosted.ts:21-22`, `admin-web/compliance-settings.tsx:17`, `admin-web/device-financing.tsx:294`, `admin-web/new-sale-wizard.tsx:179,191`, `customer-web/portal.tsx:58`, `family-guard/supabase.ts:19-30`
 CURRENT VALUE: Configured via `.env.local` or CI vars/secrets (staging ref `zemqoiraiiuchmfukirf`)
-DEFAULT VALUE: Unset (non-demo builds throw in `vite.config.ts:8-9`)
-STAGING VALUE: Staging HTTPS Supabase URL + `sb_publishable_*` key
-PRODUCTION VALUE: Dedicated production HTTPS Supabase URL + `sb_publishable_*` key (must not be `zemqoiraiiuchmfukirf`)
+DEFAULT VALUE: Profile `production`; URL/key and production origin required for configured builds
+STAGING VALUE: Staging HTTPS Supabase URL + `sb_publishable_*` key; profile `staging`; production origin must be different
+PRODUCTION VALUE: Dedicated production HTTPS Supabase URL + `sb_publishable_*` key; profile `production`; URL must match `VITE_EMIGUARD_PRODUCTION_URL`
 ENABLE COMMAND:
 ```powershell
 $env:VITE_SUPABASE_URL = "https://<YOUR_PROJECT_REF>.supabase.co"
 $env:VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_<YOUR_KEY>"
+$env:VITE_EMIGUARD_PROFILE = "staging" # or production
+$env:VITE_EMIGUARD_PRODUCTION_URL = "https://<PRODUCTION_PROJECT_REF>.supabase.co"
 ```
 DISABLE COMMAND:
 ```powershell
@@ -208,7 +210,7 @@ node --env-file=.env.local tests/check-env.mjs
 node --env-file=.env.local scripts/check-hosted-readiness.mjs
 npm run lint
 ```
-DEPENDENCIES: Valid HTTPS origin (or `localhost`/`127.0.0.1`) with no path/query/credentials and `sb_publishable_*` key only (never `sb_secret_*` or `service_role`).
+DEPENDENCIES: Valid HTTPS project origins with no path/query/credentials and `sb_publishable_*` key only (never `sb_secret_*` or `service_role`); staging and production origins must not match.
 AUTHORIZATION REQUIREMENTS: Supabase project API key (publishable only).
 VERIFICATION STATUS: `ENABLED_NOT_VERIFIED` (staging configured locally; production project not yet provisioned).
 

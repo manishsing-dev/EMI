@@ -40,10 +40,11 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_EMIGUARD_PROFILE: ${{ inputs.staging_profile && 'staging' || 'production' }}
+          VITE_EMIGUARD_PRODUCTION_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
         run: |
-          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
-            echo "::warning::VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are not set. Deploying without demo data (will show Supabase setup required until configured)."
-          fi
+          test -n "$VITE_SUPABASE_URL" || { echo "::error::Configure the selected Supabase project URL before deployment."; exit 1; }
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "::error::Configure the selected Supabase publishable key before deployment."; exit 1; }
+          test -n "$VITE_EMIGUARD_PRODUCTION_URL" || { echo "::error::Configure EMIGUARD_PRODUCTION_ORIGIN before deployment."; exit 1; }
           npx tsc --noEmit
           npx vite build --base=/EMI/
 

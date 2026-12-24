@@ -30,7 +30,10 @@ set demo.uid='${parentA}';`,
     );
 
     const files = readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")).sort();
-    assert.ok(files.includes("20261223001400_family_guard_phase2_sync.sql"), "Phase 2 migration missing");
+    assert.ok(
+      files.includes("20261224002400_family_guard_phase2_sync.sql"),
+      "Phase 2 migration missing",
+    );
     for (const file of files) {
       await db.transaction((tx) => tx.exec(readFileSync("supabase/migrations/" + file, "utf8")));
     }

@@ -1,10 +1,15 @@
 import { defineConfig, loadEnv } from "vite";
 export default defineConfig(({ mode, command }) => {
-  const env = loadEnv(mode, process.cwd(), "VITE_SUPABASE_");
+  const env = loadEnv(mode, process.cwd(), "VITE_");
   if (mode !== "demo") {
     const url = env.VITE_SUPABASE_URL,
       key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    const profile = env.VITE_EMIGUARD_PROFILE || "production";
+    const productionUrl = env.VITE_EMIGUARD_PRODUCTION_URL;
     const requireConfigured = command === "build" && process.env.EMIGUARD_ALLOW_UNCONFIGURED_BUILD !== "true";
+    if (!["production", "staging"].includes(profile)) {
+      throw Error("VITE_EMIGUARD_PROFILE must be production or staging.");
+    }
     if (requireConfigured && (!url || !key)) {
       throw Error("Production builds require VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.");
     }
@@ -22,6 +27,28 @@ export default defineConfig(({ mode, command }) => {
           !["localhost", "127.0.0.1"].includes(endpoint.hostname))
       )
         throw Error("Invalid Supabase project URL.");
+      if (command === "build" || profile === "staging") {
+        if (!productionUrl) {
+          throw Error("Configured builds require VITE_EMIGUARD_PRODUCTION_URL.");
+        }
+        const production = new URL(productionUrl);
+        if (
+          production.protocol !== "https:" ||
+          production.username ||
+          production.password ||
+          production.pathname !== "/" ||
+          production.search ||
+          production.hash
+        ) {
+          throw Error("Production backend must be an HTTPS project origin.");
+        }
+        if (
+          (profile === "staging" && endpoint.origin === production.origin) ||
+          (profile === "production" && endpoint.origin !== production.origin)
+        ) {
+          throw Error(`${profile} backend does not match its configured origin.`);
+        }
+      }
     }
   }
   return {

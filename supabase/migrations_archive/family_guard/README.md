@@ -1,9 +1,13 @@
-# Archived `family_guard` Migrations (Isolated from EMI)
+# Family Guard Migration History
 
-These three migration files collided on timestamp prefixes (`20261223001300`, `20261223001400`, `20261223001500`) with EMI migrations inside `supabase/migrations/`:
+The original migration files remain here for historical reference. Their original
+timestamp prefixes collided with EMI migrations, so the active migrations have
+collision-free timestamps and are applied after the existing EMI migrations:
 
-- `20261223001300_family_guard_platform.sql` (collided with `20261223001300_admin_device_release.sql`)
-- `20261223001400_family_guard_phase2_sync.sql` (collided with `20261223001400_audit_p0_hardening.sql`)
-- `20261223001500_family_guard_phase3_live_ops.sql` (collided with `20261223001500_incident_device_assistance_guard.sql`)
+- `supabase/migrations/20261224002300_family_guard_platform.sql`
+- `supabase/migrations/20261224002400_family_guard_phase2_sync.sql`
+- `supabase/migrations/20261224002500_family_guard_phase3_live_ops.sql`
 
-**Zero bytes were deleted, renamed, or altered.** Before applying any migrations to a live Supabase project, run a read-only check against `supabase_migrations.schema_migrations` (`SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version;`) to confirm these `family_guard` files were not previously applied to the EMI production database.
+The copies in this archive are not loaded by Supabase. Before applying migrations
+to any hosted project, compare its migration history with the active filenames
+and versions; do not apply them without the normal database change approval.

@@ -79,11 +79,49 @@ set demo.uid='${parentA}';`,
     );
 
     const files = readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")).sort();
+    assert.ok(files.includes("20261224002300_family_guard_platform.sql"), "Family Guard migration missing");
+    assert.ok(files.includes("20261224002600_family_guard_fk_indexes.sql"), "Family Guard FK indexes migration missing");
     for (const file of files) {
       await db.transaction((tx) => tx.exec(readFileSync("supabase/migrations/" + file, "utf8")));
     }
 
     const q = async (sql: string) => (await db.query<any>(sql)).rows;
+    const familyGuardRls = await q(`
+      select n.nspname as schema_name, c.relname as table_name, c.relrowsecurity as rls_enabled,
+        exists (
+          select 1 from information_schema.role_table_grants g
+          where g.table_schema = n.nspname and g.table_name = c.relname
+            and g.grantee in ('PUBLIC', 'anon', 'authenticated')
+        ) as has_client_grants
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind = 'r' and (n.nspname = 'fg_private' or (n.nspname = 'public' and c.relname like 'fg\\_%' escape '\\'))
+      order by n.nspname, c.relname
+    `);
+    assert.ok(familyGuardRls.length > 0, "Family Guard tables must exist");
+    for (const table of familyGuardRls) {
+      assert.equal(table.rls_enabled, true, `${table.schema_name}.${table.table_name} must have RLS enabled`);
+      if (table.schema_name === "fg_private") {
+        assert.equal(table.has_client_grants, false, `${table.table_name} must not have direct client grants`);
+      }
+    }
+    const unindexedForeignKeys = await q(`
+      with fk_cols as (
+        select c.conrelid, c.conkey, n.nspname as schema_name, t.relname as table_name, c.conname
+        from pg_constraint c
+        join pg_class t on t.oid = c.conrelid
+        join pg_namespace n on n.oid = t.relnamespace
+        where c.contype = 'f' and n.nspname in ('public', 'emilock_private', 'fg_private')
+      )
+      select schema_name, table_name, conname
+      from fk_cols fk
+      where not exists (
+        select 1 from pg_index i
+        where i.indrelid = fk.conrelid and i.indisvalid
+          and (string_to_array(i.indkey::text, ' ')::int2[])[1:array_length(fk.conkey, 1)] = fk.conkey
+      )
+    `);
+    assert.deepEqual(unindexedForeignKeys, [], "Every active-migration foreign key must have a covering index");
 
     await db.exec("set role authenticated");
     const [{ res: famA }] = await q(`select public.fg_create_family('Alpha Family','Parent A') as res`);
