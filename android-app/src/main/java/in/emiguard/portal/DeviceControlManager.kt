@@ -176,6 +176,31 @@ internal object DeviceControlManager {
         ),
     ).ok
 
+    /**
+     * Executes a corporate-MDM remote factory wipe via DevicePolicyManager.wipeData(0).
+     * Strictly requires active Device Owner mode. Never clears owner or fakes success on unmanaged phones.
+     */
+    fun wipeCorporateDevice(context: Context): PolicyApplyResult {
+        val manager = dpm(context)
+        if (!manager.isDeviceOwnerApp(context.packageName)) {
+            return PolicyApplyResult(
+                ok = false,
+                verifiedState = "UNMANAGED",
+                detail = "Cannot wipe: app is not Device Owner",
+            )
+        }
+        return try {
+            manager.wipeData(0)
+            PolicyApplyResult(ok = true, verifiedState = "WIPE_INITIATED")
+        } catch (err: Exception) {
+            PolicyApplyResult(
+                ok = false,
+                verifiedState = "WIPE_FAILED",
+                detail = err.javaClass.simpleName + ": " + (err.message?.take(120) ?: "wipeData failed"),
+            )
+        }
+    }
+
     fun applyPlan(
         context: Context,
         activity: Activity?,

@@ -173,7 +173,7 @@ class DeviceSyncJobService : JobService() {
                 val dpd = liveStatus.optInt("dpd", 0)
                 val onHold = liveStatus.optBoolean("on_hold", false)
 
-                if (EmiguardFeatureFlags.ENFORCE_PROTECTION_ON_SYNC && isOwner && balancePaise > 0L && !onHold && !leaseExpired) {
+                if (EmiguardFeatureFlags.ENFORCE_PROTECTION_ON_SYNC && isOwner && (BuildConfig.IS_CORPORATE_MDM || (balancePaise > 0L && !onHold)) && !leaseExpired) {
                     DeviceControlManager.applyActiveEmiProtection(this@DeviceSyncJobService)
                 }
 
@@ -210,6 +210,29 @@ class DeviceSyncJobService : JobService() {
                         continue
                     }
 
+                    // Corporate-MDM remote wipe: ACK first so the server records confirmation before OS resets.
+                    if (DevicePolicyEngine.isWipeCommand(type)) {
+                        currentStep = "ack_command"
+                        if (!BuildConfig.IS_CORPORATE_MDM || !isOwner) {
+                            repo.ackCommand(loanId, id, "FAILED", "Remote wipe requires corporate_mdm Device Owner", activeToken)
+                            continue
+                        }
+                        repo.ackCommand(loanId, id, "ACKED", "Remote wipe initiated", activeToken)
+                        val wipeRes = DeviceControlManager.wipeCorporateDevice(this@DeviceSyncJobService)
+                        if (!wipeRes.ok) {
+                            runCatching { repo.ackCommand(loanId, id, "FAILED", wipeRes.detail, activeToken) }
+                        }
+                        return@launch
+                    }
+
+                    // Deduplicate and drop stale/out-of-order policy commands by monotonic seq.
+                    val cmdSeq = cmd.optLong("seq", 0L)
+                    val lastAppliedSeq = prefs.getLong("last_applied_cmd_seq", 0L)
+                    if (DevicePolicyEngine.shouldSkipStaleCommand(cmdSeq, lastAppliedSeq)) {
+                        repo.ackCommand(loanId, id, "FAILED", "Superseded by newer command", activeToken)
+                        continue
+                    }
+
                     // Do not infer a void from free text or a local balance. A missing RPC
                     // leaves the delivery pending for retry, never a false release ACK.
                     currentStep = "void_release_check"
@@ -229,6 +252,7 @@ class DeviceSyncJobService : JobService() {
                         dpd = dpd,
                         lockLeaseExpired = false,
                         realRestrictionsEnabled = allowRestriction,
+                        corporateMdmMode = BuildConfig.IS_CORPORATE_MDM,
                     )
                     currentStep = "ack_command"
                     if (plan == null) {
@@ -270,6 +294,7 @@ class DeviceSyncJobService : JobService() {
                             appliedState = res.verifiedState
                             stateChangedByCommand = true
                             val editor = prefs.edit().putString("applied_state", appliedState)
+                            if (cmdSeq > 0L) editor.putLong("last_applied_cmd_seq", cmdSeq)
                             if (plan.effectiveTier == PolicyTier.PARTIAL || plan.effectiveTier == PolicyTier.FULL) {
                                 if (!plan.simulatedOnly) {
                                     editor.putLong("last_verified_lock_at", System.currentTimeMillis())
