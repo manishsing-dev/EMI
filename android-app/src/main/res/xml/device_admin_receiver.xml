@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <device-admin xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-policies>
-        <!-- Minimal policy set only: no wipe-data, no contacts/SMS/location access. -->
-        <force-lock />
+        <!-- Minimal policy set only: no wipe-data, no unused force-lock, no contacts/SMS/location access. -->
     </uses-policies>
 </device-admin>

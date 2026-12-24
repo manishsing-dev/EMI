@@ -90,11 +90,11 @@
     <string name="local_ring_test">Test ring on this phone</string>
     <string name="ring_test_unavailable">The ring test is unavailable.</string>
     <string name="recovery_back">Back to sign in</string>
-    <string name="retail_registration_qr">Family Guard pairing QR code</string>
-    <string name="retail_registration_qr_help">In the Family Guard parent app, open Settings → Invite &amp; enroll device. Scan this code or enter the reference above.</string>
+    <string name="retail_registration_qr">EMIGuard enrollment QR code</string>
+    <string name="retail_registration_qr_help">In the EMIGuard staff app, open the agreement and generate an enrollment QR code. Scan it or enter the reference above.</string>
     <string name="retail_registration_reference">Pairing reference</string>
-    <string name="dpc_admin_description">Supports transparent, age-appropriate Family Guard safety and screen-time schedules under explicit guardian consent. Never reads private photos, messages, microphone feeds, or call logs. Location sharing is always visible and permission-gated.</string>
-    <string name="dpc_status_title">Family Guard safety status</string>
+    <string name="dpc_admin_description">Supports transparent EMIGuard EMI device management under explicit agreement and consent. Never reads private photos, messages, microphone feeds, or call logs. Location sharing is foreground-only, visible, and permission-gated.</string>
+    <string name="dpc_status_title">EMIGuard status</string>
     <string name="dpc_tier_unrestricted">Unrestricted</string>
     <string name="dpc_tier_partial">Partial restriction (30+ days past due)</string>
     <string name="dpc_tier_full">Full compliant restriction (60+ days past due)</string>
@@ -103,7 +103,7 @@
     <string name="dpc_mode_standard">Standard app · Not enrolled as Device Owner</string>
     <string name="dpc_dpd_label">Days past due: %1$d</string>
     <string name="dpc_unlock_sla">Unlock or release queued — 1-hour restoration guarantee.</string>
-    <string name="dpc_privacy_notice">Emergency calls (112, 100, 108) and essential family communications always stay active. No private photos, messages, or microphone recordings are collected. Location sharing is transparent, permission-gated, and never hidden.</string>
+    <string name="dpc_privacy_notice">Emergency calls (112, 100, 108) and essential communications always stay active. No private photos, messages, or microphone recordings are collected. Location sharing is foreground-only, permission-gated, and never hidden.</string>
     <string name="dpc_state_code">Compliance state: %1$s</string>
     <string name="pay_now_upi">Pay now via UPI</string>
     <string name="gro_contact_title">Grievance Redressal Officer (GRO)</string>

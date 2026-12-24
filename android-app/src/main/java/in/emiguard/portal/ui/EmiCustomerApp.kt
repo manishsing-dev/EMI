@@ -117,8 +117,12 @@ internal fun EmiCustomerApp(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             if (BuildConfig.DEBUG) {
-                val mode = if (EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) "real restrictions enabled" else "device restrictions simulated"
-                Text("${BuildConfig.DISTRIBUTION} · $mode",
+                val mode = if (EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) {
+                    "real restrictions enabled"
+                } else {
+                    "restrictions disabled (safe mode)"
+                }
+                Text("${BuildConfig.DISTRIBUTION} · profile=${EmiguardFeatureFlags.PROFILE} · $mode",
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium)
@@ -226,8 +230,17 @@ internal fun EmiCustomerApp(
                 contentPadding = PaddingValues(horizontal = EmiSpacing.lg, vertical = EmiSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(EmiSpacing.md),
             ) {
-                // State C: Offline stale-data banner
-                if (state.offline) {
+                // State C: Offline OR failed background sync stale-data banner (EMI-V019-03)
+                val dpcPrefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                val bgSyncFailed = state.enrolledByDevice &&
+                    dpcPrefs.getLong("last_bg_sync_at", 0L) > dpcPrefs.getLong("last_successful_sync", 0L) &&
+                    !dpcPrefs.getString("last_bg_sync_error", null).isNullOrBlank()
+                if (state.offline || bgSyncFailed) {
+                    val staleTitle = if (state.offline) {
+                        "Offline · Showing saved data"
+                    } else {
+                        "Sync failed · Showing saved data"
+                    }
                     item {
                         Surface(
                             shape = RoundedCornerShape(EmiRadius.md),
@@ -241,7 +254,7 @@ internal fun EmiCustomerApp(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Offline · Showing saved data", style = MaterialTheme.typography.titleSmall, color = tokens.warning)
+                                    Text(staleTitle, style = MaterialTheme.typography.titleSmall, color = tokens.warning)
                                     Text("Last synced: $lastSyncText. Balances may be outdated.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 TextButton(onClick = onRefresh, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {

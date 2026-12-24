@@ -682,9 +682,14 @@ export function DeviceFinancing({
     );
   }
 
+  const stagingProfile = import.meta.env.VITE_EMIGUARD_PROFILE === "staging";
   function actionAvailability(action: DeviceControlAction): string {
     if (!selected) return "Select a device.";
     if (selected.compliance_state === "RELEASED_COMPLETED") return "Device confirmed release.";
+    if (!api || !stagingProfile) {
+      if (action === "locate_device") return "Background location sharing is unavailable.";
+      if (action === "ring_phone") return "Remote ringing is paused until customer-approved assistance is available.";
+    }
     if (action === "request_partial_restriction" || action === "request_full_restriction") {
       if (selected.on_hold) return "Restrictions are blocked while a dispute is open.";
       if (selected.balance <= 0) return "Agreement is fully paid.";
@@ -695,6 +700,7 @@ export function DeviceFinancing({
         if (selected.dpd < 60) return "Full restrictions require 60+ days past due.";
         if (!selected.has_full_advance_notice) return "Record a matured 7-day advance notice first.";
       }
+      if (!api || !stagingProfile) return "Provider approval and verification are required.";
     }
     if (action === "ring_phone" || action === "stop_ring" || action === "locate_device" || action === "restore_access") {
       const heartbeatAt = Date.parse(selected.latest_heartbeat?.recorded_at ?? "");
@@ -1097,7 +1103,9 @@ export function DeviceFinancing({
                 <div className="quick-control-strip-head">
                   <span className="device-gate-note">
                     {partialDisabledReason
-                      ? `Partial lock paused: ${partialDisabledReason}`
+                      ? (!api || !stagingProfile
+                        ? `Commercial device restrictions are unavailable. ${partialDisabledReason}`
+                        : `Partial lock paused: ${partialDisabledReason}`)
                       : `Full lock paused: ${fullDisabledReason}`}
                   </span>
                   {!api && (
