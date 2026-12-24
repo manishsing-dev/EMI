@@ -2,9 +2,10 @@ name: Admin Android
 
 on:
   pull_request:
+    branches: [main, production]
     paths: ["android-admin/**", "android-app/gradle/**", "android-app/gradlew*", "scripts/build-admin-android.mjs", ".github/workflows/admin-android.yml"]
   push:
-    branches: [main]
+    branches: [main, production]
     paths: ["android-admin/**", "android-app/gradle/**", "android-app/gradlew*", "scripts/build-admin-android.mjs", ".github/workflows/admin-android.yml"]
   workflow_dispatch:
 

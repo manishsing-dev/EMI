@@ -718,9 +718,9 @@ export function DeviceFinancing({
   function actionAvailability(action: DeviceControlAction): string {
     if (!selected) return "Select a device.";
     if (selected.compliance_state === "RELEASED_COMPLETED") return "Device confirmed release.";
-    if (!api || !stagingProfile) {
-      if (action === "locate_device") return "Background location sharing is unavailable.";
-      if (action === "ring_phone") return "Remote ringing is paused until customer-approved assistance is available.";
+    if (!api) {
+      if (action === "locate_device") return "Foreground location requests require a connected backend.";
+      if (action === "ring_phone") return "Remote ringing requires a connected backend.";
     }
     if (action === "request_partial_restriction" || action === "request_full_restriction") {
       if (selected.on_hold) return "Restrictions are blocked while a dispute is open.";
@@ -1190,11 +1190,11 @@ export function DeviceFinancing({
                 </p>
                 <small className="location-empty-note">
                   {confirmAction === "ring_phone"
-                    ? "Plays a loud alarm ringtone + vibration on the enrolled phone (auto-stops after 60s)."
+                    ? "Plays a loud alarm ringtone + vibration on the enrolled phone (auto-stops after 30s)."
                     : confirmAction === "stop_ring"
                       ? "Stops the active ring alert on the enrolled phone."
                       : confirmAction === "locate_device"
-                        ? "Requests the phone's current GPS/network location."
+                        ? "Sends a visible location-share request notification to the phone (foreground consent required; no background GPS)."
                         : "Dispatches this command to the enrolled Device Owner handset. Calls, SMS, emergency (112/100/108), and UPI stay accessible."}
                 </small>
                 <div className="financing-hero-actions u-mt-2">
@@ -1278,7 +1278,7 @@ export function DeviceFinancing({
               <div><span>Notice eligibility</span><strong>{selected.has_full_advance_notice ? "7-day full notice logged" : selected.has_partial_notice ? "Partial notice logged" : "No formal notice logged"}</strong></div>
               <div><span>Dispute status</span><strong>{selected.on_hold ? "Open hold — restrictions blocked" : "Clear"}</strong></div>
               <div><span>Credential status</span><strong>{selected.compliance_state === "RELEASED_COMPLETED" ? "Released (retired)" : selected.latest_heartbeat ? "Active (check-in verified)" : "Unverified / awaiting enrollment"}</strong></div>
-              <div><span>Restriction availability</span><strong>{!api || !stagingProfile ? "Disabled (safe mode)" : partialDisabledReason ? `Blocked: ${partialDisabledReason}` : "Eligible for staging test"}</strong></div>
+              <div><span>Restriction availability</span><strong>{!api || !stagingProfile ? "Disabled (pending DLC/OEM authorization)" : partialDisabledReason ? `Blocked: ${partialDisabledReason}` : "Eligible for staging test"}</strong></div>
               <div><span>Customer app</span><strong>{selected.latest_heartbeat?.app_version || "No check-in"}</strong></div>
               <div><span>Last heartbeat / sync</span><strong>{selected.latest_heartbeat ? formatDateTimeIST(selected.latest_heartbeat.recorded_at) : "No authenticated check-in"}</strong>{selected.latest_heartbeat && !(nowMs - Date.parse(selected.latest_heartbeat.recorded_at) >= 0 && nowMs - Date.parse(selected.latest_heartbeat.recorded_at) <= 1_800_000) && <small className="device-gate-note"> · Stale (&gt;30 min or clock skew)</small>}</div>
               <div><span>Pending operation</span><strong>{selected.pending_command ? `${ACTION_LABELS[selected.pending_command.action]} (Pending)` : "None reported"}</strong></div>

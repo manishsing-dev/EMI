@@ -28,3 +28,10 @@ test("location preview requires foreground action and never runs in the device w
   const worker = readFileSync("android-app/src/main/java/in/emiguard/portal/DeviceSyncJobService.kt", "utf8");
   assert.doesNotMatch(worker, /getCurrentFix|reportLocation/);
 });
+
+test("connected production web allows ring and foreground location requests while keeping restrictions gated", () => {
+  const ui = readFileSync("admin-web/device-financing.tsx", "utf8");
+  assert.match(ui, /if\s*\(!api\)\s*\{\s*if\s*\(action === "locate_device"\)/);
+  assert.match(ui, /if\s*\(!api \|\| !stagingProfile\) return "Provider approval and verification are required\."/);
+  assert.match(ui, /auto-stops after 30s/);
+});
