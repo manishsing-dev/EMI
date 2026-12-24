@@ -79,14 +79,18 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release & sync checksum + download URL to Supabase
-        if: hashFiles('SafetyGuard-MDM.apk') != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != '' && vars.EMIGUARD_SHOP_ID != ''
+        if: hashFiles('SafetyGuard-MDM.apk') != ''
         env:
           GH_TOKEN: ${{ github.token }}
           SUPABASE_URL: ${{ vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          EMIGUARD_SHOP_ID: ${{ vars.EMIGUARD_SHOP_ID }}
+          EMIGUARD_SHOP_ID: ${{ vars.EMIGUARD_SHOP_ID || secrets.EMIGUARD_SHOP_ID }}
         run: |
           set -euo pipefail
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$EMIGUARD_SHOP_ID" ] || [ -z "$SUPABASE_URL" ]; then
+            echo "Skipping GitHub Release / Supabase sync: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, or EMIGUARD_SHOP_ID is unset."
+            exit 0
+          fi
           TAG="mdm-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" \
             SafetyGuard-MDM.apk \
