@@ -273,6 +273,12 @@ export function App({
   useEffect(() => {
     setCustomerCode(""); setPortalLink(""); setLinkNotice("");
     if (modal !== "Agreement details") setIssuedToken("");
+    if (modal === "Agreement details" && id) {
+      const targetHash = `#/agreement/${encodeURIComponent(id)}`;
+      if (window.location.hash !== targetHash) {
+        window.history.replaceState(null, "", targetHash);
+      }
+    }
   }, [modal,id]);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -1731,9 +1737,11 @@ export function App({
       <dialog
         ref={dialog}
         className={
-          modal === "New sale" || modal === "Agreement details"
-            ? "wizard-dialog"
-            : undefined
+          modal === "Agreement details"
+            ? "wizard-dialog agreement-route-page"
+            : modal === "New sale"
+              ? "wizard-dialog"
+              : undefined
         }
         aria-labelledby="heading"
         aria-busy={working}
@@ -1744,11 +1752,36 @@ export function App({
           setVoidOpen(false);
           setVoidReason("");
           setRegistrationPrefill(undefined);
+          if (window.location.hash.startsWith("#/agreement/")) {
+            window.history.replaceState(null, "", window.location.pathname + window.location.search);
+          }
           show("");
         }}
       >
         <div className="row">
-          <h2 id="heading">{modal}</h2>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            {modal === "Agreement details" && (
+              <button
+                type="button"
+                className="outline"
+                disabled={working}
+                onClick={() => {
+                  setIssuedToken("");
+                  setEnrollmentEdit(false);
+                  setVoidOpen(false);
+                  setVoidReason("");
+                  setRegistrationPrefill(undefined);
+                  if (window.location.hash.startsWith("#/agreement/")) {
+                    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+                  }
+                  show("");
+                }}
+              >
+                ← Back
+              </button>
+            )}
+            <h2 id="heading">{modal}</h2>
+          </div>
           <button
             aria-label="Close"
             disabled={working}
@@ -1758,6 +1791,9 @@ export function App({
               setVoidOpen(false);
               setVoidReason("");
               setRegistrationPrefill(undefined);
+              if (window.location.hash.startsWith("#/agreement/")) {
+                window.history.replaceState(null, "", window.location.pathname + window.location.search);
+              }
               show("");
             }}
           >

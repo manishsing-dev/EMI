@@ -341,7 +341,13 @@ export function DeviceFinancing({
       setAuditRows(nextAudit);
       setManualMode(nextManual);
     } catch (err) {
-      setError(errorMessage(err));
+      const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "";
+      if (msg.toLowerCase().includes("pending command not found")) {
+        await reload();
+        setFeedback("That command was already completed or expired. View refreshed.");
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
       setLoading(false);
     }
@@ -427,7 +433,13 @@ export function DeviceFinancing({
       setNote("");
       setFeedback("Notice logged. Formal timestamps are recorded by the server.");
     } catch (err) {
-      setError(errorMessage(err));
+      const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "";
+      if (msg.toLowerCase().includes("pending command not found")) {
+        await reload();
+        setFeedback("That command was already completed or expired. View refreshed.");
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
       setBusy(false);
     }
@@ -452,7 +464,13 @@ export function DeviceFinancing({
       setNote("");
       setFeedback("Reminder queued inside the 8 AM–7 PM IST window.");
     } catch (err) {
-      setError(errorMessage(err));
+      const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "";
+      if (msg.toLowerCase().includes("pending command not found")) {
+        await reload();
+        setFeedback("That command was already completed or expired. View refreshed.");
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
       setBusy(false);
     }
@@ -528,7 +546,13 @@ export function DeviceFinancing({
       setReason("");
       setFeedback(api ? `${ACTION_LABELS[action]} request submitted. Awaiting device confirmation.` : "Demo request created.");
     } catch (err) {
-      setError(errorMessage(err));
+      const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "";
+      if (msg.toLowerCase().includes("pending command not found")) {
+        await reload();
+        setFeedback("That command was already completed or expired. View refreshed.");
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
       setBusy(false);
     }
@@ -598,7 +622,13 @@ export function DeviceFinancing({
           : "Request closed by staff. Device action remains unconfirmed.",
       );
     } catch (err) {
-      setError(errorMessage(err));
+      const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "";
+      if (msg.toLowerCase().includes("pending command not found")) {
+        await reload();
+        setFeedback("That command was already completed or expired. View refreshed.");
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
       setBusy(false);
     }
@@ -654,7 +684,13 @@ export function DeviceFinancing({
       setDeviceQrToken((prev) => ({ ...prev, [loanId]: tok }));
       setFeedback("Activation QR ready! Open the EMIGuard Android app on your 2nd device and tap 'Scan QR Code from Admin Web'.");
     } catch (err) {
-      setError(errorMessage(err));
+      const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "";
+      if (msg.toLowerCase().includes("pending command not found")) {
+        await reload();
+        setFeedback("That command was already completed or expired. View refreshed.");
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
       setBusy(false);
     }
@@ -675,7 +711,13 @@ export function DeviceFinancing({
       setEnrollmentToken(token);
       setFeedback("Provisioning credential issued. Keep it private and use it only on the assigned device.");
     } catch (err) {
-      setError(errorMessage(err));
+      const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "";
+      if (msg.toLowerCase().includes("pending command not found")) {
+        await reload();
+        setFeedback("That command was already completed or expired. View refreshed.");
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
       setBusy(false);
     }
@@ -742,7 +784,13 @@ export function DeviceFinancing({
       }
       if (!api || !stagingProfile) return "Provider approval and verification are required.";
     }
-    if (action === "ring_phone" || action === "stop_ring" || action === "locate_device" || action === "restore_access") {
+    if (action === "stop_ring" || action === "restore_access") {
+      return "";
+    }
+    if (action === "ring_phone" || action === "locate_device") {
+      if (corporateMdmProfile) {
+        return "";
+      }
       const heartbeatAt = Date.parse(selected.latest_heartbeat?.recorded_at ?? "");
       if (!Number.isFinite(heartbeatAt) || heartbeatAt > nowMs || nowMs - heartbeatAt > 30 * 60 * 1000) {
         return "Device has no recent verified check-in. Ask the customer to open the app or use the recovery options.";
@@ -1263,6 +1311,34 @@ export function DeviceFinancing({
                     Dismiss
                   </button>
                 )}
+              </div>
+            </div>
+          )}
+
+          {selected.latest_location && (
+            <div className="financing-notice" role="status">
+              <div>
+                <strong>
+                  <MapPin size={14} aria-hidden="true" /> Last reported location
+                </strong>
+                <small>
+                  {selected.latest_location.lat.toFixed(6)}, {selected.latest_location.lng.toFixed(6)}
+                  {selected.latest_location.accuracy_m != null
+                    ? ` · ±${Math.round(selected.latest_location.accuracy_m)}m`
+                    : ""}
+                  {" · "}{selected.latest_location.source.toUpperCase()}
+                  {" · "}{formatDateTimeIST(selected.latest_location.recorded_at)}
+                </small>
+              </div>
+              <div className="financing-hero-actions">
+                <a
+                  className="outline"
+                  href={`https://maps.google.com/?q=${selected.latest_location.lat},${selected.latest_location.lng}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open in Maps
+                </a>
               </div>
             </div>
           )}
