@@ -23,7 +23,7 @@
 11. **Unused generated SQL helpers & disabled draft file**:
     - `emilock_private.restriction_profile_enabled(text)` and `emilock_private.restriction_profile_flags(text)` in `supabase/generated/restriction_flags.sql:5-21` are **generated helpers not called by any migration or runtime RPC**.
     - `supabase/20261223001700_enable_device_restrictions.sql.disabled` is a disabled draft left outside `supabase/migrations/`.
-12. **Important default-parameter footgun**: `DevicePolicyEngine.buildEnforcementPlan(..., realRestrictionsEnabled: Boolean = true)` (`android-app/src/main/java/in/emiguard/portal/DevicePolicyEngine.kt:146`) defaults to `true`, whereas `evaluateCommandPlan` (line `119`) defaults to `false`. All callers of `buildEnforcementPlan` must explicitly pass `realRestrictionsEnabled`.
+12. **Fail-closed default verified**: `DevicePolicyEngine.buildEnforcementPlan(..., realRestrictionsEnabled: Boolean = false)` (`android-app/src/main/java/in/emiguard/portal/DevicePolicyEngine.kt:146`) now defaults to `false`, matching `evaluateCommandPlan` (line `119`). All callers that intend active staging behavior must explicitly pass `realRestrictionsEnabled = true`.
 
 ### Line-Number & Accuracy Corrections vs Prior Revision
 | Entry | Prior Doc | Verified Current Disk Location |
@@ -1062,7 +1062,8 @@ npx supabase secrets unset RESTORE_SIGNING_PRIVATE_KEY
 ```
 BUILD COMMAND:
 ```powershell
-# Edge Function deploy only (not yet bundled by scripts/staging-functions.mjs).
+node scripts/staging-functions.mjs
+# Bundles integration-health, razorpay-sandbox, push-dispatch, and sign-restore-code.
 ```
 TEST COMMAND:
 ```powershell

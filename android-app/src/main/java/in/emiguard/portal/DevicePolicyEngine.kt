@@ -143,7 +143,7 @@ internal object DevicePolicyEngine {
         balancePaise: Long,
         dpd: Int,
         lockLeaseExpired: Boolean = false,
-        realRestrictionsEnabled: Boolean = true,
+        realRestrictionsEnabled: Boolean = false,
     ): PolicyEnforcementPlan {
         if (!isDeviceOwner) {
             return PolicyEnforcementPlan(
