@@ -1,0 +1,8 @@
+<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
+    <restriction android:key="safety_guard_device_identity"
+        android:title="@string/safety_guard_identity"
+        android:restrictionType="string" />
+    <restriction android:key="safety_guard_device_credential"
+        android:title="@string/safety_guard_credential"
+        android:restrictionType="string" />
+</restrictions>

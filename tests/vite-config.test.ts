@@ -95,3 +95,16 @@ test("Vite development can use local Supabase without a production origin", () =
     assert.doesNotThrow(() => config({ mode: "development", command: "serve" }));
   });
 });
+
+test("Safety Guard staging rejects an unrelated project or a retail build", () => {
+  const env = {
+    VITE_SUPABASE_URL: "https://xyynsnfibnyesekavpdt.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_ci_fixture",
+    VITE_EMIGUARD_PROFILE: "corporate_mdm",
+    VITE_EMIGUARD_PRODUCTION_URL: "https://unrelated.example.invalid",
+  };
+  const build = () => config({ mode: "safety-guard-staging", command: "build" });
+  withEnvironment(env, () => assert.doesNotThrow(build));
+  withEnvironment({ ...env, VITE_SUPABASE_URL: env.VITE_EMIGUARD_PRODUCTION_URL }, () => assert.throws(build, /isolated corporate/));
+  withEnvironment({ ...env, VITE_EMIGUARD_PROFILE: "production" }, () => assert.throws(build, /isolated corporate/));
+});

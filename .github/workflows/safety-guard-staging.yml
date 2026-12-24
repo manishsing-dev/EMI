@@ -1,0 +1,57 @@
+name: Safety Guard staging verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/safety-guard-multi-tenant-saas]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/feat/safety-guard-multi-tenant-saas'
+    runs-on: ubuntu-latest
+    environment: safety-guard-staging
+    env:
+      VITE_EMIGUARD_PROFILE: corporate_mdm
+      VITE_SUPABASE_URL: https://xyynsnfibnyesekavpdt.supabase.co
+      VITE_EMIGUARD_PRODUCTION_URL: https://zemqoiraiiuchmfukirf.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SAFETY_GUARD_STAGING_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: node scripts/check-secrets.mjs
+      - run: npm test
+      - run: npm run build -- --mode safety-guard-staging
+      - uses: actions/upload-artifact@v4
+        with:
+          name: safety-guard-staging-web
+          path: dist
+  android:
+    if: github.ref == 'refs/heads/feat/safety-guard-multi-tenant-saas'
+    runs-on: ubuntu-latest
+    environment: safety-guard-staging
+    env:
+      EMIGUARD_PROFILE: corporate_mdm
+      EMIGUARD_ANDROID_ENV: staging
+      EMIGUARD_BACKEND_URL: https://xyynsnfibnyesekavpdt.supabase.co
+      EMIGUARD_PUBLISHABLE_KEY: ${{ vars.SAFETY_GUARD_STAGING_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: bash ./gradlew --no-daemon testDebugUnitTest --tests "*SafetyGuardCompanionRepositoryTest" assembleDebug lintDebug
+        working-directory: android-app
+      - run: python3 tests/check-guard-apk.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: safety-guard-staging-debug-apk
+          path: android-app/build/outputs/apk/debug/*.apk

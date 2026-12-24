@@ -1,0 +1,4 @@
+<resources>
+    <string name="safety_guard_identity">Company device identity</string>
+    <string name="safety_guard_credential">Company device credential</string>
+</resources>

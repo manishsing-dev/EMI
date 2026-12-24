@@ -3138,6 +3138,16 @@ if (useDemo) {
       </p>
     </main>,
   );
+} else if (
+  import.meta.env.VITE_EMIGUARD_PROFILE === "corporate_mdm" &&
+  ["apply", "review", "workspace"].includes(new URLSearchParams(location.search).get("company") ?? "")
+) {
+  const route = new URLSearchParams(location.search).get("company");
+  import("./corporate-applications")
+    .then(({ CorporateApplications }) => root.render(
+      <DesignSystemProvider><CorporateApplications review={route === "review"} workspace={route === "workspace"} /></DesignSystemProvider>,
+    ))
+    .catch(() => root.render(<p>Unable to open company applications. Reload the page.</p>));
 } else {
   import("./auth")
     .then(({ Auth }) =>

@@ -322,6 +322,19 @@ internal class PortalRepository(
         request("/rest/v1/rpc/" + function, body, access)
     }
 
+    suspend fun corporateDeviceSnapshot(identity: String, credential: String): JSONObject = withContext(Dispatchers.IO) {
+        JSONObject(request("/rest/v1/rpc/corporate_device_snapshot", corporateDeviceArguments(identity, credential)))
+    }
+
+    suspend fun corporateAcknowledgeDisclosure(identity: String, credential: String, assignment: String, disclosure: String) =
+        withContext(Dispatchers.IO) {
+            request("/rest/v1/rpc/corporate_acknowledge_disclosure", corporateDeviceArguments(identity, credential)
+                .put("p_assignment", assignment).put("p_disclosure", disclosure))
+        }
+
+    private fun corporateDeviceArguments(identity: String, credential: String) =
+        JSONObject().put("p_identity", identity).put("p_credential", credential)
+
     suspend fun document(agreement: String, reference: String?): JSONObject {
         val body = JSONObject().put("p_agreement", agreement).put("p_reference", reference ?: JSONObject.NULL)
         return JSONObject(

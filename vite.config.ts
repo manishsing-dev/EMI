@@ -6,6 +6,10 @@ export default defineConfig(({ mode, command }) => {
       key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
     const profile = env.VITE_EMIGUARD_PROFILE || "production";
     const productionUrl = env.VITE_EMIGUARD_PRODUCTION_URL;
+    if (mode === "safety-guard-staging" && (profile !== "corporate_mdm" ||
+        url !== "https://xyynsnfibnyesekavpdt.supabase.co" || !key?.startsWith("sb_publishable_"))) {
+      throw Error("Safety Guard staging requires its isolated corporate origin and publishable key.");
+    }
     const requireConfigured = command === "build" && process.env.EMIGUARD_ALLOW_UNCONFIGURED_BUILD !== "true";
     if (!["production", "staging", "corporate_mdm"].includes(profile)) {
       throw Error("VITE_EMIGUARD_PROFILE must be production, staging, or corporate_mdm.");

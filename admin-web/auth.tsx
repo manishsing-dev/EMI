@@ -400,8 +400,15 @@ export function Auth({
       <section>
         <div className="brand">
           <ShieldCheck />
-          EMI<span>Guard</span>
+          {import.meta.env.VITE_EMIGUARD_PROFILE === "corporate_mdm" ? <>Safety<span>Guard</span></> : <>EMI<span>Guard</span></>}
         </div>
+        {import.meta.env.VITE_EMIGUARD_PROFILE === "corporate_mdm" && (
+          <nav aria-label="Safety Guard portals">
+            <a href="?company=apply">Register a company</a>{" · "}
+            <a href="?company=workspace">Company workspace</a>{" · "}
+            <a href="?company=review">Platform review</a>
+          </nav>
+        )}
         <h1>{client ? titles[step] : "Supabase setup required"}</h1>
         {!client ? (
           <p>

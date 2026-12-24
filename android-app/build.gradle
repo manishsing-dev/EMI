@@ -3,11 +3,32 @@ plugins {
  id 'org.jetbrains.kotlin.android' version '2.1.20'
  id 'org.jetbrains.kotlin.plugin.compose' version '2.1.20'
 }
+def guardStage = providers.environmentVariable('EMIGUARD_PROFILE').orElse('').get().equalsIgnoreCase('corporate_mdm') &&
+    providers.environmentVariable('EMIGUARD_ANDROID_ENV').orElse('').get() == 'staging'
 def releaseSecrets = ['KEYSTORE','STORE_PASSWORD','KEY_ALIAS','KEY_PASSWORD'].collectEntries { name ->
- [ (name): providers.environmentVariable('EMIGUARD_' + name).orNull ]
+ [ (name): providers.environmentVariable((guardStage ? 'SAFETY_GUARD_STAGING_' : 'EMIGUARD_') + name).orNull ]
 }
 def signingReady = releaseSecrets.values().every { it?.trim() }
 android {
+ if (guardStage) {
+  sourceSets.main.manifest.srcFile 'src/guardStage/AndroidManifest.xml'
+  def companionSources = layout.buildDirectory.dir('generated/guardStage')
+  def prepareCompanion = tasks.register('prepareCompanion', Sync) {
+   into companionSources
+   from('src/main/res/xml') {
+    include 'safety_guard_managed_configuration.xml', 'backup_rules.xml', 'data_extraction_rules.xml'
+    into 'res/xml'
+   }
+  }
+  tasks.named('preBuild').configure { dependsOn prepareCompanion }
+  sourceSets.main.java.setSrcDirs(['src/guardStage/java', 'src/companion/main'])
+  sourceSets.main.res.setSrcDirs(['src/guardStage/res', companionSources.get().dir('res')])
+  sourceSets.test.java.setSrcDirs(['src/test/kotlin'])
+  sourceSets.androidTest.java.setSrcDirs([])
+ } else {
+  sourceSets.main.java.srcDir 'src/companion/main'
+
+ }
  signingConfigs {
   if (signingReady) {
    production {
@@ -74,14 +95,15 @@ android {
  compileSdk 36
  defaultConfig {
   testInstrumentationRunner 'in.emiguard.portal.PortalSmokeRunner'
-  applicationId 'in.emiguard.portal'
+  applicationId (guardStage ? 'in.safetyguard.companion.staging' : 'in.emiguard.portal')
   minSdk 26
   targetSdk 36
   def firebase = ['APP_ID','API_KEY','PROJECT_ID','SENDER_ID'].collectEntries { key ->
     [(key): providers.environmentVariable('EMIGUARD_FIREBASE_' + key).orNull]
   }
   def androidFirebase = file('google-services.json')
-  if (!firebase.values().any() && androidFirebase.exists()) {
+  if (guardStage) firebase.clear()
+  if (!guardStage && !firebase.values().any() && androidFirebase.exists()) {
     def settings = new groovy.json.JsonSlurper().parse(androidFirebase)
     def androidClient = settings.client?.find {
       it.client_info?.android_client_info?.package_name == 'in.emiguard.portal'
@@ -110,9 +132,12 @@ android {
   versionName '0.20.0'
   def configFile = file('../.env.local')
   def config = new Properties()
-  if (configFile.exists()) configFile.withReader('UTF-8') { config.load(it) }
+  if (!guardStage && configFile.exists()) configFile.withReader('UTF-8') { config.load(it) }
   def backend = providers.environmentVariable('EMIGUARD_BACKEND_URL').orElse(config.getProperty('VITE_SUPABASE_URL', '')).get()
   def publicKey = providers.environmentVariable('EMIGUARD_PUBLISHABLE_KEY').orElse(config.getProperty('VITE_SUPABASE_PUBLISHABLE_KEY', '')).get()
+  if (guardStage && backend != 'https://xyynsnfibnyesekavpdt.supabase.co') {
+    throw new GradleException('Safety Guard staging requires the isolated staging backend.')
+  }
   if (!backend.matches('https://[A-Za-z0-9.-]+(:[0-9]+)?/?') || !publicKey.matches('sb_publishable_[A-Za-z0-9_-]+')) {
     throw new GradleException('Configure an HTTPS backend origin and publishable key for Android.')
   }
@@ -126,7 +151,7 @@ android {
   }
   def profileFlags = restrictionConfig.profiles[restrictionProfile]
   def envOverride = providers.environmentVariable('EMIGUARD_ENABLE_REAL_RESTRICTIONS').orNull
-  def realRestrictions = ((restrictionProfile == 'staging' || restrictionProfile == 'corporate_mdm') && envOverride != 'false') ? profileFlags.realRestrictionsEnabled : false
+  def realRestrictions = !guardStage && ((restrictionProfile == 'staging' || restrictionProfile == 'corporate_mdm') && envOverride != 'false') ? profileFlags.realRestrictionsEnabled : false
   if (restrictionProfile == 'production' && envOverride == 'true') {
     throw new GradleException('Production profile forbids enabling real restrictions until approved.')
   }
@@ -165,12 +190,13 @@ androidComponents {
  }
 }
 dependencies {
- implementation 'com.google.zxing:core:3.5.4'
- implementation 'com.google.firebase:firebase-messaging:25.0.1'
+ if (!guardStage) implementation 'com.google.zxing:core:3.5.4'
+ if (!guardStage) implementation 'com.google.firebase:firebase-messaging:25.0.1'
  implementation 'androidx.activity:activity-compose:1.11.0'
  implementation 'androidx.compose.material3:material3:1.3.2'
  implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.3'
  testImplementation 'junit:junit:4.13.2'
+ testImplementation 'org.json:json:20251224'
 }
 
 tasks.configureEach { task ->
@@ -254,3 +280,4 @@ tasks.configureEach { task ->
   }
  }
 }
+

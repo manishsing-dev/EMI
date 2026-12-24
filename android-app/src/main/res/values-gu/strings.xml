@@ -1,4 +1,6 @@
 <resources>
+    <string name="safety_guard_identity">Safety Guard ઉપકરણ ઓળખ</string>
+    <string name="safety_guard_credential">Safety Guard ઉપકરણ ઓળખપત્ર</string>
     <string name="app_name">EMIGuard</string>
     <string name="email">ઈમેઇલ</string>
     <string name="password">પાસવર્ડ</string>

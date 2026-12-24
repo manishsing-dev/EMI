@@ -45,7 +45,10 @@ import android.app.Activity
 import android.app.Application
 import android.app.NotificationManager
 import android.content.ContentResolver
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.provider.Settings
 import `in`.emiguard.portal.ui.EmiCustomerApp
@@ -56,6 +59,7 @@ import `in`.emiguard.portal.ui.EmiPrimaryButton
 import `in`.emiguard.portal.ui.EmiTextField
 import `in`.emiguard.portal.ui.QrScannerOverlay
 import androidx.lifecycle.AndroidViewModel
+import androidx.core.content.ContextCompat
 
 internal data class PortalState(
     val signedIn: Boolean = false,
@@ -417,16 +421,35 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
 
 class CustomerActivity : ComponentActivity() {
     private val model by viewModels<CustomerViewModel>()
+    private var usesManagedCompanion = false
+    private var managedDevice by mutableStateOf<SafetyGuardManagedDevice?>(null)
+    private var managedConfigurationVersion by mutableIntStateOf(0)
+    private val managedChanges = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_APPLICATION_RESTRICTIONS_CHANGED) refreshManagedConfiguration()
+        }
+    }
+
+    private fun refreshManagedConfiguration() {
+        managedDevice = readSafetyGuardManagedDevice(this)
+        managedConfigurationVersion++
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        usesManagedCompanion = BuildConfig.IS_CORPORATE_MDM &&
+            EmiguardDeviceAdminReceiver.enrolledAgreement(this) == null
         val uiPrefs = getSharedPreferences("emiguard_ui_prefs", MODE_PRIVATE)
         val initialMode = EmiThemeMode.entries.firstOrNull { it.wire == uiPrefs.getString("theme_mode", "system") } ?: EmiThemeMode.SYSTEM
         setContent {
             var themeMode by remember { mutableStateOf(initialMode) }
             EmiguardTheme(mode = themeMode) {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    Portal(
+                    if (usesManagedCompanion) {
+                        key(managedConfigurationVersion) {
+                            SafetyGuardCompanion(managedDevice, managedConfigurationVersion)
+                        }
+                    } else Portal(
                         model = model,
                         themeMode = themeMode,
                         onChangeTheme = { next ->
@@ -439,12 +462,25 @@ class CustomerActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (usesManagedCompanion) ContextCompat.registerReceiver(
+            this, managedChanges, IntentFilter(Intent.ACTION_APPLICATION_RESTRICTIONS_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
     override fun onResume() {
         super.onResume()
+        if (usesManagedCompanion) {
+            refreshManagedConfiguration()
+            return
+        }
         val applied = getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, MODE_PRIVATE)
             .getString("applied_state", null)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            val showOnLock = BuildConfig.IS_CORPORATE_MDM || applied == "FULL_RESTRICTED"
+            // The corporate screen contains employee assignment information.
+            val showOnLock = !BuildConfig.IS_CORPORATE_MDM && applied == "FULL_RESTRICTED"
             setShowWhenLocked(showOnLock)
             setTurnScreenOn(applied == "FULL_RESTRICTED")
         }
@@ -454,6 +490,15 @@ class CustomerActivity : ComponentActivity() {
             if (applied == "FULL_RESTRICTED") startLockTask()
             else stopLockTask()
         }
+    }
+
+    override fun onStop() {
+        if (usesManagedCompanion) {
+            unregisterReceiver(managedChanges)
+            managedDevice = null
+            managedConfigurationVersion++
+        }
+        super.onStop()
     }
 }
 

@@ -36,6 +36,8 @@
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <meta-data android:name="android.content.APP_RESTRICTIONS"
+            android:resource="@xml/safety_guard_managed_configuration" />
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="in.emiguard.portal.wallpaper"
             android:exported="false" android:grantUriPermissions="true">
