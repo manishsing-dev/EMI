@@ -110,7 +110,7 @@ const pages = [
   "Dashboard",
   "Workers",
   "Inventory",
-  "Sales Goals",
+  "Allocating Assets",
   "Collections",
   "Disputes",
   "Reports",
@@ -1018,7 +1018,7 @@ export function App({
         <article data-page={page}>
           <div className="row title">
             <div>
-              <h1>{page === 3 ? "Sales Goals & Gift Release" : pages[page]}</h1>
+              <h1>{page === 3 ? "Allocating Assets & Gift Release" : pages[page]}</h1>
               {workspace.watch && <small className="sync-state" role="status" data-live={connection==="Live"&&!syncError}>
                 {syncError ? "Refresh failed · Retrying" : connection}
               </small>}

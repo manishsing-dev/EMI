@@ -404,6 +404,22 @@ internal fun EmiCustomerApp(
                                             )
                                         }
                                     }
+                                    if (isCorp) {
+                                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                        Text("Monthly Sales Goal & Gift Release", style = MaterialTheme.typography.titleSmall)
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("Completed sales", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(EmiFormat.inr(summary.paidPaise), style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("Remaining to gift release", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(
+                                                if (summary.balancePaise == 0L) "Goal achieved — ready to release" else EmiFormat.inr(summary.balancePaise),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (summary.balancePaise == 0L) tokens.success else MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    }
                                     if (shopPhone != null) {
                                         OutlinedButton(
                                             onClick = { openDial(context, shopPhone) },
