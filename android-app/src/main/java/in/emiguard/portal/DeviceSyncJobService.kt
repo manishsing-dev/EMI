@@ -306,6 +306,15 @@ class DeviceSyncJobService : JobService() {
                             }
                             editor.commit()
                             repo.ackCommand(loanId, id, "ACKED", null, activeToken)
+                            if (plan.effectiveTier == PolicyTier.FULL && !plan.simulatedOnly) {
+                                runCatching {
+                                    startActivity(
+                                        android.content.Intent(this@DeviceSyncJobService, CustomerActivity::class.java).apply {
+                                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                        },
+                                    )
+                                }
+                            }
                         } else {
                             repo.ackCommand(
                                 loanId,

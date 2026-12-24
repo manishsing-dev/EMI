@@ -97,7 +97,7 @@
     <string name="dpc_status_title">EMIGuard status</string>
     <string name="dpc_tier_unrestricted">Unrestricted</string>
     <string name="dpc_tier_partial">Partial restriction (30+ days past due)</string>
-    <string name="dpc_tier_full">Full compliant restriction (60+ days past due)</string>
+    <string name="dpc_tier_full">Company asset full lock active — contact IT support</string>
     <string name="dpc_tier_released">Permanently released</string>
     <string name="dpc_mode_owner">Managed · Self-owned Device Owner</string>
     <string name="dpc_mode_standard">Standard app · Not enrolled as Device Owner</string>
