@@ -5,110 +5,204 @@
     --amber: var(--color-rail-accent);
     --rail: var(--color-rail-bg);
     --shadow: var(--shadow-card);
-    background: var(--rail);
+    background: var(--color-bg-secondary);
   }
   .app:not(.dark) {
-  color: var(--color-text-primary);
-}
+    color: var(--color-text-primary);
+  }
   .app aside,
   .app main > header {
-    --muted: var(--color-rail-text-muted);
-    --accent: var(--amber);
-    --border: var(--color-rail-border);
-    --soft: var(--color-rail-hover);
-    color: var(--color-rail-text);
-    background: var(--rail);
-    border: none;
+    --muted: var(--color-text-muted);
+    --accent: var(--color-accent);
+    --border: var(--color-border-default);
+    --soft: var(--color-surface-hover);
+    color: var(--color-text-primary);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-default);
   }
   .app aside {
-    padding-inline: 13px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-rail-scrollbar) transparent;
+    position: fixed;
+    inset: 14px auto 14px 14px;
+    height: calc(100dvh - 28px);
+    max-height: calc(100dvh - 28px);
+    width: var(--nav);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0 14px 14px;
+    border-radius: 20px;
+    box-shadow: var(--shadow-elevated);
+    z-index: 6;
   }
   .app aside .brand {
-    height: 68px;
-    min-height: 68px;
-    color: var(--color-rail-text);
-    letter-spacing: -1px;
+    flex-shrink: 0;
+    height: 62px;
+    min-height: 62px;
+    padding: 0 6px;
+    color: var(--color-text-primary);
+    letter-spacing: -0.03em;
   }
-  .app aside .brand :is(svg, span),
+  .app aside .brand :is(svg, span) {
+    color: var(--color-accent-bright);
+  }
   .app aside .shop svg {
-    color: var(--amber);
+    color: var(--color-accent);
+    background: var(--color-accent-soft);
   }
   .app aside .shop,
-  .app aside .profile,
+  .app aside .profile {
+    flex-shrink: 0;
+    background: var(--color-surface-sunken);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 14px;
+  }
   .app aside .outline {
-    background: var(--color-rail-elevated);
-    color: var(--color-rail-text);
-    border: 1px solid var(--color-rail-border);
-    border-radius: 13px;
+    flex-shrink: 0;
+    margin: 8px 0 0;
+    min-height: 38px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    border: 1px solid var(--color-border-default);
+    border-radius: 12px;
+  }
+  .app aside .outline:hover {
+    background: var(--color-danger-bg);
+    color: var(--color-danger-fg);
+    border-color: var(--color-danger-border);
+    filter: none;
   }
   .app aside .shop {
-    padding: 12px;
-    gap: 9px;
+    margin: 0 0 10px;
+    padding: 11px 12px;
+    gap: 10px;
     font-size: 13px;
   }
+  .app aside .shop small {
+    color: var(--color-text-subtle);
+  }
+  .app aside nav {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    margin: 4px -6px 10px 0;
+    padding: 2px 6px 8px 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+  .app aside nav::-webkit-scrollbar {
+    width: 5px;
+  }
+  .app aside nav::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .app aside nav::-webkit-scrollbar-thumb {
+    background: var(--color-border-strong);
+    border-radius: 999px;
+  }
   .app aside nav small {
-    margin: 19px 12px 6px;
-    color: var(--color-rail-text-subtle);
+    margin: 16px 12px 6px;
+    color: var(--color-text-subtle);
     font-size: 10px;
   }
   .app aside nav button {
-    height: 40px;
+    height: 39px;
     font-size: 13px;
-    margin: 1px 0;
+    font-weight: 550;
+    margin: 2px 0;
     gap: 11px;
     padding-inline: 12px;
+    border-radius: 11px;
+    color: var(--color-text-secondary);
+    transition: background 140ms ease, color 140ms ease;
+  }
+  .app aside nav button:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
+    filter: none;
   }
   .app aside nav button.active {
-    background: var(--color-rail-active);
-    color: var(--amber);
-    box-shadow: inset 3px 0 var(--amber);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-weight: 650;
+    box-shadow: inset 3px 0 0 var(--color-accent-bright);
+  }
+  .app aside .simulation {
+    flex-shrink: 0;
+    margin: 0 6px 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border-subtle);
+    font-size: 11.5px;
+    color: var(--color-text-subtle);
   }
   .app aside .profile {
-    margin-top: auto;
+    margin-top: 0;
+    padding: 10px;
+    gap: 10px;
+    transition: background 140ms ease, border-color 140ms ease;
+  }
+  .app aside .profile:hover {
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-default);
+    filter: none;
+  }
+  .app aside .profile small {
+    color: var(--color-text-subtle);
   }
   .app main {
     min-width: 0;
-    padding: 0 12px 12px 0;
+    margin-left: calc(var(--nav) + 28px);
+    padding: 14px 14px 14px 0;
+  }
+  @media (min-width: 1001px) {
+    .app[data-compact="true"] main {
+      margin-left: 0;
+      padding: 14px;
+    }
   }
   .app main > header {
-    height: 66px;
-    padding-inline: 20px;
-    gap: 18px;
+    height: 62px;
+    padding-inline: 18px;
+    gap: 16px;
+    border-radius: 18px;
+    box-shadow: var(--shadow-card);
+    margin-bottom: 14px;
   }
   .app header .search {
-    background: var(--color-rail-elevated);
-    border: 1px solid var(--color-rail-border);
+    background: var(--color-surface-sunken);
+    border: 1px solid var(--color-border-default);
     padding: 0 13px;
-    border-radius: 13px;
+    border-radius: 12px;
     max-width: 540px;
     margin-right: auto;
   }
   .app header .search input {
-    height: 40px;
+    height: 38px;
     flex: 1;
     min-width: 0;
-    color: white;
+    color: var(--color-text-primary);
     background: transparent;
   }
   .app header .search input::placeholder {
-    color: var(--color-rail-text-muted);
+    color: var(--color-input-placeholder);
   }
   .app header .branch select,
   .app header .lc-help-btn,
   .app header .bell {
     background: transparent;
-    color: white;
+    color: var(--color-text-primary);
   }
   .app header option {
-    background: var(--color-rail-elevated);
-    color: white;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
   }
   .app main > article {
     background: var(--bg);
-    min-height: calc(100dvh - 78px);
-    border-radius: 22px;
+    border: 1px solid var(--color-border-subtle);
+    box-shadow: var(--shadow-card);
+    min-height: calc(100dvh - 104px);
+    border-radius: 20px;
     padding: clamp(16px, 2vw, 32px);
     gap: 18px;
     align-content: start;
@@ -518,14 +612,27 @@
       --nav: 0px;
     }
     .app main {
-      padding: 0;
+      margin-left: 0;
+      padding: 10px 10px 14px;
+    }
+    .app main > header {
+      margin-bottom: 10px;
     }
     .app main > article {
-      border-radius: 20px 20px 0 0;
-      min-height: calc(100dvh - 64px);
+      border-radius: 18px;
+      min-height: calc(100dvh - 96px);
+    }
+    .app aside {
+      display: none;
     }
     .app aside.visible {
-      width: min(290px, 86vw);
+      display: flex;
+      inset: 12px auto 12px 12px;
+      height: calc(100dvh - 24px);
+      max-height: calc(100dvh - 24px);
+      width: min(290px, calc(100vw - 24px));
+      border-radius: 20px;
+      box-shadow: var(--shadow-dialog);
     }
   }
   @media (max-width: 760px) {
@@ -699,6 +806,8 @@
     gap: var(--space-1-5);
     padding: var(--space-2) var(--space-3) var(--space-3);
     height: auto;
+    border-radius: 16px;
+    margin-bottom: 10px;
   }
   .app header .mobile,
   .app header .bell,
@@ -736,7 +845,7 @@
     font-size: 13px;
   }
   .app main > article {
-    min-height: calc(100dvh - 108px);
+    min-height: calc(100dvh - 134px);
   }
 }
 @media screen {
@@ -936,7 +1045,532 @@
 }
 
 @media screen {
-  .app .secondary-nav { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 8px; }
-  .app .secondary-nav summary { cursor: pointer; padding: 12px; font-size: var(--record-text); }
-  .app .secondary-nav summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+  .app .secondary-nav {
+    margin-top: 10px;
+    border-top: 1px solid var(--color-border-subtle);
+    padding-top: 8px;
+  }
+  .app .secondary-nav summary {
+    cursor: pointer;
+    padding: 9px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-text-subtle);
+    border-radius: 10px;
+  }
+  .app .secondary-nav summary:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
+  }
+  .app .secondary-nav summary:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+/* ==========================================================================
+   Customers directory table — airy elevated rows, semantic dot statuses,
+   circular selection controls, and soft circular icon actions.
+   Uses Layer 2 semantic tokens exclusively for light/dark parity.
+   ========================================================================== */
+@media screen {
+  .app .directory.customers {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    border-radius: 0;
+  }
+
+  .app .directory.customers .directory-tools {
+    margin-bottom: 10px;
+    gap: 10px;
+  }
+
+  .app .directory.customers .directory-title strong {
+    font-size: 17px !important;
+    font-weight: 680;
+    letter-spacing: -0.02em;
+    color: var(--color-text-primary);
+  }
+
+  .app .directory.customers .cust-toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .app .directory.customers .cust-toolbar-row > .pad {
+    padding: 0;
+  }
+
+  .app .directory.customers .cust-toolbar-row .outline {
+    min-height: 36px;
+    padding: 7px 12px;
+    border-radius: var(--radius-md);
+    font-size: 12.5px;
+    color: var(--color-text-secondary);
+  }
+
+  .app .directory.customers .cust-selection-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px 5px 12px;
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-default);
+    box-shadow: var(--shadow-card);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+  }
+
+  .app .directory.customers .cust-sel-btn {
+    min-height: 30px;
+    padding: 4px 10px;
+    border-radius: var(--radius-md);
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--color-info-bg);
+    color: var(--color-info-fg);
+    gap: 5px;
+  }
+
+  .app .directory.customers .cust-sel-btn.subtle {
+    background: transparent;
+    color: var(--color-text-muted);
+  }
+
+  .app .directory.customers .cust-sel-btn:hover {
+    filter: brightness(0.95);
+  }
+
+  /* Circular selection checkbox */
+  .app .directory.customers .cust-check {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    margin: 0;
+  }
+
+  .app .directory.customers .cust-check input {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .app .directory.customers .cust-check-box {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid var(--color-border-strong);
+    background: var(--card);
+    display: grid;
+    place-items: center;
+    color: var(--color-text-inverse);
+    transition: background 140ms ease, border-color 140ms ease;
+  }
+
+  .app .directory.customers .cust-check input:checked + .cust-check-box {
+    background: var(--color-info-solid);
+    border-color: var(--color-info-solid);
+    color: var(--p-neutral-0);
+  }
+
+  .app .directory.customers .cust-check input:focus-visible + .cust-check-box {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* List view: crisp floating table card */
+  .app .directory.customers.list .cust-table-wrap {
+    background: transparent;
+    border: 0;
+    overflow-x: auto;
+  }
+
+  .app .directory.customers.list table.cust-table {
+    width: 100%;
+    min-width: 780px;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: transparent;
+  }
+
+  .app .directory.customers.list table.cust-table thead th {
+    background: transparent;
+    border: 0;
+    padding: 8px 16px 12px;
+    font-size: 11px !important;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.06em !important;
+    color: var(--color-text-subtle);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  .app .directory.customers.list table.cust-table thead th.cust-check-col {
+    width: 52px;
+    padding-inline: 14px 4px;
+  }
+
+  .app .directory.customers.list table.cust-table thead th.cust-actions-col {
+    text-align: right;
+    padding-right: 20px;
+  }
+
+  .app .directory.customers.list table.cust-table tbody {
+    background: transparent;
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr {
+    background: var(--card);
+    transition: background 140ms ease;
+  }
+
+  .app .directory.customers.list table.cust-table tbody td {
+    padding: 15px 16px;
+    border-top: 1px solid var(--color-border-subtle);
+    border-bottom: 0;
+    vertical-align: middle;
+    background: transparent;
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr:first-child td {
+    border-top: 1px solid var(--color-border-default);
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr:last-child td {
+    border-bottom: 1px solid var(--color-border-default);
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr:first-child td:first-child {
+    border-top-left-radius: var(--radius-xl);
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr:first-child td:last-child {
+    border-top-right-radius: var(--radius-xl);
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr:last-child td:first-child {
+    border-bottom-left-radius: var(--radius-xl);
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr:last-child td:last-child {
+    border-bottom-right-radius: var(--radius-xl);
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr td:first-child {
+    border-left: 1px solid var(--color-border-default);
+    width: 52px;
+    padding-inline: 14px 4px;
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr td:last-child {
+    border-right: 1px solid var(--color-border-default);
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr[data-selected="true"] {
+    background: color-mix(in srgb, var(--color-info-bg) 52%, var(--card));
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr:is([data-status="Overdue"], [data-status="Disputed"]) {
+    background: color-mix(in srgb, var(--color-danger-bg) 72%, var(--card));
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr:is([data-status="Overdue"], [data-status="Disputed"]) td:first-child {
+    box-shadow: inset 3px 0 0 var(--color-danger-solid);
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr:is([data-status="Overdue"], [data-status="Disputed"]):hover {
+    background: var(--color-danger-bg);
+  }
+
+  /* Two-line stacked cell typography (scoped override of retail.css:751 !important) */
+  .app .directory.customers table.cust-table .cust-person {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    color: var(--color-text-primary);
+    background: transparent;
+    padding: 0;
+    min-width: 0;
+  }
+
+  .app .directory.customers table.cust-table .cust-person:hover .cust-name {
+    color: var(--color-text-link);
+  }
+
+  .app .directory.customers table.cust-table .avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 13px !important;
+    font-weight: 700;
+    flex-shrink: 0;
+    border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  }
+
+  .app .directory.customers table.cust-table .avatar.a0 {
+    background: var(--color-avatar-0-bg);
+    color: var(--color-avatar-0-fg);
+  }
+
+  .app .directory.customers table.cust-table .avatar.a1 {
+    background: var(--color-avatar-1-bg);
+    color: var(--color-avatar-1-fg);
+  }
+
+  .app .directory.customers table.cust-table .avatar.a2 {
+    background: var(--color-avatar-2-bg);
+    color: var(--color-avatar-2-fg);
+  }
+
+  .app .directory.customers table.cust-table .avatar.a3 {
+    background: var(--color-avatar-3-bg);
+    color: var(--color-avatar-3-fg);
+  }
+
+  .app .directory.customers table.cust-table .avatar.a4 {
+    background: var(--color-avatar-4-bg);
+    color: var(--color-avatar-4-fg);
+  }
+
+  .app .directory.customers table.cust-table .cust-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .app .directory.customers table.cust-table .cust-name {
+    font-size: 14px !important;
+    font-weight: 650;
+    line-height: 1.3;
+    color: var(--color-text-primary);
+    letter-spacing: -0.01em !important;
+  }
+
+  .app .directory.customers table.cust-table .cust-primary-text {
+    font-size: 13.5px !important;
+    font-weight: 560;
+    line-height: 1.3;
+    color: var(--color-text-primary);
+  }
+
+  .app .directory.customers table.cust-table .cust-amount {
+    font-size: 14px !important;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--color-text-primary);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em !important;
+    margin: 0;
+  }
+
+  .app .directory.customers table.cust-table .cust-sub {
+    font-size: 12px !important;
+    font-weight: 450;
+    line-height: 1.3;
+    color: var(--color-text-subtle);
+    margin: 0;
+    gap: 0;
+  }
+
+  .app .directory.customers table.cust-table .cust-mono {
+    font-size: 13px !important;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary);
+    letter-spacing: 0.01em !important;
+  }
+
+  /* Unboxed semantic status indicator with clean dot */
+  .app .directory.customers table.cust-table .cust-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px !important;
+    font-weight: 600;
+    color: var(--color-text-subtle);
+    white-space: nowrap;
+  }
+
+  .app .directory.customers table.cust-table .cust-status i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-border-strong);
+    flex-shrink: 0;
+  }
+
+  .app .directory.customers table.cust-table .cust-status[data-status="Active"] {
+    color: var(--color-success-fg);
+  }
+
+  .app .directory.customers table.cust-table .cust-status[data-status="Active"] i {
+    background: var(--color-success-solid);
+  }
+
+  .app .directory.customers table.cust-table .cust-status[data-status="Completed"] {
+    color: var(--color-info-fg);
+  }
+
+  .app .directory.customers table.cust-table .cust-status[data-status="Completed"] i {
+    background: var(--color-info-solid);
+  }
+
+  .app .directory.customers table.cust-table .cust-status:is([data-status="Overdue"], [data-status="Disputed"]) {
+    color: var(--color-danger-fg);
+  }
+
+  .app .directory.customers table.cust-table .cust-status:is([data-status="Overdue"], [data-status="Disputed"]) i {
+    background: var(--color-danger-solid);
+  }
+
+  .app .directory.customers table.cust-table .cust-consent {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px !important;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+  }
+
+  .app .directory.customers table.cust-table .cust-consent svg {
+    color: var(--color-success-solid);
+    width: 14px;
+    height: 14px;
+  }
+
+  /* Soft circular icon actions */
+  .app .directory.customers.list table.cust-table td.cust-actions-cell {
+    text-align: right;
+    white-space: nowrap;
+    padding-right: 18px;
+  }
+
+  .app .directory.customers table.cust-table .cust-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 0;
+    padding: 0;
+    margin-inline-start: 6px;
+    transition: background 140ms ease, color 140ms ease;
+    vertical-align: middle;
+  }
+
+  .app .directory.customers table.cust-table .cust-icon-btn:first-child {
+    margin-inline-start: 0;
+  }
+
+  .app .directory.customers table.cust-table .cust-icon-btn.is-info {
+    background: var(--color-info-bg);
+    color: var(--color-info-fg);
+  }
+
+  .app .directory.customers table.cust-table .cust-icon-btn.is-info:hover {
+    background: var(--color-info-border);
+    filter: none;
+  }
+
+  .app .directory.customers table.cust-table .cust-icon-btn.is-neutral {
+    background: var(--color-surface-sunken);
+    color: var(--color-text-secondary);
+  }
+
+  .app .directory.customers table.cust-table .cust-icon-btn.is-neutral:hover {
+    background: var(--color-surface-active);
+    color: var(--color-text-primary);
+    filter: none;
+  }
+
+  .app .directory.customers table.cust-table .cust-icon-btn.is-danger {
+    background: transparent;
+    color: var(--color-text-subtle);
+  }
+
+  .app .directory.customers table.cust-table .cust-icon-btn.is-danger:hover {
+    background: var(--color-danger-bg);
+    color: var(--color-danger-fg);
+    filter: none;
+  }
+
+  /* Grid view parity — keeps cards clean & respects retail-layout assertions */
+  .app .directory.customers.grid tbody tr {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--color-border-default);
+    padding: 16px;
+    gap: 12px 14px;
+  }
+
+  .app .directory.customers.grid tbody tr:is([data-status="Overdue"], [data-status="Disputed"]) {
+    background: color-mix(in srgb, var(--color-danger-bg) 55%, var(--card));
+    border-color: var(--color-danger-border);
+  }
+
+  .app .directory.customers.grid tbody tr[data-selected="true"] {
+    border-color: var(--color-info-solid);
+  }
+
+  .app .directory.customers.grid td.cust-check-col {
+    position: absolute;
+    top: 14px;
+    right: 12px;
+    z-index: 1;
+    width: auto;
+    border: 0;
+    padding: 0;
+    grid-column: auto;
+  }
+
+  .app .directory.customers.grid td.cust-primary-cell {
+    grid-column: 1 / -1;
+    padding-right: 40px;
+    border-bottom: 1px solid var(--color-border-subtle);
+    padding-bottom: 12px;
+  }
+
+  .app .directory.customers.grid td.cust-actions-cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .app .directory.customers.grid td.cust-actions-cell .cust-icon-btn {
+    margin-inline-start: 0;
+  }
+
+  @media (max-width: 760px) {
+    .app .directory.customers .cust-selection-bar {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .app .directory.customers table.cust-table .cust-icon-btn {
+      width: 40px;
+      height: 40px;
+    }
+  }
 }
