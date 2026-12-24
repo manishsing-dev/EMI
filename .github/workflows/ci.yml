@@ -13,6 +13,11 @@ permissions:
 jobs:
   web-and-db:
     runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: https://ci-fixture.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_fixture_key
+      VITE_EMIGUARD_PROFILE: production
+      VITE_EMIGUARD_PRODUCTION_URL: https://ci-fixture.supabase.co
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

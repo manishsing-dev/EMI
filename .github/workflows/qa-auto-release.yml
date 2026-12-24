@@ -1,0 +1,175 @@
+name: EMIGuard QA Build and Prerelease
+
+on:
+  push:
+    branches: ["qa/full-integration"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: qa-full-integration-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-build-release:
+    if: github.ref == 'refs/heads/qa/full-integration'
+    runs-on: ubuntu-latest
+    env:
+      EMIGUARD_STAGING_BACKEND_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
+      EMIGUARD_STAGING_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_STAGING_PUBLISHABLE_KEY || secrets.EMIGUARD_STAGING_PUBLISHABLE_KEY }}
+      EMIGUARD_PRODUCTION_ORIGIN: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+      EMIGUARD_PROFILE: staging
+      EMIGUARD_ANDROID_ENV: staging
+      EMIGUARD_BACKEND_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
+      EMIGUARD_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_STAGING_PUBLISHABLE_KEY || secrets.EMIGUARD_STAGING_PUBLISHABLE_KEY }}
+      EMIGUARD_FIREBASE_APP_ID: ${{ vars.EMIGUARD_FIREBASE_APP_ID }}
+      EMIGUARD_FIREBASE_API_KEY: ${{ vars.EMIGUARD_FIREBASE_API_KEY }}
+      EMIGUARD_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_FIREBASE_PROJECT_ID }}
+      EMIGUARD_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_FIREBASE_SENDER_ID }}
+      VITE_SUPABASE_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_STAGING_PUBLISHABLE_KEY || secrets.EMIGUARD_STAGING_PUBLISHABLE_KEY }}
+      VITE_EMIGUARD_PROFILE: staging
+      VITE_EMIGUARD_PRODUCTION_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+      EMIGUARD_ADMIN_STAGING_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
+      EMIGUARD_ADMIN_STAGING_KEY: ${{ vars.EMIGUARD_STAGING_PUBLISHABLE_KEY || secrets.EMIGUARD_STAGING_PUBLISHABLE_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Configure Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Validate staging settings and backend connectivity
+        run: |
+          set -euo pipefail
+          test -n "$EMIGUARD_STAGING_BACKEND_URL" || { echo "::error::Set EMIGUARD_STAGING_BACKEND_URL as a repository variable or secret."; exit 1; }
+          test -n "$EMIGUARD_STAGING_PUBLISHABLE_KEY" || { echo "::error::Set EMIGUARD_STAGING_PUBLISHABLE_KEY as a repository variable or secret."; exit 1; }
+          test -n "$EMIGUARD_PRODUCTION_ORIGIN" || { echo "::error::Set EMIGUARD_PRODUCTION_ORIGIN so staging can be kept separate."; exit 1; }
+          test -n "$EMIGUARD_FIREBASE_APP_ID" || { echo "::error::Set the staging Firebase app ID as EMIGUARD_FIREBASE_APP_ID."; exit 1; }
+          test -n "$EMIGUARD_FIREBASE_API_KEY" || { echo "::error::Set the staging Firebase API key as EMIGUARD_FIREBASE_API_KEY."; exit 1; }
+          test -n "$EMIGUARD_FIREBASE_PROJECT_ID" || { echo "::error::Set the staging Firebase project ID as EMIGUARD_FIREBASE_PROJECT_ID."; exit 1; }
+          test -n "$EMIGUARD_FIREBASE_SENDER_ID" || { echo "::error::Set the staging Firebase sender ID as EMIGUARD_FIREBASE_SENDER_ID."; exit 1; }
+          node --input-type=module -e '
+            const origin = (value, name) => {
+              const parsed = new URL(value);
+              if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
+                  parsed.pathname !== "/" || parsed.search || parsed.hash) {
+                throw new Error(`${name} must be an HTTPS project origin.`);
+              }
+              return parsed.origin;
+            };
+            if (origin(process.env.EMIGUARD_STAGING_BACKEND_URL, "Staging backend") ===
+                origin(process.env.EMIGUARD_PRODUCTION_ORIGIN, "Production backend")) {
+              throw new Error("Staging and production backend origins must differ.");
+            }
+            if (!process.env.EMIGUARD_STAGING_PUBLISHABLE_KEY.startsWith("sb_publishable_")) {
+              throw new Error("Only a Supabase publishable key is accepted.");
+            }
+            if (!/^[A-Za-z0-9_:-]+$/.test(process.env.EMIGUARD_FIREBASE_APP_ID) ||
+                !/^[A-Za-z0-9_:-]+$/.test(process.env.EMIGUARD_FIREBASE_API_KEY) ||
+                !/^[A-Za-z0-9_:-]+$/.test(process.env.EMIGUARD_FIREBASE_PROJECT_ID) ||
+                !/^[A-Za-z0-9_:-]+$/.test(process.env.EMIGUARD_FIREBASE_SENDER_ID)) {
+              throw new Error("Firebase Android configuration contains invalid characters.");
+            }
+            if (!process.env.EMIGUARD_FIREBASE_APP_ID.startsWith(
+              `1:${process.env.EMIGUARD_FIREBASE_SENDER_ID}:android:`)) {
+              throw new Error("Firebase Android app and sender ID must belong to the same project.");
+            }
+          '
+          curl --fail --silent --show-error --max-time 20 \
+            "$EMIGUARD_STAGING_BACKEND_URL/auth/v1/health" --output /dev/null
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Security, type, formatting, and feature-flag checks
+        run: |
+          npm run lint
+          node scripts/generate-restriction-flags.mjs --check
+
+      - name: Run unit, security, and database migration tests
+        run: npm test
+
+      - name: Build Admin Web and Customer Web
+        run: npm run build
+
+      - name: Build and test EMIGuard Customer APK
+        run: |
+          chmod +x android-app/gradlew
+          ./android-app/gradlew -p android-app \
+            testDebugUnitTest lintDebug assembleDebug --stacktrace
+
+      - name: Build and test EMIGuard Admin APK
+        run: node scripts/build-admin-android.mjs staging
+
+      - name: Verify and package release artifacts
+        run: |
+          set -euo pipefail
+          customer_apk="$(find android-app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          admin_apk="dist-android/admin/staging/EMIGuard-Admin-staging.apk"
+          test -n "$customer_apk"
+          test -s "$customer_apk"
+          test -s "$admin_apk"
+          test -s dist/index.html
+          test -s dist/customer-web/index.html
+          mkdir -p release-assets
+          cp "$customer_apk" release-assets/EMIGuard-Customer-QA.apk
+          cp "$admin_apk" release-assets/EMIGuard-Admin-QA.apk
+          tar -czf release-assets/EMIGuard-Web-QA.tar.gz -C dist .
+          sha256sum release-assets/EMIGuard-Customer-QA.apk \
+            release-assets/EMIGuard-Admin-QA.apk \
+            release-assets/EMIGuard-Web-QA.tar.gz > release-assets/SHA256SUMS
+          cat release-assets/SHA256SUMS
+
+      - name: Upload verified QA build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMIGuard-QA-${{ github.run_number }}
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create GitHub QA prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="qa-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          cat > release-notes.md <<EOF
+          QA / TEST BUILD — NOT COMMERCIAL PRODUCTION
+
+          Built from commit ${GITHUB_SHA} on qa/full-integration.
+
+          For authorized staging QA only. No customer devices are automatically deployed.
+          Production safety gates remain enabled. Device Owner provisioning, provider
+          authorization, consent, financial eligibility, emergency access, unlock, and
+          permanent-release protections are not bypassed.
+
+          Verify artifact integrity with SHA256SUMS. This prerelease was created only
+          after backend connectivity, security checks, tests, and Android/web builds passed.
+          EOF
+          gh release create "$tag" \
+            release-assets/EMIGuard-Customer-QA.apk \
+            release-assets/EMIGuard-Admin-QA.apk \
+            release-assets/EMIGuard-Web-QA.tar.gz \
+            release-assets/SHA256SUMS \
+            --title "QA / TEST BUILD — NOT COMMERCIAL PRODUCTION" \
+            --notes-file release-notes.md \
+            --prerelease

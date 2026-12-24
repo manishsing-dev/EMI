@@ -14,6 +14,20 @@ permissions:
 jobs:
   staging-apk:
     runs-on: ubuntu-latest
+    env:
+      EMIGUARD_BACKEND_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
+      EMIGUARD_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_STAGING_PUBLISHABLE_KEY || secrets.EMIGUARD_STAGING_PUBLISHABLE_KEY }}
+      EMIGUARD_PRODUCTION_ORIGIN: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+      EMIGUARD_PROFILE: staging
+      EMIGUARD_ANDROID_ENV: staging
+      EMIGUARD_FIREBASE_APP_ID: ${{ vars.EMIGUARD_FIREBASE_APP_ID }}
+      EMIGUARD_FIREBASE_API_KEY: ${{ vars.EMIGUARD_FIREBASE_API_KEY }}
+      EMIGUARD_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_FIREBASE_PROJECT_ID }}
+      EMIGUARD_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_FIREBASE_SENDER_ID }}
+      VITE_SUPABASE_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_STAGING_PUBLISHABLE_KEY || secrets.EMIGUARD_STAGING_PUBLISHABLE_KEY }}
+      VITE_EMIGUARD_PROFILE: staging
+      VITE_EMIGUARD_PRODUCTION_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,6 +35,39 @@ jobs:
           node-version: "24"
           cache: "npm"
       - run: npm ci
+      - name: Validate staging backend and Firebase configuration
+        run: |
+          set -euo pipefail
+          test -n "$EMIGUARD_BACKEND_URL" || { echo "::error::Configure EMIGUARD_STAGING_BACKEND_URL."; exit 1; }
+          test -n "$EMIGUARD_PUBLISHABLE_KEY" || { echo "::error::Configure EMIGUARD_STAGING_PUBLISHABLE_KEY."; exit 1; }
+          test -n "$EMIGUARD_PRODUCTION_ORIGIN" || { echo "::error::Configure EMIGUARD_PRODUCTION_ORIGIN."; exit 1; }
+          test -n "$EMIGUARD_FIREBASE_APP_ID" || { echo "::error::Configure the staging Firebase app ID."; exit 1; }
+          test -n "$EMIGUARD_FIREBASE_API_KEY" || { echo "::error::Configure the staging Firebase API key."; exit 1; }
+          test -n "$EMIGUARD_FIREBASE_PROJECT_ID" || { echo "::error::Configure the staging Firebase project ID."; exit 1; }
+          test -n "$EMIGUARD_FIREBASE_SENDER_ID" || { echo "::error::Configure the staging Firebase sender ID."; exit 1; }
+          node --input-type=module -e '
+            const origin = (value, name) => {
+              const parsed = new URL(value);
+              if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
+                  parsed.pathname !== "/" || parsed.search || parsed.hash) {
+                throw new Error(`${name} must be an HTTPS project origin.`);
+              }
+              return parsed.origin;
+            };
+            if (origin(process.env.EMIGUARD_BACKEND_URL, "Staging backend") ===
+                origin(process.env.EMIGUARD_PRODUCTION_ORIGIN, "Production backend")) {
+              throw new Error("Staging and production backend origins must differ.");
+            }
+            if (!process.env.EMIGUARD_PUBLISHABLE_KEY.startsWith("sb_publishable_")) {
+              throw new Error("Only a Supabase publishable key is accepted.");
+            }
+            if (!process.env.EMIGUARD_FIREBASE_APP_ID.startsWith(
+              `1:${process.env.EMIGUARD_FIREBASE_SENDER_ID}:android:`)) {
+              throw new Error("Firebase Android app and sender ID must belong to the same project.");
+            }
+          '
+          curl --fail --silent --show-error --max-time 20 \
+            "$EMIGUARD_BACKEND_URL/auth/v1/health" --output /dev/null
       - name: Verify no privileged keys embedded
         run: |
           if grep -rnE "sb_secret_|service_role.*eyJ|[0-9]{8,12}:AA[A-Za-z0-9_-]{30,}" admin-web customer-web android-app/src scripts supabase/migrations; then
@@ -29,7 +76,7 @@ jobs:
           fi
       - name: Type check, migration tests & web build
         run: |
-          npx tsc --noEmit
+          npm run lint
           npm test
           npm run build
       - uses: actions/setup-java@v4
@@ -39,11 +86,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build staging APK (commercial restrictions enabled)
         working-directory: android-app
-        env:
-          EMIGUARD_BACKEND_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://staging-placeholder.supabase.co' }}
-          EMIGUARD_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_staging_placeholder' }}
-          EMIGUARD_PROFILE: "staging"
-          EMIGUARD_ANDROID_ENV: staging
         run: |
           chmod +x ./gradlew
           ./gradlew testDebugUnitTest assembleDebug lintDebug --stacktrace

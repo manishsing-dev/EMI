@@ -7,7 +7,7 @@ import { join } from "node:path";
 const variant = process.argv[2] ?? "debug";
 const tasks = {
   debug: ["testDebugUnitTest", "lintDebug", "assembleDebug"],
-  staging: ["assembleStaging"],
+  staging: ["testStagingUnitTest", "lintStaging", "assembleStaging"],
   release: ["testReleaseUnitTest", "lintRelease", "assembleRelease", "bundleRelease"],
 };
 if (!Object.hasOwn(tasks, variant)) throw new Error("Use debug, staging, or release.");
