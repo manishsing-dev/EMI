@@ -116,16 +116,33 @@ internal fun EmiCustomerApp(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            if (BuildConfig.DEBUG) {
+            if (BuildConfig.DEBUG || BuildConfig.IS_DPC_QA_BUILD) {
                 val mode = if (EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) {
-                    "real restrictions enabled"
+                    "real restrictions enabled (spare handset only)"
                 } else {
                     "restrictions disabled (safe mode)"
                 }
-                Text("${BuildConfig.DISTRIBUTION} · profile=${EmiguardFeatureFlags.PROFILE} · $mode",
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium)
+                val bannerText = if (BuildConfig.IS_DPC_QA_BUILD) {
+                    "SPARE-HANDSET DPC QA · NOT FOR CUSTOMER DEVICES · profile=${EmiguardFeatureFlags.PROFILE} · $mode"
+                } else {
+                    "${BuildConfig.DISTRIBUTION} · profile=${EmiguardFeatureFlags.PROFILE} · $mode"
+                }
+                val bannerColor = if (BuildConfig.IS_DPC_QA_BUILD && EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
+                val textColor = if (BuildConfig.IS_DPC_QA_BUILD && EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Surface(color = bannerColor, modifier = Modifier.fillMaxWidth()) {
+                    Text(bannerText,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        color = textColor,
+                        style = MaterialTheme.typography.labelMedium)
+                }
             }
         },
         bottomBar = {
@@ -549,7 +566,16 @@ internal fun EmiCustomerApp(
                                 modeLabel = buildString {
                                     append(if (state.enrolledByDevice) "Device-bound enrollment · Auto-synced" else "Linked account session")
                                     append(" · ")
-                                    append(if (state.deviceOwner) "Authorized test mode (commercial restrictions disabled)" else "Standard EMIGuard customer app")
+                                    append(
+                                        when {
+                                            BuildConfig.IS_DPC_QA_BUILD && state.deviceOwner && EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED ->
+                                                "Spare-handset DPC QA (physical restrictions active — not for customer devices)"
+                                            state.deviceOwner ->
+                                                "Authorized test mode (commercial restrictions disabled)"
+                                            else ->
+                                                "Standard EMIGuard customer app"
+                                        }
+                                    )
                                 },
                                 tokens = tokens,
                             )

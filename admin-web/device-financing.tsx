@@ -1207,6 +1207,15 @@ export function DeviceFinancing({
             <summary>Integration diagnostics</summary>
             <div className="compact-status-grid">
               <div><span>Backend</span><strong>{api ? (error ? "Last request failed" : "Connected") : "Demo"}</strong></div>
+              <div><span>Provider authorization</span><strong>No approved Google DLC / OEM agreement</strong></div>
+              <div><span>Enforcement mode</span><strong>{(() => {
+                const st = selected.latest_heartbeat?.applied_state || "";
+                if (!selected.latest_heartbeat) return "Unconfirmed (no check-in)";
+                if (st.startsWith("SIMULATED")) return "Simulated (no OS lock applied)";
+                if (st.includes("FAILED") || st === "RESTORE_INCOMPLETE") return "Failed on handset";
+                if (["PARTIAL_RESTRICTED", "FULL_RESTRICTED", "ACTIVE_UNRESTRICTED", "RELEASED_COMPLETED"].includes(st)) return "Physically reported (Device Owner)";
+                return `Reported: ${st}`;
+              })()}</strong></div>
               <div><span>Customer app</span><strong>{selected.latest_heartbeat?.app_version || "No check-in"}</strong></div>
               <div><span>Last seen</span><strong>{selected.latest_heartbeat ? formatDateTimeIST(selected.latest_heartbeat.recorded_at) : "No authenticated check-in"}</strong>{selected.latest_heartbeat && !(nowMs - Date.parse(selected.latest_heartbeat.recorded_at) >= 0 && nowMs - Date.parse(selected.latest_heartbeat.recorded_at) <= 1_800_000) && <small className="device-gate-note"> · Stale (&gt;30 min or clock skew)</small>}</div>
               <div><span>Pending operation</span><strong>{selected.pending_command ? ACTION_LABELS[selected.pending_command.action] : "None reported"}</strong></div>

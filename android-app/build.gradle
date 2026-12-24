@@ -23,6 +23,7 @@ android {
    def distribution = providers.environmentVariable('EMIGUARD_ANDROID_ENV').orElse('development').get()
    if (!(distribution in ['development', 'staging'])) throw new GradleException('Debug builds must use development or staging.')
    buildConfigField 'String', 'DISTRIBUTION', '"' + (distribution == 'staging' ? 'Staging integration' : 'Development simulation') + '"'
+   buildConfigField 'boolean', 'IS_DPC_QA_BUILD', 'false'
   }
   stagingRelease {
    debuggable false
@@ -30,6 +31,17 @@ android {
    shrinkResources true
    proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
    buildConfigField 'String', 'DISTRIBUTION', '"Staging QA"'
+   buildConfigField 'boolean', 'IS_DPC_QA_BUILD', 'false'
+   matchingFallbacks = ['release']
+   if (signingReady) signingConfig signingConfigs.production
+  }
+  dpcQaRelease {
+   debuggable false
+   minifyEnabled true
+   shrinkResources true
+   proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+   buildConfigField 'String', 'DISTRIBUTION', '"Spare-Handset DPC QA"'
+   buildConfigField 'boolean', 'IS_DPC_QA_BUILD', 'true'
    matchingFallbacks = ['release']
    if (signingReady) signingConfig signingConfigs.production
   }
@@ -39,6 +51,7 @@ android {
    shrinkResources true
    proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
    buildConfigField 'String', 'DISTRIBUTION', '"Production"'
+   buildConfigField 'boolean', 'IS_DPC_QA_BUILD', 'false'
    if (signingReady) signingConfig signingConfigs.production
   }
  }
@@ -119,6 +132,14 @@ android {
   targetCompatibility JavaVersion.VERSION_17
  }
 }
+androidComponents {
+ onVariants(selector().withBuildType('dpcQaRelease')) { variant ->
+  variant.outputs.each { output ->
+   output.versionCode.set(21)
+   output.versionName.set('0.21.0-dpc-qa')
+  }
+ }
+}
 dependencies {
  implementation 'com.google.zxing:core:3.5.4'
  implementation 'com.google.firebase:firebase-messaging:25.0.1'
@@ -129,6 +150,28 @@ dependencies {
 }
 
 tasks.configureEach { task ->
+ if (task.name == 'preDpcQaReleaseBuild') {
+  task.doFirst {
+   if (!signingReady || !file(releaseSecrets.KEYSTORE).isFile()) {
+    throw new GradleException('Permanent release signing credentials are required for dpcQaRelease.')
+   }
+   if (providers.environmentVariable('EMIGUARD_PROFILE').orElse('production').get().toLowerCase() != 'staging') {
+    throw new GradleException('dpcQaRelease requires EMIGUARD_PROFILE=staging.')
+   }
+   if (providers.environmentVariable('EMIGUARD_CONFIRM_SPARE_HANDSET_QA').orNull != 'YES') {
+    throw new GradleException('Set EMIGUARD_CONFIRM_SPARE_HANDSET_QA=YES to confirm this build is for an owner-authorized spare handset only.')
+   }
+   def origin = providers.environmentVariable('EMIGUARD_BACKEND_URL').orNull
+   def key = providers.environmentVariable('EMIGUARD_PUBLISHABLE_KEY').orNull
+   def prodOrigin = providers.environmentVariable('EMIGUARD_PRODUCTION_ORIGIN').orNull
+   if (!origin || !origin.matches('https://[A-Za-z0-9.-]+(:[0-9]+)?/?') || !key || !key.matches('sb_publishable_[A-Za-z0-9_-]+')) {
+    throw new GradleException('Explicit HTTPS staging backend URL and publishable key are required for dpcQaRelease.')
+   }
+   if (prodOrigin && origin.replaceAll('/$', '') == prodOrigin.replaceAll('/$', '')) {
+    throw new GradleException('dpcQaRelease refuses to target EMIGUARD_PRODUCTION_ORIGIN to protect real customer devices.')
+   }
+  }
+ }
  if (task.name == 'preStagingReleaseBuild') {
   task.doFirst {
    if (!signingReady || !file(releaseSecrets.KEYSTORE).isFile()) {
