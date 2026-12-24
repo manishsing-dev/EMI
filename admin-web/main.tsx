@@ -108,14 +108,14 @@ import { money, date, Trend, Breakdown, statuses } from "./charts";
 type Data = ReturnType<typeof derive>;
 const pages = [
   "Dashboard",
-  "Customers",
+  "Workers",
   "Inventory",
-  "Sales",
+  "Sales Goals",
   "Collections",
   "Disputes",
   "Reports",
   "Settings",
-  "Device financing",
+  "Device Controls",
   "Guarantors",
   "Compatibility",
   "Learning Center",
@@ -474,7 +474,7 @@ export function App({
   function table(heads: string[], body: React.ReactNode[]) {
     return (
       <div className="scroll">
-        <table className={heads[3] === "EMI amount" ? "accounts" : ""}>
+        <table className={heads[3] === "Sales goal" ? "accounts" : ""}>
           <thead>
             <tr>
               {heads.map((h) => (
@@ -498,7 +498,7 @@ export function App({
   );
   function accounts(items: Row[]) {
     return table(
-      ["Customer", "Device", "Due date", "EMI amount", "Status", "Action"],
+      ["Worker", "Device", "Goal due date", "Sales goal", "Status", "Action"],
       items.map((l) => (
         <tr key={l.id}>
           <td>{person(l)}</td>
@@ -853,7 +853,7 @@ export function App({
       <aside className={menu ? "visible" : ""}>
         <div className="brand">
           <ShieldCheck />
-          EMI<span>Guard</span>
+          Safety<span>Guard</span>
         </div>
         <div className="shop">
           <Store />
@@ -1018,7 +1018,7 @@ export function App({
         <article data-page={page}>
           <div className="row title">
             <div>
-              <h1>{page === 3 ? "Sales & EMI" : pages[page]}</h1>
+              <h1>{page === 3 ? "Sales Goals & Gift Release" : pages[page]}</h1>
               {workspace.watch && <small className="sync-state" role="status" data-live={connection==="Live"&&!syncError}>
                 {syncError ? "Refresh failed · Retrying" : connection}
               </small>}
