@@ -56,6 +56,9 @@ const ACTION_LABELS: Record<DeviceControlAction, string> = {
 };
 
 const DEFAULT_REASONS: Partial<Record<DeviceControlAction, string>> = {
+  request_partial_restriction: "Company asset partial lock",
+  request_full_restriction: "Company asset full lock",
+  release_permanently: "Company asset permanent release",
   ring_phone: "Owner phone search / ring alert",
   stop_ring: "Stop phone ring alert",
   restore_access: "Owner unlock / access restored",
