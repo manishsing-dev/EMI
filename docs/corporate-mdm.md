@@ -112,3 +112,21 @@ Silent app install/remove is **not** possible using only self-managed `DevicePol
 - [ ] Send **Unlock** → confirm unrestricted access returns and phone ACKs `ACTIVE_UNRESTRICTED`.
 - [ ] Test **Remote wipe** confirmation (wrong asset ID rejected; exact asset ID queues audited command).
 - [ ] Send **Release asset** → confirm `isDeviceOwnerApp()` becomes `false` before web shows Released.
+
+---
+
+## 8. Keystore Backup & Google Play Protect Risk
+
+- **Keystore Backup:** Store an encrypted copy of `safetyguard-release.jks` and its passwords in at least two separate offline/vault locations (e.g., password manager + encrypted USB backup). Losing the keystore prevents updating existing enrolled Device Owner devices without wiping them.
+- **Play Protect Risk:** Sideloaded APKs outside Google Play may trigger Google Play Protect warnings during installation. Mitigate by using a consistent permanent signing certificate, completing factory-reset QR provisioning (which skips interactive sideload prompts on managed devices), and keeping the APK free of unneeded sensitive permissions.
+
+---
+
+## 9. Fresh Database Reset & Release Prerequisites
+
+- **Do NOT reset a Supabase project while active enrolled phones exist.** Verify `release_status = 'confirmed'` for every enrolled device first.
+- **Required external items before a signed GitHub Release & GitHub Pages deployment:**
+  - Permanent release keystore (`EMIGUARD_KEYSTORE`, `EMIGUARD_STORE_PASSWORD`, `EMIGUARD_KEY_ALIAS`, `EMIGUARD_KEY_PASSWORD`)
+  - GitHub CLI (`gh`) or GitHub Actions secrets for publishing the release asset and updating Pages/default branch
+  - `supabase` CLI or Dashboard backup/restore verification before any database reset
+  - Explicit confirmation: `RESET <project-ref>`

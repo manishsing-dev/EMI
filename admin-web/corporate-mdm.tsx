@@ -62,7 +62,7 @@ export function CorporateMdmConsole({
 }) {
   const owner = workspace.role === "owner";
   const client = connect();
-  const [tab, setTab] = useState<"devices" | "employees" | "apps">("devices");
+  const [tab, setTab] = useState<"devices" | "employees" | "apps" | "settings" | "controls" | "consent">("devices");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -90,6 +90,48 @@ export function CorporateMdmConsole({
   const [appPkg, setAppPkg] = useState("");
   const [appName, setAppName] = useState("");
   const [appAction, setAppAction] = useState<"install" | "remove">("install");
+
+  const [companyName, setCompanyName] = useState("");
+  const [supportPhone, setSupportPhone] = useState("");
+  const [companyAddress, setCompanyAddress] = useState("");
+  const [returnMessage, setReturnMessage] = useState("If found, please return to the company IT department.");
+  const [lockFields, setLockFields] = useState<Record<string, boolean>>({
+    show_company_name: true,
+    show_logo: true,
+    show_employee_name: true,
+    show_employee_code: true,
+    show_department: true,
+    show_device_model: true,
+    show_serial_tail: true,
+    show_asset_id: true,
+    show_support_phone: true,
+    show_return_message: true,
+    show_home_address: false,
+    show_personal_mobile: false,
+  });
+
+  const [policyFlags, setPolicyFlags] = useState<Record<string, boolean>>({
+    camera_disabled: false,
+    screenshots_disabled: false,
+    usb_file_transfer_disabled: false,
+    external_storage_disabled: false,
+    bluetooth_sharing_disabled: false,
+    printing_disabled: false,
+    unknown_sources_disabled: true,
+    hotspot_disabled: false,
+    wifi_config_disabled: false,
+    factory_reset_disabled: true,
+    safe_boot_disabled: true,
+    debugging_features_disabled: true,
+    add_user_disabled: true,
+    modify_accounts_disabled: false,
+  });
+  const [policyMinPwd, setPolicyMinPwd] = useState(6);
+
+  const [consentTitle, setConsentTitle] = useState("Company Phone Acceptable Use & Device Management");
+  const [consentBody, setConsentBody] = useState(
+    "This device is company-owned. IT may apply restrictions, lock, unlock, release, or remotely wipe it. Personal contacts, SMS, call logs, photos, and background location are not monitored. Contact IT support for questions.",
+  );
 
   const selected = rows.find((r) => r.loan === selectedLoan) || rows[0] || null;
 
@@ -333,6 +375,15 @@ export function CorporateMdmConsole({
         <button type="button" className={tab === "employees" ? "primary" : "outline"} onClick={() => setTab("employees")}>
           <Users size={15} /> Employees ({employees.length})
         </button>
+        <button type="button" className={tab === "controls" ? "primary" : "outline"} onClick={() => setTab("controls")}>
+          <Lock size={15} /> Controls
+        </button>
+        <button type="button" className={tab === "settings" ? "primary" : "outline"} onClick={() => setTab("settings")}>
+          Branding &amp; Lock Screen
+        </button>
+        <button type="button" className={tab === "consent" ? "primary" : "outline"} onClick={() => setTab("consent")}>
+          Consent
+        </button>
         <button type="button" className={tab === "apps" ? "primary" : "outline"} onClick={() => setTab("apps")}>
           <Package size={15} /> Managed Apps
         </button>
@@ -557,6 +608,154 @@ export function CorporateMdmConsole({
               </tbody>
             </table>
           </div>
+        </section>
+      )}
+
+      {tab === "settings" && (
+        <section className="panel">
+          <h3>Company Branding &amp; Lock Screen Visibility</h3>
+          <div className="fields">
+            <label>Company name<input value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Your Company Pvt Ltd" /></label>
+            <label>IT support number<input value={supportPhone} onChange={(e) => setSupportPhone(e.target.value)} placeholder="+91…" /></label>
+            <label>Company address<input value={companyAddress} onChange={(e) => setCompanyAddress(e.target.value)} placeholder="Head office address" /></label>
+            <label>Return message<input value={returnMessage} onChange={(e) => setReturnMessage(e.target.value)} /></label>
+          </div>
+          <h4>Lock screen field toggles (home address &amp; personal mobile hidden by default)</h4>
+          <div className="compact-status-grid">
+            {Object.entries(lockFields).map(([k, val]) => (
+              <label key={k} className="check">
+                <input
+                  type="checkbox"
+                  checked={val}
+                  onChange={(e) => setLockFields((prev) => ({ ...prev, [k]: e.target.checked }))}
+                />
+                {k.replace(/^show_/, "").replaceAll("_", " ")}
+              </label>
+            ))}
+          </div>
+          <div className="financing-card">
+            <h4>Lock Screen Preview</h4>
+            {lockFields.show_company_name && <p><strong>{companyName || "Company Name"}</strong></p>}
+            {lockFields.show_employee_name && <p>Employee: {selected?.customer_name || "Asha Verma"}</p>}
+            {lockFields.show_employee_code && <p>Employee ID: EMP-101</p>}
+            {lockFields.show_department && <p>Department: Field Sales</p>}
+            {lockFields.show_device_model && <p>Device: {selected?.model || "Android Handset"}</p>}
+            {lockFields.show_serial_tail && <p>Serial: ••••{selected?.serial_tail || "0000"}</p>}
+            {lockFields.show_asset_id && <p>Asset ID: {selected?.loan.slice(0, 8).toUpperCase() || "ASSET001"}</p>}
+            {lockFields.show_support_phone && <p>Support: {supportPhone || "+91 00000 00000"}</p>}
+            {lockFields.show_return_message && <p><small>{returnMessage}</small></p>}
+            {lockFields.show_home_address && <p><small>Home Address: (shown only when enabled)</small></p>}
+            {lockFields.show_personal_mobile && <p><small>Personal Mobile: (shown only when enabled)</small></p>}
+          </div>
+          {owner && (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || !client}
+              onClick={async () => {
+                if (!client) return;
+                setBusy(true); setError(""); setFeedback("");
+                try {
+                  const { error: err } = await client.rpc("corporate_upsert_settings", {
+                    p_shop: workspace.shop,
+                    p_company_name: companyName,
+                    p_logo_path: null,
+                    p_address: companyAddress,
+                    p_support_phone: supportPhone,
+                    p_return_message: returnMessage,
+                    p_lock_screen_fields: lockFields,
+                  });
+                  if (err) throw err;
+                  setFeedback("Company settings & lock screen toggles saved.");
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : "Failed to save settings.");
+                } finally { setBusy(false); }
+              }}
+            >
+              Save settings
+            </button>
+          )}
+        </section>
+      )}
+
+      {tab === "controls" && (
+        <section className="panel">
+          <h3>Device Owner Policy Controls (Company Default)</h3>
+          <div className="compact-status-grid">
+            {Object.entries(policyFlags).map(([k, val]) => (
+              <label key={k} className="check">
+                <input
+                  type="checkbox"
+                  checked={val}
+                  onChange={(e) => setPolicyFlags((prev) => ({ ...prev, [k]: e.target.checked }))}
+                />
+                {k.replaceAll("_", " ")}
+              </label>
+            ))}
+          </div>
+          <label>
+            Minimum password length (4–16)
+            <input type="number" min={4} max={16} value={policyMinPwd} onChange={(e) => setPolicyMinPwd(Number(e.target.value))} />
+          </label>
+          <p className="location-empty-note">Website restrictions require Managed Google Play or a VPN/proxy policy (marked unsupported on standalone DevicePolicyManager).</p>
+          {owner && (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || !client}
+              onClick={async () => {
+                if (!client) return;
+                setBusy(true); setError(""); setFeedback("");
+                try {
+                  const { error: err } = await client.rpc("corporate_upsert_policy", {
+                    p_shop: workspace.shop,
+                    p_loan: null,
+                    p_policy: { ...policyFlags, password_min_length: policyMinPwd },
+                  });
+                  if (err) throw err;
+                  setFeedback("Company default policy saved.");
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : "Failed to save policy.");
+                } finally { setBusy(false); }
+              }}
+            >
+              Save company policy
+            </button>
+          )}
+        </section>
+      )}
+
+      {tab === "consent" && (
+        <section className="panel">
+          <h3>Versioned Company Phone Consent</h3>
+          <div className="fields">
+            <label>Title<input value={consentTitle} onChange={(e) => setConsentTitle(e.target.value)} /></label>
+            <label>Consent text<textarea rows={5} value={consentBody} onChange={(e) => setConsentBody(e.target.value)} /></label>
+          </div>
+          {owner && (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || !client || !consentTitle.trim() || !consentBody.trim()}
+              onClick={async () => {
+                if (!client) return;
+                setBusy(true); setError(""); setFeedback("");
+                try {
+                  const { error: err } = await client.rpc("corporate_publish_consent_version", {
+                    p_shop: workspace.shop,
+                    p_title: consentTitle.trim(),
+                    p_body: consentBody.trim(),
+                  });
+                  if (err) throw err;
+                  setFeedback("New consent version published. Assigned phones will prompt again.");
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : "Failed to publish consent version.");
+                } finally { setBusy(false); }
+              }}
+            >
+              Publish new consent version
+            </button>
+          )}
         </section>
       )}
     </div>
