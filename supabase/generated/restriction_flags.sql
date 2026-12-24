@@ -6,6 +6,7 @@ create or replace function emilock_private.restriction_profile_enabled(p_profile
 returns boolean language sql immutable set search_path = '' as $$
   select case p_profile
     when 'staging' then true
+    when 'corporate_mdm' then true
     when 'production' then false
     else false
   end;
@@ -15,6 +16,7 @@ create or replace function emilock_private.restriction_profile_flags(p_profile t
 returns jsonb language sql immutable set search_path = '' as $$
   select case p_profile
     when 'staging' then '{"realRestrictionsEnabled":true,"blockFactoryResetDuringEmi":true,"blockSafeBootDuringEmi":true,"blockAppsControlDuringEmi":true,"blockUninstallDuringEmi":true,"applyProtectionOnProvisioning":true,"enforceProtectionOnSync":true,"autoEnterLockTaskOnResume":true,"allowRemoteLockCommands":true}'::jsonb
+    when 'corporate_mdm' then '{"realRestrictionsEnabled":true,"blockFactoryResetDuringEmi":true,"blockSafeBootDuringEmi":true,"blockAppsControlDuringEmi":true,"blockUninstallDuringEmi":true,"applyProtectionOnProvisioning":true,"enforceProtectionOnSync":true,"autoEnterLockTaskOnResume":true,"allowRemoteLockCommands":true}'::jsonb
     when 'production' then '{"realRestrictionsEnabled":false,"blockFactoryResetDuringEmi":false,"blockSafeBootDuringEmi":false,"blockAppsControlDuringEmi":false,"blockUninstallDuringEmi":false,"applyProtectionOnProvisioning":false,"enforceProtectionOnSync":false,"autoEnterLockTaskOnResume":false,"allowRemoteLockCommands":false}'::jsonb
     else '{"realRestrictionsEnabled":false,"blockFactoryResetDuringEmi":false,"blockSafeBootDuringEmi":false,"blockAppsControlDuringEmi":false,"blockUninstallDuringEmi":false,"applyProtectionOnProvisioning":false,"enforceProtectionOnSync":false,"autoEnterLockTaskOnResume":false,"allowRemoteLockCommands":false}'::jsonb
   end;
