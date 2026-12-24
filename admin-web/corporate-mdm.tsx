@@ -1,9 +1,23 @@
 import { useEffect, useState } from "react";
-import { Lock, LockKeyhole, Unlock, Trash2, QrCode, Users, Smartphone, Package, RefreshCw } from "lucide-react";
+import {
+  Lock,
+  LockKeyhole,
+  Unlock,
+  Trash2,
+  QrCode,
+  Users,
+  Smartphone,
+  Package,
+  RefreshCw,
+  ShieldCheck,
+  FileCheck2,
+  Settings2,
+} from "lucide-react";
 import type { DeviceControlAction, DeviceFinancingRow, Workspace } from "./model";
 import { connect } from "./hosted";
 import { formatDateTimeIST } from "./design-system/utilities/format";
 import { QrCodeSvg } from "./qr-code";
+import "./corporate-mdm.css";
 
 type Employee = {
   id: string;
@@ -39,15 +53,47 @@ type ManagedAppReq = {
   requested_at: string;
 };
 
+const POLICY_META: Array<{ key: string; label: string; desc: string }> = [
+  { key: "factory_reset_disabled", label: "Block factory reset", desc: "Prevents Settings wipe on managed phones." },
+  { key: "safe_boot_disabled", label: "Block safe mode", desc: "Stops bypassing controls via safe boot." },
+  { key: "debugging_features_disabled", label: "Block developer options", desc: "Disables USB debugging & ADB access." },
+  { key: "unknown_sources_disabled", label: "Block unknown APK installs", desc: "Prevents sideloading unauthorized apps." },
+  { key: "add_user_disabled", label: "Block adding users", desc: "Locks phone to the assigned employee profile." },
+  { key: "modify_accounts_disabled", label: "Block account changes", desc: "Prevents adding/removing device accounts." },
+  { key: "camera_disabled", label: "Disable camera", desc: "Turns off camera hardware system-wide." },
+  { key: "screenshots_disabled", label: "Block screenshots", desc: "Blocks screen capture & recording." },
+  { key: "usb_file_transfer_disabled", label: "Block USB file transfer", desc: "Prevents copying files over USB." },
+  { key: "external_storage_disabled", label: "Block SD / external storage", desc: "Disables mounting physical media." },
+  { key: "bluetooth_sharing_disabled", label: "Block Bluetooth sharing", desc: "Prevents Bluetooth file transfers." },
+  { key: "printing_disabled", label: "Block printing", desc: "Disables wireless and USB printing." },
+  { key: "hotspot_disabled", label: "Block mobile hotspot", desc: "Prevents tethering company data." },
+  { key: "wifi_config_disabled", label: "Lock Wi-Fi settings", desc: "Stops changing configured Wi-Fi networks." },
+];
+
+const LOCK_FIELD_META: Array<{ key: string; label: string; desc: string }> = [
+  { key: "show_company_name", label: "Company name", desc: "Display organization header." },
+  { key: "show_logo", label: "Company logo", desc: "Show uploaded logo when set." },
+  { key: "show_employee_name", label: "Employee name", desc: "Show assigned employee." },
+  { key: "show_employee_code", label: "Employee ID", desc: "Show internal code (e.g. EMP-101)." },
+  { key: "show_department", label: "Department", desc: "Show assigned team." },
+  { key: "show_device_model", label: "Device model", desc: "Show handset brand & model." },
+  { key: "show_serial_tail", label: "Serial tail", desc: "Show last 4 characters only." },
+  { key: "show_asset_id", label: "Asset ID", desc: "Show 8-character asset reference." },
+  { key: "show_support_phone", label: "IT support number", desc: "One-tap call button on lock screen." },
+  { key: "show_return_message", label: "Return message", desc: "Message if device is lost or found." },
+  { key: "show_home_address", label: "Home address", desc: "Hidden by default for privacy." },
+  { key: "show_personal_mobile", label: "Personal mobile", desc: "Hidden by default for privacy." },
+];
+
 function confirmedLockLabel(row: DeviceFinancingRow): string {
   const state = row.latest_heartbeat?.applied_state || "";
   if (!state) return "Unconfirmed (no check-in yet)";
-  if (state === "FULL_RESTRICTED") return "Full kiosk lock (confirmed by phone)";
-  if (state === "PARTIAL_RESTRICTED") return "Partial lock (confirmed by phone)";
-  if (state === "ACTIVE_UNRESTRICTED") return "Unlocked (confirmed by phone)";
-  if (state === "RELEASED_COMPLETED") return "Released (confirmed by phone)";
-  if (state.startsWith("SIMULATED")) return "Simulated only (no OS lock)";
-  if (state.includes("FAILED")) return `Failed on phone (${state})`;
+  if (state === "FULL_RESTRICTED") return "Full kiosk lock (confirmed)";
+  if (state === "PARTIAL_RESTRICTED") return "Partial lock (confirmed)";
+  if (state === "ACTIVE_UNRESTRICTED") return "Unlocked (confirmed)";
+  if (state === "RELEASED_COMPLETED") return "Released (confirmed)";
+  if (state.startsWith("SIMULATED")) return "Simulated only";
+  if (state.includes("FAILED")) return `Failed (${state})`;
   return state;
 }
 
@@ -62,7 +108,7 @@ export function CorporateMdmConsole({
 }) {
   const owner = workspace.role === "owner";
   const client = connect();
-  const [tab, setTab] = useState<"devices" | "employees" | "apps" | "settings" | "controls" | "consent">("devices");
+  const [tab, setTab] = useState<"devices" | "employees" | "controls" | "settings" | "consent" | "apps">("devices");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -91,7 +137,7 @@ export function CorporateMdmConsole({
   const [appName, setAppName] = useState("");
   const [appAction, setAppAction] = useState<"install" | "remove">("install");
 
-  const [companyName, setCompanyName] = useState("");
+  const [companyName, setCompanyName] = useState(workspace.name || "Safety Guard");
   const [supportPhone, setSupportPhone] = useState("");
   const [companyAddress, setCompanyAddress] = useState("");
   const [returnMessage, setReturnMessage] = useState("If found, please return to the company IT department.");
@@ -134,6 +180,12 @@ export function CorporateMdmConsole({
   );
 
   const selected = rows.find((r) => r.loan === selectedLoan) || rows[0] || null;
+  const lockedCount = rows.filter((r) => ["PARTIAL_RESTRICTED", "FULL_RESTRICTED"].includes(r.latest_heartbeat?.applied_state || "")).length;
+  const onlineCount = rows.filter((r) => {
+    const t = Date.parse(r.latest_heartbeat?.recorded_at || "");
+    return Number.isFinite(t) && Date.now() - t <= 30 * 60 * 1000;
+  }).length;
+  const activeEmpCount = employees.filter((e) => e.active).length;
 
   async function loadEmployees(search = empSearch) {
     if (!client) return;
@@ -164,6 +216,33 @@ export function CorporateMdmConsole({
     setApps((data as ManagedAppReq[]) ?? []);
   }
 
+  async function loadSettingsAndPolicy() {
+    if (!client) return;
+    const [{ data: s }, { data: p }] = await Promise.all([
+      client.from("corporate_company_settings").select("*").eq("shop", workspace.shop).maybeSingle(),
+      client.from("corporate_device_policies").select("*").eq("shop", workspace.shop).is("loan", null).maybeSingle(),
+    ]);
+    if (s) {
+      if (typeof s.company_name === "string" && s.company_name) setCompanyName(s.company_name);
+      if (typeof s.support_phone === "string") setSupportPhone(s.support_phone);
+      if (typeof s.address === "string") setCompanyAddress(s.address);
+      if (typeof s.return_message === "string" && s.return_message) setReturnMessage(s.return_message);
+      if (s.lock_screen_fields && typeof s.lock_screen_fields === "object") {
+        setLockFields((prev) => ({ ...prev, ...(s.lock_screen_fields as Record<string, boolean>) }));
+      }
+    }
+    if (p) {
+      const next: Record<string, boolean> = {};
+      for (const meta of POLICY_META) {
+        if (typeof (p as Record<string, unknown>)[meta.key] === "boolean") {
+          next[meta.key] = Boolean((p as Record<string, unknown>)[meta.key]);
+        }
+      }
+      setPolicyFlags((prev) => ({ ...prev, ...next }));
+      if (typeof p.password_min_length === "number") setPolicyMinPwd(p.password_min_length);
+    }
+  }
+
   async function refreshAll() {
     setError("");
     try {
@@ -173,6 +252,7 @@ export function CorporateMdmConsole({
           loadEmployees().catch(() => {}),
           loadHistory(selected?.loan).catch(() => {}),
           loadApps().catch(() => {}),
+          loadSettingsAndPolicy().catch(() => {}),
         ]);
       }
     } catch (e) {
@@ -192,7 +272,7 @@ export function CorporateMdmConsole({
     try {
       await workspace.deviceFinancing.issueCommand(selected.loan, action, reason);
       await onReload();
-      setFeedback("Command queued. Status changes only after the phone confirms execution.");
+      setFeedback("Command queued. Status updates only after the phone confirms execution.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Command failed.");
     } finally {
@@ -357,404 +437,529 @@ export function CorporateMdmConsole({
   }
 
   return (
-    <div className="financing-center">
-      <section className="financing-hero">
-        <div>
-          <h2>Safety Guard — Company Asset Console</h2>
-          <p>Manage company-owned sales devices, employee assignments, enrollment QR codes, and Device Owner controls.</p>
+    <div className="mdm-body">
+      <div className="mdm-kpis">
+        <div className="mdm-kpi">
+          <span className="mdm-kpi-label">Total Assets</span>
+          <strong className="mdm-kpi-value">{rows.length}</strong>
         </div>
-        <button type="button" className="outline" disabled={busy} onClick={() => void refreshAll()}>
-          <RefreshCw size={15} /> Refresh
-        </button>
-      </section>
-
-      <div className="financing-hero-actions">
-        <button type="button" className={tab === "devices" ? "primary" : "outline"} onClick={() => setTab("devices")}>
-          <Smartphone size={15} /> Assets ({rows.length})
-        </button>
-        <button type="button" className={tab === "employees" ? "primary" : "outline"} onClick={() => setTab("employees")}>
-          <Users size={15} /> Employees ({employees.length})
-        </button>
-        <button type="button" className={tab === "controls" ? "primary" : "outline"} onClick={() => setTab("controls")}>
-          <Lock size={15} /> Controls
-        </button>
-        <button type="button" className={tab === "settings" ? "primary" : "outline"} onClick={() => setTab("settings")}>
-          Branding &amp; Lock Screen
-        </button>
-        <button type="button" className={tab === "consent" ? "primary" : "outline"} onClick={() => setTab("consent")}>
-          Consent
-        </button>
-        <button type="button" className={tab === "apps" ? "primary" : "outline"} onClick={() => setTab("apps")}>
-          <Package size={15} /> Managed Apps
-        </button>
+        <div className="mdm-kpi">
+          <span className="mdm-kpi-label">Online (30m)</span>
+          <strong className="mdm-kpi-value">{onlineCount}</strong>
+        </div>
+        <div className="mdm-kpi">
+          <span className="mdm-kpi-label">Locked Devices</span>
+          <strong className="mdm-kpi-value">{lockedCount}</strong>
+        </div>
+        <div className="mdm-kpi">
+          <span className="mdm-kpi-label">Active Employees</span>
+          <strong className="mdm-kpi-value">{activeEmpCount}</strong>
+        </div>
       </div>
 
-      {error && <div className="financing-alert" role="alert">{error}</div>}
-      {feedback && <div className="financing-notice" role="status">{feedback}</div>}
+      <nav className="mdm-nav" aria-label="Company asset console sections">
+        <button type="button" className={`mdm-nav-btn${tab === "devices" ? " is-active" : ""}`} onClick={() => setTab("devices")}>
+          <Smartphone size={15} /> Assets
+        </button>
+        <button type="button" className={`mdm-nav-btn${tab === "employees" ? " is-active" : ""}`} onClick={() => setTab("employees")}>
+          <Users size={15} /> Employees
+        </button>
+        <button type="button" className={`mdm-nav-btn${tab === "controls" ? " is-active" : ""}`} onClick={() => setTab("controls")}>
+          <Settings2 size={15} /> Controls
+        </button>
+        <button type="button" className={`mdm-nav-btn${tab === "settings" ? " is-active" : ""}`} onClick={() => setTab("settings")}>
+          <ShieldCheck size={15} /> Branding &amp; Lock Screen
+        </button>
+        <button type="button" className={`mdm-nav-btn${tab === "consent" ? " is-active" : ""}`} onClick={() => setTab("consent")}>
+          <FileCheck2 size={15} /> Consent
+        </button>
+        <button type="button" className={`mdm-nav-btn${tab === "apps" ? " is-active" : ""}`} onClick={() => setTab("apps")}>
+          <Package size={15} /> Managed Apps
+        </button>
+        <button type="button" className="mdm-nav-btn" style={{ marginLeft: "auto" }} disabled={busy} onClick={() => void refreshAll()}>
+          <RefreshCw size={15} /> Refresh
+        </button>
+      </nav>
+
+      {error && <div className="mdm-banner is-error" role="alert">{error}</div>}
+      {feedback && <div className="mdm-banner is-success" role="status">{feedback}</div>}
 
       {tab === "devices" && (
-        <section className="panel">
-          <div className="fields">
-            <label>
-              Select company asset
-              <select value={selected?.loan || ""} onChange={(e) => setSelectedLoan(e.target.value)}>
-                {rows.map((r) => (
-                  <option key={r.loan} value={r.loan}>
-                    {r.model} (••••{r.serial_tail}) — {r.customer_name} [{r.loan.slice(0, 8).toUpperCase()}]
-                  </option>
-                ))}
-              </select>
-            </label>
+        <section className="mdm-card">
+          <div className="mdm-card-head">
+            <div>
+              <h2>Company Assets</h2>
+              <p>Select a handset to manage lock state, issue enrollment QR, or update assignment.</p>
+            </div>
           </div>
 
-          {selected && (
+          {rows.length === 0 ? (
+            <div className="mdm-empty">
+              <div className="mdm-empty-icon"><Smartphone size={22} /></div>
+              <h3>No company devices enrolled yet</h3>
+              <p>
+                Your workspace is clean and ready. Start by adding employees in the <strong>Employees</strong> tab, then enroll your first wiped Android phone as Device Owner.
+              </p>
+              <div className="mdm-row">
+                <button type="button" className="mdm-btn is-primary" onClick={() => setTab("employees")}>
+                  <Users size={15} /> Add employees
+                </button>
+                <button type="button" className="mdm-btn" onClick={() => setTab("settings")}>
+                  Configure branding
+                </button>
+              </div>
+            </div>
+          ) : (
             <>
-              <div className="compact-status-grid">
-                <div><span>Asset ID</span><strong>{selected.loan.slice(0, 8).toUpperCase()}</strong></div>
-                <div><span>Device</span><strong>{selected.brand ? `${selected.brand} ` : ""}{selected.model} (••••{selected.serial_tail})</strong></div>
-                <div><span>Assigned employee</span><strong>{selected.customer_name}</strong></div>
-                <div><span>Last sync</span><strong>{selected.latest_heartbeat ? formatDateTimeIST(selected.latest_heartbeat.recorded_at) : "Never synced"}</strong></div>
-                <div><span>Requested lock state</span><strong>{selected.active_tier}</strong></div>
-                <div><span>Confirmed by phone</span><strong>{confirmedLockLabel(selected)}</strong></div>
-              </div>
+              <label className="mdm-field">
+                Selected company asset
+                <select value={selected?.loan || ""} onChange={(e) => setSelectedLoan(e.target.value)}>
+                  {rows.map((r) => (
+                    <option key={r.loan} value={r.loan}>
+                      {r.model} (••••{r.serial_tail}) — {r.customer_name} [{r.loan.slice(0, 8).toUpperCase()}]
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-              {owner && (
-                <div className="quick-control-actions">
-                  <button type="button" className="outline" disabled={busy} onClick={() => void runDeviceCommand("request_partial_restriction", "Company partial lock")}>
-                    <Lock size={15} /> Partial lock
-                  </button>
-                  <button type="button" className="outline" disabled={busy} onClick={() => void runDeviceCommand("request_full_restriction", "Company full kiosk lock")}>
-                    <LockKeyhole size={15} /> Full kiosk lock
-                  </button>
-                  <button type="button" className="primary" disabled={busy} onClick={() => void runDeviceCommand("restore_access", "Company admin unlock")}>
-                    <Unlock size={15} /> Unlock
-                  </button>
-                  <button type="button" className="outline" disabled={busy} onClick={() => void runDeviceCommand("release_permanently", "Company asset release")}>
-                    Release asset
-                  </button>
-                  <button type="button" className="outline" disabled={busy} onClick={() => setWipeOpen((v) => !v)}>
-                    <Trash2 size={15} /> Remote wipe
-                  </button>
-                  <button type="button" className="primary" disabled={busy} onClick={() => void issueQr()}>
-                    <QrCode size={15} /> Enrollment QR
-                  </button>
-                </div>
-              )}
-
-              {wipeOpen && owner && (
-                <div className="financing-alert" role="alertdialog" aria-label="Confirm remote wipe">
-                  <p><strong>Confirm remote factory wipe</strong> — Type asset ID <code>{selected.loan.slice(0, 8).toUpperCase()}</code> to confirm:</p>
-                  <div className="fields">
-                    <label>
-                      Confirm asset ID
-                      <input value={wipeConfirmId} onChange={(e) => setWipeConfirmId(e.target.value)} placeholder={selected.loan.slice(0, 8).toUpperCase()} />
-                    </label>
-                    <label>
-                      Reason (required for audit log)
-                      <input value={wipeReason} onChange={(e) => setWipeReason(e.target.value)} placeholder="e.g. Lost field sales handset" />
-                    </label>
+              {selected && (
+                <>
+                  <div className="mdm-details-grid">
+                    <div className="mdm-detail-item"><span>Asset ID</span><strong>{selected.loan.slice(0, 8).toUpperCase()}</strong></div>
+                    <div className="mdm-detail-item"><span>Device</span><strong>{selected.brand ? `${selected.brand} ` : ""}{selected.model} (••••{selected.serial_tail})</strong></div>
+                    <div className="mdm-detail-item"><span>Assigned Employee</span><strong>{selected.customer_name}</strong></div>
+                    <div className="mdm-detail-item"><span>Last Sync</span><strong>{selected.latest_heartbeat ? formatDateTimeIST(selected.latest_heartbeat.recorded_at) : "Never synced"}</strong></div>
+                    <div className="mdm-detail-item"><span>Requested State</span><strong>{selected.active_tier}</strong></div>
+                    <div className="mdm-detail-item"><span>Confirmed by Phone</span><strong>{confirmedLockLabel(selected)}</strong></div>
                   </div>
-                  <div className="financing-hero-actions">
-                    <button type="button" className="primary" disabled={busy || !wipeConfirmId.trim() || wipeReason.trim().length < 5} onClick={() => void submitRemoteWipe()}>
-                      Queue remote wipe
-                    </button>
-                    <button type="button" className="outline" onClick={() => setWipeOpen(false)}>Cancel</button>
-                  </div>
-                </div>
-              )}
 
-              {qrToken[selected.loan] && (
-                <div className="qr-box">
-                  <QrCodeSvg
-                    value={JSON.stringify({ agreement_id: selected.loan, enrollment_token: qrToken[selected.loan] })}
-                    size={200}
-                    label="Single-use company device enrollment QR"
-                  />
-                  <small>Single-use enrollment QR for asset {selected.loan.slice(0, 8).toUpperCase()}. No employee password needed.</small>
-                </div>
-              )}
+                  {owner && (
+                    <div className="mdm-actions-grid">
+                      <button type="button" className="mdm-btn" disabled={busy} onClick={() => void runDeviceCommand("request_partial_restriction", "Company partial lock")}>
+                        <Lock size={15} /> Partial lock
+                      </button>
+                      <button type="button" className="mdm-btn" disabled={busy} onClick={() => void runDeviceCommand("request_full_restriction", "Company full kiosk lock")}>
+                        <LockKeyhole size={15} /> Full kiosk lock
+                      </button>
+                      <button type="button" className="mdm-btn is-primary" disabled={busy} onClick={() => void runDeviceCommand("restore_access", "Company admin unlock")}>
+                        <Unlock size={15} /> Unlock
+                      </button>
+                      <button type="button" className="mdm-btn is-primary" disabled={busy} onClick={() => void issueQr()}>
+                        <QrCode size={15} /> Enrollment QR
+                      </button>
+                      <button type="button" className="mdm-btn" disabled={busy} onClick={() => void runDeviceCommand("release_permanently", "Company asset release")}>
+                        Release asset
+                      </button>
+                      <button type="button" className="mdm-btn is-danger" disabled={busy} onClick={() => setWipeOpen((v) => !v)}>
+                        <Trash2 size={15} /> Remote wipe
+                      </button>
+                    </div>
+                  )}
 
-              {owner && (
-                <div className="financing-card">
-                  <h3>Assign / Reassign / Return Asset</h3>
-                  <div className="fields">
-                    <label>
-                      Employee
-                      <select value={assignEmpId} onChange={(e) => setAssignEmpId(e.target.value)}>
-                        <option value="">Select active employee…</option>
-                        {employees.filter((e) => e.active).map((e) => (
-                          <option key={e.id} value={e.id}>{e.name} ({e.employee_code}) · {e.department || "General"}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Assignment note
-                      <input value={assignNote} onChange={(e) => setAssignNote(e.target.value)} placeholder="e.g. Issued for field sales route" />
-                    </label>
-                  </div>
-                  <div className="financing-hero-actions">
-                    <button type="button" className="primary" disabled={busy || !assignEmpId} onClick={() => void assignDevice()}>Assign / Reassign</button>
-                    <button type="button" className="outline" disabled={busy} onClick={() => void returnDevice()}>Mark returned</button>
-                  </div>
-                </div>
-              )}
+                  {wipeOpen && owner && (
+                    <div className="mdm-banner is-error" role="alertdialog" aria-label="Confirm remote wipe">
+                      <p style={{ margin: "0 0 10px" }}>
+                        <strong>Confirm remote factory wipe</strong> — Type asset ID <code>{selected.loan.slice(0, 8).toUpperCase()}</code> to confirm:
+                      </p>
+                      <div className="mdm-fields">
+                        <label className="mdm-field">
+                          Confirm asset ID
+                          <input value={wipeConfirmId} onChange={(e) => setWipeConfirmId(e.target.value)} placeholder={selected.loan.slice(0, 8).toUpperCase()} />
+                        </label>
+                        <label className="mdm-field">
+                          Reason (required for audit log)
+                          <input value={wipeReason} onChange={(e) => setWipeReason(e.target.value)} placeholder="e.g. Lost field sales handset" />
+                        </label>
+                      </div>
+                      <div className="mdm-row" style={{ marginTop: 12 }}>
+                        <button type="button" className="mdm-btn is-danger" disabled={busy || !wipeConfirmId.trim() || wipeReason.trim().length < 5} onClick={() => void submitRemoteWipe()}>
+                          Queue remote wipe
+                        </button>
+                        <button type="button" className="mdm-btn" onClick={() => setWipeOpen(false)}>Cancel</button>
+                      </div>
+                    </div>
+                  )}
 
-              <div className="financing-card">
-                <h3>Assignment History ({history.length})</h3>
-                {history.length ? (
-                  <ul className="financing-log">
-                    {history.map((h) => (
-                      <li key={h.id}>
-                        <strong>{h.employee_name} ({h.employee_code})</strong> · {h.department || "General"} · Assigned {formatDateTimeIST(h.assigned_at)}
-                        {h.returned_at ? ` · Returned ${formatDateTimeIST(h.returned_at)}` : " · Active"}
-                        {h.note ? <small>{h.note}</small> : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : <p className="location-empty-note">No assignment history recorded yet.</p>}
-              </div>
+                  {qrToken[selected.loan] && (
+                    <div className="mdm-qr-card">
+                      <QrCodeSvg
+                        value={JSON.stringify({ agreement_id: selected.loan, enrollment_token: qrToken[selected.loan] })}
+                        size={200}
+                        label="Single-use company device enrollment QR"
+                      />
+                      <small>Single-use enrollment QR for asset <strong>{selected.loan.slice(0, 8).toUpperCase()}</strong>. No employee password needed.</small>
+                    </div>
+                  )}
+
+                  {owner && (
+                    <div className="mdm-card" style={{ padding: 16 }}>
+                      <div className="mdm-card-head">
+                        <h3>Assign / Reassign / Return</h3>
+                      </div>
+                      <div className="mdm-fields">
+                        <label className="mdm-field">
+                          Employee
+                          <select value={assignEmpId} onChange={(e) => setAssignEmpId(e.target.value)}>
+                            <option value="">Select active employee…</option>
+                            {employees.filter((e) => e.active).map((e) => (
+                              <option key={e.id} value={e.id}>{e.name} ({e.employee_code}) · {e.department || "General"}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="mdm-field">
+                          Assignment note
+                          <input value={assignNote} onChange={(e) => setAssignNote(e.target.value)} placeholder="e.g. Issued for field sales route" />
+                        </label>
+                      </div>
+                      <div className="mdm-row">
+                        <button type="button" className="mdm-btn is-primary" disabled={busy || !assignEmpId} onClick={() => void assignDevice()}>Assign / Reassign</button>
+                        <button type="button" className="mdm-btn" disabled={busy} onClick={() => void returnDevice()}>Mark returned</button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mdm-card" style={{ padding: 16 }}>
+                    <div className="mdm-card-head">
+                      <h3>Assignment History ({history.length})</h3>
+                    </div>
+                    {history.length ? (
+                      <div className="mdm-table-wrap">
+                        <table className="mdm-table">
+                          <thead>
+                            <tr><th>Employee</th><th>Department</th><th>Assigned</th><th>Status</th><th>Note</th></tr>
+                          </thead>
+                          <tbody>
+                            {history.map((h) => (
+                              <tr key={h.id}>
+                                <td><strong>{h.employee_name}</strong><br /><small>{h.employee_code}</small></td>
+                                <td>{h.department || "General"}</td>
+                                <td>{formatDateTimeIST(h.assigned_at)}</td>
+                                <td><span className={`mdm-pill ${h.returned_at ? "is-muted" : "is-active"}`}>{h.returned_at ? `Returned ${formatDateTimeIST(h.returned_at)}` : "Active"}</span></td>
+                                <td>{h.note || "—"}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>No assignment history recorded yet.</p>}
+                  </div>
+                </>
+              )}
             </>
           )}
         </section>
       )}
 
       {tab === "employees" && (
-        <section className="panel">
-          <div className="fields">
-            <label>
-              Search employees
-              <input value={empSearch} onChange={(e) => { setEmpSearch(e.target.value); void loadEmployees(e.target.value); }} placeholder="Name, code, department, or phone" />
-            </label>
+        <section className="mdm-card">
+          <div className="mdm-card-head">
+            <div>
+              <h2>Employee Directory</h2>
+              <p>Add employees here so they can be assigned company devices without a login password.</p>
+            </div>
           </div>
+
+          <label className="mdm-field">
+            Search employees
+            <input value={empSearch} onChange={(e) => { setEmpSearch(e.target.value); void loadEmployees(e.target.value); }} placeholder="Search by name, code, department, or phone…" />
+          </label>
+
           {owner && (
-            <div className="financing-card">
-              <h3>{editingEmp.id ? "Edit Employee" : "Add Employee"}</h3>
-              <div className="fields">
-                <label>Full name<input value={editingEmp.name || ""} onChange={(e) => setEditingEmp({ ...editingEmp, name: e.target.value })} /></label>
-                <label>Employee code<input value={editingEmp.employee_code || ""} onChange={(e) => setEditingEmp({ ...editingEmp, employee_code: e.target.value })} placeholder="EMP-101" /></label>
-                <label>Department<input value={editingEmp.department || ""} onChange={(e) => setEditingEmp({ ...editingEmp, department: e.target.value })} placeholder="Field Sales" /></label>
-                <label>Phone<input value={editingEmp.phone || ""} onChange={(e) => setEditingEmp({ ...editingEmp, phone: e.target.value })} placeholder="+91…" /></label>
+            <div className="mdm-card" style={{ padding: 16 }}>
+              <div className="mdm-card-head">
+                <h3>{editingEmp.id ? "Edit Employee" : "Add Employee"}</h3>
               </div>
-              <div className="financing-hero-actions">
-                <button type="button" className="primary" disabled={busy} onClick={() => void saveEmployee()}>Save employee</button>
-                {editingEmp.id && <button type="button" className="outline" onClick={() => setEditingEmp({ name: "", employee_code: "", department: "", phone: "" })}>Cancel edit</button>}
+              <div className="mdm-fields">
+                <label className="mdm-field">Full name<input value={editingEmp.name || ""} onChange={(e) => setEditingEmp({ ...editingEmp, name: e.target.value })} placeholder="e.g. Asha Verma" /></label>
+                <label className="mdm-field">Employee code<input value={editingEmp.employee_code || ""} onChange={(e) => setEditingEmp({ ...editingEmp, employee_code: e.target.value })} placeholder="EMP-101" /></label>
+                <label className="mdm-field">Department<input value={editingEmp.department || ""} onChange={(e) => setEditingEmp({ ...editingEmp, department: e.target.value })} placeholder="Field Sales" /></label>
+                <label className="mdm-field">Mobile number<input value={editingEmp.phone || ""} onChange={(e) => setEditingEmp({ ...editingEmp, phone: e.target.value })} placeholder="+91…" /></label>
+              </div>
+              <div className="mdm-row">
+                <button type="button" className="mdm-btn is-primary" disabled={busy} onClick={() => void saveEmployee()}>Save employee</button>
+                {editingEmp.id && <button type="button" className="mdm-btn" onClick={() => setEditingEmp({ name: "", employee_code: "", department: "", phone: "" })}>Cancel edit</button>}
               </div>
             </div>
           )}
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr><th>Name</th><th>Code</th><th>Department</th><th>Phone</th><th>Status</th><th>Action</th></tr>
-              </thead>
-              <tbody>
-                {employees.map((e) => (
-                  <tr key={e.id}>
-                    <td>{e.name}</td>
-                    <td>{e.employee_code}</td>
-                    <td>{e.department || "—"}</td>
-                    <td>{e.phone || "—"}</td>
-                    <td>{e.active ? "Active" : "Inactive"}</td>
-                    <td>
-                      {owner && (
-                        <div className="financing-hero-actions">
-                          <button type="button" className="outline" onClick={() => setEditingEmp(e)}>Edit</button>
-                          <button type="button" className="outline" onClick={() => void toggleEmployeeActive(e)}>
-                            {e.active ? "Deactivate" : "Activate"}
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
+
+          {employees.length === 0 ? (
+            <div className="mdm-empty">
+              <div className="mdm-empty-icon"><Users size={22} /></div>
+              <h3>No employees added yet</h3>
+              <p>Use the form above to create your first employee record.</p>
+            </div>
+          ) : (
+            <div className="mdm-table-wrap">
+              <table className="mdm-table">
+                <thead>
+                  <tr><th>Name</th><th>Code</th><th>Department</th><th>Phone</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  {employees.map((e) => (
+                    <tr key={e.id}>
+                      <td><strong>{e.name}</strong></td>
+                      <td><code>{e.employee_code}</code></td>
+                      <td>{e.department || "—"}</td>
+                      <td>{e.phone || "—"}</td>
+                      <td><span className={`mdm-pill ${e.active ? "is-active" : "is-muted"}`}>{e.active ? "Active" : "Inactive"}</span></td>
+                      <td>
+                        {owner && (
+                          <div className="mdm-row">
+                            <button type="button" className="mdm-btn" onClick={() => setEditingEmp(e)}>Edit</button>
+                            <button type="button" className="mdm-btn" onClick={() => void toggleEmployeeActive(e)}>
+                              {e.active ? "Deactivate" : "Activate"}
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === "controls" && (
+        <section className="mdm-card">
+          <div className="mdm-card-head">
+            <div>
+              <h2>Device Owner Policy Controls</h2>
+              <p>Company-wide default restrictions applied on enrolled Device Owner handsets.</p>
+            </div>
+          </div>
+
+          <div className="mdm-toggle-grid">
+            {POLICY_META.map((item) => (
+              <label key={item.key} className="mdm-toggle-card">
+                <input
+                  type="checkbox"
+                  checked={Boolean(policyFlags[item.key])}
+                  onChange={(e) => setPolicyFlags((prev) => ({ ...prev, [item.key]: e.target.checked }))}
+                />
+                <span>
+                  <strong>{item.label}</strong>
+                  <small>{item.desc}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+
+          <div className="mdm-fields">
+            <label className="mdm-field">
+              Minimum password length (4–16)
+              <input type="number" min={4} max={16} value={policyMinPwd} onChange={(e) => setPolicyMinPwd(Number(e.target.value))} />
+            </label>
+          </div>
+
+          <div className="mdm-banner is-info">
+            Website filtering requires Managed Google Play or a VPN/proxy policy and is marked unsupported on standalone DevicePolicyManager.
+          </div>
+
+          {owner && (
+            <div className="mdm-row">
+              <button
+                type="button"
+                className="mdm-btn is-primary"
+                disabled={busy || !client}
+                onClick={async () => {
+                  if (!client) return;
+                  setBusy(true); setError(""); setFeedback("");
+                  try {
+                    const { error: err } = await client.rpc("corporate_upsert_policy", {
+                      p_shop: workspace.shop,
+                      p_loan: null,
+                      p_policy: { ...policyFlags, password_min_length: policyMinPwd },
+                    });
+                    if (err) throw err;
+                    setFeedback("Company default policy saved.");
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : "Failed to save policy.");
+                  } finally { setBusy(false); }
+                }}
+              >
+                Save company policy
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === "settings" && (
+        <section className="mdm-card">
+          <div className="mdm-card-head">
+            <div>
+              <h2>Branding &amp; Lock Screen</h2>
+              <p>Control what appears on the employee's lock screen and home card. Home address and personal mobile stay hidden by default.</p>
+            </div>
+          </div>
+
+          <div className="mdm-split">
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div className="mdm-fields">
+                <label className="mdm-field">Company name<input value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Your Company Pvt Ltd" /></label>
+                <label className="mdm-field">IT support number<input value={supportPhone} onChange={(e) => setSupportPhone(e.target.value)} placeholder="+91…" /></label>
+                <label className="mdm-field">Company address<input value={companyAddress} onChange={(e) => setCompanyAddress(e.target.value)} placeholder="Head office address" /></label>
+                <label className="mdm-field">Return message<input value={returnMessage} onChange={(e) => setReturnMessage(e.target.value)} /></label>
+              </div>
+
+              <div className="mdm-toggle-grid">
+                {LOCK_FIELD_META.map((item) => (
+                  <label key={item.key} className="mdm-toggle-card">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(lockFields[item.key])}
+                      onChange={(e) => setLockFields((prev) => ({ ...prev, [item.key]: e.target.checked }))}
+                    />
+                    <span>
+                      <strong>{item.label}</strong>
+                      <small>{item.desc}</small>
+                    </span>
+                  </label>
                 ))}
-              </tbody>
-            </table>
+              </div>
+
+              {owner && (
+                <div className="mdm-row">
+                  <button
+                    type="button"
+                    className="mdm-btn is-primary"
+                    disabled={busy || !client}
+                    onClick={async () => {
+                      if (!client) return;
+                      setBusy(true); setError(""); setFeedback("");
+                      try {
+                        const { error: err } = await client.rpc("corporate_upsert_settings", {
+                          p_shop: workspace.shop,
+                          p_company_name: companyName,
+                          p_logo_path: null,
+                          p_address: companyAddress,
+                          p_support_phone: supportPhone,
+                          p_return_message: returnMessage,
+                          p_lock_screen_fields: lockFields,
+                        });
+                        if (err) throw err;
+                        setFeedback("Company settings & lock screen toggles saved.");
+                      } catch (e) {
+                        setError(e instanceof Error ? e.message : "Failed to save settings.");
+                      } finally { setBusy(false); }
+                    }}
+                  >
+                    Save settings
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="mdm-phone-mockup" aria-label="Lock screen preview">
+              <div className="mdm-phone-notch" />
+              <div className="mdm-phone-clock">09:41</div>
+              <div className="mdm-phone-card">
+                <span className="mdm-phone-pill">Company Managed</span>
+                {lockFields.show_company_name && <strong>{companyName || "Safety Guard"}</strong>}
+                {lockFields.show_employee_name && <small>Employee: {selected?.customer_name || "Asha Verma"}</small>}
+                {lockFields.show_employee_code && <small>ID: EMP-101</small>}
+                {lockFields.show_department && <small>Dept: Field Sales</small>}
+                {lockFields.show_device_model && <small>Device: {selected?.model || "Android Handset"}</small>}
+                {lockFields.show_serial_tail && <small>Serial: ••••{selected?.serial_tail || "0000"}</small>}
+                {lockFields.show_asset_id && <small>Asset: {selected?.loan.slice(0, 8).toUpperCase() || "ASSET001"}</small>}
+                {lockFields.show_support_phone && <small>Support: {supportPhone || "+91 00000 00000"}</small>}
+                {lockFields.show_return_message && <small style={{ marginTop: 4, opacity: 0.9 }}>{returnMessage}</small>}
+                {lockFields.show_home_address && <small>Home Address: (shown if enabled)</small>}
+                {lockFields.show_personal_mobile && <small>Personal Mobile: (shown if enabled)</small>}
+              </div>
+              <div className="mdm-phone-footer">Emergency calls (112 / 100 / 108) always available</div>
+            </div>
           </div>
         </section>
       )}
 
-      {tab === "apps" && (
-        <section className="panel">
-          <h3>Managed Google Play App Requests</h3>
-          <p className="location-empty-note">
-            Silent app install/remove requires binding this organization to <strong>Managed Google Play / Android Management API</strong>. Requests submitted here are queued as <code>awaiting_google_enterprise</code> — see <code>docs/corporate-mdm.md</code> for setup steps.
-          </p>
+      {tab === "consent" && (
+        <section className="mdm-card">
+          <div className="mdm-card-head">
+            <div>
+              <h2>Versioned Company Phone Consent</h2>
+              <p>Publishing a new version prompts assigned phones to review and accept the updated notice.</p>
+            </div>
+          </div>
+          <div className="mdm-fields" style={{ gridTemplateColumns: "1fr" }}>
+            <label className="mdm-field">Title<input value={consentTitle} onChange={(e) => setConsentTitle(e.target.value)} /></label>
+            <label className="mdm-field">Consent text<textarea value={consentBody} onChange={(e) => setConsentBody(e.target.value)} /></label>
+          </div>
           {owner && (
-            <div className="fields">
-              <label>Package name<input value={appPkg} onChange={(e) => setAppPkg(e.target.value)} placeholder="com.example.salesapp" /></label>
-              <label>Display name<input value={appName} onChange={(e) => setAppName(e.target.value)} placeholder="Company Sales App" /></label>
-              <label>
+            <div className="mdm-row">
+              <button
+                type="button"
+                className="mdm-btn is-primary"
+                disabled={busy || !client || !consentTitle.trim() || !consentBody.trim()}
+                onClick={async () => {
+                  if (!client) return;
+                  setBusy(true); setError(""); setFeedback("");
+                  try {
+                    const { error: err } = await client.rpc("corporate_publish_consent_version", {
+                      p_shop: workspace.shop,
+                      p_title: consentTitle.trim(),
+                      p_body: consentBody.trim(),
+                    });
+                    if (err) throw err;
+                    setFeedback("New consent version published. Assigned phones will prompt again.");
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : "Failed to publish consent version.");
+                  } finally { setBusy(false); }
+                }}
+              >
+                Publish new consent version
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === "apps" && (
+        <section className="mdm-card">
+          <div className="mdm-card-head">
+            <div>
+              <h2>Managed Google Play App Requests</h2>
+              <p>Silent install/remove requires binding this organization to <strong>Managed Google Play / Android Management API</strong>.</p>
+            </div>
+          </div>
+          <div className="mdm-banner is-info">
+            Queued requests stay in <code>awaiting_google_enterprise</code> status until Google Enterprise binding is completed. See <code>docs/corporate-mdm.md</code>.
+          </div>
+          {owner && (
+            <div className="mdm-fields">
+              <label className="mdm-field">Package name<input value={appPkg} onChange={(e) => setAppPkg(e.target.value)} placeholder="com.example.salesapp" /></label>
+              <label className="mdm-field">Display name<input value={appName} onChange={(e) => setAppName(e.target.value)} placeholder="Company Sales App" /></label>
+              <label className="mdm-field">
                 Action
                 <select value={appAction} onChange={(e) => setAppAction(e.target.value as "install" | "remove")}>
                   <option value="install">Install</option>
                   <option value="remove">Remove</option>
                 </select>
               </label>
-              <button type="button" className="primary" disabled={busy || !appPkg.trim() || !appName.trim()} onClick={() => void requestManagedApp()}>Queue request</button>
+              <div style={{ display: "flex", alignItems: "flex-end" }}>
+                <button type="button" className="mdm-btn is-primary" style={{ width: "100%" }} disabled={busy || !appPkg.trim() || !appName.trim()} onClick={() => void requestManagedApp()}>Queue request</button>
+              </div>
             </div>
           )}
-          <div className="scroll">
-            <table>
-              <thead><tr><th>App</th><th>Package</th><th>Action</th><th>Status</th><th>Requested</th></tr></thead>
-              <tbody>
-                {apps.map((a) => (
-                  <tr key={a.id}>
-                    <td>{a.display_name}</td>
-                    <td><code>{a.package_name}</code></td>
-                    <td>{a.action_type}</td>
-                    <td>{a.status}</td>
-                    <td>{formatDateTimeIST(a.requested_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      {tab === "settings" && (
-        <section className="panel">
-          <h3>Company Branding &amp; Lock Screen Visibility</h3>
-          <div className="fields">
-            <label>Company name<input value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Your Company Pvt Ltd" /></label>
-            <label>IT support number<input value={supportPhone} onChange={(e) => setSupportPhone(e.target.value)} placeholder="+91…" /></label>
-            <label>Company address<input value={companyAddress} onChange={(e) => setCompanyAddress(e.target.value)} placeholder="Head office address" /></label>
-            <label>Return message<input value={returnMessage} onChange={(e) => setReturnMessage(e.target.value)} /></label>
-          </div>
-          <h4>Lock screen field toggles (home address &amp; personal mobile hidden by default)</h4>
-          <div className="compact-status-grid">
-            {Object.entries(lockFields).map(([k, val]) => (
-              <label key={k} className="check">
-                <input
-                  type="checkbox"
-                  checked={val}
-                  onChange={(e) => setLockFields((prev) => ({ ...prev, [k]: e.target.checked }))}
-                />
-                {k.replace(/^show_/, "").replaceAll("_", " ")}
-              </label>
-            ))}
-          </div>
-          <div className="financing-card">
-            <h4>Lock Screen Preview</h4>
-            {lockFields.show_company_name && <p><strong>{companyName || "Company Name"}</strong></p>}
-            {lockFields.show_employee_name && <p>Employee: {selected?.customer_name || "Asha Verma"}</p>}
-            {lockFields.show_employee_code && <p>Employee ID: EMP-101</p>}
-            {lockFields.show_department && <p>Department: Field Sales</p>}
-            {lockFields.show_device_model && <p>Device: {selected?.model || "Android Handset"}</p>}
-            {lockFields.show_serial_tail && <p>Serial: ••••{selected?.serial_tail || "0000"}</p>}
-            {lockFields.show_asset_id && <p>Asset ID: {selected?.loan.slice(0, 8).toUpperCase() || "ASSET001"}</p>}
-            {lockFields.show_support_phone && <p>Support: {supportPhone || "+91 00000 00000"}</p>}
-            {lockFields.show_return_message && <p><small>{returnMessage}</small></p>}
-            {lockFields.show_home_address && <p><small>Home Address: (shown only when enabled)</small></p>}
-            {lockFields.show_personal_mobile && <p><small>Personal Mobile: (shown only when enabled)</small></p>}
-          </div>
-          {owner && (
-            <button
-              type="button"
-              className="primary"
-              disabled={busy || !client}
-              onClick={async () => {
-                if (!client) return;
-                setBusy(true); setError(""); setFeedback("");
-                try {
-                  const { error: err } = await client.rpc("corporate_upsert_settings", {
-                    p_shop: workspace.shop,
-                    p_company_name: companyName,
-                    p_logo_path: null,
-                    p_address: companyAddress,
-                    p_support_phone: supportPhone,
-                    p_return_message: returnMessage,
-                    p_lock_screen_fields: lockFields,
-                  });
-                  if (err) throw err;
-                  setFeedback("Company settings & lock screen toggles saved.");
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : "Failed to save settings.");
-                } finally { setBusy(false); }
-              }}
-            >
-              Save settings
-            </button>
-          )}
-        </section>
-      )}
-
-      {tab === "controls" && (
-        <section className="panel">
-          <h3>Device Owner Policy Controls (Company Default)</h3>
-          <div className="compact-status-grid">
-            {Object.entries(policyFlags).map(([k, val]) => (
-              <label key={k} className="check">
-                <input
-                  type="checkbox"
-                  checked={val}
-                  onChange={(e) => setPolicyFlags((prev) => ({ ...prev, [k]: e.target.checked }))}
-                />
-                {k.replaceAll("_", " ")}
-              </label>
-            ))}
-          </div>
-          <label>
-            Minimum password length (4–16)
-            <input type="number" min={4} max={16} value={policyMinPwd} onChange={(e) => setPolicyMinPwd(Number(e.target.value))} />
-          </label>
-          <p className="location-empty-note">Website restrictions require Managed Google Play or a VPN/proxy policy (marked unsupported on standalone DevicePolicyManager).</p>
-          {owner && (
-            <button
-              type="button"
-              className="primary"
-              disabled={busy || !client}
-              onClick={async () => {
-                if (!client) return;
-                setBusy(true); setError(""); setFeedback("");
-                try {
-                  const { error: err } = await client.rpc("corporate_upsert_policy", {
-                    p_shop: workspace.shop,
-                    p_loan: null,
-                    p_policy: { ...policyFlags, password_min_length: policyMinPwd },
-                  });
-                  if (err) throw err;
-                  setFeedback("Company default policy saved.");
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : "Failed to save policy.");
-                } finally { setBusy(false); }
-              }}
-            >
-              Save company policy
-            </button>
-          )}
-        </section>
-      )}
-
-      {tab === "consent" && (
-        <section className="panel">
-          <h3>Versioned Company Phone Consent</h3>
-          <div className="fields">
-            <label>Title<input value={consentTitle} onChange={(e) => setConsentTitle(e.target.value)} /></label>
-            <label>Consent text<textarea rows={5} value={consentBody} onChange={(e) => setConsentBody(e.target.value)} /></label>
-          </div>
-          {owner && (
-            <button
-              type="button"
-              className="primary"
-              disabled={busy || !client || !consentTitle.trim() || !consentBody.trim()}
-              onClick={async () => {
-                if (!client) return;
-                setBusy(true); setError(""); setFeedback("");
-                try {
-                  const { error: err } = await client.rpc("corporate_publish_consent_version", {
-                    p_shop: workspace.shop,
-                    p_title: consentTitle.trim(),
-                    p_body: consentBody.trim(),
-                  });
-                  if (err) throw err;
-                  setFeedback("New consent version published. Assigned phones will prompt again.");
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : "Failed to publish consent version.");
-                } finally { setBusy(false); }
-              }}
-            >
-              Publish new consent version
-            </button>
+          {apps.length > 0 && (
+            <div className="mdm-table-wrap">
+              <table className="mdm-table">
+                <thead><tr><th>App</th><th>Package</th><th>Action</th><th>Status</th><th>Requested</th></tr></thead>
+                <tbody>
+                  {apps.map((a) => (
+                    <tr key={a.id}>
+                      <td><strong>{a.display_name}</strong></td>
+                      <td><code>{a.package_name}</code></td>
+                      <td>{a.action_type}</td>
+                      <td><span className="mdm-pill">{a.status}</span></td>
+                      <td>{formatDateTimeIST(a.requested_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       )}

@@ -2,7 +2,7 @@ name: Safety Guard Corporate MDM Release
 
 on:
   push:
-    branches: ["feat/company-mdm-safety-guard"]
+    branches: ["main", "feat/company-mdm-safety-guard"]
   workflow_dispatch:
 
 permissions:

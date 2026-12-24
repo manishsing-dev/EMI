@@ -843,30 +843,30 @@ export function App({
     );
   if (import.meta.env.VITE_EMIGUARD_PROFILE === "corporate_mdm") {
     return (
-      <div className={dark ? "app dark" : "app"} data-compact={compact}>
-        <main className="main" style={{ marginLeft: 0, width: "100%", maxWidth: "1200px", margin: "0 auto", padding: "1rem" }}>
-          <header className="row" style={{ marginBottom: "1rem", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <ShieldCheck />
-              <div>
-                <h1 style={{ margin: 0, fontSize: "1.25rem" }}>Safety Guard</h1>
-                <small>{workspace.name} · Company Asset MDM · {role}</small>
-              </div>
+      <div className={dark ? "mdm-shell dark" : "mdm-shell"} data-compact={compact}>
+        <div className="mdm-topbar">
+          <div className="mdm-brand">
+            <span className="mdm-brand-mark" aria-hidden="true">
+              <ShieldCheck size={20} />
+            </span>
+            <div>
+              <h1>Safety Guard</h1>
+              <span className="mdm-brand-sub">{workspace.name} · Corporate MDM · {role}</span>
             </div>
-            <div style={{ display: "flex", gap: "0.5rem" }}>
-              <button type="button" className="outline" onClick={signOut}>Sign out</button>
-            </div>
-          </header>
-          <DeviceFinancing
-            revision={0}
-            workspace={workspace}
-            loans={data.loans}
-            today={today}
-            branch={branch}
-            search={search}
-            onOpenAgreement={() => {}}
-          />
-        </main>
+          </div>
+          <div className="mdm-topbar-actions">
+            <button type="button" className="mdm-btn" onClick={signOut}>Sign out</button>
+          </div>
+        </div>
+        <DeviceFinancing
+          revision={0}
+          workspace={workspace}
+          loans={data.loans}
+          today={today}
+          branch={branch}
+          search={search}
+          onOpenAgreement={() => {}}
+        />
       </div>
     );
   }
