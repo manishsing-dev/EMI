@@ -617,27 +617,38 @@ private fun Portal(
                 }
             }
             Box(modifier = Modifier.weight(1f)) {
-                EmiCustomerApp(
-                    state = state,
-                    themeMode = themeMode,
-                    onChangeTheme = onChangeTheme,
-                    notificationsGranted = notificationsGranted,
-                    downloadEnabled = !state.busy && requestedDocument == null,
-                    onRequestNotifications = {
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    },
-                    onRefresh = model::refresh,
-                    onScanAgreement = if (state.enrolledByDevice) null else model::redeemQrLink,
-                    onSignOut = model::signOut,
+                if (BuildConfig.IS_HARDWARE_QA_BUILD) {
+                    QaHardwareHome(
+                        lastSyncMs = state.lastSync,
+                        busy = state.busy,
+                        onSyncNow = model::refresh,
+                        onRequestNotifications = {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        },
+                    )
+                } else {
+                    EmiCustomerApp(
+                        state = state,
+                        themeMode = themeMode,
+                        onChangeTheme = onChangeTheme,
+                        notificationsGranted = notificationsGranted,
+                        downloadEnabled = !state.busy && requestedDocument == null,
+                        onRequestNotifications = {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        },
+                        onRefresh = model::refresh,
+                        onScanAgreement = if (state.enrolledByDevice) null else model::redeemQrLink,
+                        onSignOut = model::signOut,
 
-                    onRaiseDispute = model::raiseDispute,
-                    onDownload = { id, reference ->
-                        requestedDocument = id to reference
-                        val kind = if (reference == null) "agreement" else "receipt"
-                        saveDocument.launch("emiguard-$kind-${id.take(8)}.json")
-                    },
-                    onEmergencyUnlock = { activity, code -> model.tryEmergencyUnlock(activity, code) },
-                )
+                        onRaiseDispute = model::raiseDispute,
+                        onDownload = { id, reference ->
+                            requestedDocument = id to reference
+                            val kind = if (reference == null) "agreement" else "receipt"
+                            saveDocument.launch("emiguard-$kind-${id.take(8)}.json")
+                        },
+                        onEmergencyUnlock = { activity, code -> model.tryEmergencyUnlock(activity, code) },
+                    )
+                }
             }
         }
         return

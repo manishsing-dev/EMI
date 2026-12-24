@@ -241,6 +241,8 @@ export type DeviceFinancingRow = {
   overdue_amount: number;
   on_hold: boolean;
   active_tier: DevicePolicyTier;
+  is_qa_fixture?: boolean;
+  qa_simulated_dpd?: number;
   compliance_state?: string;
   handover_signed?: boolean;
   eligible_stage: "reminders" | "partial" | "full" | "hold" | "release" | "released";
@@ -510,6 +512,7 @@ export type Workspace = {
     completeCommand: (commandId: string) => Promise<void>;
     getManualControlMode?: () => Promise<boolean>;
     setManualControlMode?: (enabled: boolean) => Promise<boolean>;
+    setQaFixtureMode?: (loan: string, enabled: boolean, simulatedDpd?: 0 | 35 | 65) => Promise<{ is_qa_fixture: boolean; qa_simulated_dpd: number }>;
   };
 };
 export function derive({

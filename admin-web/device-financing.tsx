@@ -1063,11 +1063,37 @@ export function DeviceFinancing({
           {owner && (
             <div className="quick-control-strip">
               <div className="quick-control-strip-head">
-                <strong>Device controls</strong>
+                <strong>Device controls{selected.is_qa_fixture ? " · QA FIXTURE" : ""}</strong>
                 <small>
                   {TIER_LABELS[selected.active_tier]} · {selected.dpd} DPD
+                  {selected.is_qa_fixture && (selected.qa_simulated_dpd ?? 0) > 0 ? ` (simulated ${selected.qa_simulated_dpd} DPD)` : ""}
                 </small>
               </div>
+              {owner && api?.setQaFixtureMode && selected.is_qa_fixture === true && (
+                <label className="check u-m-0">
+                  <input
+                    type="checkbox"
+                    checked={(selected.qa_simulated_dpd ?? 0) >= 65}
+                    disabled={busy}
+                    onChange={async (e) => {
+                      const next = e.target.checked;
+                      setBusy(true);
+                      setError("");
+                      setFeedback("");
+                      try {
+                        await api.setQaFixtureMode!(selected.loan, next, next ? 65 : 0);
+                        await reload();
+                        setFeedback(next ? "Spare-Phone QA Mode enabled (65 simulated DPD + fictional notices). Only affects this flagged QA fixture." : "Spare-Phone QA Mode disabled — reset to 0 simulated DPD.");
+                      } catch (err) {
+                        setError(errorMessage(err));
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  />
+                  Spare-Phone QA Mode (fictional test phone only — instant 65 DPD + QA notices)
+                </label>
+              )}
               <div className="quick-control-actions">
                 <button
                   type="button"

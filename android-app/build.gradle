@@ -156,8 +156,8 @@ androidComponents {
  }
  onVariants(selector().withBuildType('hardwareQaRelease')) { variant ->
   variant.outputs.each { output ->
-   output.versionCode.set(23)
-   output.versionName.set('0.22.0-hw-qa')
+   output.versionCode.set(24)
+   output.versionName.set('0.23.0-hw-qa')
   }
  }
 }

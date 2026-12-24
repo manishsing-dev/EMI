@@ -788,6 +788,16 @@ export function hosted(
               if (error) throw error;
               return Boolean(data);
             },
+            async setQaFixtureMode(loan, enabled, simulatedDpd = 65) {
+              const { data, error } = await client.rpc("set_qa_fixture_mode", {
+                p_shop: shop,
+                p_loan: loan,
+                p_enabled: enabled,
+                p_simulated_dpd: simulatedDpd,
+              });
+              if (error) throw error;
+              return data as { is_qa_fixture: boolean; qa_simulated_dpd: number };
+            },
           }
         : undefined,
     compatibility:
