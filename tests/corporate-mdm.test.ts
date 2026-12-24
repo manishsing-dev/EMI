@@ -108,3 +108,28 @@ test("docs/corporate-mdm.md exists and documents required operational steps", ()
     assert.ok(doc.toLowerCase().includes(term.toLowerCase()), `docs/corporate-mdm.md missing topic: ${term}`);
   }
 });
+
+test("update-apk-metadata.mjs computes 43-char Base64URL SHA-256 and rejects non-HTTPS URLs", () => {
+  const out = execFileSync(
+    process.execPath,
+    [
+      "scripts/update-apk-metadata.mjs",
+      "--apk", "package.json",
+      "--url", "https://github.com/manishsing-dev/EMI/releases/download/v1/SafetyGuard-MDM.apk",
+      "--dry-run",
+    ],
+    { encoding: "utf8" },
+  );
+  const parsed = JSON.parse(out);
+  assert.equal(parsed.dryRun, true);
+  assert.match(parsed.apk_sha256, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(parsed.apk_download_url, "https://github.com/manishsing-dev/EMI/releases/download/v1/SafetyGuard-MDM.apk");
+
+  assert.throws(() =>
+    execFileSync(
+      process.execPath,
+      ["scripts/update-apk-metadata.mjs", "--apk", "package.json", "--url", "http://insecure.example/app.apk", "--dry-run"],
+      { stdio: "pipe" },
+    ),
+  );
+});
