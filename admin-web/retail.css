@@ -864,6 +864,16 @@
     letter-spacing: normal;
   }
   .app table th { font-weight: 600; text-transform: none; }
+  .app .records-grid table.ds-table thead :is(th, th button, th span) {
+    font-size: 11px !important;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.05em !important;
+    color: var(--color-text-subtle);
+  }
+  .app .records-grid .ds-datagrid-scroll {
+    max-height: clamp(320px, calc(100dvh - 340px), var(--grid-max-height));
+  }
   .app table td { vertical-align: middle; }
   .app table td .link + .link { margin-inline-start: 10px; }
   .app dialog[open]:has(.agreement-modal) {
@@ -1028,7 +1038,7 @@
   }
   .app main h1 { font-size: var(--page-heading-size); }
   .app main :is(section h2, dialog h3) { font-size: var(--section-heading-size); }
-  .app :is(.records-grid,.agreement-modal,.financing-center) :is(button.primary,button.outline,select,input:not([type=checkbox],[type=radio])) {
+  .app :is(.records-grid,.agreement-modal,.financing-center) :is(button.primary,button.outline,select,input:not([type=checkbox],[type=radio])):not(.ds-datagrid-toolbar *) {
     min-height: var(--control-height);
     border-radius: var(--control-radius);
   }

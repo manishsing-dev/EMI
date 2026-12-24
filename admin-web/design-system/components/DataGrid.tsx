@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowDown,
   ArrowUp,
@@ -79,6 +80,68 @@ export function DataGrid<T extends { id: string }>({
   const [widths, setWidths] = useState<Record<number, number>>({});
   const [hidden, setHidden] = useState<number[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
+  const [colOpen, setColOpen] = useState(false);
+  const [colMenuStyle, setColMenuStyle] = useState<CSSProperties>({});
+  const colBtnRef = useRef<HTMLButtonElement>(null);
+  const colMenuRef = useRef<HTMLDivElement>(null);
+
+  const updateColMenuPosition = useCallback(() => {
+    const btn = colBtnRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const menuWidth = 228;
+    const margin = 12;
+    const estHeight = Math.min(360, window.innerHeight - margin * 2);
+    const spaceBelow = window.innerHeight - rect.bottom - margin;
+    const spaceAbove = rect.top - margin;
+    const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(160, Math.min(estHeight, openUp ? spaceAbove - 6 : spaceBelow - 6));
+    const right = Math.max(margin, window.innerWidth - rect.right);
+    const clampedLeft =
+      window.innerWidth - right - menuWidth < margin
+        ? { left: margin }
+        : { right };
+    setColMenuStyle({
+      position: "fixed",
+      ...clampedLeft,
+      ...(openUp
+        ? { bottom: window.innerHeight - rect.top + 6, top: "auto" }
+        : { top: rect.bottom + 6, bottom: "auto" }),
+      width: Math.min(menuWidth, window.innerWidth - margin * 2),
+      maxHeight,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!colOpen) return;
+    updateColMenuPosition();
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (colBtnRef.current?.contains(target) || colMenuRef.current?.contains(target)) return;
+      setColOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setColOpen(false);
+        colBtnRef.current?.focus();
+      }
+    };
+    const onScroll = (e: Event) => {
+      if (colMenuRef.current && e.target instanceof Node && colMenuRef.current.contains(e.target)) return;
+      updateColMenuPosition();
+    };
+    const onResize = () => updateColMenuPosition();
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [colOpen, updateColMenuPosition]);
 
   const visibleColumns = useMemo(
     () => columns.map((c, i) => ({ ...c, i })).filter((c) => !hidden.includes(c.i)),
@@ -215,37 +278,69 @@ export function DataGrid<T extends { id: string }>({
         {toolbarExtra && <div className="ds-datagrid-extra">{toolbarExtra}</div>}
 
         <div className="ds-datagrid-actions">
-          <details className="ds-col-picker">
-            <summary className="ds-btn ds-btn-outline ds-btn-sm">
+          <div className="ds-col-picker">
+            <button
+              ref={colBtnRef}
+              type="button"
+              className="ds-btn ds-btn-outline ds-btn-sm"
+              aria-haspopup="menu"
+              aria-expanded={colOpen}
+              onClick={() => setColOpen((v) => !v)}
+            >
               <SlidersHorizontal size={14} aria-hidden="true" />
-              <span>Columns</span>
-            </summary>
-            <div className="ds-col-picker-panel">
-              {columns.map(
-                (c, i) =>
-                  !c.action && (
-                    <label key={c.label} className="ds-check">
-                      <input
-                        type="checkbox"
-                        checked={!hidden.includes(i)}
-                        disabled={
-                          !hidden.includes(i) &&
-                          visibleColumns.filter((v) => !v.action).length === 1
-                        }
-                        onChange={(e) =>
-                          setHidden(
-                            e.target.checked
-                              ? hidden.filter((v) => v !== i)
-                              : [...hidden, i],
-                          )
-                        }
-                      />
-                      <span>{c.label}</span>
-                    </label>
-                  ),
+              <span>Columns{hidden.length > 0 ? ` (${columns.filter((c) => !c.action).length - hidden.length})` : ""}</span>
+            </button>
+            {colOpen &&
+              typeof document !== "undefined" &&
+              createPortal(
+                <div
+                  ref={colMenuRef}
+                  className="ds-col-picker-panel ds-col-picker-portal"
+                  role="menu"
+                  aria-label={`Visible columns for ${name}`}
+                  style={colMenuStyle}
+                >
+                  <div className="ds-col-picker-head">
+                    <span>Visible columns</span>
+                    {hidden.length > 0 && (
+                      <button
+                        type="button"
+                        className="ds-col-picker-reset"
+                        onClick={() => setHidden([])}
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <div className="ds-col-picker-list">
+                    {columns.map(
+                      (c, i) =>
+                        !c.action && (
+                          <label key={c.label} className="ds-check ds-col-picker-item">
+                            <input
+                              type="checkbox"
+                              checked={!hidden.includes(i)}
+                              disabled={
+                                !hidden.includes(i) &&
+                                visibleColumns.filter((v) => !v.action).length === 1
+                              }
+                              onChange={(e) =>
+                                setHidden(
+                                  e.target.checked
+                                    ? hidden.filter((v) => v !== i)
+                                    : [...hidden, i],
+                                )
+                              }
+                            />
+                            <span>{c.label}</span>
+                          </label>
+                        ),
+                    )}
+                  </div>
+                </div>,
+                document.body,
               )}
-            </div>
-          </details>
+          </div>
 
           {allowExport && (
             <Button

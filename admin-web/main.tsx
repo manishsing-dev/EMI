@@ -1386,7 +1386,18 @@ export function App({
                     <button type="button" className="link ds-mono" onClick={() => open(sale)}>{sale.id.slice(0, 8)}</button>
                   ) },
                   { label: "Customer", value: (sale) => sale.name, render: person, priority: 1 },
-                  { label: "Mobile", value: (sale) => mask(sale.phone), priority: 3 },
+                  { label: "Mobile", value: (sale) => String(sale.phone || "").trim().length > 4 ? String(sale.phone).trim() : mask(String(sale.phone || "")), render: (sale) => {
+                    const raw = String(sale.phone || "").trim();
+                    const full = raw.length > 4;
+                    return (
+                      <span
+                        className="ds-mono"
+                        title={full ? undefined : "Last 4 digits only — full mobile number is restricted by database privacy rules"}
+                      >
+                        {full ? raw : mask(raw)}
+                      </span>
+                    );
+                  }, priority: 3 },
                   { label: "Device", value: (sale) => sale.model, priority: 2 },
                   { label: "Sale amount", value: (sale) => sale.price, render: (sale) => money(sale.price), numeric: true, priority: 3 },
                   { label: "Down payment", value: (sale) => sale.deposit, render: (sale) => money(sale.deposit), numeric: true, priority: 3 },
