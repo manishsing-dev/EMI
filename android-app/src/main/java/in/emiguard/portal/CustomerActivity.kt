@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 
+import `in`.emiguard.portal.ui.QaHardwareHome
 import `in`.emiguard.portal.ui.ShopHeader
 import `in`.emiguard.portal.ui.ShopWallpaper
 import androidx.compose.foundation.isSystemInDarkTheme
