@@ -93,7 +93,7 @@ set demo.uid='${ownerA}';`,
       await db.exec(`set test.aal='aal2'; set demo.uid='${ownerA}';`);
     }
 
-    await t.test("all 21 emilock_private tables have RLS enabled and zero direct client grants", async () => {
+    await t.test("all 22 emilock_private tables have RLS enabled and zero direct client grants", async () => {
       const rows = await q(`
         select t.tablename, t.rowsecurity,
           (select count(*)::int from information_schema.role_table_grants g
@@ -103,7 +103,7 @@ set demo.uid='${ownerA}';`,
         where t.schemaname='emilock_private'
         order by t.tablename;
       `);
-      assert.equal(rows.length, 21);
+      assert.equal(rows.length, 22);
       for (const r of rows) {
         assert.equal(r.rowsecurity, true, `${r.tablename} must have RLS enabled`);
         assert.equal(r.grants, 0, `${r.tablename} must have zero client grants`);

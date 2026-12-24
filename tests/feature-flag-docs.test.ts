@@ -116,3 +116,81 @@ test("FEATURE_FLAG_COMMAND_REFERENCE.md cites only existing repository file path
   // Confirm generated Kotlin & SQL match JSON config
   execFileSync(process.execPath, ["scripts/generate-restriction-flags.mjs", "--check"], { stdio: "pipe" });
 });
+
+test("PRODUCTION_ACTIVATION_MASTER_GUIDE.md covers required sections, flags, statuses, and valid links", () => {
+  const MASTER_PATH = "PRODUCTION_ACTIVATION_MASTER_GUIDE.md";
+  assert.ok(existsSync(MASTER_PATH), `Missing ${MASTER_PATH}`);
+  const doc = readFileSync(MASTER_PATH, "utf8");
+  const cfg = JSON.parse(readFileSync("config/device-restriction-config.json", "utf8"));
+
+  for (const key of Object.keys(cfg.invariants)) {
+    assert.ok(doc.includes(key), `Missing safety invariant in ${MASTER_PATH}: ${key}`);
+  }
+  for (const key of Object.keys(cfg.profiles.production)) {
+    assert.ok(doc.includes(key), `Missing flag in ${MASTER_PATH}: ${key}`);
+  }
+
+  const kt = readFileSync("android-app/src/main/java/in/emiguard/portal/EmiguardFeatureFlags.kt", "utf8");
+  const props = [...kt.matchAll(/^\s*(?:const\s+)?val\s+([A-Z0-9_]+)\s*:/gm)].map((m) => m[1]);
+  for (const prop of props) {
+    if (prop === "PROFILE") {
+      assert.ok(doc.includes("RESTRICTION_PROFILE") || doc.includes("EMIGUARD_PROFILE"));
+      continue;
+    }
+    assert.ok(doc.includes(prop), `Missing Kotlin flag in ${MASTER_PATH}: ${prop}`);
+  }
+
+  const requiredSections = [
+    "## 1. Executive Summary",
+    "## 2. Quick File Location Index",
+    "## 3. Complete Feature Flag Inventory",
+    "## 4. Android Configuration",
+    "## 5. Admin Web Configuration",
+    "## 6. Customer Web Configuration",
+    "## 7. Supabase Configuration",
+    "## 8. Firebase Configuration",
+    "## 9. Device Management Integration",
+    "## 10. Production Environment Requirements",
+    "## 11. Missing Implementations",
+    "## 12. Required SQL Migrations",
+    "## 13. Enable/Disable Procedures",
+    "## 14. Production Readiness Matrix",
+    "## 15. Implementation Checklist",
+    "## 16. Build and Test Commands",
+    "## 17. Rollback Procedures",
+    "## 18. External Authorization Requirements",
+    "## 19. Remaining Blockers",
+  ];
+  for (const heading of requiredSections) {
+    assert.ok(doc.includes(heading), `Missing section in ${MASTER_PATH}: ${heading}`);
+  }
+
+  const expectedStatuses = [
+    "READY",
+    "IMPLEMENTED_NOT_VERIFIED",
+    "CONFIGURATION_REQUIRED",
+    "IMPLEMENTATION_REQUIRED",
+    "EXTERNAL_AUTHORIZATION_REQUIRED",
+    "BLOCKED_BY_DESIGN",
+  ];
+  for (const status of expectedStatuses) {
+    assert.ok(doc.includes(`\`${status}\``), `Missing readiness status in ${MASTER_PATH}: ${status}`);
+  }
+
+  const missingLinks = new Set<string>();
+  for (const m of doc.matchAll(/\]\(([^)#\s]+)(?:#L(\d+)(?:-L(\d+))?)?\)/g)) {
+    const target = m[1];
+    if (/^https?:\/\//.test(target)) continue;
+    if (!existsSync(target)) {
+      missingLinks.add(target);
+      continue;
+    }
+    if (m[2]) {
+      const lineCount = readFileSync(target, "utf8").split(/\r?\n/).length;
+      const start = Number(m[2]);
+      const end = m[3] ? Number(m[3]) : start;
+      assert.ok(start >= 1 && end <= lineCount, `Line range out of bounds in ${MASTER_PATH}: ${target}#L${start}-L${end} (max ${lineCount})`);
+    }
+  }
+  assert.deepEqual([...missingLinks], [], `Broken markdown links in ${MASTER_PATH}: ${[...missingLinks].join(", ")}`);
+});

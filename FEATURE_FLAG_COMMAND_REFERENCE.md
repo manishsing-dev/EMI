@@ -1042,7 +1042,7 @@ VERIFICATION STATUS: `EXTERNAL_AUTHORIZATION_REQUIRED`
 
 ---
 
-FEATURE: `RESTORE_SIGNING_PRIVATE_KEY` (`sign-restore-code` Ed25519 offline restoration signer)
+FEATURE: `RESTORE_SIGNING_PRIVATE_KEY` (`sign-restore-code` Ed25519 offline restoration signer; paired Android public key env var: `EMIGUARD_RESTORE_SIGNING_PUBLIC_KEY`)
 FILE: `supabase/functions/sign-restore-code/index.ts`
 LINE: `7, 22-28, 64-75`
 CURRENT VALUE: unset (returns HTTP `503`)

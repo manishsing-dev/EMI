@@ -55,7 +55,7 @@ test("Vite rejects invalid profile values and unsafe production origins", () => 
   withEnvironment(values, () => {
     assert.throws(
       () => config({ mode: "staging", command: "build" }),
-      /must be production or staging/,
+      /must be production, staging, or corporate_mdm/,
     );
     process.env.VITE_EMIGUARD_PROFILE = "staging";
     process.env.VITE_EMIGUARD_PRODUCTION_URL =
