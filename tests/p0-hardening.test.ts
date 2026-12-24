@@ -100,7 +100,7 @@ set demo.uid='${ownerId}';`,
       for (const action of ["ring_phone", "locate_device", "request_partial_restriction", "request_full_restriction"]) {
         await assert.rejects(
           () => q(`select public.issue_device_control_command('${shop1}', '${loanId}', '${action}', 'P0 guard test')`),
-        /unavailable|Requires|prohibited|notice/,
+        /unavailable|Requires|prohibited|notice|no recent verified enrollment check-in/,
       );
       }
       // Simulate device heartbeat -> marks device as genuinely enrolled

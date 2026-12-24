@@ -20,7 +20,7 @@ export async function deliver(
           message: {
             token: job.token,
             data: { wake: "sync", delivery: job.id },
-            android: { ttl: "300s", priority: "NORMAL" },
+            android: { ttl: "300s", priority: "HIGH" },
           },
         }),
       },

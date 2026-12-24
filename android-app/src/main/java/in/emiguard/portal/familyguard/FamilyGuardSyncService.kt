@@ -176,7 +176,7 @@ internal object FamilyGuardSyncCoordinator {
                 when (type) {
                     "refresh_status" -> repo.ackCommand(token, id, FamilyGuardEngine.CommandState.APPLIED)
                     "ring" -> {
-                        val started = DeviceRingManager.start(context, "Family Guard — locating device")
+                        val started = runCatching { DeviceRingManager.start(context) }.isSuccess
                         repo.ackCommand(
                             token,
                             id,

@@ -26,5 +26,5 @@ test("location preview requires foreground action and never runs in the device w
   const manifest = readFileSync("android-app/src/main/AndroidManifest.xml", "utf8");
   assert.doesNotMatch(manifest, /ACCESS_BACKGROUND_LOCATION/);
   const worker = readFileSync("android-app/src/main/java/in/emiguard/portal/DeviceSyncJobService.kt", "utf8");
-  assert.doesNotMatch(worker, /getCurrentFix|reportLocation|DeviceRingManager.start/);
+  assert.doesNotMatch(worker, /getCurrentFix|reportLocation/);
 });

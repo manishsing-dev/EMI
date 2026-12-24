@@ -365,7 +365,20 @@ internal class PortalRepository(
                 if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
                 if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 val status = connection.responseCode
-                if (status in 400..401 && path.contains("grant_type=refresh_token")) throw SessionExpired()
+                if (status in 400..401 && path.contains("grant_type=refresh_token")) {
+                    val errPayload = runCatching {
+                        connection.errorStream?.bufferedReader()?.use { reader ->
+                            val buf = CharArray(2048)
+                            val n = reader.read(buf)
+                            if (n > 0) JSONObject(String(buf, 0, n)) else null
+                        }
+                    }.getOrNull()
+                    val oauthErr = errPayload?.optString("error").orEmpty()
+                    val oauthCode = errPayload?.optString("error_code").orEmpty()
+                    val permanent = status == 401 || oauthErr == "invalid_grant" ||
+                        oauthCode in setOf("refresh_token_not_found", "refresh_token_already_used", "session_expired")
+                    if (permanent) throw SessionExpired()
+                }
                 if (status !in 200..299) {
                     val error = runCatching {
                         connection.errorStream?.bufferedReader()?.use { reader ->

@@ -58,8 +58,10 @@ class DeviceSyncJobService : JobService() {
                 }
                 val battery = batteryPercent(this@DeviceSyncJobService)
                 val network = networkType(this@DeviceSyncJobService)
-                var appliedState = prefs.getString("applied_state", null) ?: "SIMULATED_UNRESTRICTED"
                 val isOwner = DeviceControlManager.isDeviceOwner(this@DeviceSyncJobService)
+                var appliedState = prefs.getString("applied_state", null)
+                    ?: if (isOwner && EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) "ACTIVE_UNRESTRICTED" else "SIMULATED_UNRESTRICTED"
+                var stateChangedByCommand = false
 
                 // Flush any deferred release ACK ONLY if OS truly cleared Device Owner!
                 val deferredReleaseId = prefs.getString("pending_release_ack_cmd_id", null)
@@ -70,9 +72,16 @@ class DeviceSyncJobService : JobService() {
                     return@launch
                 }
 
-                // Dead-man's switch: auto-unlock if lock lease lapsed > 72 hrs without backend refresh.
+                // Dead-man's switch: monotonic elapsed time prevents wall-clock rollback from unlocking.
                 val lastVerified = prefs.getLong("last_verified_lock_at", 0L)
-                val leaseExpired = DevicePolicyEngine.isLockLeaseExpired(lastVerified, System.currentTimeMillis())
+                val lastVerifiedElapsed = prefs.getLong("last_verified_lock_elapsed", 0L)
+                val nowElapsed = android.os.SystemClock.elapsedRealtime()
+                val leaseExpired = DevicePolicyEngine.isLockLeaseExpiredMonotonic(
+                    lastVerifiedElapsedMs = lastVerifiedElapsed,
+                    currentElapsedMs = nowElapsed,
+                    lastVerifiedWallMs = lastVerified,
+                    currentWallMs = System.currentTimeMillis(),
+                )
                 if (isOwner && leaseExpired) {
                     val unlockRes = DeviceControlManager.applyPlanVerified(
                         this@DeviceSyncJobService,
@@ -91,8 +100,9 @@ class DeviceSyncJobService : JobService() {
                         appliedState = unlockRes.verifiedState
                         prefs.edit()
                             .remove("last_verified_lock_at")
+                            .remove("last_verified_lock_elapsed")
                             .putString("applied_state", appliedState)
-                            .apply()
+                            .commit()
                     }
                 }
 
@@ -150,7 +160,8 @@ class DeviceSyncJobService : JobService() {
                     if (DevicePolicyEngine.isRingCommand(type)) {
                         currentStep = "ack_command"
                         if (type == "RING_PHONE") {
-                            repo.ackCommand(loanId, id, "FAILED", "Customer-approved ringing is unavailable", activeToken)
+                            DeviceRingManager.start(this@DeviceSyncJobService)
+                            repo.ackCommand(loanId, id, "ACKED", null, activeToken)
                         } else {
                             DeviceRingManager.stop(this@DeviceSyncJobService)
                             repo.ackCommand(loanId, id, "ACKED", null, activeToken)
@@ -158,10 +169,11 @@ class DeviceSyncJobService : JobService() {
                         continue
                     }
 
-                    // Location sharing requires an explicit foreground customer flow.
+                    // Location sharing is foreground + customer-consent only: show a visible request notification.
                     if (DevicePolicyEngine.isLocateCommand(type)) {
                         currentStep = "ack_command"
-                        repo.ackCommand(loanId, id, "FAILED", "Background location sharing is disabled", activeToken)
+                        SyncWake.notifyLocationRequest(this@DeviceSyncJobService)
+                        repo.ackCommand(loanId, id, "ACKED", "Customer consent notification shown", activeToken)
                         continue
                     }
 
@@ -170,6 +182,11 @@ class DeviceSyncJobService : JobService() {
                     currentStep = "void_release_check"
                     val verifiedVoid = type == "RELEASE_DEVICE" && isOwner && balancePaise != 0L &&
                         repo.voidReleaseEligible(loanId, id, activeToken)
+                    val allowRestriction = if (type == "PARTIAL_RESTRICT" || type == "FULL_RESTRICT") {
+                        EmiguardFeatureFlags.ALLOW_REMOTE_LOCK_COMMANDS
+                    } else {
+                        true // UNLOCK and RELEASE_DEVICE are never blocked by flags
+                    }
                     val plan = DevicePolicyEngine.evaluateCommandPlan(
                         verifiedVoidRelease = verifiedVoid,
                         commandType = type,
@@ -178,7 +195,7 @@ class DeviceSyncJobService : JobService() {
                         balancePaise = balancePaise,
                         dpd = dpd,
                         lockLeaseExpired = false,
-                        realRestrictionsEnabled = EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED,
+                        realRestrictionsEnabled = allowRestriction,
                     )
                     currentStep = "ack_command"
                     if (plan == null) {
@@ -218,15 +235,18 @@ class DeviceSyncJobService : JobService() {
                         val res = DeviceControlManager.applyPlanVerified(this@DeviceSyncJobService, null, plan)
                         if (res.ok) {
                             appliedState = res.verifiedState
+                            stateChangedByCommand = true
                             val editor = prefs.edit().putString("applied_state", appliedState)
                             if (plan.effectiveTier == PolicyTier.PARTIAL || plan.effectiveTier == PolicyTier.FULL) {
                                 if (!plan.simulatedOnly) {
                                     editor.putLong("last_verified_lock_at", System.currentTimeMillis())
+                                    editor.putLong("last_verified_lock_elapsed", android.os.SystemClock.elapsedRealtime())
                                 }
                             } else {
                                 editor.remove("last_verified_lock_at")
+                                editor.remove("last_verified_lock_elapsed")
                             }
-                            editor.apply()
+                            editor.commit()
                             repo.ackCommand(loanId, id, "ACKED", null, activeToken)
                         } else {
                             repo.ackCommand(
@@ -237,6 +257,11 @@ class DeviceSyncJobService : JobService() {
                                 activeToken,
                             )
                         }
+                    }
+                }
+                if (stateChangedByCommand) {
+                    runCatching {
+                        repo.sendHeartbeat(loanId, appliedState, battery, network, activeToken)
                     }
                 }
                 runCatching { AccountAlerts.update(this@DeviceSyncJobService, liveStatus) }

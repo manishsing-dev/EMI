@@ -683,8 +683,6 @@ export function DeviceFinancing({
   }
 
   function actionAvailability(action: DeviceControlAction): string {
-    if (action === "locate_device") return "Background location sharing is unavailable.";
-    if (action === "ring_phone") return "Remote ringing is paused until customer-approved assistance is available.";
     if (!selected) return "Select a device.";
     if (selected.compliance_state === "RELEASED_COMPLETED") return "Device confirmed release.";
     if (action === "request_partial_restriction" || action === "request_full_restriction") {
@@ -698,7 +696,7 @@ export function DeviceFinancing({
         if (!selected.has_full_advance_notice) return "Record a matured 7-day advance notice first.";
       }
     }
-    if (action === "stop_ring" || action === "restore_access") {
+    if (action === "ring_phone" || action === "stop_ring" || action === "locate_device" || action === "restore_access") {
       const heartbeatAt = Date.parse(selected.latest_heartbeat?.recorded_at ?? "");
       if (!Number.isFinite(heartbeatAt) || heartbeatAt > nowMs || nowMs - heartbeatAt > 30 * 60 * 1000) {
         return "Device has no recent verified check-in. Ask the customer to open the app or use the recovery options.";
@@ -1202,7 +1200,7 @@ export function DeviceFinancing({
             <div className="compact-status-grid">
               <div><span>Backend</span><strong>{api ? (error ? "Last request failed" : "Connected") : "Demo"}</strong></div>
               <div><span>Customer app</span><strong>{selected.latest_heartbeat?.app_version || "No check-in"}</strong></div>
-              <div><span>Last heartbeat</span><strong>{selected.latest_heartbeat ? formatDateTimeIST(selected.latest_heartbeat.recorded_at) : "No authenticated check-in"}</strong></div>
+              <div><span>Last seen</span><strong>{selected.latest_heartbeat ? formatDateTimeIST(selected.latest_heartbeat.recorded_at) : "No authenticated check-in"}</strong>{selected.latest_heartbeat && !(nowMs - Date.parse(selected.latest_heartbeat.recorded_at) >= 0 && nowMs - Date.parse(selected.latest_heartbeat.recorded_at) <= 1_800_000) && <small className="device-gate-note"> · Stale (&gt;30 min or clock skew)</small>}</div>
               <div><span>Pending operation</span><strong>{selected.pending_command ? ACTION_LABELS[selected.pending_command.action] : "None reported"}</strong></div>
               <div><span>Release</span><strong>{selected.compliance_state === "RELEASED_COMPLETED" ? "Device confirmed" : "Unconfirmed"}</strong></div>
               <div><span>Phone permissions</span><strong>Check Support on the customer phone</strong></div>

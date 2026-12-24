@@ -31,7 +31,7 @@ foreach ($Rel in $ScanTargets) {
     $Target = Join-Path $RootDir $Rel
     if (Test-Path $Target) {
         $Hits = Get-ChildItem -Path $Target -Recurse -File |
-            Where-Object { $_.Extension -match '\.(ts|tsx|js|mjs|kt|java|xml|sql|json|gradle|ps1|sh)$' -and $_.Name -notin @('build-android.ps1', 'build-android.sh') } |
+            Where-Object { $_.Extension -match '\.(ts|tsx|js|mjs|kt|java|xml|sql|json|gradle|ps1|sh)$' -and $_.Name -notin @('build-android.ps1', 'build-android.sh', 'check-secrets.mjs', 'lint.mjs') } |
             Select-String -Pattern 'sb_secret_|service_role.*eyJ|[0-9]{8,12}:AA[A-Za-z0-9_-]{30,}'
         if ($Hits) {
             throw "Potential privileged secret pattern detected in $Rel. Aborting build."

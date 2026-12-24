@@ -83,6 +83,14 @@ class DevicePolicyEngineTest {
         val now = 1_800_000_000_000L
         assertFalse(DevicePolicyEngine.isLockLeaseExpired(now - 71L * 3_600_000L, now))
         assertTrue(DevicePolicyEngine.isLockLeaseExpired(now - 73L * 3_600_000L, now))
+        // Monotonic lease check resists wall-clock rollback
+        assertFalse(DevicePolicyEngine.isLockLeaseExpiredMonotonic(10_000L, 10_000L + 3_600_000L, now, now - 86_400_000L))
+        assertTrue(DevicePolicyEngine.isLockLeaseExpiredMonotonic(10_000L, 10_000L + 72L * 3_600_000L, now, now - 86_400_000L))
+        // After reboot (elapsed < lastElapsed), rollback does not falsely unlock
+        assertFalse(DevicePolicyEngine.isLockLeaseExpiredMonotonic(50_000L, 1_000L, now, now - 86_400_000L))
+        // Renewal triggers within 14-day window
+        assertTrue(DevicePolicyEngine.shouldRenewCredential(now + 10L * 86_400_000L, now))
+        assertFalse(DevicePolicyEngine.shouldRenewCredential(now + 40L * 86_400_000L, now))
 
         val expiredPlan = DevicePolicyEngine.buildEnforcementPlan(
             requestedTier = PolicyTier.FULL,

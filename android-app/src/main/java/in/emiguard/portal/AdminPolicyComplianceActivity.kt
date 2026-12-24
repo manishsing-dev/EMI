@@ -12,6 +12,9 @@ class AdminPolicyComplianceActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         intent?.let { EmiguardDeviceAdminReceiver.saveProvisioningExtras(this, it) }
+        if (EmiguardFeatureFlags.APPLY_PROTECTION_ON_PROVISIONING) {
+            DeviceControlManager.applyActiveEmiProtection(this)
+        }
         DeviceSyncJobService.schedule(this)
         setResult(RESULT_OK)
         finish()

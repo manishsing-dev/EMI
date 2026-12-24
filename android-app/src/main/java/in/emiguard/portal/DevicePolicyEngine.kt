@@ -61,12 +61,35 @@ internal object DevicePolicyEngine {
         clearAttempted && !isStillDeviceOwner
 
     private const val MAX_UNVERIFIED_LOCK_MS = 72L * 60L * 60L * 1000L
+    private const val CREDENTIAL_RENEW_WINDOW_MS = 14L * 24L * 60L * 60L * 1000L
 
     fun isLockLeaseExpired(
         lastVerifiedLockAtMs: Long,
         nowMs: Long,
         maxOfflineMs: Long = MAX_UNVERIFIED_LOCK_MS,
     ): Boolean = lastVerifiedLockAtMs > 0L && (nowMs < lastVerifiedLockAtMs || nowMs - lastVerifiedLockAtMs >= maxOfflineMs)
+
+    /**
+     * Monotonic lease check immune to wall-clock rollback.
+     * Falls back to wall-clock only when the device rebooted (currentElapsedMs < lastVerifiedElapsedMs),
+     * preventing a user setting the clock backwards from auto-unlocking a restricted device.
+     */
+    fun isLockLeaseExpiredMonotonic(
+        lastVerifiedElapsedMs: Long,
+        currentElapsedMs: Long,
+        lastVerifiedWallMs: Long,
+        currentWallMs: Long,
+        maxOfflineMs: Long = MAX_UNVERIFIED_LOCK_MS,
+    ): Boolean {
+        if (lastVerifiedElapsedMs > 0L && currentElapsedMs >= lastVerifiedElapsedMs) {
+            return currentElapsedMs - lastVerifiedElapsedMs >= maxOfflineMs
+        }
+        return lastVerifiedWallMs > 0L && currentWallMs >= lastVerifiedWallMs && currentWallMs - lastVerifiedWallMs >= maxOfflineMs
+    }
+
+    /** Returns true when an enrolled_device credential is within 14 days of expiry. */
+    fun shouldRenewCredential(expiresAtEpochMs: Long, nowMs: Long, windowMs: Long = CREDENTIAL_RENEW_WINDOW_MS): Boolean =
+        expiresAtEpochMs > 0L && expiresAtEpochMs - nowMs <= windowMs
 
     // Only restoration is authorized. A ticket can never remove ownership or set a restriction.
     fun restorationDeadline(
