@@ -17,6 +17,7 @@ import type { DeviceControlAction, DeviceFinancingRow, Workspace } from "./model
 import { connect } from "./hosted";
 import { formatDateTimeIST } from "./design-system/utilities/format";
 import { QrCodeSvg } from "./qr-code";
+import { CorporateOnboardingWizard } from "./corporate-onboarding-wizard";
 import "./corporate-mdm.css";
 
 type Employee = {
@@ -129,10 +130,6 @@ export function CorporateMdmConsole({
   const [qrToken, setQrToken] = useState<Record<string, string>>({});
 
   const [showAddDevice, setShowAddDevice] = useState(false);
-  const [newBrand, setNewBrand] = useState("");
-  const [newModel, setNewModel] = useState("");
-  const [newSerial, setNewSerial] = useState("");
-  const [newEmpId, setNewEmpId] = useState("");
 
   const [wipeOpen, setWipeOpen] = useState(false);
   const [wipeConfirmId, setWipeConfirmId] = useState("");
@@ -378,84 +375,6 @@ export function CorporateMdmConsole({
     }
   }
 
-  async function createCompanyDevice() {
-    if (!client) return;
-    const emp = employees.find((e) => e.id === newEmpId && e.active);
-    if (!emp) {
-      setError("Select an active employee first (add one in the Employees tab if needed).");
-      return;
-    }
-    if (!newModel.trim() || newSerial.trim().length < 4) {
-      setError("Device model and serial number (at least 4 characters) are required.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    setFeedback("");
-    try {
-      const dueDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-      const { data: saleRes, error: saleErr } = await client.rpc("complete_new_sale", {
-        p_shop: workspace.shop,
-        p_customer_id: null,
-        p_customer_mode: "new",
-        p_customer_name: emp.name,
-        p_customer_phone: emp.phone || "9999999999",
-        p_customer_email: null,
-        p_customer_address: null,
-        p_customer_notes: `Corporate employee ${emp.employee_code}`,
-        p_device_source: "new",
-        p_device_id: null,
-        p_brand: newBrand.trim() || null,
-        p_model: newModel.trim(),
-        p_serial: newSerial.trim(),
-        p_imei1: null,
-        p_imei2: null,
-        p_branch: workspace.branches[0] || "Main",
-        p_imei_override_reason: null,
-        p_price: 100,
-        p_deposit: 0,
-        p_fee: 0,
-        p_bps: 0,
-        p_months: 1,
-        p_method: "flat",
-        p_first_due: dueDate,
-        p_signer: workspace.name || "Safety Guard Admin",
-        p_enrollment_status: "pending_scan",
-        p_enrollment_note: `Assigned to ${emp.employee_code}`,
-        p_issue_token: true,
-        p_enrollment_reference: null,
-      });
-      if (saleErr) throw saleErr;
-      const loanId = String((saleRes as { agreement_id?: string; loan_id?: string; id?: string })?.agreement_id || (saleRes as { loan_id?: string })?.loan_id || (saleRes as { id?: string })?.id || "");
-      const token = String((saleRes as { enrollment_token?: string })?.enrollment_token || "");
-      if (loanId) {
-        await client.rpc("corporate_assign_device", {
-          p_shop: workspace.shop,
-          p_loan: loanId,
-          p_employee_id: emp.id,
-          p_note: "Initial company asset assignment",
-        });
-        setSelectedLoan(loanId);
-        if (token) setQrToken((prev) => ({ ...prev, [loanId]: token }));
-        await Promise.all([onReload(), loadHistory(loanId)]);
-      } else {
-        await onReload();
-      }
-      setNewBrand("");
-      setNewModel("");
-      setNewSerial("");
-      setNewEmpId("");
-      setShowAddDevice(false);
-      setFeedback(token
-        ? "Company device created, assigned, and Enrollment QR is ready below."
-        : "Company device created and assigned. Tap Enrollment QR to generate a code.");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not create company device.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function issueQr() {
     if (!selected || !workspace.deviceFinancing) return;
     setBusy(true);
@@ -583,40 +502,17 @@ export function CorporateMdmConsole({
           </div>
 
           {showAddDevice && owner && (
-            <div className="mdm-card" style={{ padding: 16 }}>
-              <div className="mdm-card-head">
-                <h3>Add &amp; Assign Company Device</h3>
-              </div>
-              <div className="mdm-fields">
-                <label className="mdm-field">
-                  Assign to employee
-                  <select value={newEmpId} onChange={(e) => setNewEmpId(e.target.value)}>
-                    <option value="">Select active employee…</option>
-                    {employees.filter((e) => e.active).map((e) => (
-                      <option key={e.id} value={e.id}>{e.name} ({e.employee_code}) · {e.department || "General"}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="mdm-field">
-                  Brand
-                  <input value={newBrand} onChange={(e) => setNewBrand(e.target.value)} placeholder="e.g. Redmi / Samsung" />
-                </label>
-                <label className="mdm-field">
-                  Model
-                  <input value={newModel} onChange={(e) => setNewModel(e.target.value)} placeholder="e.g. Note 5 Pro" />
-                </label>
-                <label className="mdm-field">
-                  Serial / Asset Tag
-                  <input value={newSerial} onChange={(e) => setNewSerial(e.target.value)} placeholder="e.g. SG-2026-001" />
-                </label>
-              </div>
-              <div className="mdm-row">
-                <button type="button" className="mdm-btn is-primary" disabled={busy || !newEmpId || !newModel.trim() || newSerial.trim().length < 4} onClick={() => void createCompanyDevice()}>
-                  Create &amp; Generate QR
-                </button>
-                <button type="button" className="mdm-btn" onClick={() => setShowAddDevice(false)}>Cancel</button>
-              </div>
-            </div>
+            <CorporateOnboardingWizard
+              workspace={workspace}
+              employees={employees}
+              consentText={consentBody}
+              onComplete={async (loanId, token) => {
+                setSelectedLoan(loanId);
+                if (token) setQrToken((prev) => ({ ...prev, [loanId]: token }));
+                await Promise.all([onReload(), loadEmployees(), loadHistory(loanId)]);
+              }}
+              onClose={() => setShowAddDevice(false)}
+            />
           )}
 
           {rows.length === 0 ? (
