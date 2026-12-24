@@ -7,6 +7,12 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
   build-and-publish:
@@ -43,7 +49,19 @@ jobs:
 
       - name: Build corporate_mdm web console
         if: env.VITE_SUPABASE_PUBLISHABLE_KEY != ''
-        run: npm run build
+        run: |
+          npx tsc --noEmit
+          npx vite build --base=/EMI/
+
+      - name: Configure Pages
+        if: env.VITE_SUPABASE_PUBLISHABLE_KEY != ''
+        uses: actions/configure-pages@v5
+
+      - name: Upload built site artifact
+        if: env.VITE_SUPABASE_PUBLISHABLE_KEY != ''
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./dist"
 
       - name: Build corporate_mdm Android APK
         if: env.EMIGUARD_PUBLISHABLE_KEY != ''
@@ -104,3 +122,14 @@ jobs:
             --url "$APK_URL" \
             --shop "$EMIGUARD_SHOP_ID" \
             --supabase-url "$SUPABASE_URL"
+
+  deploy-pages:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build-and-publish
+    steps:
+      - name: Deploy Safety Guard Corporate MDM to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
