@@ -176,6 +176,107 @@ internal object DeviceControlManager {
         ),
     ).ok
 
+    /**
+     * Executes a corporate-MDM remote factory wipe via DevicePolicyManager.wipeData(0).
+     * Strictly requires active Device Owner mode. Never clears owner or fakes success on unmanaged phones.
+     */
+    fun wipeCorporateDevice(context: Context): PolicyApplyResult {
+        val manager = dpm(context)
+        if (!manager.isDeviceOwnerApp(context.packageName)) {
+            return PolicyApplyResult(
+                ok = false,
+                verifiedState = "UNMANAGED",
+                detail = "Cannot wipe: app is not Device Owner",
+            )
+        }
+        return try {
+            manager.wipeData(0)
+            PolicyApplyResult(ok = true, verifiedState = "WIPE_INITIATED")
+        } catch (err: Exception) {
+            PolicyApplyResult(
+                ok = false,
+                verifiedState = "WIPE_FAILED",
+                detail = err.javaClass.simpleName + ": " + (err.message?.take(120) ?: "wipeData failed"),
+            )
+        }
+    }
+
+    /**
+     * Applies granular corporate MDM Device Owner policies (default + per-device override).
+     * Returns actual OS-verified state per control (unsupported features clearly marked).
+     */
+    @Suppress("DEPRECATION")
+    fun applyCorporatePolicies(context: Context, policy: org.json.JSONObject): Map<String, String> {
+        val manager = dpm(context)
+        if (!manager.isDeviceOwnerApp(context.packageName)) {
+            return mapOf("Device Owner" to "NO (unmanaged)")
+        }
+        val component = admin(context)
+        val report = linkedMapOf<String, String>()
+        runCatching {
+            val cam = policy.optBoolean("camera_disabled", false)
+            manager.setCameraDisabled(component, cam)
+            report["Camera disabled"] = if (manager.getCameraDisabled(component)) "YES" else "NO"
+        }.onFailure { report["Camera disabled"] = "UNSUPPORTED" }
+
+        runCatching {
+            val shot = policy.optBoolean("screenshots_disabled", false)
+            manager.setScreenCaptureDisabled(component, shot)
+            report["Screenshots disabled"] = if (manager.getScreenCaptureDisabled(component)) "YES" else "NO"
+        }.onFailure { report["Screenshots disabled"] = "UNSUPPORTED" }
+
+        val userRestrictionMap = linkedMapOf(
+            "usb_file_transfer_disabled" to (UserManager.DISALLOW_USB_FILE_TRANSFER to "USB file transfer blocked"),
+            "external_storage_disabled" to (UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA to "External storage blocked"),
+            "bluetooth_sharing_disabled" to (UserManager.DISALLOW_BLUETOOTH_SHARING to "Bluetooth sharing blocked"),
+            "printing_disabled" to (UserManager.DISALLOW_PRINTING to "Printing blocked"),
+            "unknown_sources_disabled" to (UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES to "Unknown sources blocked"),
+            "hotspot_disabled" to (UserManager.DISALLOW_CONFIG_TETHERING to "Hotspot blocked"),
+            "wifi_config_disabled" to (UserManager.DISALLOW_CONFIG_WIFI to "Wi-Fi config blocked"),
+            "factory_reset_disabled" to (UserManager.DISALLOW_FACTORY_RESET to "Factory reset blocked"),
+            "safe_boot_disabled" to (UserManager.DISALLOW_SAFE_BOOT to "Safe boot blocked"),
+            "debugging_features_disabled" to (UserManager.DISALLOW_DEBUGGING_FEATURES to "Developer options blocked"),
+            "add_user_disabled" to (UserManager.DISALLOW_ADD_USER to "Adding users blocked"),
+            "modify_accounts_disabled" to (UserManager.DISALLOW_MODIFY_ACCOUNTS to "Account changes blocked"),
+        )
+        for ((jsonKey, pair) in userRestrictionMap) {
+            val (key, label) = pair
+            runCatching {
+                setRestriction(manager, component, key, policy.optBoolean(jsonKey, false))
+            }
+        }
+        val active = runCatching { manager.getUserRestrictions(component) }.getOrNull()
+        for ((_, pair) in userRestrictionMap) {
+            val (key, label) = pair
+            report[label] = if (active?.getBoolean(key) == true) "YES" else "NO"
+        }
+
+        val blocklist = policy.optJSONArray("app_blocklist")
+        if (blocklist != null && blocklist.length() > 0) {
+            val pkgs = (0 until blocklist.length()).mapNotNull { blocklist.optString(it).takeIf(String::isNotBlank) }.toTypedArray()
+            if (pkgs.isNotEmpty()) {
+                val failed = runCatching { manager.setPackagesSuspended(component, pkgs, true) }.getOrDefault(pkgs)
+                report["Blocked apps"] = "${pkgs.size - failed.size}/${pkgs.size} suspended"
+            }
+        }
+
+        report["Website filtering"] = "REQUIRES_MANAGED_PLAY_OR_VPN"
+        val minLen = policy.optInt("password_min_length", 6).coerceIn(4, 16)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val complexity = if (minLen >= 8) DevicePolicyManager.PASSWORD_COMPLEXITY_MEDIUM
+                    else DevicePolicyManager.PASSWORD_COMPLEXITY_LOW
+                manager.setRequiredPasswordComplexity(complexity)
+                report["Password policy"] = "min $minLen (complexity enforced)"
+            } else {
+                manager.setPasswordMinimumLength(component, minLen)
+                report["Password policy"] = "min $minLen chars"
+            }
+        }.onFailure { report["Password policy"] = "UNSUPPORTED" }
+
+        return report
+    }
+
     fun applyPlan(
         context: Context,
         activity: Activity?,

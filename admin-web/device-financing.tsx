@@ -1,4 +1,5 @@
 import { RestorePanel } from "./restoration";
+import { CorporateMdmConsole } from "./corporate-mdm";
 import { CommandHistory } from "./command-history";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -715,6 +716,7 @@ export function DeviceFinancing({
   }
 
   const stagingProfile = import.meta.env.VITE_EMIGUARD_PROFILE === "staging";
+  const corporateMdmProfile = import.meta.env.VITE_EMIGUARD_PROFILE === "corporate_mdm";
   function actionAvailability(action: DeviceControlAction): string {
     if (!selected) return "Select a device.";
     if (selected.compliance_state === "RELEASED_COMPLETED") return "Device confirmed release.";
@@ -723,6 +725,10 @@ export function DeviceFinancing({
       if (action === "ring_phone") return "Remote ringing requires a connected backend.";
     }
     if (action === "request_partial_restriction" || action === "request_full_restriction") {
+      if (corporateMdmProfile) {
+        if (!api) return "Connect backend to issue corporate device lock commands.";
+        return "";
+      }
       if (selected.on_hold) return "Restrictions are blocked while a dispute is open.";
       if (selected.balance <= 0) return "Agreement is fully paid.";
       if (action === "request_partial_restriction") {
@@ -759,6 +765,9 @@ export function DeviceFinancing({
   const validApkUrl = isValidHttpsUrl(apkUrl);
   const validChecksum = /^[A-Za-z0-9_-]{43}$/.test(checksum.trim());
   const validApiBase = isValidApiBaseUrl(apiBaseUrl);
+  if (corporateMdmProfile && !embedded) {
+    return <CorporateMdmConsole workspace={workspace} rows={rows} onReload={reload} />;
+  }
   const provisioningPayload =
     validApkUrl && validChecksum
       ? {

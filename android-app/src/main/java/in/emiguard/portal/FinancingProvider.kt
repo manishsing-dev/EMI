@@ -3,6 +3,7 @@ package `in`.emiguard.portal
 internal enum class FinancingProviderKind(val wire: String) {
     SIMULATED("simulated"),
     MANAGED_DEVICE_TEST("managed_device_test"),
+    CORPORATE_MDM("corporate_mdm"),
     OFFICIAL_DEVICE_LOCK_MANAGER("official_device_lock_manager"),
     AUTHORIZED_OEM("authorized_oem"),
     UNSUPPORTED("unsupported"),
@@ -174,14 +175,58 @@ internal class UnsupportedDeviceProvider(
     )
 }
 
+/**
+ * Company-owned employee sales device provider (Android Enterprise Device Owner MDM).
+ * - NOT for consumer EMI financing (`isAuthorizedForConsumerFinancing = false`).
+ * - Enables full corporate asset control (lock, unlock, anti-tamper, release) without DPD/loan rules.
+ * - Keeps emergency dialer (112/100/108), Unlock, Stop Ring, and admin-only Release intact.
+ */
+internal class CorporateMdmProvider : FinancingProvider {
+    override val kind = FinancingProviderKind.CORPORATE_MDM
+    override val isAuthorizedForConsumerFinancing = false
+    override val supportsEmergencyAccess = true
+    override fun evaluate(
+        commandType: String?,
+        report: DeviceCompatibilityReport,
+        onHold: Boolean,
+        balancePaise: Long,
+        dpd: Int,
+        lockLeaseExpired: Boolean,
+    ): ProviderDecision = ProviderDecision(
+        provider = kind,
+        permittedForConsumerFinancing = false,
+        plan = DevicePolicyEngine.evaluateCommandPlan(
+            commandType = commandType,
+            isDeviceOwner = report.isDeviceOwner,
+            onHold = false,
+            balancePaise = balancePaise,
+            dpd = dpd,
+            lockLeaseExpired = lockLeaseExpired,
+            realRestrictionsEnabled = true,
+            corporateMdmMode = true,
+        ) ?: PolicyEnforcementPlan(
+            effectiveTier = PolicyTier.UNRESTRICTED,
+            lockTaskEnabled = false,
+            disallowFactoryReset = false,
+            disallowSafeBoot = false,
+            disallowAppsControl = false,
+            clearDeviceOwner = false,
+            simulatedOnly = true,
+        ),
+        reason = "Corporate-owned MDM mode active (Android Enterprise Device Owner).",
+    )
+}
+
 internal object ProviderRouter {
     fun select(
         report: DeviceCompatibilityReport,
         officialDeviceLockAuthorized: Boolean = false,
         oemAgreementActive: Boolean = false,
         managedLabMode: Boolean = false,
+        corporateMdmMode: Boolean = false,
     ): FinancingProvider = when {
         report.sdkInt < 26 -> UnsupportedDeviceProvider("Android API below minimum (26).")
+        corporateMdmMode && report.isDeviceOwner -> CorporateMdmProvider()
         officialDeviceLockAuthorized && report.hasDeviceLockManagerApi -> OfficialDeviceLockManagerProvider(true)
         oemAgreementActive -> AuthorizedOemFinancingProvider(true)
         managedLabMode && report.isDeviceOwner -> ManagedDeviceTestProvider()

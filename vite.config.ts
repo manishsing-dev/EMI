@@ -7,8 +7,8 @@ export default defineConfig(({ mode, command }) => {
     const profile = env.VITE_EMIGUARD_PROFILE || "production";
     const productionUrl = env.VITE_EMIGUARD_PRODUCTION_URL;
     const requireConfigured = command === "build" && process.env.EMIGUARD_ALLOW_UNCONFIGURED_BUILD !== "true";
-    if (!["production", "staging"].includes(profile)) {
-      throw Error("VITE_EMIGUARD_PROFILE must be production or staging.");
+    if (!["production", "staging", "corporate_mdm"].includes(profile)) {
+      throw Error("VITE_EMIGUARD_PROFILE must be production, staging, or corporate_mdm.");
     }
     if (requireConfigured && (!url || !key)) {
       throw Error("Production builds require VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.");

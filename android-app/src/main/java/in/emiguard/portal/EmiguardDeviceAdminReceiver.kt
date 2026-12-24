@@ -86,3 +86,28 @@ class EmiguardDeviceAdminReceiver : DeviceAdminReceiver() {
         }
     }
 }
+
+/**
+ * Re-schedules sync and re-applies active corporate MDM protections after device restart.
+ */
+class BootCompletedReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (EmiguardDeviceAdminReceiver.enrolledAgreement(context) == null) return
+        if (EmiguardFeatureFlags.ENFORCE_PROTECTION_ON_SYNC && DeviceControlManager.isDeviceOwner(context)) {
+            DeviceControlManager.applyActiveEmiProtection(context)
+        }
+        DeviceSyncJobService.schedule(context)
+        val applied = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+            .getString("applied_state", null)
+        if (BuildConfig.IS_CORPORATE_MDM && applied == "FULL_RESTRICTED" && EmiguardFeatureFlags.AUTO_ENTER_LOCK_TASK_ON_RESUME) {
+            runCatching {
+                context.startActivity(
+                    Intent(context, CustomerActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    },
+                )
+            }
+        }
+    }
+}

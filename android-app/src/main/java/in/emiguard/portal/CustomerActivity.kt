@@ -259,8 +259,17 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
         val token = SecureDpcStore.from(context).readEnrollmentToken()
         val loanId = prefs.getString("loan_id", null)
-        val deadline = DevicePolicyEngine.restorationDeadline(token, loanId, code,
-            System.currentTimeMillis() / 1000L, prefs.getLong("last_restoration", 0))
+        val nowSec = System.currentTimeMillis() / 1000L
+        val lastUsed = prefs.getLong("last_restoration", 0)
+        val deadline = if (DevicePolicyEngine.parseEd25519RestoreCode(code) != null) {
+            DevicePolicyEngine.restorationDeadlineEd25519(
+                BuildConfig.RESTORE_SIGNING_PUBLIC_KEY, loanId, code, nowSec, lastUsed
+            )
+        } else if (BuildConfig.RESTORE_SIGNING_PUBLIC_KEY.isBlank()) {
+            DevicePolicyEngine.restorationDeadline(token, loanId, code, nowSec, lastUsed)
+        } else {
+            null
+        }
         if (deadline == null) {
             mutable.value = mutable.value.copy(error = R.string.emergency_unlock_invalid)
             return false
@@ -432,10 +441,15 @@ class CustomerActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (!EmiguardFeatureFlags.AUTO_ENTER_LOCK_TASK_ON_RESUME || !EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) return
-        if (!DeviceControlManager.isDeviceOwner(this)) return
         val applied = getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, MODE_PRIVATE)
             .getString("applied_state", null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            val showOnLock = BuildConfig.IS_CORPORATE_MDM || applied == "FULL_RESTRICTED"
+            setShowWhenLocked(showOnLock)
+            setTurnScreenOn(applied == "FULL_RESTRICTED")
+        }
+        if (!EmiguardFeatureFlags.AUTO_ENTER_LOCK_TASK_ON_RESUME || !EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) return
+        if (!DeviceControlManager.isDeviceOwner(this)) return
         runCatching {
             if (applied == "FULL_RESTRICTED") startLockTask()
             else stopLockTask()

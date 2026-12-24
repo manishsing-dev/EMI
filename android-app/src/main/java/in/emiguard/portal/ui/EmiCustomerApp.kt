@@ -116,16 +116,17 @@ internal fun EmiCustomerApp(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            if (BuildConfig.DEBUG || BuildConfig.IS_DPC_QA_BUILD) {
+            if (BuildConfig.DEBUG || BuildConfig.IS_DPC_QA_BUILD || BuildConfig.IS_CORPORATE_MDM) {
                 val mode = if (EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) {
-                    "real restrictions enabled (spare handset only)"
+                    if (BuildConfig.IS_CORPORATE_MDM) "corporate asset controls active"
+                    else "real restrictions enabled (spare handset only)"
                 } else {
                     "restrictions disabled (safe mode)"
                 }
-                val bannerText = if (BuildConfig.IS_DPC_QA_BUILD) {
-                    "SPARE-HANDSET DPC QA · NOT FOR CUSTOMER DEVICES · profile=${EmiguardFeatureFlags.PROFILE} · $mode"
-                } else {
-                    "${BuildConfig.DISTRIBUTION} · profile=${EmiguardFeatureFlags.PROFILE} · $mode"
+                val bannerText = when {
+                    BuildConfig.IS_CORPORATE_MDM -> "SAFETY GUARD · COMPANY-OWNED ASSET · $mode"
+                    BuildConfig.IS_DPC_QA_BUILD -> "SPARE-HANDSET DPC QA · NOT FOR CUSTOMER DEVICES · profile=${EmiguardFeatureFlags.PROFILE} · $mode"
+                    else -> "${BuildConfig.DISTRIBUTION} · profile=${EmiguardFeatureFlags.PROFILE} · $mode"
                 }
                 val bannerColor = if (BuildConfig.IS_DPC_QA_BUILD && EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) {
                     MaterialTheme.colorScheme.errorContainer
@@ -328,7 +329,7 @@ internal fun EmiCustomerApp(
                         item {
                             EmiTopBar(
                                 greeting = "Hello, ${EmiFormat.firstName(customerName)}",
-                                shopName = if (count > 1) "$shopName · $count EMIs" else shopName,
+                                shopName = if (count > 1) "$shopName · $count devices" else shopName,
                                 initials = EmiFormat.initials(customerName),
                                 busy = state.busy,
                                 hasAlerts = hasAlerts,
@@ -337,6 +338,90 @@ internal fun EmiCustomerApp(
                                 onOpenNotifications = { showNotificationsSheet = true },
                                 onOpenProfile = { activeTab = EmiNavTab.SUPPORT },
                             )
+                        }
+                        item {
+                            val osState = remember(state.deviceOwner, state.lastSync) {
+                                DeviceControlManager.readActualOsState(context)
+                            }
+                            val serialTail = activePolicy?.optString("serial_tail")?.takeIf { it.isNotBlank() && it != "null" }
+                            val employeeCode = activePolicy?.optString("employee_code")?.takeIf { it.isNotBlank() && it != "null" }
+                            val department = activePolicy?.optString("department")?.takeIf { it.isNotBlank() && it != "null" }
+                            val assetRef = activePolicy?.optString("enrollment_reference")?.takeIf { it.isNotBlank() && it != "null" } ?: agreementRef
+                            val shopPhone = activePolicy?.optString("shop_phone")?.takeIf { it.isNotBlank() && it != "null" }
+                            val isCorp = BuildConfig.IS_CORPORATE_MDM || activePolicy?.optString("management_mode") == "corporate_mdm"
+                            val detailRows = buildList {
+                                add("Company" to shopName)
+                                add("Employee" to customerName)
+                                if (employeeCode != null) add("Employee ID" to employeeCode)
+                                if (department != null) add("Department" to department)
+                                add("Device" to deviceModel)
+                                if (serialTail != null) add("Serial" to "••••$serialTail")
+                                add("Asset ID" to assetRef)
+                                add("Mode" to if (isCorp) "Company-Owned MDM" else if (state.deviceOwner) "Device Owner" else "Unmanaged")
+                                add("Last sync" to lastSyncText)
+                                osState.forEach { (k, v) -> add(k to v) }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(EmiRadius.lg),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(EmiSpacing.lg),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            if (isCorp) "Company Asset & Employee Details" else "Assigned Device & Profile",
+                                            style = MaterialTheme.typography.titleMedium,
+                                        )
+                                        Text(
+                                            if (state.deviceOwner) "Protected" else "Unmanaged",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (state.deviceOwner) tokens.success else tokens.warning,
+                                        )
+                                    }
+                                    detailRows.forEach { (label, value) ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                label,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Text(
+                                                value,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    if (shopPhone != null) {
+                                        OutlinedButton(
+                                            onClick = { openDial(context, shopPhone) },
+                                            shape = RoundedCornerShape(EmiRadius.pill),
+                                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp),
+                                        ) {
+                                            Text("Call IT / Company Support ($shopPhone)")
+                                        }
+                                    }
+                                    if (isCorp) {
+                                        Text(
+                                            "Company-managed device notice: This phone is owned by $shopName. IT admins can lock, unlock, ring, release, or remotely wipe this asset. It does not monitor contacts, photos, SMS, call logs, or background location. Emergency calls (112 / 100 / 108) always work.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                         }
                         if (count > 1) {
                             item {

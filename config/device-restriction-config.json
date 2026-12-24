@@ -29,6 +29,17 @@
       "enforceProtectionOnSync": false,
       "autoEnterLockTaskOnResume": false,
       "allowRemoteLockCommands": false
+    },
+    "corporate_mdm": {
+      "realRestrictionsEnabled": true,
+      "blockFactoryResetDuringEmi": true,
+      "blockSafeBootDuringEmi": true,
+      "blockAppsControlDuringEmi": true,
+      "blockUninstallDuringEmi": true,
+      "applyProtectionOnProvisioning": true,
+      "enforceProtectionOnSync": true,
+      "autoEnterLockTaskOnResume": true,
+      "allowRemoteLockCommands": true
     }
   }
 }

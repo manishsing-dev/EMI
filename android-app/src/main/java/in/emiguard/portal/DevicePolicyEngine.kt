@@ -53,6 +53,16 @@ internal object DevicePolicyEngine {
     fun isLocateCommand(commandType: String?): Boolean =
         commandType == "LOCATE_DEVICE"
 
+    fun isWipeCommand(commandType: String?): Boolean =
+        commandType == "WIPE_DEVICE"
+
+    /**
+     * Prevents stale/out-of-order or duplicate policy commands from regressing device state.
+     * Commands without a numeric seq are allowed (legacy compatibility).
+     */
+    fun shouldSkipStaleCommand(cmdSeq: Long, lastAppliedSeq: Long): Boolean =
+        cmdSeq > 0L && lastAppliedSeq > 0L && cmdSeq <= lastAppliedSeq
+
     /**
      * Prevents premature RELEASE_DEVICE acknowledgment:
      * ACK "ACKED" ONLY after the OS confirms Device Owner ownership has been cleared.
@@ -109,6 +119,71 @@ internal object DevicePolicyEngine {
         return if (java.security.MessageDigest.isEqual(bytes.copyOf(8), provided)) expires else null
     }
 
+    internal data class Ed25519RestoreCode(
+        val loanId: String,
+        val expires: Long,
+        val signatureBase64Url: String,
+    )
+
+    /**
+     * Parses either:
+     * - Compact string: `ed25519-v1:<loan-uuid>:<expires-epoch-sec>:<base64url-signature>`
+     * - JSON response from `sign-restore-code`: `{"format":"ed25519-v1","loan":"...","expires":123,"signature":"..."}`
+     */
+    fun parseEd25519RestoreCode(raw: String): Ed25519RestoreCode? {
+        val text = raw.trim()
+        if (text.startsWith("ed25519-v1:")) {
+            val parts = text.split(':')
+            if (parts.size != 4) return null
+            val exp = parts[2].toLongOrNull() ?: return null
+            val loan = parts[1].trim()
+            val sig = parts[3].trim()
+            if (loan.isEmpty() || sig.isEmpty()) return null
+            return Ed25519RestoreCode(loan, exp, sig)
+        }
+        if (text.startsWith("{") && text.contains("ed25519-v1")) {
+            val loan = Regex("\"loan\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)?.trim() ?: return null
+            val exp = Regex("\"expires\"\\s*:\\s*(\\d+)").find(text)?.groupValues?.get(1)?.toLongOrNull() ?: return null
+            val sig = Regex("\"signature\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)?.trim() ?: return null
+            return Ed25519RestoreCode(loan, exp, sig)
+        }
+        return null
+    }
+
+    /**
+     * Verifies a server-signed Ed25519 offline restoration ticket produced by
+     * `supabase/functions/sign-restore-code/index.ts`.
+     * Message format: `EMIGUARD-RESTORE-ED25519:<loan>:<expires>`.
+     * Private key NEVER exists on the handset; only the SPKI X.509 public key is used.
+     */
+    fun restorationDeadlineEd25519(
+        publicKeyPemOrBase64: String?,
+        loanId: String?,
+        rawInput: String,
+        now: Long,
+        lastUsed: Long,
+    ): Long? {
+        if (loanId.isNullOrBlank() || publicKeyPemOrBase64.isNullOrBlank()) return null
+        val parsed = parseEd25519RestoreCode(rawInput) ?: return null
+        if (!parsed.loanId.equals(loanId.trim(), ignoreCase = true)) return null
+        if (parsed.expires <= now || parsed.expires > now + 600 || parsed.expires <= lastUsed) return null
+        return runCatching {
+            val cleanKey = publicKeyPemOrBase64
+                .replace("-----BEGIN PUBLIC KEY-----", "")
+                .replace("-----END PUBLIC KEY-----", "")
+                .replace(Regex("\\s+"), "")
+            val keyBytes = java.util.Base64.getDecoder().decode(cleanKey)
+            val publicKey = java.security.KeyFactory.getInstance("Ed25519")
+                .generatePublic(java.security.spec.X509EncodedKeySpec(keyBytes))
+            val sigBytes = java.util.Base64.getUrlDecoder().decode(parsed.signatureBase64Url)
+            val message = "EMIGUARD-RESTORE-ED25519:${parsed.loanId}:${parsed.expires}".toByteArray(Charsets.UTF_8)
+            val verifier = java.security.Signature.getInstance("Ed25519")
+            verifier.initVerify(publicKey)
+            verifier.update(message)
+            if (verifier.verify(sigBytes)) parsed.expires else null
+        }.getOrNull()
+    }
+
     fun evaluateCommandPlan(
         commandType: String?,
         isDeviceOwner: Boolean,
@@ -118,8 +193,34 @@ internal object DevicePolicyEngine {
         lockLeaseExpired: Boolean = false,
         realRestrictionsEnabled: Boolean = false,
         verifiedVoidRelease: Boolean = false,
+        corporateMdmMode: Boolean = false,
     ): PolicyEnforcementPlan? {
         val requested = tierFromCommand(commandType) ?: return null
+        if (corporateMdmMode) {
+            if (!isDeviceOwner) return null
+            if (requested == PolicyTier.RELEASED) {
+                return buildEnforcementPlan(
+                    requestedTier = PolicyTier.RELEASED,
+                    isDeviceOwner = true,
+                    onHold = false,
+                    balancePaise = 0L,
+                    dpd = 0,
+                    lockLeaseExpired = false,
+                    realRestrictionsEnabled = realRestrictionsEnabled,
+                    corporateMdmMode = true,
+                )
+            }
+            return buildEnforcementPlan(
+                requestedTier = requested,
+                isDeviceOwner = true,
+                onHold = false,
+                balancePaise = balancePaise.coerceAtLeast(1L),
+                dpd = dpd,
+                lockLeaseExpired = lockLeaseExpired,
+                realRestrictionsEnabled = realRestrictionsEnabled,
+                corporateMdmMode = true,
+            )
+        }
         if (requested == PolicyTier.RELEASED && ((balancePaise != 0L && !verifiedVoidRelease) || !isDeviceOwner)) return null
         // Settlement does not turn an unrelated command into permanent deprovisioning.
         if (requested == PolicyTier.UNRESTRICTED || (balancePaise <= 0L && requested != PolicyTier.RELEASED)) {
@@ -144,6 +245,7 @@ internal object DevicePolicyEngine {
         dpd: Int,
         lockLeaseExpired: Boolean = false,
         realRestrictionsEnabled: Boolean = false,
+        corporateMdmMode: Boolean = false,
     ): PolicyEnforcementPlan {
         if (!isDeviceOwner) {
             return PolicyEnforcementPlan(
@@ -158,7 +260,7 @@ internal object DevicePolicyEngine {
         }
 
         // Safe unlock/release always takes precedence — even when real restrictions are disabled!
-        if (requestedTier == PolicyTier.RELEASED || balancePaise <= 0L) {
+        if (requestedTier == PolicyTier.RELEASED || (!corporateMdmMode && balancePaise <= 0L)) {
             return PolicyEnforcementPlan(
                 effectiveTier = PolicyTier.RELEASED,
                 lockTaskEnabled = false,
@@ -171,7 +273,7 @@ internal object DevicePolicyEngine {
         }
 
         // Dead-man's switch & dispute hold: never leave a borrower restricted.
-        if (onHold || lockLeaseExpired || requestedTier == PolicyTier.UNRESTRICTED) {
+        if ((!corporateMdmMode && onHold) || lockLeaseExpired || requestedTier == PolicyTier.UNRESTRICTED) {
             return PolicyEnforcementPlan(
                 effectiveTier = PolicyTier.UNRESTRICTED,
                 lockTaskEnabled = false,
@@ -196,7 +298,7 @@ internal object DevicePolicyEngine {
             )
         }
 
-        if (requestedTier == PolicyTier.FULL && dpd >= 60) {
+        if (requestedTier == PolicyTier.FULL && (corporateMdmMode || dpd >= 60)) {
             return PolicyEnforcementPlan(
                 effectiveTier = PolicyTier.FULL,
                 lockTaskEnabled = true,
@@ -207,7 +309,7 @@ internal object DevicePolicyEngine {
             )
         }
 
-        if ((requestedTier == PolicyTier.PARTIAL || requestedTier == PolicyTier.FULL) && dpd >= 30) {
+        if ((requestedTier == PolicyTier.PARTIAL || requestedTier == PolicyTier.FULL) && (corporateMdmMode || dpd >= 30)) {
             return PolicyEnforcementPlan(
                 effectiveTier = PolicyTier.PARTIAL,
                 lockTaskEnabled = false,

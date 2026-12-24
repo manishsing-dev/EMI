@@ -1,0 +1,135 @@
+name: Safety Guard Corporate MDM Release
+
+on:
+  push:
+    branches: ["feat/company-mdm-safety-guard"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    env:
+      EMIGUARD_PROFILE: corporate_mdm
+      VITE_EMIGUARD_PROFILE: corporate_mdm
+      EMIGUARD_BACKEND_URL: ${{ vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
+      EMIGUARD_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_PUBLISHABLE_KEY || secrets.EMIGUARD_PUBLISHABLE_KEY }}
+      VITE_SUPABASE_URL: ${{ vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_PUBLISHABLE_KEY || secrets.EMIGUARD_PUBLISHABLE_KEY }}
+      VITE_EMIGUARD_PRODUCTION_URL: ${{ vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
+      EMIGUARD_RESTORE_SIGNING_PUBLIC_KEY: ${{ vars.EMIGUARD_RESTORE_SIGNING_PUBLIC_KEY || secrets.EMIGUARD_RESTORE_SIGNING_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies & verify flags/secrets
+        run: |
+          npm ci
+          node scripts/generate-restriction-flags.mjs --check
+          node scripts/check-secrets.mjs
+
+      - name: Build corporate_mdm web console
+        if: env.VITE_SUPABASE_PUBLISHABLE_KEY != ''
+        run: |
+          npx tsc --noEmit
+          npx vite build --base=/EMI/
+
+      - name: Configure Pages
+        if: env.VITE_SUPABASE_PUBLISHABLE_KEY != ''
+        uses: actions/configure-pages@v5
+
+      - name: Upload built site artifact
+        if: env.VITE_SUPABASE_PUBLISHABLE_KEY != ''
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./dist"
+
+      - name: Build corporate_mdm Android APK
+        if: env.EMIGUARD_PUBLISHABLE_KEY != ''
+        working-directory: android-app
+        env:
+          EMIGUARD_KEYSTORE: ${{ secrets.EMIGUARD_KEYSTORE }}
+          EMIGUARD_STORE_PASSWORD: ${{ secrets.EMIGUARD_STORE_PASSWORD }}
+          EMIGUARD_KEY_ALIAS: ${{ secrets.EMIGUARD_KEY_ALIAS }}
+          EMIGUARD_KEY_PASSWORD: ${{ secrets.EMIGUARD_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          if [ -n "$EMIGUARD_KEYSTORE" ] && [ -n "$EMIGUARD_STORE_PASSWORD" ]; then
+            ./gradlew --no-daemon testReleaseUnitTest assembleRelease --stacktrace
+            APK=$(find build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)
+          else
+            ./gradlew --no-daemon testDebugUnitTest assembleDebug --stacktrace
+            APK=$(find build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)
+          fi
+          test -n "$APK"
+          cp "$APK" ../SafetyGuard-MDM.apk
+          node ../scripts/compute-apk-checksum.mjs ../SafetyGuard-MDM.apk > ../SafetyGuard-MDM.sha256-b64url
+          sha256sum ../SafetyGuard-MDM.apk > ../SafetyGuard-MDM.sha256
+
+      - name: Upload APK artifact
+        if: hashFiles('SafetyGuard-MDM.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: SafetyGuard-MDM-apk
+          path: |
+            SafetyGuard-MDM.apk
+            SafetyGuard-MDM.sha256
+            SafetyGuard-MDM.sha256-b64url
+          retention-days: 30
+
+      - name: Publish GitHub Release & sync checksum + download URL to Supabase
+        if: hashFiles('SafetyGuard-MDM.apk') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPABASE_URL: ${{ vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          EMIGUARD_SHOP_ID: ${{ vars.EMIGUARD_SHOP_ID || secrets.EMIGUARD_SHOP_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$EMIGUARD_SHOP_ID" ] || [ -z "$SUPABASE_URL" ]; then
+            echo "Skipping GitHub Release / Supabase sync: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, or EMIGUARD_SHOP_ID is unset."
+            exit 0
+          fi
+          TAG="mdm-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" \
+            SafetyGuard-MDM.apk \
+            SafetyGuard-MDM.sha256 \
+            SafetyGuard-MDM.sha256-b64url \
+            --title "Safety Guard Corporate MDM ($TAG)" \
+            --notes "Automated corporate_mdm build from ${GITHUB_SHA}."
+          APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/SafetyGuard-MDM.apk"
+          node scripts/update-apk-metadata.mjs \
+            --apk SafetyGuard-MDM.apk \
+            --url "$APK_URL" \
+            --shop "$EMIGUARD_SHOP_ID" \
+            --supabase-url "$SUPABASE_URL"
+
+  deploy-pages:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build-and-publish
+    steps:
+      - name: Deploy Safety Guard Corporate MDM to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -118,19 +118,22 @@ android {
   }
   buildConfigField 'String', 'BACKEND_URL', '"' + backend.replaceAll('/$', '') + '"'
   buildConfigField 'String', 'PUBLISHABLE_KEY', '"' + publicKey + '"'
-  // Single source of truth: config/device-restriction-config.json (production defaults all flags false).
+  // Single source of truth: config/device-restriction-config.json (production defaults all flags false; corporate_mdm enables Device Owner controls for company-owned assets).
   def restrictionConfig = new groovy.json.JsonSlurper().parse(file('../config/device-restriction-config.json'))
   def restrictionProfile = providers.environmentVariable('EMIGUARD_PROFILE').orElse('production').get().toLowerCase()
-  if (!(restrictionProfile in ['staging', 'production'])) {
-    throw new GradleException("Invalid EMIGUARD_PROFILE '${restrictionProfile}'. Must be staging or production.")
+  if (!(restrictionProfile in ['staging', 'production', 'corporate_mdm'])) {
+    throw new GradleException("Invalid EMIGUARD_PROFILE '${restrictionProfile}'. Must be staging, production, or corporate_mdm.")
   }
   def profileFlags = restrictionConfig.profiles[restrictionProfile]
   def envOverride = providers.environmentVariable('EMIGUARD_ENABLE_REAL_RESTRICTIONS').orNull
-  def realRestrictions = (restrictionProfile == 'staging' && envOverride != 'false') ? profileFlags.realRestrictionsEnabled : false
+  def realRestrictions = ((restrictionProfile == 'staging' || restrictionProfile == 'corporate_mdm') && envOverride != 'false') ? profileFlags.realRestrictionsEnabled : false
   if (restrictionProfile == 'production' && envOverride == 'true') {
     throw new GradleException('Production profile forbids enabling real restrictions until approved.')
   }
   buildConfigField 'String', 'RESTRICTION_PROFILE', '"' + restrictionProfile + '"'
+  buildConfigField 'boolean', 'IS_CORPORATE_MDM', (restrictionProfile == 'corporate_mdm') ? 'true' : 'false'
+  def restorePubKey = providers.environmentVariable('EMIGUARD_RESTORE_SIGNING_PUBLIC_KEY').orElse('').get().trim()
+  buildConfigField 'String', 'RESTORE_SIGNING_PUBLIC_KEY', '"' + restorePubKey.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n').replace('\r', '') + '"'
   buildConfigField 'boolean', 'ENABLE_REAL_RESTRICTIONS', realRestrictions ? 'true' : 'false'
   buildConfigField 'boolean', 'FLAG_BLOCK_FACTORY_RESET_DURING_EMI', profileFlags.blockFactoryResetDuringEmi ? 'true' : 'false'
   buildConfigField 'boolean', 'FLAG_BLOCK_SAFE_BOOT_DURING_EMI', profileFlags.blockSafeBootDuringEmi ? 'true' : 'false'
