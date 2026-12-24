@@ -1,5 +1,4 @@
 import { RestorePanel } from "./restoration";
-import { CorporateMdmConsole } from "./corporate-mdm";
 import { CommandHistory } from "./command-history";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -765,9 +764,6 @@ export function DeviceFinancing({
   const validApkUrl = isValidHttpsUrl(apkUrl);
   const validChecksum = /^[A-Za-z0-9_-]{43}$/.test(checksum.trim());
   const validApiBase = isValidApiBaseUrl(apiBaseUrl);
-  if (corporateMdmProfile && !embedded) {
-    return <CorporateMdmConsole workspace={workspace} rows={rows} onReload={reload} />;
-  }
   const provisioningPayload =
     validApkUrl && validChecksum
       ? {

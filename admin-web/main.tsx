@@ -841,35 +841,6 @@ export function App({
         <button onClick={() => location.reload()}>Reload</button>
       </div>
     );
-  if (import.meta.env.VITE_EMIGUARD_PROFILE === "corporate_mdm") {
-    return (
-      <div className={dark ? "mdm-shell dark" : "mdm-shell"} data-compact={compact}>
-        <div className="mdm-topbar">
-          <div className="mdm-brand">
-            <span className="mdm-brand-mark" aria-hidden="true">
-              <ShieldCheck size={20} />
-            </span>
-            <div>
-              <h1>Safety Guard</h1>
-              <span className="mdm-brand-sub">{workspace.name} · Corporate MDM · {role}</span>
-            </div>
-          </div>
-          <div className="mdm-topbar-actions">
-            <button type="button" className="mdm-btn" onClick={signOut}>Sign out</button>
-          </div>
-        </div>
-        <DeviceFinancing
-          revision={0}
-          workspace={workspace}
-          loans={data.loans}
-          today={today}
-          branch={branch}
-          search={search}
-          onOpenAgreement={() => {}}
-        />
-      </div>
-    );
-  }
   return (
     <div className={dark ? "app dark" : "app"} data-compact={compact} onKeyDown={e => { if (e.key === "Escape" && menu) toggle(false); }}>
       {menu && (
