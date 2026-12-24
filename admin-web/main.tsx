@@ -236,7 +236,18 @@ export function App({
         attempts=0;
       } catch(err) {
         if(!active)return;
-        if((err as {code?:string})?.code==="42501"){signOut?.();return;}
+        const code = (err as {code?:string})?.code;
+        if (code === "42501") {
+          // Only sign out if the Auth session itself is genuinely revoked; ordinary RPC/RLS errors keep the session alive.
+          const revoked = workspace.isSessionRevoked
+            ? await workspace.isSessionRevoked().catch(() => false)
+            : false;
+          if (!active) return;
+          if (revoked) { signOut?.(); return; }
+          setSyncError(true);
+          attempts++;
+          return;
+        }
         setSyncError(true);
         batch.forEach(topic=>pending.add(topic));
         attempts++;

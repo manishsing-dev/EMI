@@ -307,6 +307,8 @@ export type Workspace = {
   snapshot: () => Promise<ReturnType<typeof derive>>;
   execute: (op: Operation, params: any[]) => Promise<Row[]>;
   signOut?: () => void;
+  /** Returns true only when the underlying Auth session is genuinely revoked/expired (never for RPC 403/42501). */
+  isSessionRevoked?: () => Promise<boolean>;
   changeShop?: () => void;
   lookupEnrollment?: (reference: string) => Promise<{ customer: string; device: string } | null>;
   unlinkCustomer?: (customer: string) => Promise<void>;

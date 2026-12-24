@@ -148,4 +148,13 @@ class DpcQaIntegrationTest {
         assertTrue(DevicePolicyEngine.isLocateCommand("LOCATE_DEVICE"))
         assertEquals(PolicyTier.RELEASED, DevicePolicyEngine.tierFromCommand("RELEASE_DEVICE"))
     }
+
+    @Test
+    fun pairingQrTriggersExchangeWhileEnrolledDeviceDoesNot() {
+        assertTrue(DeviceSyncJobService.shouldExchangePairingToken("pairing_qr"))
+        assertTrue(DeviceSyncJobService.shouldExchangePairingToken(" pairing_qr "))
+        assertFalse(DeviceSyncJobService.shouldExchangePairingToken("enrolled_device"))
+        assertFalse(DeviceSyncJobService.shouldExchangePairingToken(""))
+        assertFalse(DeviceSyncJobService.shouldExchangePairingToken(null))
+    }
 }

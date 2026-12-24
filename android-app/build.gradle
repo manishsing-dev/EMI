@@ -135,8 +135,8 @@ android {
 androidComponents {
  onVariants(selector().withBuildType('dpcQaRelease')) { variant ->
   variant.outputs.each { output ->
-   output.versionCode.set(21)
-   output.versionName.set('0.21.0-dpc-qa')
+   output.versionCode.set(22)
+   output.versionName.set('0.21.1-dpc-qa')
   }
  }
 }

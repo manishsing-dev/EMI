@@ -198,10 +198,42 @@ function formatSla(iso: string | null, nowMs: number): string {
 }
 
 function errorMessage(err: unknown): string {
+  const code =
+    err && typeof err === "object" && "code" in err
+      ? String((err as { code: unknown }).code)
+      : "";
   const message =
     err && typeof err === "object" && "message" in err
       ? String((err as { message: unknown }).message)
       : "";
+  const lower = message.toLowerCase();
+  if (code === "refresh_token_not_found" || code === "invalid_grant" || lower.includes("jwt expired") || lower.includes("session_not_found")) {
+    return "Session expired. Sign in again to continue.";
+  }
+  if (lower.includes("device credential expired") || lower.includes("pairing invitation expired")) {
+    return "Enrollment credential expired. Regenerate a new pairing QR in the Device tab.";
+  }
+  if (lower.includes("device credential revoked")) {
+    return "Enrollment credential was revoked. Re-enroll the device only after review.";
+  }
+  if (code === "42501" || lower.includes("forbidden")) {
+    return "Permission denied. Check your role and authenticator verification (your session stays active).";
+  }
+  if (code === "0A000" || code === "PGRST202" || code === "42883" || lower.includes("currently unavailable")) {
+    return "Capability unavailable in this environment or backend version.";
+  }
+  if (lower.includes("no recent verified") || lower.includes("offline")) {
+    return "Device appears offline or has no check-in in the last 30 minutes.";
+  }
+  if (lower.includes("30+") || lower.includes("60+") || lower.includes("notice") || lower.includes("dispute") || lower.includes("ineligible")) {
+    return `Eligibility conditions not satisfied: ${message}`;
+  }
+  if (code === "22023") {
+    return message ? `Command rejected / validation failed: ${message}` : "Agreement validation failed. Review the fields and retry.";
+  }
+  if (lower.includes("failed to fetch") || lower.includes("networkerror")) {
+    return "Synchronization failed — could not reach the server. Check your connection and retry.";
+  }
   return message || "Action blocked. Check compliance rules, role permissions, and connection.";
 }
 
@@ -1216,9 +1248,14 @@ export function DeviceFinancing({
                 if (["PARTIAL_RESTRICTED", "FULL_RESTRICTED", "ACTIVE_UNRESTRICTED", "RELEASED_COMPLETED"].includes(st)) return "Physically reported (Device Owner)";
                 return `Reported: ${st}`;
               })()}</strong></div>
+              <div><span>Balance / DPD</span><strong>{money(selected.balance)} · {selected.dpd} DPD</strong></div>
+              <div><span>Notice eligibility</span><strong>{selected.has_full_advance_notice ? "7-day full notice logged" : selected.has_partial_notice ? "Partial notice logged" : "No formal notice logged"}</strong></div>
+              <div><span>Dispute status</span><strong>{selected.on_hold ? "Open hold — restrictions blocked" : "Clear"}</strong></div>
+              <div><span>Credential status</span><strong>{selected.compliance_state === "RELEASED_COMPLETED" ? "Released (retired)" : selected.latest_heartbeat ? "Active (check-in verified)" : "Unverified / awaiting enrollment"}</strong></div>
+              <div><span>Restriction availability</span><strong>{!api || !stagingProfile ? "Disabled (safe mode)" : partialDisabledReason ? `Blocked: ${partialDisabledReason}` : "Eligible for staging test"}</strong></div>
               <div><span>Customer app</span><strong>{selected.latest_heartbeat?.app_version || "No check-in"}</strong></div>
-              <div><span>Last seen</span><strong>{selected.latest_heartbeat ? formatDateTimeIST(selected.latest_heartbeat.recorded_at) : "No authenticated check-in"}</strong>{selected.latest_heartbeat && !(nowMs - Date.parse(selected.latest_heartbeat.recorded_at) >= 0 && nowMs - Date.parse(selected.latest_heartbeat.recorded_at) <= 1_800_000) && <small className="device-gate-note"> · Stale (&gt;30 min or clock skew)</small>}</div>
-              <div><span>Pending operation</span><strong>{selected.pending_command ? ACTION_LABELS[selected.pending_command.action] : "None reported"}</strong></div>
+              <div><span>Last heartbeat / sync</span><strong>{selected.latest_heartbeat ? formatDateTimeIST(selected.latest_heartbeat.recorded_at) : "No authenticated check-in"}</strong>{selected.latest_heartbeat && !(nowMs - Date.parse(selected.latest_heartbeat.recorded_at) >= 0 && nowMs - Date.parse(selected.latest_heartbeat.recorded_at) <= 1_800_000) && <small className="device-gate-note"> · Stale (&gt;30 min or clock skew)</small>}</div>
+              <div><span>Pending operation</span><strong>{selected.pending_command ? `${ACTION_LABELS[selected.pending_command.action]} (Pending)` : "None reported"}</strong></div>
               <div><span>Release</span><strong>{selected.compliance_state === "RELEASED_COMPLETED" ? "Device confirmed" : "Unconfirmed"}</strong></div>
               <div><span>Phone permissions</span><strong>Check Support on the customer phone</strong></div>
               <div><span>Push health</span><strong>See Integrations</strong></div>

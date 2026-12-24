@@ -185,6 +185,13 @@ export function hosted(
     }:undefined,
     user,
     signOut,
+    async isSessionRevoked() {
+      const { data, error } = await client.auth.getUser();
+      if (!error && data.user) return false;
+      const status = (error as { status?: number } | null)?.status;
+      const code = (error as { code?: string } | null)?.code;
+      return status === 401 || code === "session_not_found" || code === "user_not_found" || code === "bad_jwt";
+    },
     changeShop,
     execute,
     archive: async (kind,ids,archive,reason) => {

@@ -297,12 +297,16 @@ export function BranchWorkspace({
     client
       .rpc("branch_workspace", { p_shop: shop, p_data: { page } })
       .abortSignal(controller.signal)
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (controller.signal.aborted) return;
         if (error) {
           set(undefined);
-          if (error.code === "42501") logout();
-          else fail("Branch records unavailable. Retry the request.");
+          if (error.code === "42501") {
+            const { data: userData, error: authErr } = await client.auth.getUser();
+            const status = (authErr as { status?: number } | null)?.status;
+            if (authErr && !userData?.user && status === 401) logout();
+            else fail("Permission denied for this branch workspace. Contact your shop owner or retry.");
+          } else fail("Branch records unavailable. Retry the request.");
         } else set(data);
       });
     return () => controller.abort();
@@ -324,7 +328,12 @@ export function BranchWorkspace({
         p_data: { ...args, page },
       });
       if (error) {
-        if (error.code === "42501") logout();
+        if (error.code === "42501") {
+          const { data: userData, error: authErr } = await client.auth.getUser();
+          const status = (authErr as { status?: number } | null)?.status;
+          if (authErr && !userData?.user && status === 401) logout();
+          throw Error("Permission denied for this action. Your session is still active.");
+        }
         throw Error(error.message);
       }
       set(result);

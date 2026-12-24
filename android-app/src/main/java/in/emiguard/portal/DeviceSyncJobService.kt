@@ -109,10 +109,38 @@ class DeviceSyncJobService : JobService() {
                 // Fetch live server state so background commands NEVER bypass 30/60 DPD, hold, or balance checks.
                 currentStep = "borrower_status"
                 val liveStatus = repo.borrowerStatusByToken(loanId, activeToken)
+                var credentialKind = liveStatus.optString("credential_kind")
+                var credentialExpiresAt = liveStatus.optString("credential_expires_at")
+
+                // P0-02: Auto-promote single-use pairing_qr credentials (7-day) into renewable enrolled_device credentials (90-day).
+                if (shouldExchangePairingToken(credentialKind)) {
+                    currentStep = "exchange_credential"
+                    try {
+                        val exchanged = repo.exchangeEnrollmentToken(loanId, activeToken)
+                        val promoted = exchanged.optString("device_credential").trim()
+                        if (promoted.isNotEmpty()) {
+                            SecureDpcStore.from(this@DeviceSyncJobService).saveEnrolledAgreement(loanId, promoted)
+                            activeToken = promoted
+                            credentialKind = exchanged.optString("credential_kind", "enrolled_device")
+                            credentialExpiresAt = exchanged.optString("expires_at", credentialExpiresAt)
+                        }
+                    } catch (exchangeErr: Exception) {
+                        if (exchangeErr is PortalRequestFailed &&
+                            (exchangeErr.code == "PGRST202" || exchangeErr.code == "42883")
+                        ) {
+                            // Backend has not applied migration 20261223001900 yet; continue with current credential.
+                        } else if (shouldPauseBackgroundRetries(classifyThrowable(exchangeErr))) {
+                            throw exchangeErr
+                        } else {
+                            needsReschedule = true
+                        }
+                    }
+                }
+
                 // Proactively rotate active enrolled_device credential under syncLock when < 14 days remain.
                 if (shouldRenewCredential(
-                        credentialKind = liveStatus.optString("credential_kind"),
-                        expiresAtIso = liveStatus.optString("credential_expires_at"),
+                        credentialKind = credentialKind,
+                        expiresAtIso = credentialExpiresAt,
                         nowMs = System.currentTimeMillis(),
                     )
                 ) {
@@ -123,6 +151,7 @@ class DeviceSyncJobService : JobService() {
                         if (rotated.isNotEmpty()) {
                             SecureDpcStore.from(this@DeviceSyncJobService).saveEnrolledAgreement(loanId, rotated)
                             activeToken = rotated
+                            credentialExpiresAt = renewed.optString("expires_at", credentialExpiresAt)
                         }
                     } catch (renewErr: Exception) {
                         if (renewErr is PortalRequestFailed &&
@@ -136,6 +165,10 @@ class DeviceSyncJobService : JobService() {
                         }
                     }
                 }
+                prefs.edit()
+                    .putString("credential_kind", credentialKind)
+                    .putString("credential_expires_at", credentialExpiresAt)
+                    .apply()
                 val balancePaise = liveStatus.getLong("balance")
                 val dpd = liveStatus.optInt("dpd", 0)
                 val onHold = liveStatus.optBoolean("on_hold", false)
@@ -413,6 +446,9 @@ class DeviceSyncJobService : JobService() {
             -> false
         }
 
+        internal fun shouldExchangePairingToken(credentialKind: String?): Boolean =
+            credentialKind?.trim() == "pairing_qr"
+
         internal fun shouldRenewCredential(
             credentialKind: String?,
             expiresAtIso: String?,
@@ -443,6 +479,7 @@ class DeviceSyncJobService : JobService() {
         internal fun syncStepLabel(step: String?): String = when (step) {
             "provisioning" -> "provisioning setup"
             "borrower_status" -> "account status check"
+            "exchange_credential" -> "device credential pairing exchange"
             "renew_credential" -> "credential renewal"
             "heartbeat" -> "device check-in"
             "poll_commands" -> "command check"
