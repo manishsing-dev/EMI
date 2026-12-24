@@ -1,13 +1,13 @@
 {
-  "name": "EMIGuard · Retail Workspace",
-  "short_name": "EMIGuard",
-  "description": "EMI sales, payments, inventory, and device management platform.",
+  "name": "Family Guard — Parental Safety & Family Location",
+  "short_name": "Family Guard",
+  "description": "Standalone parental safety, transparent family location sharing, smart schedules, and Android family device management.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#191a1e",
-  "theme_color": "#191a1e",
+  "background_color": "#0b0c0e",
+  "theme_color": "#0b0c0e",
   "icons": [
     {
       "src": "./icon-192.png",

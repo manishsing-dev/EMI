@@ -61,6 +61,7 @@ internal data class PortalState(
     val enrolledByDevice: Boolean = false,
     val offline: Boolean = false,
     val revoked: Boolean = false,
+    val revokedReason: SyncFailureReason? = null,
     val startupState: AppStartupState = AppStartupState.FIRST_INSTALL,
     val busy: Boolean = false,
     val pendingStatement: String? = null,
@@ -115,19 +116,36 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Enrolls this installation using a single-use/short-lived activation payload bound with AndroidKeyStore ECDSA key pair. */
+    /** Enrolls this installation by exchanging a single-use pairing QR invitation for a 90-day enrolled_device credential. */
     fun activateDevice(rawPayload: String, fallbackAgreementId: String = "") = launch(R.string.sync_failed) {
         val parsed = EnrollmentParser.parseActivationInput(rawPayload, fallbackAgreementId)
             ?: throw IllegalArgumentException("Invalid activation code")
-        val status = repository.borrowerStatusByToken(parsed.agreementId, parsed.enrollmentToken)
+        val cleanFallback = fallbackAgreementId.trim().lowercase()
+        if (cleanFallback.isNotEmpty() && cleanFallback != parsed.agreementId) {
+            throw PortalRequestFailed(403, "42501", reason = SyncFailureReason.AGREEMENT_MISMATCH)
+        }
+        // Exchange single-use pairing QR for a dedicated renewable device credential when backend supports it.
+        // Fall back to direct token only when the RPC itself is unavailable (pre-migration PGRST202/42883).
+        val activeToken = try {
+            val exchanged = repository.exchangeEnrollmentToken(parsed.agreementId, parsed.enrollmentToken)
+            exchanged.getString("device_credential").trim().ifEmpty { parsed.enrollmentToken }
+        } catch (exchangeFailure: PortalRequestFailed) {
+            if (exchangeFailure.code == "PGRST202" || exchangeFailure.code == "42883") {
+                parsed.enrollmentToken
+            } else {
+                throw exchangeFailure
+            }
+        }
+        val status = repository.borrowerStatusByToken(parsed.agreementId, activeToken)
         val fingerprint = DeviceIdentity.ensureKeyPairFingerprint()
-        secureStore.saveEnrolledAgreement(parsed.agreementId, parsed.enrollmentToken, fingerprint)
+        secureStore.saveEnrolledAgreement(parsed.agreementId, activeToken, fingerprint)
         // Persist loan_id into DPC prefs so DeviceSyncJobService and restoration work immediately.
-        getApplication<Application>()
+        val dpcPrefs = getApplication<Application>()
             .getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
-            .edit()
+        dpcPrefs.edit()
             .putString("loan_id", parsed.agreementId)
             .apply()
+        DeviceSyncJobService.clearSyncErrorPrefs(dpcPrefs)
         val now = System.currentTimeMillis()
         secureStore.saveCachedSnapshot(status.toString(), now)
         runCatching { DeviceSyncJobService.schedule(getApplication()) }
@@ -138,6 +156,7 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             enrolledByDevice = true,
             offline = false,
             revoked = false,
+            revokedReason = null,
             agreements = agreements,
             policies = policies,
             lastSync = now,
@@ -278,6 +297,7 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val enrolled = secureStore.readEnrolledAgreement()
         if (enrolled != null && mutable.value.enrolledByDevice) {
             try {
+                // Credential renewal is serialized inside DeviceSyncJobService (syncLock) to avoid rotation races.
                 val status = repository.borrowerStatusByToken(enrolled.first, enrolled.second)
                 // Delivery and execution acknowledgements are tracked separately.
                 runCatching { DeviceSyncJobService.wake(context) }
@@ -291,15 +311,19 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     deviceOwner = DeviceControlManager.isDeviceOwner(context),
                     offline = false,
                     revoked = false,
+                    revokedReason = null,
                     error = null,
                     lastSync = now,
                     startupState = EnrollmentParser.resolveStartupState(true, false, false, balance),
                 )
             } catch (failure: PortalRequestFailed) {
-                if (failure.status in listOf(401, 403) && failure.issue == null) {
-                    // State D: Revoked or expired enrollment
+                if ((failure.status in listOf(401, 403) || DeviceSyncJobService.shouldPauseBackgroundRetries(failure.reason)) &&
+                    failure.issue == null
+                ) {
+                    // State D: Revoked, expired, released, or mismatched enrollment credential
                     mutable.value = mutable.value.copy(
                         revoked = true,
+                        revokedReason = failure.reason,
                         offline = false,
                         signedIn = false,
                         startupState = AppStartupState.REVOKED_OR_EXPIRED,
@@ -508,21 +532,67 @@ private fun Portal(
         RetailSetup(onExit = { setup = false })
         return
     }
-    // State D: Enrollment revoked or expired — clear recovery screen
+    // State D: Enrollment rejected — show category-specific recovery guidance while keeping saved account access intact
     if (state.revoked) {
         val tokens = emiTokens(themeMode)
+        val cachedSyncText = state.lastSync?.let {
+            java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(it))
+        }
+        val (title, body) = when (state.revokedReason) {
+            SyncFailureReason.INVITATION_EXPIRED ->
+                "Pairing invitation expired or already used" to
+                    "This short-lived QR invitation can no longer activate the device. Ask your shop for a fresh pairing QR. No factory reset is needed to view your EMI account."
+            SyncFailureReason.CREDENTIAL_EXPIRED ->
+                "Device sync credential expired" to
+                    "The device-management credential expired before automatic renewal completed. Sign in with your customer account below to access your live agreements, balances, and receipts without resetting your phone."
+            SyncFailureReason.CREDENTIAL_REVOKED ->
+                "Device credential revoked" to
+                    "This device credential was explicitly revoked by the shop. Your agreement history and payment receipts remain preserved — sign in with your customer account below to view live details."
+            SyncFailureReason.DEVICE_RELEASED ->
+                "Device management released" to
+                    "This device has already been released from EMI management. You can sign in to your customer account below to download your release receipt and payment history."
+            SyncFailureReason.AGREEMENT_MISMATCH ->
+                "Agreement mismatch" to
+                    "The enrollment credential does not match this agreement ID. Double-check the QR code with your shop, or sign in with your customer account below."
+            SyncFailureReason.ENV_MISMATCH ->
+                "Environment mismatch" to
+                    "This app build is pointed at a different backend than the provisioning payload. Contact your shop for the matching app build or sign in to the correct portal."
+            SyncFailureReason.PERMISSION_DENIED ->
+                "Enrollment credential rejected" to
+                    "The server denied device sync authorization (HTTP 401 / 42501). Your shop may need to issue a fresh pairing invitation if device management is still active. Sign in below to view your EMI account immediately."
+            else ->
+                "Enrollment credential rejected" to
+                    "This device's stored enrollment credential was rejected by the server (HTTP 401 / 42501). Sign in with your customer account below to view live balances and receipts — no factory reset is required."
+        }
         Column(
             modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             ShopHeader()
-            Text("Enrollment expired or revoked", style = MaterialTheme.typography.headlineSmall, color = tokens.danger)
+            Text(title, style = MaterialTheme.typography.headlineSmall, color = tokens.danger)
             Text(
-                "This device's previous enrollment token is no longer active. Request a fresh activation code or QR from your shop to re-enroll securely.",
+                body,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (cachedSyncText != null) {
+                Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, tokens.border),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Saved agreement data preserved", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Last successful sync: $cachedSyncText. Sign in with your customer account below to view live balances, schedules, and receipts.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             EmiPrimaryButton("Continue to account sign-in", modifier = Modifier.fillMaxWidth()) {
                 model.continueWithCustomerAccount()
             }

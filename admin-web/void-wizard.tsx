@@ -31,7 +31,10 @@ export function VoidWizard({
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<{ done: boolean; pendingRelease: boolean } | null>(null);
+  const [result, setResult] = useState<{
+    done: boolean;
+    pendingRelease: boolean;
+  } | null>(null);
 
   const openDisputesCount = ((loan.cases || []) as Row[]).filter(
     (c) => c.resolution === null,
@@ -53,13 +56,20 @@ export function VoidWizard({
   async function submitVoid() {
     setBusy(true);
     setError("");
-    const fullReason = customNote.trim() ? `${reason} — ${customNote.trim()}` : reason;
+    const fullReason = customNote.trim()
+      ? `${reason} — ${customNote.trim()}`
+      : reason;
     try {
       if (!workspace.sales?.voidWrongSale) {
-        throw new Error("Void agreement backend is unavailable in this environment.");
+        throw new Error(
+          "Void agreement backend is unavailable in this environment.",
+        );
       }
       await workspace.sales.voidWrongSale(loan.id, fullReason);
-      setResult({ done: true, pendingRelease: eligibility.releasePendingRequired });
+      setResult({
+        done: true,
+        pendingRelease: eligibility.releasePendingRequired,
+      });
       await onVoided(eligibility.releasePendingRequired);
     } catch (err) {
       setError(
@@ -81,14 +91,21 @@ export function VoidWizard({
             {loan.model} · {loan.name} · #{loan.id.slice(0, 8)}
           </p>
         </div>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close void wizard">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onClose}
+          aria-label="Close void wizard"
+        >
           <X size={16} />
         </button>
       </div>
 
       {result?.done ? (
         <div className="release-stage-body">
-          <div className={`release-status-banner ${result.pendingRelease ? "is-pending" : "is-done"}`}>
+          <div
+            className={`release-status-banner ${result.pendingRelease ? "is-pending" : "is-done"}`}
+          >
             <CheckCircle2 size={18} />
             <div>
               <strong>
@@ -118,9 +135,17 @@ export function VoidWizard({
         <div className="release-stage-body">
           <ul className="release-checklist">
             <li className={!eligibility.hasPayments ? "ok" : "bad"}>
-              <span>{!eligibility.hasPayments ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}</span>
+              <span>
+                {!eligibility.hasPayments ? (
+                  <CheckCircle2 size={15} />
+                ) : (
+                  <AlertTriangle size={15} />
+                )}
+              </span>
               <div>
-                <strong>Payments / net collected: {money(Number(loan.paid || 0))}</strong>
+                <strong>
+                  Payments / net collected: {money(Number(loan.paid || 0))}
+                </strong>
                 <p className="location-empty-note u-m-0">
                   {eligibility.hasPayments
                     ? "Reverse or refund all recorded payments first. Financial entries are never deleted."
@@ -129,9 +154,20 @@ export function VoidWizard({
               </div>
             </li>
             <li className={!eligibility.hasOpenDisputes ? "ok" : "bad"}>
-              <span>{!eligibility.hasOpenDisputes ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}</span>
+              <span>
+                {!eligibility.hasOpenDisputes ? (
+                  <CheckCircle2 size={15} />
+                ) : (
+                  <AlertTriangle size={15} />
+                )}
+              </span>
               <div>
-                <strong>Disputes: {eligibility.hasOpenDisputes ? `${openDisputesCount} open` : "None open"}</strong>
+                <strong>
+                  Disputes:{" "}
+                  {eligibility.hasOpenDisputes
+                    ? `${openDisputesCount} open`
+                    : "None open"}
+                </strong>
                 <p className="location-empty-note u-m-0">
                   {eligibility.hasOpenDisputes
                     ? "Resolve all open disputes before voiding."
@@ -140,10 +176,15 @@ export function VoidWizard({
               </div>
             </li>
             <li className={eligibility.releasePendingRequired ? "ok" : "ok"}>
-              <span><ShieldCheck size={15} /></span>
+              <span>
+                <ShieldCheck size={15} />
+              </span>
               <div>
                 <strong>
-                  Device enrollment: {eligibility.releasePendingRequired ? "Enrolled (auto-release queued)" : "No active lock"}
+                  Device enrollment:{" "}
+                  {eligibility.releasePendingRequired
+                    ? "Enrolled (auto-release queued)"
+                    : "No active lock"}
                 </strong>
                 <p className="location-empty-note u-m-0">
                   {eligibility.releasePendingRequired
@@ -158,9 +199,14 @@ export function VoidWizard({
             <>
               <label className="release-field">
                 Reason for voiding
-                <select value={reason} onChange={(e) => setReason(e.target.value)}>
+                <select
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                >
                   {VOID_REASONS.map((r) => (
-                    <option key={r} value={r}>{r}</option>
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -177,9 +223,9 @@ export function VoidWizard({
               <div className="release-notice-box">
                 <strong>Consequences (non-destructive)</strong>
                 <p className="location-empty-note u-m-0">
-                  Marks this agreement <strong>Voided</strong> and writes an audit entry. Customer
-                  profile, payment ledger, documents, and audit history are{" "}
-                  <strong>never deleted</strong>.{" "}
+                  Marks this agreement <strong>Voided</strong> and writes an
+                  audit entry. Customer profile, payment ledger, documents, and
+                  audit history are <strong>never deleted</strong>.{" "}
                   {inventoryIntegrationEnabled
                     ? "Linked inventory item will be returned to available stock."
                     : "Inventory integration is disabled — stock records will not change."}
@@ -203,7 +249,12 @@ export function VoidWizard({
           )}
 
           <div className="release-wizard-footer">
-            <button type="button" className="outline" disabled={busy} onClick={onClose}>
+            <button
+              type="button"
+              className="outline"
+              disabled={busy}
+              onClick={onClose}
+            >
               Cancel
             </button>
             <button

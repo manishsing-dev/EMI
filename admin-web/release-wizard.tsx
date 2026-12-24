@@ -30,14 +30,19 @@ export function evaluateReleaseEligibility(
 ): ReleaseEligibility {
   const balanceZero = Number(loan.balance || 0) <= 0;
   const noOpenDisputes = !loan.onHold;
-  const notAlreadyReleased =
-    opts.complianceState !== "RELEASED_COMPLETED";
+  const notAlreadyReleased = opts.complianceState !== "RELEASED_COMPLETED";
   const blockers: string[] = [];
 
-  if (!opts.isOwner) blockers.push("Only the shop owner can authorize device release.");
-  if (!balanceZero) blockers.push(`Outstanding balance of ${money(Number(loan.balance || 0))} must be settled first. For cancellations or corrections, use the corresponding agreement action.`);
-  if (!noOpenDisputes) blockers.push("Resolve open disputes before releasing the device.");
-  if (!notAlreadyReleased) blockers.push("Device release is already confirmed.");
+  if (!opts.isOwner)
+    blockers.push("Only the shop owner can authorize device release.");
+  if (!balanceZero)
+    blockers.push(
+      `Outstanding balance of ${money(Number(loan.balance || 0))} must be settled first. For cancellations or corrections, use the corresponding agreement action.`,
+    );
+  if (!noOpenDisputes)
+    blockers.push("Resolve open disputes before releasing the device.");
+  if (!notAlreadyReleased)
+    blockers.push("Device release is already confirmed.");
 
   return {
     balanceZero,
@@ -106,8 +111,7 @@ export function ReleaseWizard({
   onCompleted: () => Promise<void> | void;
 }) {
   const isOwner = workspace.role === "owner";
-  const isConfirmedReleased =
-    complianceState === "RELEASED_COMPLETED";
+  const isConfirmedReleased = complianceState === "RELEASED_COMPLETED";
 
   const [stage, setStage] = useState<number>(
     isConfirmedReleased ? 6 : pendingRelease ? 5 : 1,
@@ -122,12 +126,21 @@ export function ReleaseWizard({
   const [error, setError] = useState("");
   const [dispatchedAt, setDispatchedAt] = useState<string | null>(null);
   const [simulatedConfirmed, setSimulatedConfirmed] = useState(false);
-  const [verificationState, setVerificationState] = useState<VerificationStatus>(
-    isConfirmedReleased ? "release_confirmed" : pendingRelease ? "awaiting_connection" : "release_requested",
-  );
+  const [verificationState, setVerificationState] =
+    useState<VerificationStatus>(
+      isConfirmedReleased
+        ? "release_confirmed"
+        : pendingRelease
+          ? "awaiting_connection"
+          : "release_requested",
+    );
 
   const releaseRef = useMemo(
-    () => String(loan.release_reference || `REL-${String(loan.id).slice(0, 8).toUpperCase()}`),
+    () =>
+      String(
+        loan.release_reference ||
+          `REL-${String(loan.id).slice(0, 8).toUpperCase()}`,
+      ),
     [loan.id, loan.release_reference],
   );
 
@@ -145,7 +158,9 @@ export function ReleaseWizard({
     setBusy(true);
     setError("");
     try {
-      const device = (await api.overview()).find((entry) => entry.loan === loan.id);
+      const device = (await api.overview()).find(
+        (entry) => entry.loan === loan.id,
+      );
       if (!device) throw new Error("Device status unavailable for this sale.");
       if (device.compliance_state === "RELEASED_COMPLETED") {
         setVerifiedByDevice(true);
@@ -157,13 +172,20 @@ export function ReleaseWizard({
         setError("No confirmed or pending release was found for this sale.");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not refresh device status.");
+      setError(
+        err instanceof Error ? err.message : "Could not refresh device status.",
+      );
     } finally {
       setBusy(false);
     }
   }
-  const canProceedStage2 = eligibility.isOwner && eligibility.noOpenDisputes &&
-    eligibility.balanceZero && eligibility.notAlreadyReleased && !releaseVerified && !pendingRelease;
+  const canProceedStage2 =
+    eligibility.isOwner &&
+    eligibility.noOpenDisputes &&
+    eligibility.balanceZero &&
+    eligibility.notAlreadyReleased &&
+    !releaseVerified &&
+    !pendingRelease;
 
   async function executeRelease() {
     setBusy(true);
@@ -270,12 +292,20 @@ export function ReleaseWizard({
             {releaseRef} · {loan.model} · {loan.name}
           </p>
         </div>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close release wizard">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onClose}
+          aria-label="Close release wizard"
+        >
           <X size={16} />
         </button>
       </div>
 
-      <ol className="release-stepper release-stepper-6" aria-label="Release stages">
+      <ol
+        className="release-stepper release-stepper-6"
+        aria-label="Release stages"
+      >
         {STAGES.map((label, idx) => {
           const stepNum = idx + 1;
           const cls =
@@ -286,7 +316,9 @@ export function ReleaseWizard({
                 : "release-step";
           return (
             <li key={label} className={cls}>
-              <span className="release-step-num">{stepNum < stage ? "✓" : stepNum}</span>
+              <span className="release-step-num">
+                {stepNum < stage ? "✓" : stepNum}
+              </span>
               <span>{label}</span>
             </li>
           );
@@ -303,12 +335,32 @@ export function ReleaseWizard({
         <div className="release-stage-body">
           <h4>Stage 1 — Agreement review</h4>
           <div className="terms-grid">
-            <div><small>Customer</small><span>{loan.name}</span></div>
-            <div><small>Device</small><span>{loan.model}</span></div>
-            <div><small>Outstanding</small><span>{money(breakdown.outstanding)}</span></div>
-            <div><small>Settlement</small><span>{eligibility.balanceZero ? "Settled" : "Balance open"}</span></div>
-            <div><small>Disputes</small><span>{eligibility.noOpenDisputes ? "None" : "Open hold"}</span></div>
-            <div><small>Role</small><span>{workspace.role}</span></div>
+            <div>
+              <small>Customer</small>
+              <span>{loan.name}</span>
+            </div>
+            <div>
+              <small>Device</small>
+              <span>{loan.model}</span>
+            </div>
+            <div>
+              <small>Outstanding</small>
+              <span>{money(breakdown.outstanding)}</span>
+            </div>
+            <div>
+              <small>Settlement</small>
+              <span>
+                {eligibility.balanceZero ? "Settled" : "Balance open"}
+              </span>
+            </div>
+            <div>
+              <small>Disputes</small>
+              <span>{eligibility.noOpenDisputes ? "None" : "Open hold"}</span>
+            </div>
+            <div>
+              <small>Role</small>
+              <span>{workspace.role}</span>
+            </div>
           </div>
           <div className="release-wizard-footer">
             <button type="button" className="outline" onClick={onClose}>
@@ -333,7 +385,9 @@ export function ReleaseWizard({
             Reason for release
             <select value={reason} onChange={(e) => setReason(e.target.value)}>
               {RELEASE_REASONS.map((r) => (
-                <option key={r} value={r}>{r}</option>
+                <option key={r} value={r}>
+                  {r}
+                </option>
               ))}
             </select>
           </label>
@@ -349,14 +403,24 @@ export function ReleaseWizard({
           </label>
           {!eligibility.balanceZero && (
             <p className="location-empty-note u-m-0">
-              Settle the remaining balance before requesting permanent release here.
+              Settle the remaining balance before requesting permanent release
+              here.
             </p>
           )}
           <div className="release-wizard-footer">
-            <button type="button" className="outline" onClick={() => setStage(1)}>
+            <button
+              type="button"
+              className="outline"
+              onClick={() => setStage(1)}
+            >
               <ArrowLeft size={15} /> Back
             </button>
-            <button type="button" className="primary" disabled={!canProceedStage2} onClick={() => setStage(3)}>
+            <button
+              type="button"
+              className="primary"
+              disabled={!canProceedStage2}
+              onClick={() => setStage(3)}
+            >
               Authorize <ArrowRight size={15} />
             </button>
           </div>
@@ -369,9 +433,10 @@ export function ReleaseWizard({
           <div className="release-notice-box">
             <strong>Customer consequences</strong>
             <p className="location-empty-note u-m-0">
-              Release restores unrestricted device access, clears applicable factory-reset and
-              management policies using supported Android APIs, revokes obsolete credentials after
-              confirmation, and preserves financial &amp; audit records.
+              Release restores unrestricted device access, clears applicable
+              factory-reset and management policies using supported Android
+              APIs, revokes obsolete credentials after confirmation, and
+              preserves financial &amp; audit records.
             </p>
           </div>
           <label className="check">
@@ -391,7 +456,11 @@ export function ReleaseWizard({
             Customer informed / acknowledgment recorded (optional).
           </label>
           <div className="release-wizard-footer">
-            <button type="button" className="outline" onClick={() => setStage(2)}>
+            <button
+              type="button"
+              className="outline"
+              onClick={() => setStage(2)}
+            >
               <ArrowLeft size={15} /> Back
             </button>
             <button
@@ -410,17 +479,35 @@ export function ReleaseWizard({
         <div className="release-stage-body">
           <h4>Stage 4 — Release processing</h4>
           <div className="terms-grid">
-            <div><small>Reference</small><span>{releaseRef}</span></div>
-            <div><small>Reason</small><span>{reason}</span></div>
-            <div><small>Balance</small><span>{money(breakdown.outstanding)}</span></div>
-            <div><small>Approver</small><span>{workspace.role}</span></div>
+            <div>
+              <small>Reference</small>
+              <span>{releaseRef}</span>
+            </div>
+            <div>
+              <small>Reason</small>
+              <span>{reason}</span>
+            </div>
+            <div>
+              <small>Balance</small>
+              <span>{money(breakdown.outstanding)}</span>
+            </div>
+            <div>
+              <small>Approver</small>
+              <span>{workspace.role}</span>
+            </div>
           </div>
           <p className="location-empty-note u-m-0">
             Idempotent and safe to retry. After dispatch, status will show{" "}
-            <strong>Awaiting device connection</strong> until the Android phone confirms removal.
+            <strong>Awaiting device connection</strong> until the Android phone
+            confirms removal.
           </p>
           <div className="release-wizard-footer">
-            <button type="button" className="outline" disabled={busy} onClick={() => setStage(3)}>
+            <button
+              type="button"
+              className="outline"
+              disabled={busy}
+              onClick={() => setStage(3)}
+            >
               <ArrowLeft size={15} /> Back
             </button>
             <button
@@ -439,11 +526,17 @@ export function ReleaseWizard({
       {stage === 5 && (
         <div className="release-stage-body">
           <h4>Stage 5 — Verification</h4>
-          <div className={`release-status-banner ${releaseVerified ? "is-done" : "is-pending"}`}>
+          <div
+            className={`release-status-banner ${releaseVerified ? "is-done" : "is-pending"}`}
+          >
             {releaseVerified ? <CheckCircle2 size={18} /> : <Clock size={18} />}
             <div>
               <strong>
-                {releaseVerified ? "Release confirmed" : simulatedConfirmed ? "Simulated confirmation" : VERIFICATION_LABELS[verificationState]}
+                {releaseVerified
+                  ? "Release confirmed"
+                  : simulatedConfirmed
+                    ? "Simulated confirmation"
+                    : VERIFICATION_LABELS[verificationState]}
               </strong>
               <p className="location-empty-note u-m-0">
                 {releaseVerified
@@ -456,15 +549,17 @@ export function ReleaseWizard({
             <div className="release-notice-box">
               <strong>Offline recovery &amp; support</strong>
               <p className="location-empty-note u-m-0">
-                Ask the customer to connect to Wi-Fi/data and tap refresh. If unreachable, use the
-                offline emergency unlock code flow or mark{" "}
+                Ask the customer to connect to Wi-Fi/data and tap refresh. If
+                unreachable, use the offline emergency unlock code flow or mark{" "}
                 <strong>Manual assistance required</strong>.
               </p>
             </div>
           )}
           <div className="release-wizard-footer">
             {!workspace.deviceFinancing && !releaseVerified ? (
-              <span className="location-empty-note">Backend unavailable — confirmation cannot be verified.</span>
+              <span className="location-empty-note">
+                Backend unavailable — confirmation cannot be verified.
+              </span>
             ) : !releaseVerified ? (
               <>
                 <button
@@ -486,7 +581,11 @@ export function ReleaseWizard({
             ) : (
               <span className="location-empty-note">Verified</span>
             )}
-            <button type="button" className="primary" onClick={() => setStage(6)}>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setStage(6)}
+            >
               Documents &amp; finish <ArrowRight size={15} />
             </button>
           </div>
@@ -512,10 +611,19 @@ export function ReleaseWizard({
             </div>
           </div>
           <div className="sale-btn-grid">
-            <button type="button" className="primary" disabled={!releaseVerified} onClick={downloadReleaseCertificate}>
+            <button
+              type="button"
+              className="primary"
+              disabled={!releaseVerified}
+              onClick={downloadReleaseCertificate}
+            >
               <Download size={15} /> Release certificate PDF
             </button>
-            <button type="button" className="outline" onClick={downloadSettlementStatement}>
+            <button
+              type="button"
+              className="outline"
+              onClick={downloadSettlementStatement}
+            >
               <Download size={15} /> Settlement statement PDF
             </button>
           </div>

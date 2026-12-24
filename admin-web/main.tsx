@@ -2387,6 +2387,11 @@ export function App({
                                       {current.has_active_token ? "Regenerate QR" : "Generate QR"}
                                     </button>
                                   )}
+                                  {owner && current.has_active_token && (
+                                    <p className="location-empty-note u-m-0">
+                                      Once credential-lifecycle migration 20261223001900 is deployed, regenerating an unused pairing QR revokes obsolete unused invitations while keeping an active enrolled-device credential valid until replaced. On pre-migration backends, regenerating replaces the stored token immediately.
+                                    </p>
+                                  )}
                                 </div>
                               )}
                               <div className="qr-instructions">

@@ -9,5 +9,5 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["admin-web", "customer-web", "tests", "vite.config.ts"]
+  "include": ["admin-web", "customer-web", "family-guard", "tests", "vite.config.ts"]
 }

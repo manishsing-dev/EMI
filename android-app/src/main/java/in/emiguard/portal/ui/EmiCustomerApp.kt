@@ -799,12 +799,28 @@ private fun ProfileRow(title: String, subtitle: String, icon: EmiIconKind, onCli
 private fun SyncStatus(context: Context) {
     val prefs = remember(context) { context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE) }
     var attempt by remember { mutableLongStateOf(prefs.getLong("last_bg_sync_at", 0L)) }
+    var errorCode by remember { mutableStateOf(prefs.getString("last_bg_sync_error", null)) }
+    var failureReason by remember { mutableStateOf(prefs.getString("last_bg_sync_reason", null)) }
+    var failedStep by remember { mutableStateOf(prefs.getString("last_bg_sync_step", null)) }
+    var authRejected by remember { mutableStateOf(prefs.getBoolean("bg_sync_auth_rejected", false)) }
+    var pushError by remember { mutableStateOf(prefs.getString("last_push_reg_error", null)) }
     var queued by remember { mutableStateOf<Boolean?>(null) }
     DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
-            if (key == "last_bg_sync_at") {
-                attempt = p.getLong(key, 0L)
-                queued = null
+            when (key) {
+                "last_bg_sync_at" -> {
+                    attempt = p.getLong(key, 0L)
+                    errorCode = p.getString("last_bg_sync_error", null)
+                    failureReason = p.getString("last_bg_sync_reason", null)
+                    failedStep = p.getString("last_bg_sync_step", null)
+                    authRejected = p.getBoolean("bg_sync_auth_rejected", false)
+                    queued = null
+                }
+                "last_bg_sync_error" -> errorCode = p.getString(key, null)
+                "last_bg_sync_reason" -> failureReason = p.getString(key, null)
+                "last_bg_sync_step" -> failedStep = p.getString(key, null)
+                "bg_sync_auth_rejected" -> authRejected = p.getBoolean(key, false)
+                "last_push_reg_error" -> pushError = p.getString(key, null)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -820,27 +836,61 @@ private fun SyncStatus(context: Context) {
     Text("Device sync", style = MaterialTheme.typography.titleMedium)
     Text(if (success > 0) "Last successful sync · " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(success))
         else "No successful sync recorded yet")
-    if (attempt > success) {
-        when (val err = prefs.getString("last_bg_sync_error", null)) {
-            null -> Unit
+    if (attempt > success && errorCode != null) {
+        when (errorCode) {
             "PendingRetry" -> Text("Some updates are pending. Android will retry in the background.")
-            else -> Text(syncErrorSummary(err))
+            else -> Text(syncErrorSummary(errorCode!!, failedStep, authRejected, failureReason))
         }
     }
-    prefs.getString("last_push_reg_error", null)?.let {
+    pushError?.let {
         Text("Push registration pending ($it).")
     }
     if (!BuildConfig.PUSH_CONFIGURED) Text("Periodic checks only · Push messaging is not configured")
     OutlinedButton(enabled = queued != true, onClick = {
+        prefs.edit().putBoolean("bg_sync_auth_rejected", false).apply()
         queued = runCatching { DeviceSyncJobService.wake(context) }.getOrDefault(false)
     }) { Text(if (queued == true) "Sync queued" else "Sync now") }
     if (queued == false) Text("Unable to queue sync. Check enrollment and try again.")
 }
 
-private fun syncErrorSummary(code: String): String = when {
-    code.startsWith("HTTP_401_") || code.startsWith("HTTP_403_") || code.endsWith("_42501") ->
-        "Enrollment credential rejected ($code). Provision with the latest Device Owner QR."
-    code.endsWith("_PGRST202") || code.endsWith("_42883") ->
-        "Backend sync endpoint unavailable ($code)."
-    else -> "Last attempt failed ($code). Check your connection and retry."
+private fun syncErrorSummary(
+    code: String,
+    step: String? = null,
+    authRejected: Boolean = false,
+    reasonName: String? = null,
+): String {
+    val stepLabel = step?.let { DeviceSyncJobService.syncStepLabel(it) }
+    val during = if (stepLabel != null && stepLabel != "device sync") " during $stepLabel" else ""
+    val reason = reasonName?.let { runCatching { SyncFailureReason.valueOf(it) }.getOrNull() }
+    return when (reason) {
+        SyncFailureReason.INVITATION_EXPIRED ->
+            "Pairing invitation expired or already used ($code)$during. Ask your shop for a new pairing QR; automatic retries are paused."
+        SyncFailureReason.CREDENTIAL_EXPIRED ->
+            "Device sync credential expired ($code)$during. Automatic retries are paused until re-paired. Your customer account remains accessible without resetting the phone."
+        SyncFailureReason.CREDENTIAL_REVOKED ->
+            "Device credential was revoked by the shop ($code)$during. Automatic retries are paused; saved agreements and customer sign-in remain intact."
+        SyncFailureReason.DEVICE_RELEASED ->
+            "This device has already been released from EMI management ($code)$during. Automatic retries are paused."
+        SyncFailureReason.AGREEMENT_MISMATCH ->
+            "Credential does not match the configured agreement ($code)$during. Verify the pairing QR with your shop; automatic retries are paused."
+        SyncFailureReason.ENV_MISMATCH ->
+            "Provisioning backend URL does not match this app build ($code)$during. Install the matching app build before syncing."
+        SyncFailureReason.SESSION_EXPIRED ->
+            "Customer session expired ($code)$during. Sign in again to refresh account data."
+        SyncFailureReason.ENDPOINT_UNAVAILABLE ->
+            "Backend sync endpoint unavailable ($code)$during."
+        SyncFailureReason.NETWORK_ERROR ->
+            "Network unavailable ($code)$during. Android will retry automatically when back online."
+        SyncFailureReason.SERVER_ERROR ->
+            "Server temporarily unavailable ($code)$during. Android will retry automatically."
+        SyncFailureReason.PERMISSION_DENIED ->
+            "Device sync permission denied ($code)$during. Automatic retries are paused until re-paired or manually retried; saved account data stays intact."
+        else -> when {
+            authRejected || code.startsWith("HTTP_401_") || code.startsWith("HTTP_403_") || code.endsWith("_42501") ->
+                "Device enrollment credential rejected ($code)$during. Automatic retries are paused until re-paired or manually retried; saved account data stays intact."
+            code.endsWith("_PGRST202") || code.endsWith("_42883") ->
+                "Backend sync endpoint unavailable ($code)$during."
+            else -> "Last sync attempt failed ($code)$during. Check your connection and retry."
+        }
+    }
 }

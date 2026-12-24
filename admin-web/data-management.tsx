@@ -11,10 +11,7 @@ import {
 import type { Row, Workspace } from "./model";
 import { date, money } from "./charts";
 import { downloadBlob } from "./pdf";
-import {
-  FINANCIAL_STATE_LABELS,
-  deriveFinancialState,
-} from "./sale-utils";
+import { FINANCIAL_STATE_LABELS, deriveFinancialState } from "./sale-utils";
 
 type Category =
   | "agreements"
@@ -63,7 +60,9 @@ export function DataManagement({
   const [error, setError] = useState("");
   const [reason, setReason] = useState("");
   const [confirmReauth, setConfirmReauth] = useState(false);
-  const [serverSummary, setServerSummary] = useState<Awaited<ReturnType<NonNullable<Workspace["dataManagement"]>["summary"]>> | null>(null);
+  const [serverSummary, setServerSummary] = useState<Awaited<
+    ReturnType<NonNullable<Workspace["dataManagement"]>["summary"]>
+  > | null>(null);
   const [summaryError, setSummaryError] = useState("");
 
   useEffect(() => {
@@ -77,22 +76,37 @@ export function DataManagement({
       },
       (err) => {
         if (!active) return;
-        setSummaryError(err instanceof Error ? err.message : "Data management summary RPC unavailable.");
+        setSummaryError(
+          err instanceof Error
+            ? err.message
+            : "Data management summary RPC unavailable.",
+        );
       },
     );
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [isOwner, workspace.dataManagement, inventoryIntegrationEnabled]);
 
   const q = query.trim().toLowerCase();
 
   const items = useMemo<Row[]>(() => {
     const matchText = (parts: unknown[]) =>
-      !q || parts.map((p) => String(p ?? "")).join(" ").toLowerCase().includes(q);
+      !q ||
+      parts
+        .map((p) => String(p ?? ""))
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
 
     switch (category) {
       case "agreements":
         return loans
-          .filter((l) => !l.archived_at && matchText([l.id, l.name, l.model, l.serial, l.branch]))
+          .filter(
+            (l) =>
+              !l.archived_at &&
+              matchText([l.id, l.name, l.model, l.serial, l.branch]),
+          )
           .map((l) => ({
             id: l.id,
             title: `${l.name} · ${l.model}`,
@@ -100,7 +114,8 @@ export function DataManagement({
             protectedReason:
               Number(l.paid || 0) !== 0
                 ? "Protected financial record (payments recorded)"
-                : l.enrollment_status === "verified" || l.enrollment_status === "device_enrolled"
+                : l.enrollment_status === "verified" ||
+                    l.enrollment_status === "device_enrolled"
                   ? "Active device enrollment — release first"
                   : l.onHold
                     ? "Open dispute hold"
@@ -116,20 +131,29 @@ export function DataManagement({
               id: c.id,
               title: c.name,
               subtitle: `••••${String(c.phone || "").slice(-4)} · ${linked} linked agreement(s)`,
-              protectedReason: linked > 0 ? `${linked} linked agreement(s) — archive instead` : "",
+              protectedReason:
+                linked > 0
+                  ? `${linked} linked agreement(s) — archive instead`
+                  : "",
               raw: c,
             };
           });
       case "inventory":
         return devices
-          .filter((d) => !d.archived_at && matchText([d.id, d.model, d.serial, d.branch]))
+          .filter(
+            (d) =>
+              !d.archived_at && matchText([d.id, d.model, d.serial, d.branch]),
+          )
           .map((d) => {
-            const linked = loans.filter((l) => l.device === d.id && !l.voided_at).length;
+            const linked = loans.filter(
+              (l) => l.device === d.id && !l.voided_at,
+            ).length;
             return {
               id: d.id,
               title: `${d.model} · ••••${String(d.serial || "").slice(-4)}`,
               subtitle: `${d.branch} · ${d.sold ? "Assigned" : "Available"}`,
-              protectedReason: linked > 0 || d.sold ? "Assigned to agreement history" : "",
+              protectedReason:
+                linked > 0 || d.sold ? "Assigned to agreement history" : "",
               raw: d,
             };
           });
@@ -137,7 +161,8 @@ export function DataManagement({
         return loans
           .filter(
             (l) =>
-              (l.enrollment_status && l.enrollment_status !== "pending_scan") &&
+              l.enrollment_status &&
+              l.enrollment_status !== "pending_scan" &&
               matchText([l.id, l.name, l.model, l.enrollment_status]),
           )
           .map((l) => ({
@@ -146,7 +171,8 @@ export function DataManagement({
             subtitle: `Enrollment: ${l.enrollment_status} · Release: ${l.release_status || "not_requested"}`,
             protectedReason:
               l.release_status !== "confirmed" &&
-              (l.enrollment_status === "verified" || l.enrollment_status === "device_enrolled")
+              (l.enrollment_status === "verified" ||
+                l.enrollment_status === "device_enrolled")
                 ? "Active enrollment — complete Release Wizard first"
                 : "",
             raw: l,
@@ -154,7 +180,9 @@ export function DataManagement({
       case "archived":
         return [
           ...customers
-            .filter((c) => Boolean(c.archived_at) && matchText([c.name, c.phone]))
+            .filter(
+              (c) => Boolean(c.archived_at) && matchText([c.name, c.phone]),
+            )
             .map((c) => ({
               id: c.id,
               kind: "customer",
@@ -164,7 +192,9 @@ export function DataManagement({
               raw: c,
             })),
           ...devices
-            .filter((d) => Boolean(d.archived_at) && matchText([d.model, d.serial]))
+            .filter(
+              (d) => Boolean(d.archived_at) && matchText([d.model, d.serial]),
+            )
             .map((d) => ({
               id: d.id,
               kind: "device",
@@ -174,7 +204,10 @@ export function DataManagement({
               raw: d,
             })),
           ...loans
-            .filter((l) => Boolean(l.archived_at) && matchText([l.name, l.model, l.id]))
+            .filter(
+              (l) =>
+                Boolean(l.archived_at) && matchText([l.name, l.model, l.id]),
+            )
             .map((l) => ({
               id: l.id,
               kind: "agreement",
@@ -189,8 +222,12 @@ export function DataManagement({
           .filter(
             (l) =>
               matchText([l.name, l.model, l.id]) &&
-              (String(l.name || "").toLowerCase().includes("test") ||
-                String(l.name || "").toLowerCase().includes("qa ") ||
+              (String(l.name || "")
+                .toLowerCase()
+                .includes("test") ||
+                String(l.name || "")
+                  .toLowerCase()
+                  .includes("qa ") ||
                 Boolean(l.voided_at)),
           )
           .map((l) => ({
@@ -200,7 +237,8 @@ export function DataManagement({
             protectedReason:
               Number(l.paid || 0) !== 0
                 ? "Has payments — reverse/refund first"
-                : l.enrollment_status === "verified" || l.enrollment_status === "device_enrolled"
+                : l.enrollment_status === "verified" ||
+                    l.enrollment_status === "device_enrolled"
                   ? "Enrolled device — release first"
                   : "",
             raw: l,
@@ -210,10 +248,13 @@ export function DataManagement({
     }
   }, [category, customers, devices, loans, q]);
 
-  const isStagingOrDemo = !workspace.deviceFinancing || window.location.hostname.includes("ais-");
+  const isStagingOrDemo =
+    !workspace.deviceFinancing || window.location.hostname.includes("ais-");
 
   function exportSelected() {
-    const chosen = items.filter((i) => !selectedIds.length || selectedIds.includes(i.id));
+    const chosen = items.filter(
+      (i) => !selectedIds.length || selectedIds.includes(i.id),
+    );
     const payload = {
       exported_at: new Date().toISOString(),
       shop: workspace.name,
@@ -222,10 +263,14 @@ export function DataManagement({
       records: chosen.map((c) => c.raw),
     };
     downloadBlob(
-      new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+      new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json",
+      }),
       `EMIGuard-${category}-backup-${new Date().toISOString().slice(0, 10)}.json`,
     );
-    setStatus(`Exported ${chosen.length} ${category} record(s) to JSON backup.`);
+    setStatus(
+      `Exported ${chosen.length} ${category} record(s) to JSON backup.`,
+    );
   }
 
   async function archiveOrRestore(archive: boolean) {
@@ -234,9 +279,16 @@ export function DataManagement({
       setError("Enter a reason (minimum 5 characters).");
       return;
     }
-    const kind = category === "customers" ? "customer" : category === "inventory" ? "device" : null;
+    const kind =
+      category === "customers"
+        ? "customer"
+        : category === "inventory"
+          ? "device"
+          : null;
     if (!kind) {
-      setError("Use the agreement Action Centre to archive or void agreements safely.");
+      setError(
+        "Use the agreement Action Centre to archive or void agreements safely.",
+      );
       return;
     }
     setBusy(true);
@@ -248,9 +300,13 @@ export function DataManagement({
       setReason("");
       setConfirmReauth(false);
       await onReload();
-      setStatus(`${archive ? "Archived" : "Restored"} ${selectedIds.length} record(s) safely.`);
+      setStatus(
+        `${archive ? "Archived" : "Restored"} ${selectedIds.length} record(s) safely.`,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update records.");
+      setError(
+        err instanceof Error ? err.message : "Could not update records.",
+      );
     } finally {
       setBusy(false);
     }
@@ -260,10 +316,15 @@ export function DataManagement({
     return (
       <section className="panel settings-card">
         <div className="settings-card-head">
-          <span className="settings-icon"><ShieldAlert size={18} /></span>
+          <span className="settings-icon">
+            <ShieldAlert size={18} />
+          </span>
           <div>
             <h2>Data management</h2>
-            <p>Only authorized shop owners can access administration and data retention controls.</p>
+            <p>
+              Only authorized shop owners can access administration and data
+              retention controls.
+            </p>
           </div>
         </div>
       </section>
@@ -274,33 +335,77 @@ export function DataManagement({
     <div className="settings-stack">
       {summaryError && (
         <section className="panel settings-card" role="alert">
-          <p className="u-m-0"><strong>Backend summary unavailable:</strong> {summaryError}</p>
+          <p className="u-m-0">
+            <strong>Backend summary unavailable:</strong> {summaryError}
+          </p>
         </section>
       )}
       {serverSummary && (
-        <section className="panel settings-card" aria-label="Server record summary">
+        <section
+          className="panel settings-card"
+          aria-label="Server record summary"
+        >
           <div className="agreement-hero-stats">
-            <div><span>Customers</span><strong>{serverSummary.customers_total}</strong></div>
-            <div><span>Agreements</span><strong>{serverSummary.agreements_total}</strong></div>
-            <div><span>Voided</span><strong>{serverSummary.agreements_voided}</strong></div>
-            <div><span>Cancelled</span><strong>{serverSummary.agreements_cancelled}</strong></div>
-            <div><span>Archived</span><strong>{serverSummary.agreements_archived}</strong></div>
-            <div><span>Inventory</span><strong>{serverSummary.inventory_total}</strong></div>
-            <div><span>Active Enrollments</span><strong>{serverSummary.enrollments_active}</strong></div>
-            {serverSummary.releases_pending !== undefined && <div><span>Pending Releases</span><strong>{serverSummary.releases_pending}</strong></div>}
-            {serverSummary.financial_documents_total !== undefined && <div><span>Documents</span><strong>{serverSummary.financial_documents_total}</strong></div>}
-            {serverSummary.audit_logs_total !== undefined && <div><span>Audit Logs</span><strong>{serverSummary.audit_logs_total}</strong></div>}
+            <div>
+              <span>Customers</span>
+              <strong>{serverSummary.customers_total}</strong>
+            </div>
+            <div>
+              <span>Agreements</span>
+              <strong>{serverSummary.agreements_total}</strong>
+            </div>
+            <div>
+              <span>Voided</span>
+              <strong>{serverSummary.agreements_voided}</strong>
+            </div>
+            <div>
+              <span>Cancelled</span>
+              <strong>{serverSummary.agreements_cancelled}</strong>
+            </div>
+            <div>
+              <span>Archived</span>
+              <strong>{serverSummary.agreements_archived}</strong>
+            </div>
+            <div>
+              <span>Inventory</span>
+              <strong>{serverSummary.inventory_total}</strong>
+            </div>
+            <div>
+              <span>Active Enrollments</span>
+              <strong>{serverSummary.enrollments_active}</strong>
+            </div>
+            {serverSummary.releases_pending !== undefined && (
+              <div>
+                <span>Pending Releases</span>
+                <strong>{serverSummary.releases_pending}</strong>
+              </div>
+            )}
+            {serverSummary.financial_documents_total !== undefined && (
+              <div>
+                <span>Documents</span>
+                <strong>{serverSummary.financial_documents_total}</strong>
+              </div>
+            )}
+            {serverSummary.audit_logs_total !== undefined && (
+              <div>
+                <span>Audit Logs</span>
+                <strong>{serverSummary.audit_logs_total}</strong>
+              </div>
+            )}
           </div>
         </section>
       )}
       <section className="panel settings-card">
         <div className="settings-card-head">
-          <span className="settings-icon"><Database size={18} /></span>
+          <span className="settings-icon">
+            <Database size={18} />
+          </span>
           <div>
             <h2>Inventory integration</h2>
             <p>
-              Run EMI agreements independently of mobile stock inventory. Disabling this never
-              deletes existing inventory items or historical records.
+              Run EMI agreements independently of mobile stock inventory.
+              Disabling this never deletes existing inventory items or
+              historical records.
             </p>
           </div>
         </div>
@@ -308,7 +413,9 @@ export function DataManagement({
           <div>
             <strong>
               Inventory integration:{" "}
-              <span className={`lifecycle-pill ${inventoryIntegrationEnabled ? "tone-success" : "tone-neutral"}`}>
+              <span
+                className={`lifecycle-pill ${inventoryIntegrationEnabled ? "tone-success" : "tone-neutral"}`}
+              >
                 {inventoryIntegrationEnabled ? "Enabled" : "Disabled"}
               </span>
             </strong>
@@ -326,37 +433,51 @@ export function DataManagement({
               setBusy(true);
               setError("");
               try {
-                await onToggleInventoryIntegration(!inventoryIntegrationEnabled);
+                await onToggleInventoryIntegration(
+                  !inventoryIntegrationEnabled,
+                );
                 setStatus(
                   !inventoryIntegrationEnabled
                     ? "Inventory integration enabled."
                     : "Inventory integration disabled. All existing inventory records remain safely preserved.",
                 );
               } catch (err) {
-                setError(err instanceof Error ? err.message : "Could not update setting.");
+                setError(
+                  err instanceof Error
+                    ? err.message
+                    : "Could not update setting.",
+                );
               } finally {
                 setBusy(false);
               }
             }}
           >
-            {inventoryIntegrationEnabled ? "Disable integration" : "Enable integration"}
+            {inventoryIntegrationEnabled
+              ? "Disable integration"
+              : "Enable integration"}
           </button>
         </div>
       </section>
 
       <section className="panel settings-card">
         <div className="settings-card-head">
-          <span className="settings-icon"><ShieldCheck size={18} /></span>
+          <span className="settings-icon">
+            <ShieldCheck size={18} />
+          </span>
           <div>
             <h2>Data management centre</h2>
             <p>
-              Archiving is the default non-destructive action. Financial records with payments and
-              actively enrolled devices are strictly protected against accidental deletion.
+              Archiving is the default non-destructive action. Financial records
+              with payments and actively enrolled devices are strictly protected
+              against accidental deletion.
             </p>
           </div>
         </div>
 
-        <nav className="ds-tabs ds-tabs-pills sale-workspace-tabs" aria-label="Data categories">
+        <nav
+          className="ds-tabs ds-tabs-pills sale-workspace-tabs"
+          aria-label="Data categories"
+        >
           {CATEGORIES.map((c) => (
             <button
               key={c.key}
@@ -389,12 +510,24 @@ export function DataManagement({
           </button>
         </div>
 
-        {status && <p role="status" className="settings-alert ok u-m-0">{status}</p>}
-        {error && <div className="financing-alert" role="alert">{error}</div>}
+        {status && (
+          <p role="status" className="settings-alert ok u-m-0">
+            {status}
+          </p>
+        )}
+        {error && (
+          <div className="financing-alert" role="alert">
+            {error}
+          </div>
+        )}
 
         {category === "test_data" && (
           <div className="release-notice-box">
-            <strong>{isStagingOrDemo ? "Staging / local environment" : "Production environment protection"}</strong>
+            <strong>
+              {isStagingOrDemo
+                ? "Staging / local environment"
+                : "Production environment protection"}
+            </strong>
             <p className="location-empty-note u-m-0">
               {isStagingOrDemo
                 ? "Only records with ₹0 net paid and released/unenrolled devices are eligible. Export a backup before any cleanup."
@@ -405,11 +538,14 @@ export function DataManagement({
 
         {category === "documents" ? (
           <p className="location-empty-note u-m-0">
-            Customer KYC and signed agreement PDFs are stored with immutable retention. Open any
-            agreement → <strong>Customer</strong> tab to review or download individual documents.
+            Customer KYC and signed agreement PDFs are stored with immutable
+            retention. Open any agreement → <strong>Customer</strong> tab to
+            review or download individual documents.
           </p>
         ) : items.length === 0 ? (
-          <p className="location-empty-note u-m-0">No matching records in {category}.</p>
+          <p className="location-empty-note u-m-0">
+            No matching records in {category}.
+          </p>
         ) : (
           <ul className="dm-list">
             {items.slice(0, 50).map((item) => {
@@ -431,13 +567,19 @@ export function DataManagement({
                     />
                     <div>
                       <strong>{item.title}</strong>
-                      <p className="location-empty-note u-m-0">{item.subtitle}</p>
+                      <p className="location-empty-note u-m-0">
+                        {item.subtitle}
+                      </p>
                       {blocked && (
-                        <span className="dm-protected-tag">{item.protectedReason}</span>
+                        <span className="dm-protected-tag">
+                          {item.protectedReason}
+                        </span>
                       )}
                     </div>
                   </label>
-                  {(category === "agreements" || category === "enrollments" || category === "test_data") && (
+                  {(category === "agreements" ||
+                    category === "enrollments" ||
+                    category === "test_data") && (
                     <button
                       type="button"
                       className="link"
@@ -452,50 +594,58 @@ export function DataManagement({
           </ul>
         )}
 
-        {selectedIds.length > 0 && (category === "customers" || category === "inventory" || category === "archived") && (
-          <div className="agreement-void-panel">
-            <div className="agreement-void-confirm">
-              <strong>{selectedIds.length} record(s) selected</strong>
-              <input
-                type="text"
-                minLength={5}
-                maxLength={500}
-                placeholder="Reason (required, min 5 characters)"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-              <label className="check">
+        {selectedIds.length > 0 &&
+          (category === "customers" ||
+            category === "inventory" ||
+            category === "archived") && (
+            <div className="agreement-void-panel">
+              <div className="agreement-void-confirm">
+                <strong>{selectedIds.length} record(s) selected</strong>
                 <input
-                  type="checkbox"
-                  checked={confirmReauth}
-                  onChange={(e) => setConfirmReauth(e.target.checked)}
+                  type="text"
+                  minLength={5}
+                  maxLength={500}
+                  placeholder="Reason (required, min 5 characters)"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
                 />
-                I confirm authorized owner approval and understand dependencies are verified before saving.
-              </label>
-              <div className="wizard-btn-row">
-                {category === "archived" ? (
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={busy || !confirmReauth || reason.trim().length < 5}
-                    onClick={() => void archiveOrRestore(false)}
-                  >
-                    <RotateCcw size={14} /> Restore selected
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="outline"
-                    disabled={busy || !confirmReauth || reason.trim().length < 5}
-                    onClick={() => void archiveOrRestore(true)}
-                  >
-                    <Archive size={14} /> Archive selected (non-destructive)
-                  </button>
-                )}
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={confirmReauth}
+                    onChange={(e) => setConfirmReauth(e.target.checked)}
+                  />
+                  I confirm authorized owner approval and understand
+                  dependencies are verified before saving.
+                </label>
+                <div className="wizard-btn-row">
+                  {category === "archived" ? (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={
+                        busy || !confirmReauth || reason.trim().length < 5
+                      }
+                      onClick={() => void archiveOrRestore(false)}
+                    >
+                      <RotateCcw size={14} /> Restore selected
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="outline"
+                      disabled={
+                        busy || !confirmReauth || reason.trim().length < 5
+                      }
+                      onClick={() => void archiveOrRestore(true)}
+                    >
+                      <Archive size={14} /> Archive selected (non-destructive)
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
       </section>
     </div>
   );

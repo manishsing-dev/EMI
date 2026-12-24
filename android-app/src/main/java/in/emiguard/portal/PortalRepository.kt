@@ -229,6 +229,28 @@ internal class PortalRepository(
         JSONObject(request("/rest/v1/rpc/borrower_status_by_token", body))
     }
 
+    /** Exchanges a single-use short-lived pairing QR invitation for a 90-day enrolled_device credential. */
+    suspend fun exchangeEnrollmentToken(
+        agreementId: String,
+        pairingToken: String,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("p_agreement", agreementId)
+            .put("p_pairing_token", pairingToken.trim())
+        JSONObject(request("/rest/v1/rpc/exchange_enrollment_token", body))
+    }
+
+    /** Rotates an active enrolled_device credential before expiry without interrupting customer-account access. */
+    suspend fun renewDeviceCredential(
+        agreementId: String,
+        enrollmentToken: String,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("p_agreement", agreementId)
+            .put("p_enrollment_token", enrollmentToken.trim())
+        JSONObject(request("/rest/v1/rpc/renew_device_credential", body))
+    }
+
     suspend fun devicePolicies(): JSONArray = JSONArray(
         withValidSession { access ->
             request("/rest/v1/rpc/customer_device_policy", JSONObject(), access)
@@ -347,14 +369,26 @@ internal class PortalRepository(
                 if (status !in 200..299) {
                     val error = runCatching {
                         connection.errorStream?.bufferedReader()?.use { reader ->
-                            val buffer = CharArray(4096)
-                            val count = reader.read(buffer)
-                            if (count > 0) JSONObject(String(buffer, 0, count)) else null
+                            val buffer = CharArray(1024)
+                            val body = StringBuilder()
+                            while (body.length < 4096) {
+                                val count = reader.read(buffer, 0, minOf(buffer.size, 4096 - body.length))
+                                if (count <= 0) break
+                                body.append(buffer, 0, count)
+                            }
+                            if (body.isNotEmpty()) JSONObject(body.toString()) else null
                         }
                     }.getOrNull()
                     val code = error?.optString("code").orEmpty()
+                    val serverMessage = error?.optString("message")?.takeIf { it.isNotBlank() }
                     if (status == 401 && token != null && code != "42501") throw SessionExpired()
-                    throw PortalRequestFailed(status, code, portalIssue(path, code, error?.optString("message")))
+                    throw PortalRequestFailed(
+                        status = status,
+                        code = code,
+                        issue = portalIssue(path, code, serverMessage),
+                        reason = classifySyncFailure(status, code, serverMessage),
+                        serverMessage = serverMessage,
+                    )
                 }
                 connection.inputStream.bufferedReader().use { reader ->
                     val buffer = CharArray(4096)
@@ -374,9 +408,56 @@ internal class PortalRepository(
     }
 }
 
+internal enum class SyncFailureReason {
+    INVITATION_EXPIRED,
+    CREDENTIAL_EXPIRED,
+    CREDENTIAL_REVOKED,
+    DEVICE_RELEASED,
+    AGREEMENT_MISMATCH,
+    ENV_MISMATCH,
+    PERMISSION_DENIED,
+    SESSION_EXPIRED,
+    ENDPOINT_UNAVAILABLE,
+    NETWORK_ERROR,
+    SERVER_ERROR,
+    UNKNOWN,
+}
+
+internal fun classifySyncFailure(status: Int, code: String, message: String?): SyncFailureReason {
+    if (code == "PGRST202" || code == "42883") return SyncFailureReason.ENDPOINT_UNAVAILABLE
+    if (status >= 500) return SyncFailureReason.SERVER_ERROR
+    val normalized = message?.trim()?.lowercase().orEmpty()
+    return when {
+        normalized.contains("already released") -> SyncFailureReason.DEVICE_RELEASED
+        normalized.contains("credential revoked") -> SyncFailureReason.CREDENTIAL_REVOKED
+        normalized.contains("credential expired") -> SyncFailureReason.CREDENTIAL_EXPIRED
+        normalized.contains("pairing invitation expired") ||
+            normalized.contains("invitation has expired") ||
+            normalized.contains("pairing invitation must be exchanged") ||
+            normalized.contains("pairing invitation already used") ||
+            normalized.contains("invalid pairing invitation") -> SyncFailureReason.INVITATION_EXPIRED
+        normalized.contains("agreement unavailable") ||
+            normalized.contains("agreement mismatch") ||
+            normalized.contains("cross-agreement") ||
+            normalized.contains("does not match") -> SyncFailureReason.AGREEMENT_MISMATCH
+        normalized.contains("env_mismatch") ||
+            normalized.contains("environment mismatch") -> SyncFailureReason.ENV_MISMATCH
+        normalized.contains("jwt expired") ||
+            normalized.contains("session expired") -> SyncFailureReason.SESSION_EXPIRED
+        status == 401 || status == 403 || code == "42501" -> SyncFailureReason.PERMISSION_DENIED
+        else -> SyncFailureReason.UNKNOWN
+    }
+}
+
 internal class SessionExpired : Exception()
 internal class InvalidCustomerInvitation : Exception()
-internal class PortalRequestFailed(val status: Int, val code: String = "", val issue: Int? = null) : Exception()
+internal class PortalRequestFailed(
+    val status: Int,
+    val code: String = "",
+    val issue: Int? = null,
+    val reason: SyncFailureReason = classifySyncFailure(status, code, null),
+    val serverMessage: String? = null,
+) : Exception()
 
 internal fun portalIssue(path: String, code: String, message: String?): Int? {
     if (code == "PGRST202" || code == "42883") return R.string.portal_api_unavailable
