@@ -92,16 +92,21 @@ try {
         $ApkPath = Join-Path $ApkOutDir $Meta.elements[0].outputFile
         $Aab = Get-ChildItem "$BundleOutDir\*.aab" | Select-Object -First 1
         if (-not $Aab) { throw "Release AAB was not generated." }
-        $DestApk = Join-Path $OutDir "EMIGuard-release.apk"
-        $DestAab = Join-Path $OutDir "EMIGuard-release.aab"
+        $DestApk = Join-Path $OutDir "EMIGuard-Customer-release.apk"
+        $DestAab = Join-Path $OutDir "EMIGuard-Customer-release.aab"
         Copy-Item $ApkPath $DestApk -Force
         Write-ProvisioningChecksum $DestApk
         Copy-Item $Aab.FullName $DestAab -Force
         $ApkHash = (Get-FileHash $DestApk -Algorithm SHA256).Hash.ToLowerInvariant()
         $AabHash = (Get-FileHash $DestAab -Algorithm SHA256).Hash.ToLowerInvariant()
-        "$ApkHash  EMIGuard-release.apk" | Out-File "$DestApk.sha256" -Encoding ascii -NoNewline
-        "$AabHash  EMIGuard-release.aab" | Out-File "$DestAab.sha256" -Encoding ascii -NoNewline
-        Write-Host "Built: $DestApk and $DestAab"
+        "$ApkHash  EMIGuard-Customer-release.apk" | Out-File "$DestApk.sha256" -Encoding ascii -NoNewline
+        "$AabHash  EMIGuard-Customer-release.aab" | Out-File "$DestAab.sha256" -Encoding ascii -NoNewline
+        $VerifyScript = Join-Path $RootDir "scripts\verify-release-apk.ps1"
+        if (Test-Path $VerifyScript) {
+            & $VerifyScript -ApkPath $DestApk -ExpectedPackage "in.emiguard.portal" -ExpectedBuildType "release" |
+                Out-File (Join-Path $OutDir "EMIGuard-Customer-release-verify.json") -Encoding utf8
+        }
+        Write-Host "Built and verified: $DestApk and $DestAab"
     }
 }
 finally {

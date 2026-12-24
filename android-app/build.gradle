@@ -25,6 +25,10 @@ android {
    buildConfigField 'String', 'DISTRIBUTION', '"' + (distribution == 'staging' ? 'Staging integration' : 'Development simulation') + '"'
   }
   release {
+   debuggable false
+   minifyEnabled true
+   shrinkResources true
+   proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
    buildConfigField 'String', 'DISTRIBUTION', '"Production"'
    if (signingReady) signingConfig signingConfigs.production
   }
@@ -65,8 +69,8 @@ android {
     resValue 'string','gcm_defaultSenderId',firebase.SENDER_ID
   }
   buildConfigField 'boolean','PUSH_CONFIGURED',firebase.APP_ID ? 'true' : 'false'
-  versionCode 19
-  versionName '0.19'
+  versionCode 20
+  versionName '0.20.0'
   def configFile = file('../.env.local')
   def config = new Properties()
   if (configFile.exists()) configFile.withReader('UTF-8') { config.load(it) }

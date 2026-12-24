@@ -13,7 +13,7 @@ import android.os.Bundle
 class GetProvisioningModeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             setResult(RESULT_CANCELED)
             finish()
             return

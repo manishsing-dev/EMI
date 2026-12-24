@@ -429,9 +429,9 @@ internal fun EmiDeviceCard(
 @Composable
 internal fun EmiPrimaryButton(
     label: String,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     busy: Boolean = false,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Button(
