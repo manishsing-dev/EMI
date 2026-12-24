@@ -877,7 +877,7 @@
   .app table td { vertical-align: middle; }
   .app table td .link + .link { margin-inline-start: 10px; }
   .app dialog[open]:has(.agreement-modal) {
-    width: min(800px, calc(100vw - 24px));
+    width: min(1160px, calc(100vw - 32px));
     box-sizing: border-box;
     padding-top: 0;
     overflow: auto;

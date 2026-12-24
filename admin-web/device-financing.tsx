@@ -760,7 +760,7 @@ export function DeviceFinancing({
       ? "Device confirmed release."
       : selected.pending_command?.action === "release_permanently"
       ? "Release pending device confirmation."
-      : selected.balance > 0
+      : !corporateMdmProfile && selected.balance > 0
         ? "Requires ₹0.00 remaining balance."
         : "";
 
