@@ -24,6 +24,7 @@ android {
    if (!(distribution in ['development', 'staging'])) throw new GradleException('Debug builds must use development or staging.')
    buildConfigField 'String', 'DISTRIBUTION', '"' + (distribution == 'staging' ? 'Staging integration' : 'Development simulation') + '"'
    buildConfigField 'boolean', 'IS_DPC_QA_BUILD', 'false'
+   buildConfigField 'boolean', 'IS_HARDWARE_QA_BUILD', 'false'
   }
   stagingRelease {
    debuggable false
@@ -32,6 +33,7 @@ android {
    proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
    buildConfigField 'String', 'DISTRIBUTION', '"Staging QA"'
    buildConfigField 'boolean', 'IS_DPC_QA_BUILD', 'false'
+   buildConfigField 'boolean', 'IS_HARDWARE_QA_BUILD', 'false'
    matchingFallbacks = ['release']
    if (signingReady) signingConfig signingConfigs.production
   }
@@ -42,6 +44,18 @@ android {
    proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
    buildConfigField 'String', 'DISTRIBUTION', '"Spare-Handset DPC QA"'
    buildConfigField 'boolean', 'IS_DPC_QA_BUILD', 'true'
+   buildConfigField 'boolean', 'IS_HARDWARE_QA_BUILD', 'false'
+   matchingFallbacks = ['release']
+   if (signingReady) signingConfig signingConfigs.production
+  }
+  hardwareQaRelease {
+   debuggable false
+   minifyEnabled true
+   shrinkResources true
+   proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+   buildConfigField 'String', 'DISTRIBUTION', '"Hardware QA (Spare Phone)"'
+   buildConfigField 'boolean', 'IS_DPC_QA_BUILD', 'true'
+   buildConfigField 'boolean', 'IS_HARDWARE_QA_BUILD', 'true'
    matchingFallbacks = ['release']
    if (signingReady) signingConfig signingConfigs.production
   }
@@ -52,6 +66,7 @@ android {
    proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
    buildConfigField 'String', 'DISTRIBUTION', '"Production"'
    buildConfigField 'boolean', 'IS_DPC_QA_BUILD', 'false'
+   buildConfigField 'boolean', 'IS_HARDWARE_QA_BUILD', 'false'
    if (signingReady) signingConfig signingConfigs.production
   }
  }
@@ -139,6 +154,12 @@ androidComponents {
    output.versionName.set('0.21.1-dpc-qa')
   }
  }
+ onVariants(selector().withBuildType('hardwareQaRelease')) { variant ->
+  variant.outputs.each { output ->
+   output.versionCode.set(23)
+   output.versionName.set('0.22.0-hw-qa')
+  }
+ }
 }
 dependencies {
  implementation 'com.google.zxing:core:3.5.4'
@@ -150,6 +171,28 @@ dependencies {
 }
 
 tasks.configureEach { task ->
+ if (task.name == 'preHardwareQaReleaseBuild') {
+  task.doFirst {
+   if (!signingReady || !file(releaseSecrets.KEYSTORE).isFile()) {
+    throw new GradleException('Permanent release signing credentials are required for hardwareQaRelease.')
+   }
+   if (providers.environmentVariable('EMIGUARD_PROFILE').orElse('production').get().toLowerCase() != 'staging') {
+    throw new GradleException('hardwareQaRelease requires EMIGUARD_PROFILE=staging.')
+   }
+   if (providers.environmentVariable('EMIGUARD_CONFIRM_HARDWARE_QA').orNull != 'YES') {
+    throw new GradleException('Set EMIGUARD_CONFIRM_HARDWARE_QA=YES to confirm this build is for a dedicated spare handset only.')
+   }
+   def origin = providers.environmentVariable('EMIGUARD_BACKEND_URL').orNull
+   def key = providers.environmentVariable('EMIGUARD_PUBLISHABLE_KEY').orNull
+   def prodOrigin = providers.environmentVariable('EMIGUARD_PRODUCTION_ORIGIN').orNull
+   if (!origin || !origin.matches('https://[A-Za-z0-9.-]+(:[0-9]+)?/?') || !key || !key.matches('sb_publishable_[A-Za-z0-9_-]+')) {
+    throw new GradleException('Explicit HTTPS backend URL and publishable key are required for hardwareQaRelease.')
+   }
+   if (prodOrigin && origin.replaceAll('/$', '') == prodOrigin.replaceAll('/$', '')) {
+    throw new GradleException('hardwareQaRelease refuses to target EMIGUARD_PRODUCTION_ORIGIN.')
+   }
+  }
+ }
  if (task.name == 'preDpcQaReleaseBuild') {
   task.doFirst {
    if (!signingReady || !file(releaseSecrets.KEYSTORE).isFile()) {

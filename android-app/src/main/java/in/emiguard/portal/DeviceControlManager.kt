@@ -33,6 +33,37 @@ internal object DeviceControlManager {
     fun isDeviceOwner(context: Context): Boolean =
         runCatching { dpm(context).isDeviceOwnerApp(context.packageName) }.getOrDefault(false)
 
+    /** Reads actual Android OS policy state directly from DevicePolicyManager (never simulated). */
+    fun readActualOsState(context: Context): Map<String, String> {
+        val manager = dpm(context)
+        val owner = runCatching { manager.isDeviceOwnerApp(context.packageName) }.getOrDefault(false)
+        if (!owner) {
+            return linkedMapOf(
+                "Device Owner" to "NO (unmanaged)",
+                "Uninstall blocked" to "N/A",
+                "Factory reset blocked" to "N/A",
+                "Safe boot blocked" to "N/A",
+                "Apps control blocked" to "N/A",
+                "Lock task permitted" to "N/A",
+                "Lock task packages" to "0",
+            )
+        }
+        val component = admin(context)
+        val restrictions = runCatching { manager.getUserRestrictions(component) }.getOrNull()
+        val uninstallBlocked = runCatching { manager.isUninstallBlocked(component, context.packageName) }.getOrDefault(false)
+        val lockTaskPermitted = runCatching { manager.isLockTaskPermitted(context.packageName) }.getOrDefault(false)
+        val lockTaskCount = runCatching { manager.getLockTaskPackages(component).size }.getOrDefault(0)
+        return linkedMapOf(
+            "Device Owner" to "YES (active)",
+            "Uninstall blocked" to if (uninstallBlocked) "YES" else "NO",
+            "Factory reset blocked" to if (restrictions?.getBoolean(UserManager.DISALLOW_FACTORY_RESET) == true) "YES" else "NO",
+            "Safe boot blocked" to if (restrictions?.getBoolean(UserManager.DISALLOW_SAFE_BOOT) == true) "YES" else "NO",
+            "Apps control blocked" to if (restrictions?.getBoolean(UserManager.DISALLOW_APPS_CONTROL) == true) "YES" else "NO",
+            "Lock task permitted" to if (lockTaskPermitted) "YES" else "NO",
+            "Lock task packages" to lockTaskCount.toString(),
+        )
+    }
+
     fun enrollmentMode(context: Context, appliedTier: PolicyTier): String = when {
         appliedTier == PolicyTier.RELEASED && !isDeviceOwner(context) -> "released"
         isDeviceOwner(context) -> "device_owner_dpc"

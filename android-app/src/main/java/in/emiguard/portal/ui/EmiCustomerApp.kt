@@ -623,6 +623,9 @@ internal fun EmiCustomerApp(
                     EmiNavTab.SUPPORT -> {
                         item { ShopHeader() }
                         item { EmiSectionHeader("Shop support & account") }
+                        if (BuildConfig.IS_HARDWARE_QA_BUILD) {
+                            item { HardwareQaPanel(onSyncNow = onRefresh) }
+                        }
                         item { CustomerAssistance(onRequestNotifications) }
                         item {
                             EmiSupportCard(
