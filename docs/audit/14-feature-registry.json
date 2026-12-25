@@ -293,7 +293,7 @@
       "module": "Financial Management",
       "feature": "Daily Cash Close & Cash Shifts (Maker-Checker)",
       "status": "IMPLEMENTED BUT NOT FULLY TESTED",
-      "frontend": "admin-web/cash-close.tsx, admin-web/shifts.tsx",
+      "frontend": "admin-web/src/modules/finance/pages/cash-close.tsx, admin-web/shifts.tsx",
       "backend": "cash_close (20261222200000), cash_shift (20261222220000)",
       "android": "N/A",
       "test_evidence": "tests/void-wrong-sale.test.ts covers shift/close happy path",

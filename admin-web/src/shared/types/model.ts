@@ -300,7 +300,7 @@ export type Workspace = {
   archive?: import("../../modules/data/pages/archive").ArchiveApi;
   manageBorrowerLink?: (loan:string,revoke:boolean)=>Promise<string|null>;
   shift?: import("../../../shifts").ShiftApi;
-  cashClose?: import("../../../cash-close").CloseApi;
+  cashClose?: import("../../modules/finance/pages/cash-close").CloseApi;
   shop: string;
   name: string;
   user: string;

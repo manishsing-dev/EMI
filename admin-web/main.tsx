@@ -115,7 +115,7 @@ import "./src/modules/dashboard/dashboard.scss";
 import {useDirectory} from "./src/shared/hooks/directory";
 import "./learning-center.css";
 import "./src/design-system/utilities/application.scss";
-import { CashClose } from "./cash-close";
+import { CashClose } from "./src/modules/finance/pages/cash-close";
 import { Grid } from "./src/shared/components/grid";
 import { SaleSecurityIncidents, SecurityIncidentIndex } from "./security-incidents";
 import { sum, type Row, type Workspace, derive } from "./src/shared/types/model";
