@@ -8,7 +8,9 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
@@ -31,9 +33,9 @@ internal object DeviceLocationHelper {
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission")
-    suspend fun getCurrentFix(context: Context): DeviceLocationFix? {
-        if (!hasPermission(context)) return null
-        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+    suspend fun getCurrentFix(context: Context): DeviceLocationFix? = withContext(Dispatchers.IO) {
+        if (!hasPermission(context)) return@withContext null
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return@withContext null
 
         val providers = buildList {
             if (runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)) {
@@ -44,18 +46,30 @@ internal object DeviceLocationHelper {
             }
         }
 
+        // Fast path: return fresh cached fix immediately without blocking on GPS hardware.
         for (provider in providers) {
-            val loc = withTimeoutOrNull(8_000L) {
+            val cached = runCatching { lm.getLastKnownLocation(provider) }.getOrNull() ?: continue
+            val elapsed = cached.elapsedRealtimeNanos / 1_000_000
+            if (AssistanceRules.recent(android.os.SystemClock.elapsedRealtime() - elapsed)) {
+                return@withContext DeviceLocationFix(
+                    cached.time, elapsed, cached.latitude, cached.longitude,
+                    if (cached.hasAccuracy()) cached.accuracy else null, provider,
+                )
+            }
+        }
+
+        for (provider in providers) {
+            val loc = withTimeoutOrNull(4_000L) {
                 requestCurrentLocation(lm, provider, context)
             } ?: continue
             val elapsed = loc.elapsedRealtimeNanos / 1_000_000
             if (!AssistanceRules.recent(android.os.SystemClock.elapsedRealtime() - elapsed)) continue
-            return DeviceLocationFix(
+            return@withContext DeviceLocationFix(
                 loc.time, elapsed, loc.latitude, loc.longitude,
-                if (loc.hasAccuracy()) loc.accuracy else null, provider
+                if (loc.hasAccuracy()) loc.accuracy else null, provider,
             )
         }
-        return null
+        null
     }
 
     @SuppressLint("MissingPermission")

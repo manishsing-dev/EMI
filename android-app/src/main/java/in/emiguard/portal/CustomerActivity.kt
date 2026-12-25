@@ -451,8 +451,18 @@ class CustomerActivity : ComponentActivity() {
         if (!EmiguardFeatureFlags.AUTO_ENTER_LOCK_TASK_ON_RESUME || !EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) return
         if (!DeviceControlManager.isDeviceOwner(this)) return
         runCatching {
-            if (applied == "FULL_RESTRICTED") startLockTask()
-            else stopLockTask()
+            val dpm = getSystemService(android.app.admin.DevicePolicyManager::class.java)
+            val admin = android.content.ComponentName(this, EmiguardDeviceAdminReceiver::class.java)
+            if (applied == "FULL_RESTRICTED") {
+                dpm?.setLockTaskPackages(admin, arrayOf(packageName))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    dpm?.setLockTaskFeatures(admin, android.app.admin.DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
+                }
+                startLockTask()
+            } else {
+                stopLockTask()
+                dpm?.setLockTaskPackages(admin, emptyArray())
+            }
         }
     }
 }
