@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import {
   Bell,
   CheckCircle2,
@@ -189,7 +189,7 @@ export default function DesignSystemPreview() {
             <div className="ds-swatch-grid u-mt-3">
               {SEMANTIC_SWATCHES.map((sw) => (
                 <div key={sw.name} className="ds-swatch">
-                  <div className="ds-swatch-chip" style={{ background: `var(${sw.cssVar})` }} />
+                  <div className="ds-swatch-chip" style={{ "--swatch-color": `var(${sw.cssVar})` } as CSSProperties} />
                   <div className="ds-swatch-meta">
                     <span className="ds-label">{sw.name}</span>
                     <code className="ds-caption ds-mono">{sw.cssVar}</code>

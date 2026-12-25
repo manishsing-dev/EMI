@@ -342,15 +342,15 @@
   border-color: var(--color-accent-bright);
 }
 
-/* Realistic Android Smartphone Mockup (documented static hardware tokens) */
+/* Interactive customer phone preview */
 .lc-phone-frame {
   width: 100%;
   max-width: 312px;
   margin: 0 auto;
   border-radius: 30px;
-  border: 6px solid var(--p-device-bezel);
-  background: var(--p-device-screen);
-  color: var(--p-device-ink);
+  border: 6px solid var(--color-hero-bg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
   overflow: hidden;
   box-shadow: var(--shadow-elevated);
 }
@@ -361,8 +361,8 @@
   padding: var(--space-1-5) var(--space-3-5) var(--space-1);
   font-size: var(--type-micro);
   font-weight: var(--p-weight-bold);
-  color: var(--p-device-muted);
-  background: var(--p-device-screen);
+  color: var(--text-muted);
+  background: var(--bg-surface-subtle);
 }
 
 .lc-phone-body {
@@ -375,8 +375,8 @@
 }
 
 .lc-phone-hero {
-  background: var(--p-device-hero);
-  color: var(--p-device-on-hero);
+  background: var(--color-hero-bg);
+  color: var(--color-text-on-hero);
   border-radius: var(--radius-xl);
   padding: var(--space-3);
   display: flex;
@@ -391,19 +391,19 @@
 .lc-phone-progress {
   height: var(--space-1-5);
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--p-device-on-hero) 22%, transparent);
+  background: var(--color-hero-track);
   overflow: hidden;
 }
 
 .lc-phone-progress > span {
   display: block;
   height: 100%;
-  background: var(--p-device-accent);
+  background: var(--accent-primary);
 }
 
 .lc-phone-card {
-  background: var(--p-neutral-0);
-  border: var(--border-width) solid var(--p-device-border);
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-default);
   border-radius: var(--radius-lg);
   padding: var(--space-2-5);
   display: flex;
@@ -414,8 +414,8 @@
 .lc-phone-tabs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  border-top: var(--border-width) solid var(--p-device-border);
-  background: var(--p-neutral-0);
+  border-top: var(--border-width) solid var(--border-default);
+  background: var(--bg-surface);
   padding: var(--space-1-5) var(--space-1);
 }
 
@@ -424,11 +424,11 @@
   flex-direction: column;
   gap: var(--space-0-5);
   padding: var(--space-1);
-  color: var(--p-device-muted);
+  color: var(--text-muted);
 }
 
 .lc-phone-tabs button.active {
-  color: var(--p-device-hero);
+  color: var(--accent-primary);
   font-weight: var(--p-weight-bold);
 }
 
@@ -539,6 +539,100 @@
   font-size: var(--type-body-sm);
   line-height: var(--p-leading-normal);
   color: var(--color-text-muted);
+}
+
+.lc-device-muted {
+  color: var(--text-muted);
+}
+
+.lc-phone-small {
+  font-size: var(--type-micro);
+}
+
+.lc-phone-shop {
+  font-size: var(--type-micro);
+}
+
+.lc-phone-security-note {
+  margin-block-start: var(--space-1);
+  font-size: var(--type-micro);
+}
+
+.lc-phone-stack {
+  gap: var(--space-2);
+}
+
+.lc-phone-signin {
+  width: 100%;
+  border-radius: var(--radius-pill);
+  padding-inline: var(--space-3);
+  background: var(--color-action-primary-bg);
+  color: var(--color-action-primary-fg);
+}
+
+.lc-phone-status-chip,
+.lc-phone-payment-button {
+  width: fit-content;
+  border-radius: var(--radius-pill);
+  font-size: var(--type-micro);
+}
+
+.lc-phone-status-chip {
+  padding: var(--space-0-5) var(--space-2);
+  background: var(--status-success-bg);
+  color: var(--status-success-text);
+}
+
+.lc-phone-payment-button {
+  padding: var(--space-1) var(--space-2-5);
+  background: var(--color-action-brand-bg);
+  color: var(--color-action-brand-fg);
+}
+
+.lc-phone-progress-success {
+  background: var(--status-success);
+}
+
+.lc-phone-progress-accent {
+  background: var(--accent-primary);
+}
+
+.lc-semantic-danger {
+  color: var(--status-danger-text);
+  font-size: var(--type-caption);
+}
+
+.lc-card-sunken {
+  background: var(--bg-surface-subtle);
+}
+
+.lc-cert-icon {
+  display: block;
+  width: var(--space-8);
+  height: var(--space-8);
+  margin-inline: auto;
+  color: var(--accent-primary);
+}
+
+.lc-accent-icon {
+  color: var(--accent-primary);
+}
+
+.lc-progress-value {
+  color: var(--accent-primary);
+  font-weight: var(--p-weight-bold);
+}
+
+.lc-complete-icon {
+  width: var(--space-4);
+  height: var(--space-4);
+  color: var(--status-success);
+}
+
+.lc-device-icon {
+  width: var(--space-3-5);
+  height: var(--space-3-5);
+  opacity: var(--opacity-muted);
 }
 
 .tour-actions {

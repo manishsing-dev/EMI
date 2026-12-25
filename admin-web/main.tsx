@@ -4,8 +4,10 @@ import { Operations } from "./operations";
 import { Archive } from "./archive";
 import { Shifts } from "./shifts";
 import { PortfolioPulse } from "./portfolio-pulse";
+import { TeamPerformance, UpcomingEmis } from "./dashboard-widgets";
 import { useState, useEffect, useRef, lazy, Suspense, Fragment, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
+import "./design-system/tokens.scss";
 import { Staff } from "./staff";
 import { ComplianceSettings } from "./compliance-settings";
 import { DeviceFinancing } from "./device-financing";
@@ -30,6 +32,7 @@ import { connect as connectHosted } from "./hosted";
 import {
   DesignSystemProvider,
   StatusBadge,
+  Tabs,
   useDesignSystem,
   type DensityMode,
   type ThemeMode,
@@ -78,7 +81,6 @@ import {
   MapPin,
   Menu,
   X,
-  ArrowRight,
   CalendarDays,
   HandCoins,
   Clock3,
@@ -107,13 +109,17 @@ import "@fontsource-variable/inter";
 import "./design-system/utilities/design-system.css";
 import "./style.css";
 import "./retail.css";
+import "./design-system/utilities/responsive.css";
+import "./design-system/utilities/shared-components.scss";
+import "./dashboard.scss";
 import {useDirectory} from "./directory";
 import "./learning-center.css";
+import "./design-system/utilities/application.scss";
 import { CashClose } from "./cash-close";
 import { Grid } from "./grid";
 import { SaleSecurityIncidents, SecurityIncidentIndex } from "./security-incidents";
 import { sum, type Row, type Workspace, derive } from "./model";
-import { money, date, Trend, Breakdown, statuses } from "./charts";
+import { money, date, statuses } from "./charts";
 type Data = ReturnType<typeof derive>;
 const pages = [
   "Dashboard",
@@ -133,6 +139,7 @@ const pages = [
   "Payments",
   "Returns & refunds",
   "Design system",
+  "Platform Super Admin",
 ];
 const icons = [
   LayoutDashboard,
@@ -152,8 +159,11 @@ const icons = [
   HandCoins,
   Files,
   Palette,
+  ShieldCheck,
 ];
 
+const PLATFORM_ADMIN_HASH = "#/platform-admin";
+type DashboardSection = "overview" | "staff" | "emis" | "devices" | "insights";
 const mask = (s: string) => "•••• " + s.slice(-4);
 const initials = (s: string) =>
   s
@@ -173,16 +183,27 @@ export function App({
     clerk = role === "clerk";
   const [stale, setStale] = useState(false);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [platformAdminChecked, setPlatformAdminChecked] = useState(false);
   const [corpTab, setCorpTab] = useState<"branding" | "setup" | "team" | "reports" | "support">("branding");
   const [platformTab, setPlatformTab] = useState<"overview" | "applications">("overview");
 
   useEffect(() => {
+    setIsPlatformAdmin(false);
+    setPlatformAdminChecked(false);
     const sb = connectHosted();
-    if (!sb || !owner) { setIsPlatformAdmin(false); return; }
+    if (!sb || !owner) {
+      setPlatformAdminChecked(true);
+      return;
+    }
     let active = true;
     void sb.rpc("is_platform_admin").then(({ data, error }) => {
       if (!active) return;
       setIsPlatformAdmin(!error && data === true);
+      setPlatformAdminChecked(true);
+    }, () => {
+      if (!active) return;
+      setIsPlatformAdmin(false);
+      setPlatformAdminChecked(true);
     });
     return () => { active = false; };
   }, [owner, workspace.shop]);
@@ -222,6 +243,49 @@ export function App({
     [voidBusy, setVoidBusy] = useState(false),
     [count, limit] = useState(12),
     [selectedCustomers, setSelectedCustomers] = useState<string[]>([]);
+  const [dashboardTab, setDashboardTab] = useState<DashboardSection>(() => {
+    const requested = new URLSearchParams(window.location.search).get("dashboard");
+    if (requested === "emis" || requested === "insights") return requested;
+    if (owner && (requested === "staff" || requested === "devices")) return requested;
+    return "overview";
+  });
+  const [portfolioDate, setPortfolioDate] = useState("");
+  const [insightsPeriod, setInsightsPeriod] = useState<7 | 30 | 90>(30);
+  const changeDashboardTab = (tab: DashboardSection) => {
+    setDashboardTab(tab);
+    const url = new URL(window.location.href);
+    if (tab === "overview") url.searchParams.delete("dashboard");
+    else url.searchParams.set("dashboard", tab);
+    window.history.replaceState(null, "", url);
+  };
+  useEffect(() => {
+    if (!platformAdminChecked) return;
+    if (window.location.hash === PLATFORM_ADMIN_HASH) {
+      if (isPlatformAdmin) {
+        setPage(17);
+      } else {
+        window.history.replaceState(
+          null,
+          "",
+          window.location.pathname + window.location.search,
+        );
+        setPage(clerk ? 2 : 0);
+      }
+    } else if (page === 17 && !isPlatformAdmin) {
+      setPage(clerk ? 2 : 0);
+    }
+  }, [clerk, isPlatformAdmin, page, platformAdminChecked]);
+  useEffect(() => {
+    const syncPlatformAdminRoute = () => {
+      if (window.location.hash === PLATFORM_ADMIN_HASH) {
+        if (platformAdminChecked && isPlatformAdmin) setPage(17);
+      } else if (page === 17) {
+        setPage(clerk ? 2 : 0);
+      }
+    };
+    window.addEventListener("hashchange", syncPlatformAdminRoute);
+    return () => window.removeEventListener("hashchange", syncPlatformAdminRoute);
+  }, [clerk, isPlatformAdmin, page, platformAdminChecked]);
   const { isDark: dark, themeMode, setThemeMode, toggleTheme, density, setDensity } = useDesignSystem();
   const [compact, setCompact] = useState(localStorage.navCompact === "yes");
   const [savingSale, setSavingSale] = useState(false);
@@ -386,6 +450,16 @@ export function App({
     }
   }, []);
   const go = (i: number, f = "", monthly = false) => {
+    if (i === 17 && (!platformAdminChecked || !isPlatformAdmin)) return;
+    if (i === 17) {
+      window.location.hash = PLATFORM_ADMIN_HASH;
+    } else if (window.location.hash === PLATFORM_ADMIN_HASH) {
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
+    }
     setSaleView("sales");
     setPage(i);
     find("");
@@ -527,7 +601,7 @@ export function App({
   );
   function accounts(items: Row[]) {
     return table(
-      ["Worker", "Device", "Goal due date", "Sales goal", "Status", "Action"],
+      ["Customer", "Device", "Next due", "Due amount", "Status", "Action"],
       items.map((l) => (
         <tr key={l.id}>
           <td>{person(l)}</td>
@@ -871,7 +945,24 @@ export function App({
       </div>
     );
   return (
-    <div className={dark ? "app dark" : "app"} data-compact={compact} onKeyDown={e => { if (e.key === "Escape" && menu) toggle(false); }}>
+    <div className={dark ? "app dark" : "app"} data-compact={compact} onKeyDown={e => {
+      if (e.key === "Escape" && menu) toggle(false);
+      if (e.defaultPrevented || !(e.target instanceof HTMLButtonElement) || e.target.getAttribute("role") !== "tab") return;
+      const tabGroup = e.target.closest('[role="tablist"], nav[aria-label]');
+      if (!tabGroup) return;
+      const tabs = Array.from(tabGroup.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+      const index = tabs.indexOf(e.target);
+      let nextIndex: number | undefined;
+      if (e.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+      if (e.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+      if (e.key === "Home") nextIndex = 0;
+      if (e.key === "End") nextIndex = tabs.length - 1;
+      if (nextIndex !== undefined) {
+        e.preventDefault();
+        tabs[nextIndex]?.click();
+        tabs[nextIndex]?.focus();
+      }
+    }}>
       {menu && (
         <button
           className="shade"
@@ -892,11 +983,12 @@ export function App({
           </div>
         </div>
         <nav>
-          {([0, 3, 1, 2, 4, 12, 6, 7, -1] as const).map((section) => {
+          {([0, 3, 1, 2, 4, 12, 6, 7, 17, -1] as const).map((section) => {
             const secondary = [5, 8, 9, 10, 11, 13, 14, 16];
             const links = (section === -1 ? secondary : [section]).map((i) => {
             const p = pages[i];
             if (i === 16 && !import.meta.env.DEV) return null;
+            if (i === 17 && (!platformAdminChecked || !isPlatformAdmin)) return null;
             if (i === 14 && (!owner || !workspace.compliance)) return null;
             if (i === 13 && !workspace.push) return null;
             if (i === 12 && !workspace.shift) return null;
@@ -919,7 +1011,7 @@ export function App({
                   onClick={() => go(i)}
                 >
                   <Icon />
-                  {i === 0 ? "Overview" : p}
+                  {i === 0 ? "Overview" : i === 17 ? "Super Admin" : p}
                 </button>
               </div>
             );
@@ -949,7 +1041,7 @@ export function App({
         {!signOut && <div className="simulation">Local demo workspace</div>}
         <button className="profile" onClick={() => go(7)}>
           <span className="avatar">{initials(workspace.user)}</span>
-          <div>
+          <div title={workspace.user}>
             {workspace.user}
             <small>{role}</small>
           </div>
@@ -1044,10 +1136,21 @@ export function App({
             {!!alerts.length && <i />}
           </button>
         </header>
-        <article data-page={page}>
+        <article className={page === 0 ? "dashboard-page" : undefined} data-page={page}>
           <div className="row title">
             <div>
-              <h1>{page === 3 ? "Allocating Assets & Gift Release" : pages[page]}</h1>
+              <h1>
+                {page === 0
+                  ? `Welcome back, ${workspace.user.split(/\s+/)[0]}`
+                  : page === 3
+                    ? "Allocating Assets & Gift Release"
+                    : pages[page]}
+              </h1>
+              {page === 0 && (
+                <p className="dashboard-subtitle">
+                  Your portfolio overview for today.
+                </p>
+              )}
               {workspace.watch && <small className="sync-state" role="status" data-live={connection==="Live"&&!syncError}>
                 {syncError ? "Refresh failed · Retrying" : connection}
               </small>}
@@ -1070,10 +1173,11 @@ export function App({
           </div>
           {page === 0 && (
             <>
-              <div className="metrics">
+              <div className="metrics dashboard-metrics">
                 {metrics.map(([label, value, Icon, color, sub, i, f]) => (
                   <button
                     key={label}
+                    data-tone={color}
                     onClick={() => go(i, f, label === "Collected this month")}
                   >
                     <div className="row">
@@ -1088,23 +1192,110 @@ export function App({
                 ))}
               </div>
 
-              <PortfolioPulse loans={list} ledger={ledger} today={today} customers={branch ? new Set(list.map(l=>l.customer)).size : customers.length} go={go} />
-              {owner && workspace.summary && <Operations key={branch} branch={branch} revision={deviceRevision+"-"+cashRevision} load={workspace.summary} go={go} />}
-              <div className="charts">
-                <Trend entries={ledger} today={today} />
-                <Breakdown loans={list} open={(s) => go(3, s)} />
-              </div>
-              <section>
-                <div className="row pad">
-                  <h2>Upcoming monthly sales targets</h2>
-                  <button className="link" onClick={() => go(4)}>
-                    View all <ArrowRight />
-                  </button>
-                </div>
-                {accounts(
-                  rows.filter((l) => l.next && l.next.day >= today).slice(0, 6),
+              <Tabs<DashboardSection>
+                id="dashboard-sections"
+                label="Dashboard sections"
+                active={dashboardTab}
+                onChange={changeDashboardTab}
+                className="dashboard-section-tabs"
+                items={[
+                  { key: "overview", label: "Overview" },
+                  ...(owner ? [{ key: "staff" as const, label: "Team activity" }] : []),
+                  { key: "emis", label: "EMI watchlist" },
+                  ...(owner ? [{ key: "devices" as const, label: "Device controls" }] : []),
+                  { key: "insights", label: "Insights" },
+                ]}
+              />
+              <div
+                id={`dashboard-sections-panel-${encodeURIComponent(dashboardTab)}`}
+                role="tabpanel"
+                aria-labelledby={`dashboard-sections-tab-${encodeURIComponent(dashboardTab)}`}
+                tabIndex={0}
+                className="dashboard-tab-panel"
+              >
+                {dashboardTab === "overview" && (
+                  <div className="dashboard-overview-panels">
+                    <PortfolioPulse
+                      loans={list}
+                      ledger={ledger}
+                      today={today}
+                      customers={branch ? new Set(list.map((l) => l.customer)).size : customers.length}
+                      go={go}
+                      branch={branch}
+                      branches={branches}
+                      onBranchChange={setBranch}
+                      dateValue={portfolioDate}
+                      onDateChange={setPortfolioDate}
+                      periodDays={insightsPeriod}
+                      onPeriodChange={setInsightsPeriod}
+                    />
+                    {owner && workspace.summary && (
+                      <section className="dashboard-widget dashboard-operations">
+                        <div className="dashboard-widget-heading">
+                          <div>
+                            <span className="dashboard-eyebrow">DEVICE &amp; CASH</span>
+                            <h2>Operations snapshot</h2>
+                          </div>
+                        </div>
+                        <Operations
+                          key={branch}
+                          branch={branch}
+                          revision={deviceRevision + "-" + cashRevision}
+                          load={workspace.summary}
+                          go={go}
+                        />
+                      </section>
+                    )}
+                  </div>
                 )}
-              </section>
+                {dashboardTab === "staff" && owner && (
+                  <TeamPerformance
+                    workspace={workspace}
+                    loans={list}
+                    payments={ledger}
+                    onManage={() => {
+                      setSettingsTab("staff");
+                      go(7);
+                    }}
+                  />
+                )}
+                {dashboardTab === "emis" && (
+                  <UpcomingEmis loans={list} today={today} open={open} />
+                )}
+                {dashboardTab === "devices" && owner && (
+                  <DeviceFinancing
+                    key={`dashboard-device-${branch}`}
+                    compact
+                    initialLoan={rows.find((loan) => loan.balance > 0)?.id}
+                    revision={deviceRevision}
+                    workspace={workspace}
+                    loans={list}
+                    today={today}
+                    branch={branch}
+                    search=""
+                    onOpenAgreement={(loan) => open(loan, "Agreement details", "device")}
+                    onOpenFullControls={() => go(8)}
+                  />
+                )}
+                {dashboardTab === "insights" && (
+                  <PortfolioPulse
+                    loans={list}
+                    ledger={ledger}
+                    today={today}
+                    customers={branch ? new Set(list.map((l) => l.customer)).size : customers.length}
+                    go={go}
+                    branch={branch}
+                    branches={branches}
+                    onBranchChange={setBranch}
+                    dateValue={portfolioDate}
+                    onDateChange={setPortfolioDate}
+                    periodDays={insightsPeriod}
+                    onPeriodChange={setInsightsPeriod}
+                    showSummary={false}
+                    showInsights
+                  />
+                )}
+              </div>
             </>
           )}
           {page === 1 && (() => {
@@ -1395,6 +1586,8 @@ export function App({
                   name="Sales"
                   items={rows.map((sale) => ({ ...sale, id: sale.id }))}
                   allowExport={owner}
+                  defaultView="list"
+                  className="sales-records-grid"
                   toolbarExtra={
                     <select
                       className="ds-select ds-select-sm"
@@ -1428,14 +1621,14 @@ export function App({
                     );
                   }, priority: 3 },
                   { label: "Device", value: (sale) => sale.model, priority: 2 },
-                  { label: "Sale amount", value: (sale) => sale.price, render: (sale) => money(sale.price), numeric: true, priority: 3 },
+                  { label: "Sale amount", value: (sale) => sale.price, render: (sale) => money(sale.price), numeric: true, priority: 2 },
                   { label: "Down payment", value: (sale) => sale.deposit, render: (sale) => money(sale.deposit), numeric: true, priority: 3 },
                   { label: "Financed", value: (sale) => sale.price - sale.deposit, render: (sale) => money(sale.price - sale.deposit), numeric: true, priority: 3 },
                   { label: "Paid", value: (sale) => sale.paid, render: (sale) => money(sale.paid), numeric: true, priority: 2 },
                   { label: "Outstanding", value: (sale) => sale.balance, render: (sale) => money(sale.balance), numeric: true, priority: 1 },
                   { label: "Next EMI", value: (sale) => sale.next?.day || "", render: (sale) => sale.next ? date(sale.next.day, true) : "—", priority: 2 },
                   { label: "Payment status", value: (sale) => sale.onHold ? "Hold" : sale.status, render: (sale) => <StatusBadge status={sale.onHold ? "Hold" : sale.status} />, priority: 1 },
-                  { label: "Enrollment", value: (sale) => ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending", render: (sale) => <StatusBadge status={String(sale.enrollment_status || "pending_scan")} label={ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending"} />, priority: 3 },
+                  { label: "Enrollment", value: (sale) => ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending", render: (sale) => <StatusBadge status={String(sale.enrollment_status || "pending_scan")} label={ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending"} />, priority: 2 },
                   { label: "Actions", action: true, value: () => "", render: (sale) => (
                     <div className="sale-row-actions">
                       {sale.balance > 0 && !sale.onHold && <button type="button" className="link" onClick={() => open(sale, "Record payment")}>Collect</button>}
@@ -1780,29 +1973,58 @@ export function App({
                   {corpTab === "reports" && <CorporateComplianceReportLazy client={sb} company={workspace.shop} revision={0} />}
                   {corpTab === "support" && <CorporateSupportCasesLazy client={sb} company={workspace.shop} platform={false} />}
                 </section>
-                {isPlatformAdmin && (
-                  <section className="panel" style={{ marginTop: 12 }}>
-                    <h2>Platform Super Admin</h2>
-                    <div className="pills" style={{ marginTop: 8, marginBottom: 14 }}>
-                      <button
-                        type="button"
-                        className={platformTab === "overview" ? "primary" : "outline"}
-                        onClick={() => setPlatformTab("overview")}
-                      >
-                        Overview &amp; Keys
-                      </button>
-                      <button
-                        type="button"
-                        className={platformTab === "applications" ? "primary" : "outline"}
-                        onClick={() => setPlatformTab("applications")}
-                      >
-                        Company Applications
-                      </button>
+              </Suspense>
+            );
+          })()}
+          {page === 17 && platformAdminChecked && isPlatformAdmin && (() => {
+            const sb = connectHosted();
+            if (!sb) {
+              return (
+                <section className="panel" role="alert">
+                  Platform administration is unavailable while offline.
+                </section>
+              );
+            }
+            const platformTabs = [
+              { key: "overview" as const, label: "Overview & Keys" },
+              { key: "applications" as const, label: "Company Applications" },
+            ];
+            return (
+              <Suspense fallback={<p className="empty">Loading platform administration…</p>}>
+                <section className="panel platform-admin-route">
+                  <div className="platform-admin-heading">
+                    <div>
+                      <span className="dashboard-eyebrow">PLATFORM ACCESS</span>
+                      <h2>Super Admin</h2>
+                      <p>Manage company access and review applications.</p>
                     </div>
-                    {platformTab === "overview" && <CorporatePlatformLazy client={sb} revision="0" />}
-                    {platformTab === "applications" && <CorporateApplicationsLazy review={true} workspace={false} />}
-                  </section>
-                )}
+                    <button type="button" className="outline" onClick={() => go(7)}>
+                      Corporate workspace
+                    </button>
+                  </div>
+                  <Tabs
+                    id="platform-admin-sections"
+                    label="Platform administration sections"
+                    active={platformTab}
+                    onChange={setPlatformTab}
+                    className="platform-admin-tabs"
+                    items={platformTabs}
+                  />
+                  <div
+                    id={`platform-admin-sections-panel-${encodeURIComponent(platformTab)}`}
+                    role="tabpanel"
+                    aria-labelledby={`platform-admin-sections-tab-${encodeURIComponent(platformTab)}`}
+                    tabIndex={0}
+                    className="platform-admin-panel"
+                  >
+                    {platformTab === "overview" && (
+                      <CorporatePlatformLazy client={sb} revision="0" />
+                    )}
+                    {platformTab === "applications" && (
+                      <CorporateApplicationsLazy review={true} workspace={false} />
+                    )}
+                  </div>
+                </section>
               </Suspense>
             );
           })()}
@@ -1821,6 +2043,13 @@ export function App({
             type="button"
             className={page === idx ? "mobile-nav-item is-active" : "mobile-nav-item"}
             onClick={() => {
+              if (window.location.hash === PLATFORM_ADMIN_HASH) {
+                window.history.replaceState(
+                  null,
+                  "",
+                  window.location.pathname + window.location.search,
+                );
+              }
               setPage(idx);
               toggle(false);
               window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1843,7 +2072,7 @@ export function App({
           modal === "Agreement details"
             ? "wizard-dialog agreement-route-page"
             : modal === "New sale"
-              ? "wizard-dialog"
+              ? "wizard-dialog asset-allocation-drawer"
               : undefined
         }
         aria-labelledby="heading"
@@ -2327,7 +2556,7 @@ export function App({
                 </div>
               )}
 
-              <nav className="ds-tabs ds-tabs-pills sale-workspace-tabs" aria-label="Agreement sections">
+              <nav className="ds-tabs ds-tabs-pills sale-workspace-tabs" role="tablist" aria-label="Agreement sections">
                 {([
                   ["overview", "Overview"],
                   ["payments", "Payments"],

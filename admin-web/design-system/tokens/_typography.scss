@@ -1,0 +1,108 @@
+/* ==========================================================================
+   EMIGuard Design System — Typography Scale & Utility Classes
+   Standardized fintech hierarchy with tabular numerals for all money/numeric data.
+   ========================================================================== */
+
+@mixin type-style($size, $weight: 400, $line-height: 1.5) {
+  font-size: $size;
+  font-weight: $weight;
+  line-height: $line-height;
+}
+
+$type-scale: (
+  "page-title": clamp(1.25rem, 1.5vw, 1.5rem),
+  "section-title": var(--p-text-lg),
+  "card-title": var(--p-text-base),
+  "body": var(--p-text-base),
+  "body-sm": var(--p-text-sm),
+  "table-head": var(--p-text-xs),
+  "table-cell": var(--density-table-font, var(--p-text-sm)),
+  "label": var(--p-text-sm),
+  "caption": var(--p-text-xs),
+  "micro": var(--p-text-2xs),
+  "amount-lg": clamp(1.25rem, 1.6vw, 1.875rem),
+  "amount-md": var(--p-text-xl),
+  "amount-sm": var(--p-text-base),
+);
+
+:root {
+  --font-sans: var(--p-font-sans);
+  --font-mono: var(--p-font-mono);
+  @each $name, $size in $type-scale {
+    --type-#{$name}: #{$size};
+  }
+}
+
+.ds-page-title {
+  @include type-style(
+    var(--type-page-title),
+    var(--p-weight-bold),
+    var(--p-leading-tight)
+  );
+  letter-spacing: var(--p-tracking-tight);
+  margin: 0;
+}
+
+.ds-section-title {
+  @include type-style(
+    var(--type-section-title),
+    var(--p-weight-semibold),
+    var(--p-leading-snug)
+  );
+  letter-spacing: var(--p-tracking-snug);
+  margin: 0;
+}
+
+.ds-card-title {
+  @include type-style(
+    var(--type-card-title),
+    var(--p-weight-semibold),
+    var(--p-leading-snug)
+  );
+  margin: 0;
+}
+
+.ds-body {
+  @include type-style(
+    var(--type-body),
+    var(--p-weight-regular),
+    var(--p-leading-normal)
+  );
+  color: var(--color-text-primary);
+}
+
+.ds-description {
+  @include type-style(
+    var(--type-body-sm),
+    var(--p-weight-regular),
+    var(--p-leading-relaxed)
+  );
+  color: var(--color-text-muted);
+}
+
+.ds-label {
+  @include type-style(var(--type-label), var(--p-weight-medium));
+  color: var(--color-text-secondary);
+}
+
+.ds-caption {
+  @include type-style(var(--type-caption));
+  color: var(--color-text-muted);
+  line-height: var(--p-leading-normal);
+}
+
+.ds-amount,
+.ds-numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-amount-lg {
+  @include type-style(var(--type-amount-lg), var(--p-weight-bold));
+  letter-spacing: var(--p-tracking-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-mono {
+  font-family: var(--font-mono);
+  @include type-style(var(--type-caption));
+}

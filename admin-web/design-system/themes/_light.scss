@@ -53,14 +53,14 @@
   --color-accent-soft: var(--p-brand-50);
   --color-accent-border: var(--p-brand-200);
 
-  --color-action-primary-bg: var(--p-rail-800);
-  --color-action-primary-hover: var(--p-rail-950);
+  --color-action-primary-bg: var(--p-brand-600);
+  --color-action-primary-hover: var(--p-brand-800);
   --color-action-primary-fg: var(--p-neutral-0);
-  --color-action-primary-border: var(--p-rail-800);
+  --color-action-primary-border: var(--p-brand-600);
   --color-action-primary-icon: var(--p-amber-400);
 
   --color-action-brand-bg: var(--p-brand-600);
-  --color-action-brand-hover: var(--p-brand-700);
+  --color-action-brand-hover: var(--p-brand-800);
   --color-action-brand-fg: var(--p-neutral-0);
 
   --color-action-secondary-bg: var(--p-neutral-0);
@@ -68,18 +68,18 @@
   --color-action-secondary-fg: var(--p-neutral-800);
   --color-action-secondary-border: var(--p-neutral-200);
 
-  --color-action-danger-bg: var(--p-rose-500);
-  --color-action-danger-hover: var(--p-rose-600);
+  --color-action-danger-bg: var(--p-rose-600);
+  --color-action-danger-hover: var(--p-rose-700);
   --color-action-danger-fg: var(--p-neutral-0);
   --color-action-danger-soft-fg: var(--p-rose-600);
   --color-action-danger-border: var(--p-rose-200);
 
   /* ---- Borders & Focus ---- */
-  --color-border-default: var(--p-neutral-150);
+  --color-border-default: var(--p-neutral-200);
   --color-border-subtle: var(--p-neutral-100);
-  --color-border-strong: var(--p-neutral-300);
-  --color-focus-ring: var(--p-amber-600);
-  --color-focus-halo: rgba(232, 89, 12, 0.22);
+  --color-border-strong: var(--p-neutral-400);
+  --color-focus-ring: var(--p-brand-600);
+  --color-focus-halo: var(--p-brand-focus-halo);
 
   /* ---- Inputs ---- */
   --color-input-bg: var(--p-neutral-0);
@@ -94,25 +94,25 @@
   --color-success-fg: var(--p-emerald-700);
   --color-success-bg: var(--p-emerald-50);
   --color-success-border: var(--p-emerald-200);
-  --color-success-solid: var(--p-emerald-600);
+  --color-success-solid: var(--p-emerald-700);
 
   /* ---- Status: Warning ---- */
   --color-warning-fg: var(--p-amber-800);
   --color-warning-bg: var(--p-amber-50);
   --color-warning-border: var(--p-amber-200);
-  --color-warning-solid: var(--p-amber-600);
+  --color-warning-solid: var(--p-amber-800);
 
   /* ---- Status: Danger ---- */
   --color-danger-fg: var(--p-rose-600);
   --color-danger-bg: var(--p-rose-50);
   --color-danger-border: var(--p-rose-200);
-  --color-danger-solid: var(--p-rose-500);
+  --color-danger-solid: var(--p-rose-600);
 
   /* ---- Status: Info ---- */
   --color-info-fg: var(--p-blue-700);
   --color-info-bg: var(--p-blue-50);
   --color-info-border: var(--p-blue-200);
-  --color-info-solid: var(--p-blue-500);
+  --color-info-solid: var(--p-blue-700);
 
   /* ---- Status: Neutral ---- */
   --color-neutral-fg: var(--p-neutral-600);

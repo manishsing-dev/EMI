@@ -192,8 +192,21 @@ function ApplicationSession({ client, principal, review, workspace }: {
               if (!workspace) setApplications(await listApplications());
               setRequiresMfa(false);
             })}>
-              {qrCode && <img src={qrCode} alt="Authenticator setup QR code" width={180} height={180} />}
-              {setupKey && <p>Manual setup key <code>{setupKey}</code></p>}
+              {qrCode && <div className="qr-frame"><img src={qrCode} alt="Authenticator setup QR code" width={180} height={180} /></div>}
+              {setupKey && <div className="auth-setup-key">
+                <span>Manual setup key <code>{setupKey}</code></span>
+                <button type="button" className="outline" onClick={async () => {
+                  try {
+                    if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+                    await navigator.clipboard.writeText(setupKey);
+                    setMessage("Setup key copied.");
+                  } catch {
+                    setError("Could not copy the setup key. Copy it manually.");
+                  }
+                }}>
+                  Copy setup key
+                </button>
+              </div>}
               <label>Authenticator code <input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" required /></label>
               <button disabled={busy}>Verify</button>
             </form>

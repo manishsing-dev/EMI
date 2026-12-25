@@ -1083,6 +1083,7 @@ strong {
   height: 9px;
   width: 9px;
   border-radius: 50%;
+  background: var(--chart-color);
 }
 .link {
   color: var(--accent);

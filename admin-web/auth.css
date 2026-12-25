@@ -4,9 +4,7 @@
   place-items: center;
   min-height: 100dvh;
   padding: var(--space-4);
-  background:
-    radial-gradient(ellipse at 50% 0, var(--color-accent-soft), transparent 65%),
-    var(--color-bg-primary);
+  background: var(--bg-canvas);
 }
 .auth section {
   width: min(100%, 420px);

@@ -27,7 +27,7 @@ try {
   page.setDefaultTimeout(45000);
 
   await page.goto(server.resolvedUrls.local[0]);
-  await page.getByText("Collection trends").waitFor();
+  await page.locator(".dashboard-page").waitFor();
   await page.evaluate(() => document.fonts.ready);
 
   // Verify Dashboard across all 14 viewports in Light theme

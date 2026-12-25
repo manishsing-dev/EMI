@@ -1,0 +1,756 @@
+@use "../tokens/breakpoint-tools" as bp;
+
+:where(html, body) {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+:where(.app, .corporate-journey, .auth, .mdm-shell) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+.app {
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.app :where(main, article, section, form, fieldset, dialog, nav, header, footer),
+.corporate-journey :where(main, section, form, fieldset, dialog),
+.auth :where(main, section, form, fieldset, dialog),
+.mdm-shell :where(main, section, form, fieldset, dialog) {
+  min-width: 0;
+}
+
+.app aside {
+  background: var(--sidebar-bg);
+  color: var(--color-rail-text);
+  border-color: var(--color-rail-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-elevated);
+}
+
+.app aside .brand {
+  color: var(--color-rail-text);
+  font-size: var(--type-section-title);
+  font-weight: var(--p-weight-semibold);
+  letter-spacing: normal;
+}
+
+.app aside .brand :where(svg, span) {
+  color: var(--accent-primary);
+}
+
+.app aside .shop,
+.app aside .profile {
+  min-height: var(--control-touch-height);
+  border-color: var(--color-rail-border);
+  border-radius: var(--radius-md);
+  background: var(--color-rail-elevated);
+  color: var(--color-rail-text);
+}
+
+.app aside :where(.shop small, .profile small, .simulation) {
+  color: var(--color-rail-text-muted);
+}
+
+.app aside nav button:not(.primary, .link, .outline) {
+  min-height: var(--control-touch-height);
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-rail-text-muted);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-medium);
+}
+
+.app aside nav button:not(.primary, .link, .outline):hover,
+.app aside nav button.active:not(.primary, .link, .outline) {
+  border-color: transparent;
+  background: var(--color-rail-hover);
+  color: var(--color-rail-text);
+}
+
+.app aside nav button.active:not(.primary, .link, .outline) {
+  box-shadow: inset var(--p-border-1) 0 0 var(--accent-primary);
+}
+
+.app main {
+  min-width: 0;
+  color: var(--text-primary);
+}
+
+.app main > header {
+  min-width: 0;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--card-shadow);
+}
+
+.app main > header :where(button, select) {
+  min-height: var(--control-touch-height);
+  color: var(--text-secondary);
+}
+
+.app main > header .search {
+  min-width: 0;
+  min-height: var(--control-touch-height);
+  border-color: var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+}
+
+.app main > header .search input {
+  min-height: var(--control-touch-height);
+  width: 100%;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.app main > header .branch select {
+  width: auto;
+  max-width: 100%;
+  padding-inline-end: var(--space-6);
+}
+
+.app main > article {
+  width: 100%;
+  max-width: none;
+  min-height: calc(100dvh - var(--header-h) - var(--space-8));
+  margin-inline: 0;
+  padding: var(--space-6) var(--layout-page-pad);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  box-shadow: var(--card-shadow);
+  overflow-wrap: anywhere;
+}
+
+.app main > article > .title {
+  align-items: center;
+  padding-block-end: var(--space-4);
+  border-block-end: var(--border-width) solid var(--border-subtle);
+}
+
+.app main > article > .title > div {
+  min-width: 0;
+}
+
+.app .title h1,
+.corporate-journey h1,
+.auth h1 {
+  color: var(--text-primary);
+  font-size: var(--type-page-title);
+  font-weight: var(--p-weight-semibold);
+  letter-spacing: normal;
+  line-height: var(--p-leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.app .title p,
+.app .title small,
+.app .panel > p,
+.corporate-journey :where(p, small),
+.auth :where(p, small) {
+  color: var(--text-secondary);
+  line-height: var(--p-leading-relaxed);
+}
+
+.app .financing-hero :is(h2, h3, h4) {
+  color: var(--color-text-on-hero);
+}
+
+.app .financing-hero p {
+  color: var(--color-text-on-hero-muted);
+}
+
+.app .title small {
+  font-size: var(--type-caption);
+}
+
+.app :where(.panel, .dashboard-portfolio, .dashboard-targets, .dashboard-page .charts > .panel),
+.corporate-journey .panel,
+.auth .panel,
+.mdm-shell .panel {
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--card-shadow);
+  color: var(--text-primary);
+}
+
+.app article > section {
+  border-color: var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--card-shadow);
+}
+
+.app :where(h2, h3, h4),
+.corporate-journey :where(h2, h3, h4),
+.auth :where(h2, h3, h4),
+.mdm-shell :where(h2, h3, h4) {
+  color: var(--text-primary);
+  font-weight: var(--p-weight-semibold);
+  line-height: var(--p-leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.app :where(p, small, label, summary, li),
+.corporate-journey :where(p, small, label, summary, li),
+.auth :where(p, small, label, summary, li),
+.mdm-shell :where(p, small, label, summary, li) {
+  overflow-wrap: anywhere;
+}
+
+.app :is(.metrics, .dashboard-metrics, .financing-kpis, .corporate-metrics) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kpi-min-width)), 1fr));
+  gap: var(--space-4);
+}
+
+.app :is(.metrics button, .dashboard-metrics button, .financing-kpis > *, .corporate-metrics > *) {
+  min-width: 0;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--card-shadow);
+  color: var(--text-secondary);
+}
+
+.app :is(.metrics button, .dashboard-metrics button, .financing-kpis strong, .corporate-metrics dd) {
+  font-variant-numeric: tabular-nums;
+}
+
+.app :is(.metrics strong, .dashboard-metrics strong, .financing-kpis strong, .corporate-metrics dd) {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.app :is(.charts, .dashboard-charts) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kpi-min-width)), 1fr));
+  gap: var(--space-4);
+}
+
+.app :is(.fields, .form-grid, .ds-form-grid),
+.corporate-journey :is(.fields, .form-grid, .ds-form-grid),
+.auth :is(.fields, .form-grid, .ds-form-grid),
+.mdm-shell :is(.fields, .form-grid, .ds-form-grid) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.app :where(form, .form-section, .ds-form-section),
+.corporate-journey :where(form, .form-section, .ds-form-section),
+.auth :where(form, .form-section, .ds-form-section),
+.mdm-shell :where(form, .form-section, .ds-form-section) {
+  min-width: 0;
+}
+
+.app :is(form label, .ds-field),
+.corporate-journey :is(form label, .ds-field),
+.auth :is(form label, .ds-field),
+.mdm-shell :is(form label, .ds-field) {
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]), select, textarea),
+.corporate-journey :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]), select, textarea),
+.auth :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]), select, textarea),
+.mdm-shell :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-field-height);
+  padding: var(--space-2) var(--input-px);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--input-radius);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font: var(--type-body) var(--font-sans);
+}
+
+.app textarea,
+.corporate-journey textarea,
+.auth textarea,
+.mdm-shell textarea {
+  min-height: calc(var(--control-field-height) * 3);
+  resize: vertical;
+}
+
+.app :is(input::placeholder, textarea::placeholder),
+.corporate-journey :is(input::placeholder, textarea::placeholder),
+.auth :is(input::placeholder, textarea::placeholder),
+.mdm-shell :is(input::placeholder, textarea::placeholder) {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.app :is(input[type="checkbox"], input[type="radio"]),
+.corporate-journey :is(input[type="checkbox"], input[type="radio"]),
+.auth :is(input[type="checkbox"], input[type="radio"]),
+.mdm-shell :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--accent-primary);
+}
+
+.app input[type="file"],
+.corporate-journey input[type="file"],
+.auth input[type="file"],
+.mdm-shell input[type="file"] {
+  min-height: var(--control-touch-height);
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--input-radius);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font: var(--type-body-sm) var(--font-sans);
+}
+
+.app input[type="file"]::file-selector-button,
+.corporate-journey input[type="file"]::file-selector-button,
+.auth input[type="file"]::file-selector-button,
+.mdm-shell input[type="file"]::file-selector-button {
+  min-height: var(--control-field-height);
+  margin-inline-end: var(--space-2);
+  padding-inline: var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: inherit;
+}
+
+.app :is(input, select, textarea, button, a, summary, [tabindex]):focus-visible,
+.corporate-journey :is(input, select, textarea, button, a, summary, [tabindex]):focus-visible,
+.auth :is(input, select, textarea, button, a, summary, [tabindex]):focus-visible,
+.mdm-shell :is(input, select, textarea, button, a, summary, [tabindex]):focus-visible {
+  outline: var(--focus-ring-width) solid var(--border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.app :is(.primary, .btn-primary) {
+  min-height: var(--control-touch-height);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--accent-primary);
+  border-radius: var(--btn-radius);
+  background: var(--accent-primary);
+  color: var(--accent-text);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-semibold);
+  box-shadow: none;
+}
+
+.app :is(.primary, .btn-primary):hover {
+  border-color: var(--accent-primary-hover);
+  background: var(--accent-primary-hover);
+  color: var(--accent-text);
+}
+
+.app.dark :is(.primary, .btn-primary) {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+  color: var(--accent-text);
+}
+
+.app.dark :is(.primary, .btn-primary):hover {
+  border-color: var(--accent-primary-hover);
+  background: var(--accent-primary-hover);
+  color: var(--accent-text);
+}
+
+.app :is(.outline, .btn-secondary) {
+  min-height: var(--control-touch-height);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--btn-radius);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app :is(.outline, .btn-secondary):hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface-subtle);
+  color: var(--text-primary);
+}
+
+.app :is(.danger, .btn-danger) {
+  min-height: var(--control-touch-height);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--status-danger-border);
+  border-radius: var(--btn-radius);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app :is(.ghost, .btn-ghost) {
+  min-height: var(--control-touch-height);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--btn-radius);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.app button:disabled,
+.corporate-journey button:disabled,
+.auth button:disabled,
+.mdm-shell button:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+
+.app :is(.link, a),
+.corporate-journey a,
+.auth a,
+.mdm-shell a {
+  color: var(--color-text-link);
+  text-underline-offset: var(--space-1);
+}
+
+.app :where(.scroll, .table-scroll, .ds-datagrid-scroll, .records-grid) {
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.app table {
+  width: 100%;
+  min-width: var(--corporate-table-min-width);
+  border-collapse: collapse;
+  color: var(--text-primary);
+  font-size: var(--type-body-sm);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.app th,
+.app td {
+  padding: var(--space-3) var(--space-4);
+  border-block-start: var(--border-width) solid var(--border-subtle);
+  overflow-wrap: normal;
+  vertical-align: middle;
+}
+
+.app th {
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app .scroll table :is(th, td):first-child,
+.app .table-scroll table :is(th, td):first-child {
+  position: sticky;
+  z-index: var(--z-sticky);
+  inset-inline-start: 0;
+  background: var(--bg-surface);
+}
+
+.app tbody tr:hover {
+  background: var(--bg-surface-subtle);
+}
+
+.app :is(.badge, .status-badge, .financing-state-pill, .financing-status, .filter-pill) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.app dialog[open] {
+  max-width: calc(100vw - var(--space-4));
+  max-height: calc(100dvh - var(--space-4));
+  overflow: auto;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--dialog-radius);
+  background: var(--dialog-bg);
+  color: var(--text-primary);
+  box-shadow: var(--dialog-shadow);
+}
+
+.app dialog::backdrop {
+  background: var(--bg-overlay);
+}
+
+.app :is(.danger-zone, .agreement-void-panel, .wipe-confirmation) {
+  border-color: var(--status-danger-border);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+}
+
+.app :is(.danger-zone, .agreement-void-panel) :is(.row, .actions, .action-row) {
+  align-items: flex-start;
+}
+
+.app :is(.empty, .empty-state, .dashboard-empty) {
+  color: var(--text-muted);
+}
+
+.app :is(.sync-state, [role="status"]) {
+  color: var(--text-secondary);
+}
+
+.app .sync-state[data-live="true"] {
+  color: var(--status-success-text);
+}
+
+.app :where(.sale-workspace-tabs, .corporate-workspace-nav, .filter-pills) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
+.app :where(.sale-workspace-tabs, .corporate-workspace-nav, .filter-pills)::-webkit-scrollbar {
+  display: none;
+}
+
+.app .pills,
+.app [role="tablist"] {
+  max-width: 100%;
+  min-width: 0;
+  gap: var(--space-1);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
+.app .pills {
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-subtle);
+}
+
+.app .pills button,
+.app [role="tablist"] > :is(button, a) {
+  flex: 0 0 auto;
+  min-height: var(--control-touch-height);
+  white-space: nowrap;
+}
+
+.app .pills button.outline {
+  border-color: transparent;
+  background: transparent;
+}
+
+.app .pills button.primary {
+  background: var(--accent-primary);
+  color: var(--accent-text);
+}
+
+.app .filter-pill {
+  min-height: var(--control-touch-height);
+  padding-inline: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.app .filter-pill.active,
+.app .filter-pill[aria-selected="true"] {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+}
+
+.app .pills::-webkit-scrollbar,
+.app [role="tablist"]::-webkit-scrollbar {
+  display: none;
+}
+
+.app .mobile-bottom-nav {
+  border: var(--border-width) solid var(--color-rail-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-rail-bg);
+  box-shadow: var(--shadow-elevated);
+}
+
+.app .mobile-bottom-nav .mobile-nav-item {
+  min-width: var(--mobile-nav-item-width);
+  min-height: var(--control-touch-height);
+  border-radius: var(--radius-pill);
+  color: var(--color-rail-text-muted);
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.app .mobile-bottom-nav .mobile-nav-item.is-active {
+  background: var(--color-rail-elevated);
+  color: var(--color-rail-text);
+}
+
+.corporate-journey,
+.auth,
+.mdm-shell {
+  min-height: 100dvh;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.corporate-journey .panel,
+.auth .panel,
+.mdm-shell .panel {
+  padding: var(--space-5);
+}
+
+.auth :where(button, input, select, textarea),
+.corporate-journey :where(button, input, select, textarea),
+.mdm-shell :where(button, input, select, textarea) {
+  font-family: var(--font-sans);
+}
+
+.app :where(.signature-pad, .photo-upload-dropzone, .sale-signature-canvas, .mdm-signature-canvas) {
+  border-color: var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.app :where(.qr-frame, .qr-svg) {
+  border-color: var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--qr-bg);
+}
+
+@include bp.respond-down("md") {
+  .app :is(.fields, .form-grid, .ds-form-grid),
+  .corporate-journey :is(.fields, .form-grid, .ds-form-grid),
+  .auth :is(.fields, .form-grid, .ds-form-grid),
+  .mdm-shell :is(.fields, .form-grid, .ds-form-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app main > article {
+    padding-inline: var(--space-4);
+  }
+
+  .app :is(.metrics, .dashboard-metrics, .financing-kpis, .corporate-metrics) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@include bp.respond-down("mobile-nav") {
+  .app main {
+    margin-inline: 0;
+    padding-inline: var(--space-3);
+  }
+
+  .app main > article {
+    padding-block-end: calc(var(--mobile-nav-clearance) + var(--safe-bottom));
+  }
+
+  .app .shade {
+    position: fixed;
+    z-index: var(--z-backdrop);
+    inset: 0;
+    background: var(--bg-overlay);
+  }
+
+  .app aside.visible {
+    z-index: var(--z-drawer);
+    max-width: calc(100vw - var(--space-6));
+    background: var(--sidebar-bg);
+  }
+
+  .app .mobile-bottom-nav {
+    position: fixed;
+    z-index: var(--z-nav);
+    inset-inline: var(--space-3);
+    inset-block-end: calc(var(--space-3) + var(--safe-bottom));
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: var(--space-1);
+    max-width: none;
+    padding: var(--space-1);
+    padding-block-end: var(--safe-bottom);
+    transform: none;
+  }
+
+  .app main > header {
+    border-radius: var(--radius-md);
+  }
+
+  .app main > article button:not(.link, .mobile-nav-item, .ds-icon-btn) {
+    min-height: var(--control-touch-height);
+  }
+}
+
+@include bp.respond-down("sm") {
+  .app main {
+    padding-inline: var(--space-2);
+  }
+
+  .app main > article {
+    padding: var(--space-4) var(--space-3) calc(var(--mobile-nav-clearance) + var(--safe-bottom));
+    border-radius: var(--radius-md);
+  }
+
+  .app main > article > .title {
+    align-items: stretch;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .app main > article > .title > :where(button, a) {
+    width: 100%;
+  }
+
+  .app :is(.metrics, .dashboard-metrics, .financing-kpis, .corporate-metrics) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app dialog[open]:not(.agreement-route-page) {
+    inset: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: var(--space-4) var(--space-3) calc(var(--space-4) + var(--safe-bottom));
+    border: 0;
+    border-radius: 0;
+  }
+
+  .app :is(.danger-zone, .agreement-void-panel) :is(.row, .actions, .action-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .app :where(.danger-zone, .agreement-void-panel) button {
+    width: 100%;
+  }
+
+  .corporate-journey .panel,
+  .auth .panel,
+  .mdm-shell .panel {
+    padding: var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.app, .corporate-journey, .auth, .mdm-shell) *,
+  :where(.app, .corporate-journey, .auth, .mdm-shell) *::before,
+  :where(.app, .corporate-journey, .auth, .mdm-shell) *::after {
+    scroll-behavior: auto;
+    animation-duration: var(--p-duration-instant);
+    animation-iteration-count: 1;
+    transition-duration: var(--p-duration-instant);
+  }
+}

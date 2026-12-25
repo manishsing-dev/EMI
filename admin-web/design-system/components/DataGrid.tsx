@@ -245,7 +245,7 @@ export function DataGrid<T extends { id: string }>({
       <div className="grid-tools ds-datagrid-toolbar">
         <SearchInput
           label={`Filter ${name}`}
-          placeholder="Filter records…"
+          placeholder={`Search ${name.toLowerCase()}…`}
           value={query}
           onChange={(next) => {
             setQuery(next);
@@ -457,6 +457,7 @@ export function DataGrid<T extends { id: string }>({
                               "ds-record-field",
                               c.numeric && "is-numeric",
                             )}
+                            data-priority={c.priority ?? 1}
                           >
                             <dt>{c.label}</dt>
                             <dd className={c.numeric ? "ds-numeric" : undefined}>

@@ -1,7 +1,79 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { MoreHorizontal, X } from "lucide-react";
 import { cn } from "../utilities/format";
 import { Button, IconButton } from "./Button";
+
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not(:disabled)",
+  "input:not(:disabled):not([type='hidden'])",
+  "select:not(:disabled)",
+  "textarea:not(:disabled)",
+  "[tabindex]:not([tabindex='-1'])",
+].join(",");
+
+function useModalFocus(
+  open: boolean,
+  onClose: () => void,
+  panelRef: { current: HTMLElement | null },
+) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open || !panelRef.current) return;
+    const panel = panelRef.current;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const getFocusable = () =>
+      Array.from(
+        panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      ).filter(
+        (element) =>
+          !element.closest("[hidden], [aria-hidden='true']") &&
+          element.getClientRects().length > 0,
+      );
+
+    (getFocusable()[0] ?? panel).focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const focusable = getFocusable();
+      if (!focusable.length) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !panel.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (
+        !event.shiftKey &&
+        (active === last || !panel.contains(active))
+      ) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [open, panelRef]);
+}
 
 export interface DialogProps {
   open: boolean;
@@ -27,6 +99,7 @@ export function Dialog({
   children,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const el = ref.current;
@@ -45,6 +118,7 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-busy={busy || undefined}
+      aria-labelledby={titleId}
       className={cn("ds-dialog", `ds-dialog-${size}`, className)}
       onCancel={(e) => {
         if (busy) {
@@ -59,10 +133,18 @@ export function Dialog({
     >
       <div className="ds-dialog-header">
         <div className="ds-dialog-title-group">
-          <h2 className="ds-section-title">{title}</h2>
+          <h2 id={titleId} className="ds-section-title">
+            {title}
+          </h2>
           {subtitle && <p className="ds-caption">{subtitle}</p>}
         </div>
-        <IconButton label="Close" disabled={busy} variant="outline" size="sm" onClick={onClose}>
+        <IconButton
+          label="Close"
+          disabled={busy}
+          variant="outline"
+          size="sm"
+          onClick={onClose}
+        >
           <X size={16} />
         </IconButton>
       </div>
@@ -139,32 +221,47 @@ export function Drawer({
   className?: string;
   children: ReactNode;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useModalFocus(open, onClose, panelRef);
 
   if (!open) return null;
 
   return (
-    <div className="ds-overlay-root" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : "Panel"}>
+    <div
+      className="ds-overlay-root"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+    >
       <button
         type="button"
         className="ds-backdrop"
         aria-label="Close panel"
         onClick={onClose}
       />
-      <div className={cn("ds-drawer", side === "left" ? "ds-drawer-left" : "ds-drawer-right", className)}>
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className={cn(
+          "ds-drawer",
+          side === "left" ? "ds-drawer-left" : "ds-drawer-right",
+          className,
+        )}
+      >
         <div className="ds-dialog-header">
           <div className="ds-dialog-title-group">
-            <h2 className="ds-section-title">{title}</h2>
+            <h2 id={titleId} className="ds-section-title">
+              {title}
+            </h2>
             {subtitle && <p className="ds-caption">{subtitle}</p>}
           </div>
-          <IconButton label="Close" variant="outline" size="sm" onClick={onClose}>
+          <IconButton
+            label="Close"
+            variant="outline"
+            size="sm"
+            onClick={onClose}
+          >
             <X size={16} />
           </IconButton>
         </div>
@@ -190,30 +287,41 @@ export function BottomSheet({
   footer?: ReactNode;
   className?: string;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useModalFocus(open, onClose, panelRef);
 
   if (!open) return null;
 
   return (
-    <div className="ds-overlay-root" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : "Sheet"}>
+    <div
+      className="ds-overlay-root"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+    >
       <button
         type="button"
         className="ds-backdrop"
         aria-label="Close sheet"
         onClick={onClose}
       />
-      <div className={cn("ds-bottom-sheet", className)}>
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className={cn("ds-bottom-sheet", className)}
+      >
         <div className="ds-sheet-handle" aria-hidden="true" />
         <div className="ds-dialog-header">
-          <h2 className="ds-section-title">{title}</h2>
-          <IconButton label="Close" variant="outline" size="sm" onClick={onClose}>
+          <h2 id={titleId} className="ds-section-title">
+            {title}
+          </h2>
+          <IconButton
+            label="Close"
+            variant="outline"
+            size="sm"
+            onClick={onClose}
+          >
             <X size={16} />
           </IconButton>
         </div>
@@ -254,12 +362,11 @@ export function DropdownMenu({
       <summary className="ds-menu-trigger" aria-label={label}>
         {trigger ?? label}
       </summary>
-      <div className="ds-menu-popover" role="menu">
+      <div className="ds-menu-popover">
         {items.map((item) => (
           <button
             key={item.label}
             type="button"
-            role="menuitem"
             disabled={item.disabled}
             className={cn("ds-menu-item", item.danger && "is-danger")}
             onClick={() => {

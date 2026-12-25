@@ -296,13 +296,12 @@ export default function LearningCenter({
         </div>
         <div className="lc-phone-body">
           {phoneTab === "login" && (
-            <div className="lc-phone-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="lc-phone-card lc-phone-stack">
               <strong>EMIGuard Sign-in</strong>
-              <span style={{ color: "var(--p-device-muted)" }}>Linked account: demo@customer.invalid</span>
+              <span className="lc-device-muted">Linked account: demo@customer.invalid</span>
               <button
                 type="button"
-                className="primary"
-                style={{ width: "100%", borderRadius: 99, padding: "8px 12px", background: "var(--p-device-hero)", color: "var(--p-neutral-0)" }}
+                className="primary lc-phone-signin"
                 onClick={() => {
                   setSimLinked(true);
                   markSimStep(13);
@@ -311,14 +310,14 @@ export default function LearningCenter({
               >
                 Simulate Sign In
               </button>
-              <small style={{ color: "var(--p-device-muted)" }}>Uses Keystore AES-256-GCM token storage on real Android.</small>
+              <small className="lc-device-muted">Uses Keystore AES-256-GCM token storage on real Android.</small>
             </div>
           )}
           {phoneTab === "home" && (
             <>
               <div>
                 <div style={{ fontWeight: 700, fontSize: 15 }}>Hello, {customerName.split(" ")[0] || "Customer"}</div>
-                <div style={{ color: "var(--p-device-muted)", fontSize: 11 }}>{shopName}</div>
+                <div className="lc-device-muted lc-phone-shop">{shopName}</div>
               </div>
               <div className="lc-phone-hero">
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, opacity: 0.85 }}>
@@ -328,19 +327,19 @@ export default function LearningCenter({
                 <span style={{ fontSize: 10, opacity: 0.8 }}>Outstanding balance</span>
                 <strong>{inr(outstanding)}</strong>
                 <div className="lc-phone-progress">
-                  <span style={{ width: `${pct}%`, background: outstanding === 0 ? "var(--p-emerald-400)" : "var(--p-device-accent)" }} />
+                  <span className={outstanding === 0 ? "lc-phone-progress-success" : "lc-phone-progress-accent"} style={{ width: `${pct}%` }} />
                 </div>
                 <span style={{ fontSize: 10, opacity: 0.85 }}>
                   Paid {inr(paidTotal)} of {inr(schedule.totalRepayment)}
                 </span>
                 {outstanding === 0 ? (
-                  <span style={{ background: "var(--p-emerald-800)", borderRadius: 99, padding: "3px 8px", width: "fit-content", fontSize: 10 }}>
+                  <span className="lc-phone-status-chip">
                     {simAgreementClosed ? "RELEASED_COMPLETED" : "UNLOCK_PENDING (ACK next)"}
                   </span>
                 ) : (
                   <button
                     type="button"
-                    style={{ background: "var(--p-device-accent)", color: "var(--p-neutral-0)", borderRadius: 99, padding: "5px 10px", width: "fit-content", fontSize: 10 }}
+                    className="lc-phone-payment-button"
                     onClick={() => setPhoneTab("payments")}
                   >
                     Pay now via UPI →
@@ -358,14 +357,14 @@ export default function LearningCenter({
                         : "Release queued (UNLOCK_PENDING)"
                       : "Unrestricted · Simulated mode"}
                 </div>
-                <div style={{ fontSize: 10, color: "var(--p-device-muted)", marginTop: 4 }}>
+                <div className="lc-device-muted lc-phone-security-note">
                   Emergency 112 · 100 · 108 always active. Zero contacts/SMS/GPS access.
                 </div>
               </div>
             </>
           )}
           {phoneTab === "plan" && (
-            <div className="lc-phone-card" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div className="lc-phone-card lc-phone-stack">
               <strong>Repayment Plan ({schedule.installments.length} EMIs)</strong>
               {schedule.installments.slice(0, 6).map((inst, idx) => {
                 const cum = schedule.installments.slice(0, idx + 1).reduce((s, x) => s + x.amount, 0);
@@ -394,7 +393,7 @@ export default function LearningCenter({
             <div className="lc-phone-card" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <strong>Payment History ({simPayments.length})</strong>
               {simPayments.length === 0 ? (
-                <span style={{ color: "var(--p-device-muted)", fontSize: 11 }}>Post a simulated payment in the admin panel to see it sync here live.</span>
+                <span className="lc-device-muted lc-phone-small">Post a simulated payment in the admin panel to see it sync here live.</span>
               ) : (
                 simPayments.map((p) => (
                   <div
@@ -414,15 +413,15 @@ export default function LearningCenter({
                   </div>
                 ))
               )}
-              <small style={{ color: "var(--p-device-muted)" }}>Shop UPI: shivam.demo@upi (manual verification)</small>
+              <small className="lc-device-muted">Shop UPI: shivam.demo@upi (manual verification)</small>
             </div>
           )}
           {phoneTab === "support" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div className="lc-phone-card">
                 <strong>Grievance Officer (GRO)</strong>
-                <div style={{ fontSize: 11, color: "var(--p-device-muted)" }}>Demo GRO · gro@shivam.invalid</div>
-                <div style={{ fontSize: 11, color: "var(--p-device-muted)" }}>Always-on: 112 · 100 · 108</div>
+                <div className="lc-device-muted lc-phone-small">Demo GRO · gro@shivam.invalid</div>
+                <div className="lc-device-muted lc-phone-small">Always-on: 112 · 100 · 108</div>
               </div>
               <div className="lc-phone-card">
                 <strong>Dispute & Device Info</strong>
@@ -431,7 +430,7 @@ export default function LearningCenter({
                 </div>
                 <button
                   type="button"
-                  style={{ background: simDisputeOpen ? "var(--p-emerald-800)" : "var(--p-device-accent)", color: "var(--p-neutral-0)", borderRadius: 99, padding: "5px 10px", fontSize: 11 }}
+                  className={simDisputeOpen ? "lc-phone-status-chip" : "lc-phone-payment-button"}
                   onClick={() => {
                     setSimDisputeOpen((v) => !v);
                     markSimStep(18);
@@ -783,7 +782,7 @@ export default function LearningCenter({
                 </label>
                 <label className="lc-field">Reference ID<input value={payRef} onChange={(e) => setPayRef(e.target.value)} /></label>
               </div>
-              {payError && <div style={{ color: "var(--color-danger-fg)", fontSize: 12 }}>{payError}</div>}
+              {payError && <div className="lc-semantic-danger">{payError}</div>}
               <div className="lc-btn-row">
                 <button type="button" className="primary" onClick={() => postSimPayment()}>Record payment</button>
                 <button type="button" className="outline" onClick={() => postSimPayment(Math.min(500, outstanding))}>Partial ₹500</button>
@@ -794,7 +793,7 @@ export default function LearningCenter({
                   <thead><tr><th>Ref</th><th>Method</th><th>Amount</th><th>Action</th></tr></thead>
                   <tbody>
                     {simPayments.length === 0 ? (
-                      <tr><td colSpan={4} style={{ color: "var(--muted)" }}>No simulated payments yet.</td></tr>
+                      <tr><td colSpan={4} className="lc-muted">No simulated payments yet.</td></tr>
                     ) : (
                       simPayments.map((p) => (
                         <tr key={p.id} style={{ opacity: p.reversed ? 0.55 : 1 }}>
@@ -835,7 +834,7 @@ export default function LearningCenter({
                 </button>
               ))}
             </div>
-            <div className="lc-card" style={{ background: "var(--bg)" }}>
+            <div className="lc-card lc-card-sunken">
               <h3>{cur.step}. {cur.title} ({cur.window})</h3>
               <div className="lc-stat-row">
                 <div className="lc-stat"><small>Requested state (DB)</small><strong style={{ fontSize: 13 }}>{cur.requested}</strong></div>
@@ -926,7 +925,7 @@ export default function LearningCenter({
             <div className="lc-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <h2>Knowledge Check Quiz</h2>
               {QUIZ_QUESTIONS.map((q, idx) => (
-                <div key={q.id} className="lc-card" style={{ background: "var(--bg)" }}>
+                <div key={q.id} className="lc-card lc-card-sunken">
                   <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 8 }}>{idx + 1}. {q.q}</div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                     {q.options.map((opt, oi) => (
@@ -953,7 +952,7 @@ export default function LearningCenter({
             </div>
             {(progress.quizPassed || progress.practicalPassed) && (
               <div className="lc-cert">
-                <Award style={{ width: 32, height: 32, color: "var(--accent)", margin: "0 auto" }} />
+                <Award className="lc-cert-icon" />
                 <h2 style={{ marginTop: 8 }}>EMIGuard Training Completion Certificate</h2>
                 <p className="lc-muted">Awarded to</p>
                 <input
@@ -1003,7 +1002,7 @@ export default function LearningCenter({
               <h2>EMIGuard Learning Center</h2>
               <p className="lc-muted">Learn every shop workflow interactively — no technical background needed.</p>
             </div>
-            <ShieldCheck style={{ color: "var(--accent)" }} />
+            <ShieldCheck className="lc-accent-icon" />
           </div>
           <div className="lc-search">
             <Search />
@@ -1018,7 +1017,7 @@ export default function LearningCenter({
         <div className="lc-card">
           <div className="lc-btn-row" style={{ justifyContent: "space-between" }}>
             <strong>Learning Progress</strong>
-            <span style={{ fontWeight: 700, color: "var(--accent)" }}>{completionPct}%</span>
+            <span className="lc-progress-value">{completionPct}%</span>
           </div>
           <div className="lc-progress-bar" role="progressbar" aria-valuenow={completionPct} aria-valuemin={0} aria-valuemax={100}>
             <span style={{ width: `${completionPct}%` }} />
@@ -1075,7 +1074,7 @@ export default function LearningCenter({
                 onClick={() => openModule(m.id)}
               >
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  {done ? <CheckCircle2 style={{ width: 15, height: 15, color: "var(--color-success-solid)" }} /> : <Smartphone style={{ width: 14, height: 14, opacity: 0.45 }} />}
+                  {done ? <CheckCircle2 className="lc-complete-icon" /> : <Smartphone className="lc-device-icon" />}
                   {m.shortTitle}
                 </span>
                 <span className="lc-mod-meta">{m.durationMin}m</span>

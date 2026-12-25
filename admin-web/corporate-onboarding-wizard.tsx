@@ -108,7 +108,7 @@ export function CorporateOnboardingWizard({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const { x, y } = pointerPos(e);
-    ctx.strokeStyle = "#0f172a";
+    ctx.strokeStyle = getComputedStyle(canvas).getPropertyValue("--text-primary").trim();
     ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -324,8 +324,7 @@ export function CorporateOnboardingWizard({
         ].map(({ n, label, icon: Icon }) => (
           <span
             key={n}
-            className={`mdm-pill ${step === n ? "is-active" : step > n ? "is-active" : "is-muted"}`}
-            style={{ padding: "6px 12px" }}
+            className={`mdm-pill mdm-step-pill ${step === n ? "is-active" : step > n ? "is-active" : "is-muted"}`}
           >
             {step > n ? <Check size={13} /> : <Icon size={13} />} {label}
           </span>
@@ -369,20 +368,20 @@ export function CorporateOnboardingWizard({
           )}
 
           <div className="mdm-fields">
-            <div className="mdm-card" style={{ padding: 14 }}>
+            <div className="mdm-card mdm-card-compact">
               <label className="mdm-field">
                 Employee photo (optional, stored privately)
                 <input type="file" accept="image/*" capture="user" onChange={(e) => onPhotoChange(e.target.files?.[0] || null)} />
               </label>
               {photoPreview && (
-                <img src={photoPreview} alt="Employee preview" style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 12, border: "1px solid var(--border-color)" }} />
+                <img src={photoPreview} alt="Employee preview" className="mdm-photo-preview" />
               )}
             </div>
 
-            <div className="mdm-card" style={{ padding: 14 }}>
-              <div className="mdm-row" style={{ justifyContent: "space-between" }}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)" }}>EMPLOYEE SIGNATURE</span>
-                <button type="button" className="mdm-btn" style={{ minHeight: 32, padding: "4px 10px" }} onClick={clearSignature}>
+            <div className="mdm-card mdm-card-compact">
+              <div className="mdm-row mdm-signature-head">
+                <span className="mdm-signature-label">EMPLOYEE SIGNATURE</span>
+                <button type="button" className="mdm-btn mdm-btn-sm" onClick={clearSignature}>
                   <Eraser size={13} /> Clear
                 </button>
               </div>
@@ -394,7 +393,7 @@ export function CorporateOnboardingWizard({
                 onPointerMove={moveDraw}
                 onPointerUp={endDraw}
                 onPointerLeave={endDraw}
-                style={{ width: "100%", height: 120, background: "#ffffff", borderRadius: 10, border: "1px solid var(--border-color)", touchAction: "none", cursor: "crosshair" }}
+                className="mdm-signature-canvas"
               />
             </div>
           </div>

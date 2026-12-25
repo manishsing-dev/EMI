@@ -665,7 +665,7 @@ export function CorporateMdmConsole({
                           </tbody>
                         </table>
                       </div>
-                    ) : <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>No assignment history recorded yet.</p>}
+                    ) : <p className="mdm-empty-note">No assignment history recorded yet.</p>}
                   </div>
                 </>
               )}

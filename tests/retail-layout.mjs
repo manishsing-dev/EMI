@@ -19,7 +19,7 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).first().click();
-  await page.getByText("Collection trends").waitFor();
+  await page.locator(".dashboard-page").waitFor();
 
   await page.evaluate(() => document.fonts.ready);
   const snap = async (name, width) => {
@@ -34,6 +34,11 @@ try {
   };
   await snap("overview", 1440);
   await snap("overview", 390);
+  await page.getByRole("tab", { name: "Insights" }).click();
+  await page.getByRole("heading", { name: "Performance & collections" }).waitFor();
+  await snap("dashboard-insights", 1440);
+  await snap("dashboard-insights", 390);
+  await page.getByRole("tab", { name: "Overview" }).click();
   await page.setViewportSize({ width: 1440, height: 870 });
   await click("Sales");
   await page.locator(".records-grid tbody tr").first().waitFor();
@@ -41,7 +46,10 @@ try {
   for (const module of ["Customers", "Inventory"]) {
     await page.setViewportSize({ width: 1440, height: 870 });
     await click(module);
-    await page.locator(".directory.grid tbody tr").first().waitFor();
+    await page
+      .locator(module === "Customers" ? ".directory.list tbody tr" : ".directory.grid tbody tr")
+      .first()
+      .waitFor();
     for (const width of [1440, 1024, 768, 390, 360]) {
       await snap(module, width);
       assert.ok(

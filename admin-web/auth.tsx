@@ -46,7 +46,7 @@ export function Auth({
   const [items, list] = useState<Membership[]>([]),
     [guarantorShops, setGuarantorShops] = useState<GuarantorDashboardShop[]>([]),
     [view, display] = useState<DashboardProps>();
-  const [factor, challenge] = useState({ id: "", qr: "" });
+  const [factor, challenge] = useState({ id: "", qr: "", secret: "" });
   const recovery = useRef(false),
     version = useRef(0),
     identity = useRef("");
@@ -83,7 +83,7 @@ export function Auth({
     display(undefined);
     list([]);
     scopes([]);selectScope(undefined);
-    challenge({ id: "", qr: "" });
+    challenge({ id: "", qr: "", secret: "" });
     identity.current = "";
     recovery.current = false;
     sessionStorage.removeItem(recoveryKey);
@@ -145,12 +145,12 @@ export function Auth({
       if (v !== version.current) return;
       const existing = factors.data.totp[0];
       if (existing) {
-        challenge({ id: existing.id, qr: "" });
+        challenge({ id: existing.id, qr: "", secret: "" });
         set("verify");
       } else set("enroll");
       return;
     }
-    challenge({ id: "", qr: "" });
+    challenge({ id: "", qr: "", secret: "" });
     if (recovery.current) {
       set("password");
       return;
@@ -335,7 +335,7 @@ export function Auth({
         });
         if (error) throw error;
         if (v === version.current) {
-          challenge({ id: data.id, qr: data.totp.qr_code });
+          challenge({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
           set("verify");
         }
         return;
@@ -511,12 +511,34 @@ export function Auth({
                     {factor.qr && (
                       <>
                         <p>Scan this QR code in your authenticator app.</p>
-                        <img
-                          width="192"
-                          height="192"
-                          alt="Authenticator enrollment QR"
-                          src={factor.qr}
-                        />
+                        <div className="qr-frame">
+                          <img
+                            width="192"
+                            height="192"
+                            alt="Authenticator enrollment QR"
+                            src={factor.qr}
+                          />
+                        </div>
+                        {factor.secret && (
+                          <div className="auth-setup-key">
+                            <span>Manual setup key <code>{factor.secret}</code></span>
+                            <button
+                              type="button"
+                              className="outline"
+                              onClick={async () => {
+                                try {
+                                  if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+                                  await navigator.clipboard.writeText(factor.secret);
+                                  notify("Setup key copied.");
+                                } catch {
+                                  fail("Could not copy the setup key. Copy it manually.");
+                                }
+                              }}
+                            >
+                              Copy setup key
+                            </button>
+                          </div>
+                        )}
                       </>
                     )}
                     <label>

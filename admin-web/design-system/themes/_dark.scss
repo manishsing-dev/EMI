@@ -38,38 +38,38 @@
   --color-text-primary: var(--p-neutral-50);
   --color-text-secondary: var(--p-neutral-200);
   --color-text-muted: var(--p-neutral-300);
-  --color-text-subtle: var(--p-neutral-400);
+  --color-text-subtle: var(--p-neutral-300);
   --color-text-disabled: var(--p-neutral-500);
   --color-text-inverse: var(--p-neutral-900);
   --color-text-on-accent: var(--p-amber-950);
   --color-text-on-hero: var(--p-neutral-50);
   --color-text-on-hero-muted: var(--p-neutral-300);
-  --color-text-link: var(--p-amber-300);
+  --color-text-link: var(--p-brand-200);
 
   /* ---- Actions & Brand ---- */
-  --color-accent: var(--p-amber-400);
-  --color-accent-bright: var(--p-amber-300);
-  --color-accent-hover: var(--p-amber-300);
-  --color-accent-soft: var(--p-amber-900);
-  --color-accent-border: var(--p-amber-800);
+  --color-accent: var(--p-brand-300);
+  --color-accent-bright: var(--p-brand-200);
+  --color-accent-hover: var(--p-brand-200);
+  --color-accent-soft: var(--p-brand-900);
+  --color-accent-border: var(--p-brand-800);
 
-  --color-action-primary-bg: var(--p-amber-400);
-  --color-action-primary-hover: var(--p-amber-300);
-  --color-action-primary-fg: var(--p-amber-950);
-  --color-action-primary-border: transparent;
-  --color-action-primary-icon: var(--p-amber-950);
+  --color-action-primary-bg: var(--p-brand-600);
+  --color-action-primary-hover: var(--p-brand-800);
+  --color-action-primary-fg: var(--p-neutral-0);
+  --color-action-primary-border: var(--p-brand-600);
+  --color-action-primary-icon: var(--p-neutral-0);
 
-  --color-action-brand-bg: var(--p-amber-400);
-  --color-action-brand-hover: var(--p-amber-300);
-  --color-action-brand-fg: var(--p-amber-950);
+  --color-action-brand-bg: var(--p-brand-600);
+  --color-action-brand-hover: var(--p-brand-800);
+  --color-action-brand-fg: var(--p-neutral-0);
 
   --color-action-secondary-bg: var(--p-neutral-750);
   --color-action-secondary-hover: var(--p-neutral-700);
   --color-action-secondary-fg: var(--p-neutral-50);
   --color-action-secondary-border: var(--p-neutral-700);
 
-  --color-action-danger-bg: var(--p-rose-500);
-  --color-action-danger-hover: var(--p-rose-400);
+  --color-action-danger-bg: var(--p-rose-600);
+  --color-action-danger-hover: var(--p-rose-500);
   --color-action-danger-fg: var(--p-neutral-0);
   --color-action-danger-soft-fg: var(--p-rose-300);
   --color-action-danger-border: var(--p-rose-700);
@@ -78,41 +78,41 @@
   --color-border-default: var(--p-neutral-700);
   --color-border-subtle: var(--p-neutral-750);
   --color-border-strong: var(--p-neutral-600);
-  --color-focus-ring: var(--p-amber-400);
-  --color-focus-halo: rgba(255, 189, 82, 0.25);
+  --color-focus-ring: var(--p-brand-300);
+  --color-focus-halo: var(--p-brand-focus-halo-dark);
 
   /* ---- Inputs ---- */
   --color-input-bg: var(--p-neutral-850);
   --color-input-bg-alt: var(--p-neutral-900);
   --color-input-border: var(--p-neutral-700);
   --color-input-border-hover: var(--p-neutral-600);
-  --color-input-border-focus: var(--p-amber-400);
-  --color-input-placeholder: var(--p-neutral-400);
+  --color-input-border-focus: var(--p-brand-300);
+  --color-input-placeholder: var(--p-neutral-300);
   --color-input-disabled-bg: var(--p-neutral-850);
 
   /* ---- Status: Success ---- */
   --color-success-fg: var(--p-emerald-300);
   --color-success-bg: var(--p-emerald-900);
   --color-success-border: var(--p-emerald-800);
-  --color-success-solid: var(--p-emerald-400);
+  --color-success-solid: var(--p-emerald-700);
 
   /* ---- Status: Warning ---- */
   --color-warning-fg: var(--p-amber-200);
   --color-warning-bg: var(--p-amber-900);
   --color-warning-border: var(--p-amber-800);
-  --color-warning-solid: var(--p-amber-400);
+  --color-warning-solid: var(--p-amber-800);
 
   /* ---- Status: Danger ---- */
   --color-danger-fg: var(--p-rose-300);
   --color-danger-bg: var(--p-rose-900);
   --color-danger-border: var(--p-rose-700);
-  --color-danger-solid: var(--p-rose-400);
+  --color-danger-solid: var(--p-rose-600);
 
   /* ---- Status: Info ---- */
   --color-info-fg: var(--p-blue-300);
   --color-info-bg: var(--p-blue-900);
   --color-info-border: var(--p-blue-700);
-  --color-info-solid: var(--p-blue-400);
+  --color-info-solid: var(--p-blue-700);
 
   /* ---- Status: Neutral ---- */
   --color-neutral-fg: var(--p-neutral-300);

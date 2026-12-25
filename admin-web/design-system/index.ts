@@ -22,6 +22,7 @@ export {
 
 export {
   Field,
+  Field as FormField,
   Input,
   Textarea,
   Select,
@@ -51,6 +52,7 @@ export {
   Badge,
   StatusBadge,
   AlertBanner,
+  AlertBanner as Alert,
   EmptyState,
   ErrorState,
   Skeleton,
@@ -65,11 +67,16 @@ export {
 
 export {
   Card,
+  FormSection,
+  MobileNav,
+  PageShell,
   StatCard,
+  Sidebar,
   PageHeader,
   SectionHeader,
   Breadcrumb,
   Tabs,
+  TabPanel,
   FilterBar,
   Pagination,
   type BreadcrumbItem,
@@ -89,6 +96,7 @@ export {
 
 export {
   DataGrid,
+  DataGrid as DataTable,
   type DataGridColumn,
   type DataGridProps,
   type ColumnPriority,

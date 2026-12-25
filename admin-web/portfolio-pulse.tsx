@@ -1,21 +1,46 @@
-import { useState } from "react";
+import {
+  BadgeCheck,
+  CircleDollarSign,
+  ShieldAlert,
+  Users,
+  WalletCards,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
 import { sum, type Row } from "./model";
-import { money } from "./charts";
+import { Breakdown, money, Trend } from "./charts";
 export function PortfolioPulse({
   loans,
   ledger,
   customers,
   today,
   go,
+  branch,
+  branches,
+  onBranchChange,
+  dateValue,
+  onDateChange,
+  periodDays,
+  onPeriodChange,
+  showSummary = true,
+  showInsights = false,
 }: {
   loans: Row[];
   ledger: Row[];
   customers: number;
   today: string;
   go: (page: number, filter?: string) => void;
+  branch: string;
+  branches: string[];
+  onBranchChange: (branch: string) => void;
+  dateValue: string;
+  onDateChange: (date: string) => void;
+  periodDays: 7 | 30 | 90;
+  onPeriodChange: (days: 7 | 30 | 90) => void;
+  showSummary?: boolean;
+  showInsights?: boolean;
 }) {
-  const [date, setDate] = useState("");
-  const day = date || today;
+  const day = dateValue || today;
   const totals = new Map<
     string,
     { active: number; outstanding: number; collected: number }
@@ -37,11 +62,43 @@ export function PortfolioPulse({
     const line = totals.get(branchByLoan.get(p.loan)!);
     if (line) line.collected += Number(p.amount);
   }
-  const filters: [string, number, string][] = [
-    ["Active", loans.filter((l) => l.balance > 0).length, "Active"],
-    ["Overdue", loans.filter((l) => l.late > 0).length, "Overdue"],
-    ["Completed", loans.filter((l) => !l.balance).length, "Completed"],
-    ["Dispute holds", loans.filter((l) => l.onHold).length, "Review hold"],
+  const filters: [string, number, string, LucideIcon][] = [
+    [
+      "Active",
+      loans.filter((l) => l.balance > 0).length,
+      "Active",
+      WalletCards,
+    ],
+    ["Overdue", loans.filter((l) => l.late > 0).length, "Overdue", ShieldAlert],
+    [
+      "Completed",
+      loans.filter((l) => !l.balance).length,
+      "Completed",
+      BadgeCheck,
+    ],
+    [
+      "Dispute holds",
+      loans.filter((l) => l.onHold).length,
+      "Review hold",
+      Workflow,
+    ],
+  ];
+  const summaries: [string, number | string, LucideIcon, () => void][] = [
+    ["Customers", customers, Users, () => go(1)],
+    ...filters.map(
+      ([name, value, filter, Icon]): [
+        string,
+        number | string,
+        LucideIcon,
+        () => void,
+      ] => [name, value, Icon, () => go(3, filter)],
+    ),
+    [
+      "Financed",
+      money(sum(loans, "price") - sum(loans, "deposit")),
+      CircleDollarSign,
+      () => go(6),
+    ] as const,
   ];
   function download() {
     const rows = [
@@ -82,72 +139,131 @@ export function PortfolioPulse({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <section className="pulse">
-      <div className="pulse-stats">
-        <button onClick={() => go(1)}>
-          Customers<strong>{customers}</strong>
-        </button>
-        {filters.map(([name, value, f]) => (
-          <button key={name} onClick={() => go(3, f)}>
-            {name}
-            <strong>{value}</strong>
-          </button>
-        ))}
-        <button onClick={() => go(6)}>
-          Financed
-          <strong>{money(sum(loans, "price") - sum(loans, "deposit"))}</strong>
-        </button>
-      </div>
-      <details>
-        <summary>
-          Branch performance · {day === today ? "Today" : day} ·{" "}
-          {money(sum(daily))} collected
-        </summary>
-        <div className="pulse-tools">
-          <label>
-            Collection date (IST)
-            <input
-              type="date"
-              value={day}
-              max={today}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </label>
-          <button
-            className="outline"
-            disabled={!totals.size}
-            onClick={download}
-          >
-            Export CSV
-          </button>
+    <section className="pulse dashboard-portfolio">
+      <div className="dashboard-section-heading">
+        <div>
+          <span className="dashboard-eyebrow">
+            {showInsights ? "COLLECTIONS & PERFORMANCE" : "AT A GLANCE"}
+          </span>
+          <h2>{showInsights ? "Performance & collections" : "Portfolio snapshot"}</h2>
+          <p>
+            {showInsights
+              ? "Branch collections and agreement health across your workspace."
+              : "Key figures across your current workspace."}
+          </p>
         </div>
-        {!totals.size ? (
-          <p>No agreements for this selection.</p>
-        ) : (
-          <div className="pulse-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Branch</th>
-                  <th>Active now</th>
-                  <th>Outstanding now</th>
-                  <th>Net collections</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Array.from(totals, ([name, v]) => (
-                  <tr key={name}>
-                    <td>{name}</td>
-                    <td>{v.active}</td>
-                    <td>{money(v.outstanding)}</td>
-                    <td>{money(v.collected)}</td>
-                  </tr>
+      </div>
+      {showSummary && (
+        <div className="pulse-stats dashboard-snapshot">
+          {summaries.map(([name, value, Icon, onClick]) => (
+            <button key={name} onClick={onClick}>
+              <span className="dashboard-snapshot-label">
+                <Icon aria-hidden="true" />
+                {name}
+              </span>
+              <strong>{value}</strong>
+            </button>
+          ))}
+        </div>
+      )}
+      {showInsights && (
+        <>
+          <div
+            className="dashboard-insights-filters"
+            role="group"
+            aria-label="Insights filters"
+          >
+            <label>
+              Branch
+              <select
+                value={branch}
+                onChange={(event) => onBranchChange(event.target.value)}
+              >
+                <option value="">All branches</option>
+                {branches.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
                 ))}
-              </tbody>
-            </table>
+              </select>
+            </label>
+            <label>
+              Collection date (IST)
+              <input
+                type="date"
+                value={day}
+                max={today}
+                onChange={(event) => onDateChange(event.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="outline"
+              disabled={!totals.size}
+              onClick={download}
+            >
+              Export CSV
+            </button>
           </div>
-        )}
-      </details>
+          <section className="dashboard-branch-performance dashboard-insight-chart-panel">
+            <div className="dashboard-branch-heading">
+              <span>
+                <span className="dashboard-eyebrow">PORTFOLIO TREND</span>
+                <strong>Collections and agreement health</strong>
+                <small>Compare collection totals with agreement status.</small>
+              </span>
+            </div>
+            <div className="dashboard-charts">
+              <Trend
+                entries={ledger}
+                today={today}
+                days={periodDays}
+                onDaysChange={onPeriodChange}
+              />
+              <Breakdown loans={loans} open={(status) => go(3, status)} />
+            </div>
+          </section>
+          <section className="dashboard-branch-performance">
+            <div className="dashboard-branch-heading">
+              <span>
+                <span className="dashboard-eyebrow">BRANCH BREAKDOWN</span>
+                <strong>Collections by branch</strong>
+                <small>{day === today ? "Today" : day}</small>
+              </span>
+              <span className="dashboard-collected-total">
+                <small>Collected</small>
+                <strong>{money(sum(daily))}</strong>
+              </span>
+            </div>
+            {!totals.size ? (
+              <p className="dashboard-empty">No agreements for this selection.</p>
+            ) : (
+              <div className="pulse-table table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Branch</th>
+                      <th>Active now</th>
+                      <th>Outstanding now</th>
+                      <th>Net collections</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from(totals, ([name, v]) => (
+                      <tr key={name}>
+                        <td>{name}</td>
+                        <td>{v.active}</td>
+                        <td>{money(v.outstanding)}</td>
+                        <td>{money(v.collected)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </section>
   );
 }

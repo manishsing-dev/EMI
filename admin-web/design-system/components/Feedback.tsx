@@ -20,7 +20,13 @@ export interface BadgeProps {
   children: ReactNode;
 }
 
-export function Badge({ tone = "neutral", dot = false, icon, className, children }: BadgeProps) {
+export function Badge({
+  tone = "neutral",
+  dot = false,
+  icon,
+  className,
+  children,
+}: BadgeProps) {
   return (
     <span className={cn("ds-badge", `ds-tone-${tone}`, className)}>
       {dot && <span className="ds-badge-dot" aria-hidden="true" />}
@@ -35,29 +41,95 @@ const STATUS_MAP: Record<string, { tone: Tone; icon: ReactNode }> = {
   "on track": { tone: "info", icon: <Info size={12} aria-hidden="true" /> },
   "coming up": { tone: "info", icon: <Info size={12} aria-hidden="true" /> },
   qr_generated: { tone: "info", icon: <Info size={12} aria-hidden="true" /> },
-  available: { tone: "success", icon: <CheckCircle2 size={12} aria-hidden="true" /> },
-  completed: { tone: "success", icon: <CheckCircle2 size={12} aria-hidden="true" /> },
-  paid: { tone: "success", icon: <CheckCircle2 size={12} aria-hidden="true" /> },
-  verified: { tone: "success", icon: <CheckCircle2 size={12} aria-hidden="true" /> },
-  device_enrolled: { tone: "success", icon: <CheckCircle2 size={12} aria-hidden="true" /> },
-  released: { tone: "success", icon: <CheckCircle2 size={12} aria-hidden="true" /> },
-  approved: { tone: "success", icon: <CheckCircle2 size={12} aria-hidden="true" /> },
-  recovered: { tone: "success", icon: <CheckCircle2 size={12} aria-hidden="true" /> },
-  "due today": { tone: "warning", icon: <AlertTriangle size={12} aria-hidden="true" /> },
-  partial: { tone: "warning", icon: <AlertTriangle size={12} aria-hidden="true" /> },
-  hold: { tone: "warning", icon: <AlertTriangle size={12} aria-hidden="true" /> },
-  "review hold": { tone: "warning", icon: <AlertTriangle size={12} aria-hidden="true" /> },
-  pending: { tone: "warning", icon: <AlertTriangle size={12} aria-hidden="true" /> },
-  pending_scan: { tone: "warning", icon: <AlertTriangle size={12} aria-hidden="true" /> },
-  failed_or_skipped_with_reason: { tone: "warning", icon: <AlertTriangle size={12} aria-hidden="true" /> },
-  overdue: { tone: "danger", icon: <AlertCircle size={12} aria-hidden="true" /> },
-  "date passed": { tone: "danger", icon: <AlertCircle size={12} aria-hidden="true" /> },
-  disputed: { tone: "danger", icon: <AlertCircle size={12} aria-hidden="true" /> },
-  restricted: { tone: "danger", icon: <AlertCircle size={12} aria-hidden="true" /> },
+  available: {
+    tone: "success",
+    icon: <CheckCircle2 size={12} aria-hidden="true" />,
+  },
+  completed: {
+    tone: "success",
+    icon: <CheckCircle2 size={12} aria-hidden="true" />,
+  },
+  paid: {
+    tone: "success",
+    icon: <CheckCircle2 size={12} aria-hidden="true" />,
+  },
+  verified: {
+    tone: "success",
+    icon: <CheckCircle2 size={12} aria-hidden="true" />,
+  },
+  device_enrolled: {
+    tone: "success",
+    icon: <CheckCircle2 size={12} aria-hidden="true" />,
+  },
+  released: {
+    tone: "success",
+    icon: <CheckCircle2 size={12} aria-hidden="true" />,
+  },
+  approved: {
+    tone: "success",
+    icon: <CheckCircle2 size={12} aria-hidden="true" />,
+  },
+  recovered: {
+    tone: "success",
+    icon: <CheckCircle2 size={12} aria-hidden="true" />,
+  },
+  "due today": {
+    tone: "warning",
+    icon: <AlertTriangle size={12} aria-hidden="true" />,
+  },
+  partial: {
+    tone: "warning",
+    icon: <AlertTriangle size={12} aria-hidden="true" />,
+  },
+  hold: {
+    tone: "warning",
+    icon: <AlertTriangle size={12} aria-hidden="true" />,
+  },
+  "review hold": {
+    tone: "warning",
+    icon: <AlertTriangle size={12} aria-hidden="true" />,
+  },
+  pending: {
+    tone: "warning",
+    icon: <AlertTriangle size={12} aria-hidden="true" />,
+  },
+  pending_scan: {
+    tone: "warning",
+    icon: <AlertTriangle size={12} aria-hidden="true" />,
+  },
+  failed_or_skipped_with_reason: {
+    tone: "warning",
+    icon: <AlertTriangle size={12} aria-hidden="true" />,
+  },
+  overdue: {
+    tone: "danger",
+    icon: <AlertCircle size={12} aria-hidden="true" />,
+  },
+  "date passed": {
+    tone: "danger",
+    icon: <AlertCircle size={12} aria-hidden="true" />,
+  },
+  disputed: {
+    tone: "danger",
+    icon: <AlertCircle size={12} aria-hidden="true" />,
+  },
+  restricted: {
+    tone: "danger",
+    icon: <AlertCircle size={12} aria-hidden="true" />,
+  },
   lost: { tone: "danger", icon: <AlertCircle size={12} aria-hidden="true" /> },
-  stolen: { tone: "danger", icon: <AlertCircle size={12} aria-hidden="true" /> },
-  rejected: { tone: "danger", icon: <AlertCircle size={12} aria-hidden="true" /> },
-  failed: { tone: "danger", icon: <AlertCircle size={12} aria-hidden="true" /> },
+  stolen: {
+    tone: "danger",
+    icon: <AlertCircle size={12} aria-hidden="true" />,
+  },
+  rejected: {
+    tone: "danger",
+    icon: <AlertCircle size={12} aria-hidden="true" />,
+  },
+  failed: {
+    tone: "danger",
+    icon: <AlertCircle size={12} aria-hidden="true" />,
+  },
 };
 
 export function StatusBadge({
@@ -197,7 +269,11 @@ export function LoadingIndicator({
   className?: string;
 }) {
   return (
-    <div className={cn("ds-loading-inline", className)} role="status" aria-live="polite">
+    <div
+      className={cn("ds-loading-inline", className)}
+      role="status"
+      aria-live="polite"
+    >
       <span className="ds-spinner" aria-hidden="true" />
       <span>{label}</span>
     </div>
@@ -253,7 +329,10 @@ export function Toast({
   }, [toast.id, durationMs, onDismiss]);
 
   return (
-    <div className={cn("ds-toast", `ds-tone-${toast.tone ?? "neutral"}`)} role="status">
+    <div
+      className={cn("ds-toast", `ds-tone-${toast.tone ?? "neutral"}`)}
+      role={toast.tone === "danger" ? "alert" : "status"}
+    >
       <span className="ds-toast-msg">{toast.message}</span>
       <button
         type="button"
@@ -276,7 +355,11 @@ export function ToastRegion({
 }) {
   if (!toasts.length) return null;
   return (
-    <div className="ds-toast-region" aria-live="polite" aria-label="Notifications">
+    <div
+      className="ds-toast-region"
+      aria-live="polite"
+      aria-label="Notifications"
+    >
       {toasts.map((item) => (
         <Toast key={item.id} toast={item} onDismiss={onDismiss} />
       ))}

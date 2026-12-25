@@ -1,19 +1,8 @@
 /* ==========================================================================
-   EMIGuard Design System — Master Entry Stylesheet & Component Styles
-   Imports Layer 1 -> Layer 2 -> Themes -> Layer 3 -> Reusable Components.
-   All values strictly reference design tokens.
+   EMIGuard Design System — Shared Component Styles
+   Theme and token layers are loaded from design-system/tokens.scss.
+   Component values reference semantic or component tokens.
    ========================================================================== */
-
-@import "../tokens/primitives.css";
-@import "../themes/light.css";
-@import "../themes/dark.css";
-@import "../tokens/semantic.css";
-@import "../tokens/spacing.css";
-@import "../tokens/typography.css";
-@import "../tokens/density.css";
-@import "../tokens/breakpoints.css";
-@import "../tokens/motion.css";
-@import "../tokens/components.css";
 
 /* ---- Accessibility helpers ---- */
 .ds-sr-only {
@@ -161,12 +150,12 @@
 }
 
 .ds-spinner {
-  width: 14px;
-  height: 14px;
+  width: var(--spinner-size);
+  height: var(--spinner-size);
   border-radius: var(--radius-full);
   border: var(--border-width-strong) solid currentColor;
   border-top-color: transparent;
-  animation: ds-spin 0.65s linear infinite;
+  animation: ds-spin var(--p-duration-slow) linear infinite;
   flex-shrink: 0;
 }
 
@@ -425,7 +414,8 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: var(--border-width) dashed var(--color-border-strong);
-  border-radius: var(--radius-lg);
+  min-height: var(--control-touch-height);
+  border-radius: var(--input-radius);
   background: var(--color-surface-sunken);
   cursor: pointer;
   transition: border-color var(--motion-fast), background-color var(--motion-fast);
@@ -538,8 +528,8 @@
 .ds-state-icon {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--state-icon-size);
+  height: var(--state-icon-size);
   border-radius: var(--radius-full);
   background: var(--color-surface-sunken);
   color: var(--color-text-muted);
@@ -572,16 +562,9 @@
 
 .ds-skeleton {
   display: block;
-  height: 16px;
+  height: var(--skeleton-height);
   border-radius: var(--skeleton-radius);
-  background: linear-gradient(
-    90deg,
-    var(--skeleton-bg) 25%,
-    var(--skeleton-shine) 50%,
-    var(--skeleton-bg) 75%
-  );
-  background-size: 200% 100%;
-  animation: ds-shimmer 1.4s ease-in-out infinite;
+  background: var(--skeleton-bg);
 }
 
 .ds-loading-inline {
@@ -636,7 +619,6 @@
   box-shadow: var(--toast-shadow);
   color: var(--color-text-primary);
   font-size: var(--type-body-sm);
-  animation: ds-fade-in var(--motion-base);
 }
 
 .ds-toast-close {
@@ -687,9 +669,7 @@
 }
 
 .ds-stat-featured {
-  background:
-    radial-gradient(ellipse at 112% 115%, var(--color-hero-glow) 0%, transparent 52%),
-    var(--color-hero-bg);
+  background: var(--color-hero-bg);
   border-color: var(--color-hero-border);
   color: var(--color-text-on-hero);
 }
@@ -1125,6 +1105,14 @@
 }
 
 /* ---- DataGrid ---- */
+.ds-datagrid-list-view {
+  overflow: hidden;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+
 .ds-datagrid-toolbar {
   --dg-ctrl-h: 36px;
   display: flex;
@@ -1134,6 +1122,11 @@
   padding: 12px 16px;
   border-bottom: var(--border-width) solid var(--border-color);
   background: var(--color-surface);
+}
+
+.ds-datagrid-list-view .ds-datagrid-toolbar {
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface);
 }
 
 .ds-datagrid-toolbar .ds-search,
@@ -1420,6 +1413,75 @@
   color: var(--color-accent);
 }
 
+.sales-records-grid .ds-card-grid-wrap {
+  padding: var(--space-4);
+}
+
+.sales-records-grid .ds-card-grid {
+  gap: var(--space-4);
+}
+
+.sales-records-grid .ds-record-card {
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-inline-start: var(--p-border-2) solid var(--accent-primary);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--card-shadow);
+}
+
+.sales-records-grid .ds-record-card-head {
+  align-items: flex-start;
+}
+
+.sales-records-grid .ds-record-card-subject {
+  padding-block-end: var(--space-3);
+}
+
+.sales-records-grid .ds-record-card-subject .person {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-touch-height);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text-primary);
+  font-size: var(--type-section-title);
+  font-weight: var(--p-weight-semibold);
+  text-align: start;
+}
+
+.sales-records-grid .ds-record-card-subject .avatar {
+  width: var(--space-9);
+  height: var(--space-9);
+  flex: 0 0 auto;
+  font-size: var(--type-caption);
+}
+
+.sales-records-grid .ds-record-card-fields {
+  gap: var(--space-2);
+}
+
+.sales-records-grid .ds-record-field {
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+}
+
+.sales-records-grid .ds-record-field[data-priority="3"] {
+  display: none;
+}
+
+.sales-records-grid .ds-record-card-actions {
+  align-self: end;
+}
+
+.sales-records-grid .ds-record-card .sale-row-actions button {
+  min-height: var(--control-touch-height);
+}
+
 /* Sales view segmented tabs */
 .sale-view-tabs {
   display: flex;
@@ -1668,7 +1730,7 @@
 .ds-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--grid-font-size);
+  font-size: var(--type-caption);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1677,13 +1739,13 @@
   top: 0;
   z-index: var(--z-sticky);
   height: var(--grid-header-h);
-  padding: 10px var(--grid-cell-px);
-  background: var(--color-surface);
-  color: var(--color-text-subtle);
-  font-size: 11px;
+  padding: var(--space-3) var(--grid-cell-px);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
   font-weight: var(--p-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  text-transform: none;
+  letter-spacing: normal;
   text-align: left;
   border-bottom: var(--border-width) solid var(--grid-border);
   white-space: nowrap;
@@ -1691,7 +1753,7 @@
 
 .ds-table td {
   height: var(--grid-row-h);
-  padding: 11px var(--grid-cell-px);
+  padding: var(--grid-cell-py) var(--grid-cell-px);
   border-bottom: var(--border-width) solid var(--color-border-subtle);
   color: var(--color-text-primary);
   vertical-align: middle;
@@ -1709,6 +1771,21 @@
 
 .ds-table tbody tr.is-selected {
   background: var(--grid-row-selected-bg);
+}
+
+.ds-datagrid-list-view .ds-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ds-datagrid-list-view .ds-sort-btn {
+  min-height: var(--control-touch-height);
+  color: inherit;
+  font-weight: inherit;
+  text-transform: none;
+}
+
+.ds-datagrid-list-view .ds-sort-btn:hover {
+  color: var(--accent-primary);
 }
 
 .ds-th-check,
@@ -1851,6 +1928,7 @@
 .ds-swatch-chip {
   height: 44px;
   border-bottom: var(--border-width) solid var(--border-color);
+  background: var(--swatch-color);
 }
 
 .ds-swatch-meta {
@@ -1945,8 +2023,8 @@
   scroll-margin-top: 64px;
 }
 
-.wizard-steps-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+.wizard-steps.wizard-steps-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 /* ---- Utility classes for migrated modules ---- */

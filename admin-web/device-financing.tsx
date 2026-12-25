@@ -250,6 +250,7 @@ function isIstContactWindow(nowMs: number): boolean {
 export function DeviceFinancing({
   initialLoan = "",
   embedded = false,
+  compact = false,
   focusRelease = false,
   revision,
   workspace,
@@ -258,10 +259,12 @@ export function DeviceFinancing({
   branch,
   search,
   onOpenAgreement,
+  onOpenFullControls,
   onOpenReleaseWizard,
 }: {
   initialLoan?: string;
   embedded?: boolean;
+  compact?: boolean;
   focusRelease?: boolean;
   revision: number;
   workspace: Workspace;
@@ -270,6 +273,7 @@ export function DeviceFinancing({
   branch: string;
   search: string;
   onOpenAgreement: (loan: Row) => void;
+  onOpenFullControls?: () => void;
   onOpenReleaseWizard?: () => void;
 }) {
   const api = workspace.deviceFinancing;
@@ -291,6 +295,9 @@ export function DeviceFinancing({
       releaseRef.current.scrollIntoView({ block: "center" });
     }
   }, [focusRelease, loading]);
+  useEffect(() => {
+    if (compact && initialLoan) setSelectedId(initialLoan);
+  }, [compact, initialLoan]);
   const [showQr, setShowQr] = useState(false);
   const [apkUrl, setApkUrl] = useState("");
   const [checksum, setChecksum] = useState("");
@@ -331,6 +338,17 @@ export function DeviceFinancing({
     setLoading(true);
     setError("");
     try {
+      if (compact) {
+        const [nextRows, nextManual] = await Promise.all([
+          api.overview(),
+          api.getManualControlMode ? api.getManualControlMode().catch(() => true) : Promise.resolve(true),
+        ]);
+        setRows(nextRows);
+        setSlaRows([]);
+        setAuditRows([]);
+        setManualMode(nextManual);
+        return;
+      }
       const [nextRows, nextSla, nextAudit, nextManual] = await Promise.all([
         api.overview(),
         api.slaReport().catch(() => [] as DeviceSlaEvent[]),
@@ -350,10 +368,10 @@ export function DeviceFinancing({
 
   useEffect(() => {
     void reload();
-  }, [api, workspace.shop, revision, today]);
+  }, [api, workspace.shop, revision, today, compact]);
 
   useEffect(() => {
-    if (workspace.compliance && owner) {
+    if (workspace.compliance && owner && !compact) {
       workspace.compliance.loadShop().then(
         (s) => {
           if (s.apkDownloadUrl) setApkUrl(s.apkDownloadUrl);
@@ -363,15 +381,15 @@ export function DeviceFinancing({
         () => {},
       );
     }
-  }, [workspace.compliance, owner]);
+  }, [workspace.compliance, owner, compact]);
 
   useEffect(() => {
-    if (selectedId) {
+    if (selectedId && !compact) {
       detailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-  }, [selectedId]);
+  }, [selectedId, compact]);
 
-  const query = search.trim().toLowerCase();
+  const query = compact ? "" : search.trim().toLowerCase();
   const visible = rows.filter((item) => {
     if (branch && item.branch !== branch) return false;
     if (!query) return true;
@@ -807,7 +825,38 @@ export function DeviceFinancing({
     : "";
 
   return (
-    <div className="financing-center">
+    <div className={`financing-center${compact ? " is-compact" : ""}`}>
+      {compact && (
+        <div className="financing-compact-header">
+          <div>
+            <span className="dashboard-eyebrow">DEVICE MANAGEMENT</span>
+            <h2>Quick controls</h2>
+            <small className="financing-compact-mode">
+              {api ? "Connected control service" : "Local simulation"}
+            </small>
+          </div>
+          <label className="financing-compact-device">
+            <span>Device</span>
+            <select
+              aria-label="Select a device"
+              value={selectedId}
+              onChange={(event) => {
+                setSelectedId(event.target.value);
+                setError("");
+                setFeedback("");
+              }}
+            >
+              <option value="">Select a device</option>
+              {visible.map((item) => (
+                <option key={item.loan} value={item.loan}>
+                  {item.customer_name} · {item.model}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="link" onClick={onOpenFullControls}>Full controls</button>
+        </div>
+      )}
       {!embedded && <>
       <section className="financing-hero">
         <span className="financing-icon">
@@ -1049,6 +1098,8 @@ export function DeviceFinancing({
       </>}
       {embedded && loading && <p role="status">Loading device status…</p>}
       {embedded && !loading && !selected && !error && <p className="empty">No eligible device record is linked to this sale.</p>}
+      {compact && loading && <p role="status">Loading device controls…</p>}
+      {compact && !loading && !selected && !error && <p className="empty">No eligible device is available in this branch.</p>}
       {error && <div className="financing-alert" role="alert">{error}</div>}
       {feedback && <div className="financing-notice financing-pending" role="status">{feedback}</div>}
 
