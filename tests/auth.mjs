@@ -685,7 +685,8 @@ try {
       await panel.getByText(/test sale archived/).waitFor();
       assert.equal((await rows("select sold from devices where id=$1",[trial.device_id]))[0].sold,false);
       await click("View inventory");
-      await page.getByRole("row").filter({hasText:"Reuse handset"}).getByText("Available").waitFor();
+      await page.getByLabel("Filter by status").selectOption("Available");
+      await page.getByText("Reuse handset", { exact: true }).waitFor();
       await click("Settings");
       await settingsMenu.getByRole("button", { name: "Integrations", exact: true }).click();
       await page.getByLabel("Firebase project ID").fill("shivam-test");

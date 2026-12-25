@@ -4680,7 +4680,7 @@ Measure enrollment completions / attempts, device-confirmed push wakes / attempt
 | Android Kotlin, Debug APK and lint | `testDebugUnitTest assembleDebug lintDebug` passed for the corporate profile with real restrictions disabled. 54 Kotlin tests passed, 0 failed, 0 skipped. |
 | Supabase Edge integration health | One Deno test passed for the authorized provider probe and secret-safe output. |
 | Portal validation | TypeScript, token validation, secret scanning, formatting, root dependency audit and the Vite demo build passed locally. |
-| Playwright browser suites | Demo scenarios passed, including the SalesTeam agreement dialog at 360px, payment reversal and disputes. The release workflow also requires the hosted-auth fixture suite. |
+| Playwright browser suites | Both suites passed locally. The demo covers the SalesTeam agreement dialog at 360px, payment reversal and disputes. The hosted-auth fixture uses simulated authentication and HTTP with real PostgreSQL migration replay, owner and clerk flows and revocation. |
 | Standalone backend prototype | TypeScript build, device command model validation and dependency audit passed after upgrading to Mongoose 9.13.6 and locking dependencies. A live MongoDB instance was unavailable for runtime tests. |
 | Signed APK/AAB | `assembleCorporateQaRelease bundleCorporateQaRelease` stopped at the authorized signing-key check. Version `0.24.0-corporate-qa` (25) is the configured candidate. |
 | Staging deployment and QR | HTTP 403 on the staging catalog. The first GitHub QA run stopped with a missing staging backend URL or publishable key. Stage Firebase worker delivery and staging hosting remain unverified. The new migration is branch-only and production QR metadata retains its prior configuration. |
