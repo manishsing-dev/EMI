@@ -2,7 +2,7 @@ import { useDesignSystem, type ThemeMode } from "./src/design-system";
 import { ShieldCheck, PanelLeft, LayoutDashboard, Users, Smartphone, Headphones, ClipboardCheck } from "lucide-react";
 import { AllocationEditor, ComplianceReport, AssetHistory, FleetArchive, SeatRequests } from "./corporate-reports";
 import { useEffect, useState, type FormEvent } from "react";
-import { connect } from "./hosted";
+import { connect } from "./src/shared/lib/hosted";
 import "./corporate-applications.css";
 import { CompanySetup, downloadCorporateCsv } from "./corporate-setup";
 import { CorporateManagement } from "./corporate-management";

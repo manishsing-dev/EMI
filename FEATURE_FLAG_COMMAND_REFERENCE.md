@@ -12,7 +12,7 @@
 ### Key Newly Discovered & Previously Undocumented Controls
 1. **Entire `android-admin/build.gradle` configuration** (`EMIGUARD_ADMIN_DEVELOPMENT_URL`/`KEY`, `EMIGUARD_ADMIN_STAGING_URL`/`KEY`, `EMIGUARD_ADMIN_PRODUCTION_URL`/`KEY`, signing vars `EMIGUARD_ADMIN_KEYSTORE`/`STORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD`, build types `debug`, `staging`, `stagingRelease`, `release`, and `FLAG_SECURE` window protection in `android-admin/src/main/java/in/emiguard/admin/MainActivity.kt:41`).
 2. **Android Customer Gradle gaps** (`stagingRelease`, `preReleaseBuild`, `EMIGUARD_ANDROID_ENV`, `EMIGUARD_BACKEND_URL`, `EMIGUARD_PUBLISHABLE_KEY`, `EMIGUARD_PRODUCTION_ORIGIN`, signing vars `EMIGUARD_KEYSTORE`/`STORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD`, `google-services.json` parsing & staging Firebase rejection).
-3. **Shop-level inventory integration flag** (`public.shops.inventory_integration_enabled` + `public.set_inventory_integration(uuid, boolean)` in `supabase/migrations/20261223001200_void_inventory_and_data_management.sql:12-62` paired with `localStorage` key `emiguard-inventory-integration-v1` in `admin-web/sale-utils.ts:628-646`).
+3. **Shop-level inventory integration flag** (`public.shops.inventory_integration_enabled` + `public.set_inventory_integration(uuid, boolean)` in `supabase/migrations/20261223001200_void_inventory_and_data_management.sql:12-62` paired with `localStorage` key `emiguard-inventory-integration-v1` in `admin-web/src/shared/lib/sale-utils.ts:628-646`).
 4. **Customer location opt-in gate** (`public.agreements.location_consent_at` / `location_consent_by` enforced in `emilock_private.device_report_location` and `device_control_overview`).
 5. **Android SharedPreferences push toggle** (`push_enabled`, default `true`, in `android-app/src/main/java/in/emiguard/portal/SyncWakeService.kt:29,104`).
 6. **Android Manifest privacy & security flags** (`firebase_messaging_auto_init_enabled=false`, `firebase_analytics_collection_enabled=false`, `allowBackup=false`, `usesCleartextTraffic=false` in both app manifests).
@@ -177,8 +177,8 @@ VERIFICATION STATUS: `ENABLED_NOT_VERIFIED`
 ---
 
 FEATURE: `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` / `VITE_EMIGUARD_PROFILE` / `VITE_EMIGUARD_PRODUCTION_URL` (Connected Web Mode vs Demo Mode)
-FILE: `vite.config.ts` / `admin-web/main.tsx` / `admin-web/hosted.ts` / `customer-web/portal.tsx` / `family-guard/supabase.ts`
-LINE: `vite.config.ts:5-25`, `admin-web/main.tsx:189,289,3069-3072`, `admin-web/hosted.ts:21-22`, `admin-web/compliance-settings.tsx:17`, `admin-web/device-financing.tsx:294`, `admin-web/new-sale-wizard.tsx:179,191`, `customer-web/portal.tsx:58`, `family-guard/supabase.ts:19-30`
+FILE: `vite.config.ts` / `admin-web/main.tsx` / `admin-web/src/shared/lib/hosted.ts` / `customer-web/portal.tsx` / `family-guard/supabase.ts`
+LINE: `vite.config.ts:5-25`, `admin-web/main.tsx:189,289,3069-3072`, `admin-web/src/shared/lib/hosted.ts:21-22`, `admin-web/compliance-settings.tsx:17`, `admin-web/device-financing.tsx:294`, `admin-web/new-sale-wizard.tsx:179,191`, `customer-web/portal.tsx:58`, `family-guard/supabase.ts:19-30`
 CURRENT VALUE: Configured via `.env.local` or CI vars/secrets (staging ref `zemqoiraiiuchmfukirf`)
 DEFAULT VALUE: Profile `production`; URL/key and production origin required for configured builds
 STAGING VALUE: Staging HTTPS Supabase URL + `sb_publishable_*` key; profile `staging`; production origin must be different
@@ -398,8 +398,8 @@ VERIFICATION STATUS: `READY`
 ---
 
 FEATURE: `inventory_integration_enabled` / `emiguard-inventory-integration-v1` (Shop inventory sync switch)
-FILE: `supabase/migrations/20261223001200_void_inventory_and_data_management.sql` / `admin-web/sale-utils.ts` / `admin-web/main.tsx`
-LINE: `20261223001200_void_inventory_and_data_management.sql:12-62,91,396`, `admin-web/sale-utils.ts:628-646`, `admin-web/main.tsx:327-328`
+FILE: `supabase/migrations/20261223001200_void_inventory_and_data_management.sql` / `admin-web/src/shared/lib/sale-utils.ts` / `admin-web/main.tsx`
+LINE: `20261223001200_void_inventory_and_data_management.sql:12-62,91,396`, `admin-web/src/shared/lib/sale-utils.ts:628-646`, `admin-web/main.tsx:327-328`
 CURRENT VALUE: `true` (default on `public.shops` and browser `localStorage`)
 DEFAULT VALUE: `true`
 STAGING VALUE: `true`

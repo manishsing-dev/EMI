@@ -7,7 +7,7 @@ import {
   deriveEnrollmentLifecycle,
   maskCredential,
   normalizeCommandStatus,
-} from "../admin-web/sale-utils.ts";
+} from "../admin-web/src/shared/lib/sale-utils.ts";
 
 test("manual enrollment status options never allow forging verified state", () => {
   const values = MANUAL_ENROLLMENT_STATUS_OPTIONS.map((o) => o.value as string);

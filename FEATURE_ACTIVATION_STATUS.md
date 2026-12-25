@@ -116,7 +116,7 @@ Generated from actual repository inspection, code updates, web builds, and execu
   - **REMAINING BLOCKER:** Camera/handset verification blocked in headless container
 
 - **FEATURE NAME:** Authentication, RBAC & Session Security
-  - **SOURCE FILE:** `admin-web/hosted.ts`, `android-admin/src/main/java/in/emiguard/admin/AdminSession.kt`, `supabase/migrations/20261223002000_security_hardening_and_indexes.sql`
+  - **SOURCE FILE:** `admin-web/src/shared/lib/hosted.ts`, `android-admin/src/main/java/in/emiguard/admin/AdminSession.kt`, `supabase/migrations/20261223002000_security_hardening_and_indexes.sql`
   - **PREVIOUS FLAG VALUE:** Strict AAL2/RBAC/revocation enabled
   - **CURRENT FLAG VALUE:** Strict AAL2/RBAC/revocation enabled
   - **IMPLEMENTATION STATUS:** `WORKING_VERIFIED`

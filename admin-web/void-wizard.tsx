@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, ShieldCheck, X } from "lucide-react";
-import type { Row, Workspace } from "./model";
-import { money } from "./charts";
-import { evaluateVoidEligibility } from "./sale-utils";
+import type { Row, Workspace } from "./src/shared/types/model";
+import { money } from "./src/shared/components/charts";
+import { evaluateVoidEligibility } from "./src/shared/lib/sale-utils";
 
 const VOID_REASONS = [
   "Entered wrong device serial or IMEI",

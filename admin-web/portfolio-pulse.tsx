@@ -7,8 +7,8 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import { sum, type Row } from "./model";
-import { Breakdown, money, Trend } from "./charts";
+import { sum, type Row } from "./src/shared/types/model";
+import { Breakdown, money, Trend } from "./src/shared/components/charts";
 export function PortfolioPulse({
   loans,
   ledger,

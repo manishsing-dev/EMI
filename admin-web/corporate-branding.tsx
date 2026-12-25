@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { connect } from "./hosted";
+import type { connect } from "./src/shared/lib/hosted";
 
 const bucket = "corporate-private-media";
 const formats: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };

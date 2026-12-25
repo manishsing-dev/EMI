@@ -53,7 +53,7 @@ EMIGuard is **NOT yet ready for commercial consumer-financing lock enforcement**
 | Android RPC Repository | [`PortalRepository.kt`](android-app/src/main/java/in/emiguard/portal/PortalRepository.kt#L92-L329) | 92–329 | `PortalRepository` | Code | Supabase PostgREST RPCs |
 | Admin Web Control UI | [`admin-web/device-financing.tsx`](admin-web/device-financing.tsx#L1-L1647) | 1–1647 | `DeviceFinancing()`, `actionAvailability()` | Code / env | `VITE_EMIGUARD_PROFILE` |
 | Admin Web Bootstrap | [`admin-web/main.tsx`](admin-web/main.tsx#L3068-L3120) | 3068–3120 | Bootstrap root & SW registration | Code / env | `VITE_SUPABASE_*` |
-| Admin Web Supabase Client | [`admin-web/hosted.ts`](admin-web/hosted.ts#L20-L47) | 20–47 | `connect()`, `memberships()`, `hosted()` | Code / env | `VITE_SUPABASE_*` |
+| Admin Web Supabase Client | [`admin-web/src/shared/lib/hosted.ts`](admin-web/src/shared/lib/hosted.ts#L20-L47) | 20–47 | `connect()`, `memberships()`, `hosted()` | Code / env | `VITE_SUPABASE_*` |
 | Customer Web Portal | [`customer-web/portal.tsx`](customer-web/portal.tsx#L58) | 58 | `Portal()` | Code / env | `MODE`, `connect()` |
 | Family Guard Supabase Client | [`family-guard/supabase.ts`](family-guard/supabase.ts#L18-L49) | 18–49 | `isSupabaseConfigured()`, `getFamilyGuardSupabase()` | Code / env | `VITE_SUPABASE_*` |
 | Vite Build Config | [`vite.config.ts`](vite.config.ts#L1-L66) | 1–66 | `defineConfig()` | Env vars | Origin isolation check |
@@ -157,7 +157,7 @@ Verified in [`android-app/src/main/AndroidManifest.xml`](android-app/src/main/An
 ## 5. Admin Web Configuration
 
 - **Entry & Auth Gate:** [`admin-web/main.tsx`](admin-web/main.tsx#L3068-L3120) checks `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_*`). Demo mode is strictly gated to `import.meta.env.MODE === "demo"`. Service worker `${BASE_URL}sw.js` registers only in `PROD && !useDemo && hasSupabaseConfig`.
-- **Supabase Client:** [`admin-web/hosted.ts`](admin-web/hosted.ts#L20-L47) configures PKCE flow with `storageKey: "emiguard-staff"`, `autoRefreshToken: true`, `persistSession: true`, and exponential backoff realtime reconnect.
+- **Supabase Client:** [`admin-web/src/shared/lib/hosted.ts`](admin-web/src/shared/lib/hosted.ts#L20-L47) configures PKCE flow with `storageKey: "emiguard-staff"`, `autoRefreshToken: true`, `persistSession: true`, and exponential backoff realtime reconnect.
 - **Design System Preview Gate:** [`admin-web/main.tsx`](admin-web/main.tsx#L870) restricts page index `16` to `import.meta.env.DEV`.
 - **Device Control Centre:** [`admin-web/device-financing.tsx`](admin-web/device-financing.tsx#L717-L746) enforces `actionAvailability()`:
   - Blocks `request_partial_restriction` / `request_full_restriction` if `on_hold`, `balance <= 0`, `<30`/`<60` DPD, missing formal notices, or `!api || !stagingProfile`.

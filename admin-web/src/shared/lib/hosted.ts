@@ -15,7 +15,7 @@ import {
   type CompatibilityRow,
   type RegisteredDeviceOverviewRow,
   type QrKind,
-} from "./model";
+} from "../types/model";
 
 export function connect() {
   const url = import.meta.env.VITE_SUPABASE_URL;

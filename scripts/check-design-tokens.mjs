@@ -12,7 +12,7 @@ import path from "node:path";
 const ROOTS = ["admin-web", "customer-web"];
 const EXCLUDE_FILES = new Set([
   path.normalize("admin-web/src/design-system/tokens/_primitives.scss"),
-  path.normalize("admin-web/qr-encoder.ts"),
+  path.normalize("admin-web/src/shared/lib/qr-encoder.ts"),
   path.normalize("admin-web/learning-data.ts"), // Text references only
 ]);
 

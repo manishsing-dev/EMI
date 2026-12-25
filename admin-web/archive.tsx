@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { Row } from "./model";
+import type { Row } from "./src/shared/types/model";
 type Kind = "customer" | "device";
 export type ArchiveApi = (
   kind: Kind,

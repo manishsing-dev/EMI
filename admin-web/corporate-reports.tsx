@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { connect } from "./hosted";
+import type { connect } from "./src/shared/lib/hosted";
 import { downloadCorporateCsv } from "./corporate-setup";
 
 type Props = { client: NonNullable<ReturnType<typeof connect>>; company: string };

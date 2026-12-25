@@ -5,7 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import type { Row } from "./model";
+import type { Row } from "../types/model";
 import { useState } from "react";
 export function useDirectory(
   records: Row[],

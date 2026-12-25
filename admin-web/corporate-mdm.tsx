@@ -13,10 +13,10 @@ import {
   FileCheck2,
   Settings2,
 } from "lucide-react";
-import type { DeviceControlAction, DeviceFinancingRow, Workspace } from "./model";
-import { connect } from "./hosted";
+import type { DeviceControlAction, DeviceFinancingRow, Workspace } from "./src/shared/types/model";
+import { connect } from "./src/shared/lib/hosted";
 import { formatDateTimeIST } from "./src/design-system/utilities/format";
-import { QrCodeSvg } from "./qr-code";
+import { QrCodeSvg } from "./src/shared/components/qr-code";
 import { CorporateOnboardingWizard } from "./corporate-onboarding-wizard";
 import "./corporate-mdm.css";
 

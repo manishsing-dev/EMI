@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
-import type { Row, Workspace } from "./model";
+import type { Row, Workspace } from "./src/shared/types/model";
 import "./test-device.css";
 
 export function soleOwner(people: Row[], email: string) {

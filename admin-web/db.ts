@@ -12,7 +12,7 @@ export async function start() {
     });
   await db.exec(session);
 }
-import { derive, type Row, type Workspace } from "./model";
+import { derive, type Row, type Workspace } from "./src/shared/types/model";
 import { shop } from "./demo";
 export async function query(sql: string, params: any[] = []) {
   return (await db.query<Row>(sql, params)).rows;

@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from "react";
-import { type Row, sum } from "./model";
+import { type Row, sum } from "../types/model";
 export const money = (n: number) =>
   "₹" +
   (n / 100).toLocaleString("en-IN", { minimumFractionDigits: n % 100 ? 2 : 0 });

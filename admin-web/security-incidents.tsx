@@ -63,9 +63,9 @@ export type IncidentIndexApi = (kind: string, sale: string, offset: number) => P
 
 export function SecurityIncidentIndex({ api, loans, revision, openSale }: {
   api: IncidentIndexApi;
-  loans: import("./model").Row[];
+  loans: import("./src/shared/types/model").Row[];
   revision: number;
-  openSale: (loan: import("./model").Row) => void;
+  openSale: (loan: import("./src/shared/types/model").Row) => void;
 }) {
   const [kind, setKind] = useState("");
   const [sale, setSale] = useState("");

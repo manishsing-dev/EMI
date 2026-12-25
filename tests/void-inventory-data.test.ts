@@ -6,7 +6,7 @@ import {
   RELEASE_STATE_LABELS,
   deriveFinancialState,
   evaluateVoidEligibility,
-} from "../admin-web/sale-utils.ts";
+} from "../admin-web/src/shared/lib/sale-utils.ts";
 
 test("deriveFinancialState separates financial status cleanly from device and inventory states", () => {
   assert.equal(deriveFinancialState({ archived_at: "2026-12-23T00:00:00Z" }), "archived");

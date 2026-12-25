@@ -28,7 +28,7 @@ const CorporateApplicationsLazy = lazy(() => import("./corporate-applications").
 const CorporateComplianceReportLazy = lazy(() => import("./corporate-reports").then((m) => ({ default: m.ComplianceReport })));
 const CorporateSupportCasesLazy = lazy(() => import("./corporate-support-cases").then((m) => ({ default: m.CorporateSupportCases })));
 import "./corporate-applications.css";
-import { connect as connectHosted } from "./hosted";
+import { connect as connectHosted } from "./src/shared/lib/hosted";
 import {
   DesignSystemProvider,
   StatusBadge,
@@ -38,11 +38,11 @@ import {
   type ThemeMode,
 } from "./src/design-system";
 import { csvCell } from "./src/design-system/utilities/format";
-import { buildSaleTimeline } from "./sale-timeline";
+import { buildSaleTimeline } from "./src/shared/lib/sale-timeline";
 import { FinancialCopy, KycFiles } from "./documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
 import { NewSaleWizard, type RegistrationPrefill } from "./new-sale-wizard";
-import { QrCodeSvg } from "./qr-code";
+import { QrCodeSvg } from "./src/shared/components/qr-code";
 import { ReleaseWizard } from "./release-wizard";
 import { VoidWizard } from "./void-wizard";
 import { DataManagement } from "./data-management";
@@ -64,8 +64,8 @@ import {
   writeInventoryIntegrationSetting,
   type DeviceReleaseState,
   type EnrollmentStatus,
-} from "./sale-utils";
-import { parseHundredths } from "./money-input";
+} from "./src/shared/lib/sale-utils";
+import { parseHundredths } from "./src/shared/lib/money-input";
 import {
   ShieldCheck,
   LayoutDashboard,
@@ -112,14 +112,14 @@ import "./retail.css";
 import "./src/design-system/utilities/responsive.css";
 import "./src/design-system/utilities/shared-components.scss";
 import "./dashboard.scss";
-import {useDirectory} from "./directory";
+import {useDirectory} from "./src/shared/hooks/directory";
 import "./learning-center.css";
 import "./src/design-system/utilities/application.scss";
 import { CashClose } from "./cash-close";
-import { Grid } from "./grid";
+import { Grid } from "./src/shared/components/grid";
 import { SaleSecurityIncidents, SecurityIncidentIndex } from "./security-incidents";
-import { sum, type Row, type Workspace, derive } from "./model";
-import { money, date, statuses } from "./charts";
+import { sum, type Row, type Workspace, derive } from "./src/shared/types/model";
+import { money, date, statuses } from "./src/shared/components/charts";
 type Data = ReturnType<typeof derive>;
 const pages = [
   "Dashboard",
@@ -291,7 +291,7 @@ export function App({
   const [savingSale, setSavingSale] = useState(false);
   const working = busy || savingSale || enrollmentBusy || voidBusy;
   const [syncError, setSyncError] = useState(false);
-  const [connection, setConnection] = useState<import("./realtime").Connection>("Connecting");
+  const [connection, setConnection] = useState<import("./src/shared/lib/realtime").Connection>("Connecting");
   const [deviceRevision, deviceChanged] = useState(0);
   const [staffRevision, staffChanged] = useState(0);
   const [cashRevision, cashChanged] = useState(0);
@@ -300,7 +300,7 @@ export function App({
   const resync = useRef<()=>void>(()=>{});
   useEffect(() => {
     if (!workspace.watch) return;
-    const pending = new Set<import("./realtime").Topic>();
+    const pending = new Set<import("./src/shared/lib/realtime").Topic>();
     let active = true, fetching = false, attempts = 0;
     let timer: number | undefined;
     function schedule(delay = 200) {
@@ -312,7 +312,7 @@ export function App({
       if ((document.hidden || holdRefresh.current) && !pending.has("access")) return;
       const batch=new Set(pending);
       pending.clear();
-      const has=(topic:import("./realtime").Topic)=>batch.has("all")||batch.has(topic);
+      const has=(topic:import("./src/shared/lib/realtime").Topic)=>batch.has("all")||batch.has(topic);
       fetching=true;
       try {
         if(has("access") || has("portfolio") || has("inventory")){

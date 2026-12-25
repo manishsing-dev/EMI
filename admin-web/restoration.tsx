@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import type { DeviceFinancingRow } from "./model";
+import type { DeviceFinancingRow } from "./src/shared/types/model";
 type History = {
   id: string;
   issued_at: string;

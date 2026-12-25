@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Check, Copy, X } from "lucide-react";
-import { QrCodeSvg } from "../../admin-web/qr-code";
+import { QrCodeSvg } from "../../admin-web/src/shared/components/qr-code";
 import type { AgeGroup, FamilyInvitation } from "../types";
 
 interface EnrollmentWizardProps {

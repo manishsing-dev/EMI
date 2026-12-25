@@ -1,6 +1,6 @@
 import { RestorePanel } from "./restoration";
 import { CommandHistory } from "./command-history";
-import { connect as connectHosted } from "./hosted";
+import { connect as connectHosted } from "./src/shared/lib/hosted";
 import { useEffect, useRef, useState } from "react";
 import {
   Shield,
@@ -28,17 +28,17 @@ import type {
   DeviceSlaEvent,
   Row,
   Workspace,
-} from "./model";
-import { money } from "./charts";
+} from "./src/shared/types/model";
+import { money } from "./src/shared/components/charts";
 import { csvCell, formatDateTimeIST } from "./src/design-system/utilities/format";
-import { buildPdfBlob, downloadBlob } from "./pdf";
-import { QrCodeSvg } from "./qr-code";
+import { buildPdfBlob, downloadBlob } from "./src/shared/lib/pdf";
+import { QrCodeSvg } from "./src/shared/components/qr-code";
 import {
   COMMAND_STATUS_LABELS,
   isValidApiBaseUrl,
   isValidHttpsUrl,
   normalizeCommandStatus,
-} from "./sale-utils";
+} from "./src/shared/lib/sale-utils";
 
 const NOTICE_LABELS: Record<DeviceNoticeType, string> = {
   reminder: "Payment reminder (0–29 DPD)",

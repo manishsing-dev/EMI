@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { connect } from "./hosted";
+import type { connect } from "./src/shared/lib/hosted";
 
 type Case = {company_id: string; id: string; subject: string; state: string; updated_at: string};
 type Message = {author_scope: string; body: string; sent_at: string};

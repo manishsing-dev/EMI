@@ -6,7 +6,7 @@
 3. **Unverified Compliance Copy:** Step 3 previously displayed `"RBI-2026 compliant DPC"` on a pre-save draft screen.
 
 ## Corrections Implemented
-- **`admin-web/sale-utils.ts`:**
+- **`admin-web/src/shared/lib/sale-utils.ts`:**
   - Added `parseQrPayloadKind()` distinguishing **`device_registration_reference`**, **`internal_enrollment_reference`**, **`customer_account_link`**, **`managed_test_provisioning`**, and **`unknown`**.
   - Added `buildCustomerLinkUrl()` producing clean hash-fragment links (`.../customer-web/#loan=...&token=...`) so tokens never appear in query parameters or HTTP server logs.
 - **`admin-web/new-sale-wizard.tsx`:**

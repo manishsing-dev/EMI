@@ -33,12 +33,12 @@ Every finding below is backed by direct source inspection, test execution, or li
    - Also missing `compliance_audit_logs` write, `p_kind` allowlist check, and `p_offset` upper bound.
 
 6. **`CUST-05` — KYC Upload Silent Metadata Loss (P1)**
-   - `admin-web/hosted.ts:271-279` uploads to `kyc-private` Storage and calls `client.rpc("record_kyc_document", ...)` **without checking `{ error }`**. If the RPC fails, upload succeeds visually while the DB metadata row is silently lost and the Storage file is orphaned.
+   - `admin-web/src/shared/lib/hosted.ts:271-279` uploads to `kyc-private` Storage and calls `client.rpc("record_kyc_document", ...)` **without checking `{ error }`**. If the RPC fails, upload succeeds visually while the DB metadata row is silently lost and the Storage file is orphaned.
    - `documents.tsx:120,136` hardcodes review notes (`"Verified by owner"` / `"Rejected; upload clearer copy"`).
    - `hosted.ts:246` caps `storage.list` at `100` files; `hosted.ts:260` `listKycMeta()` has no pagination.
 
 7. **`INV-02` — Optional Inventory Integration Toggle Is localStorage-Only (P1)**
-   - `admin-web/data-management.tsx:263` and `admin-web/sale-utils.ts:624` read/write `emiguard-inventory-integration-v1` in `localStorage` only.
+   - `admin-web/data-management.tsx:263` and `admin-web/src/shared/lib/sale-utils.ts:624` read/write `emiguard-inventory-integration-v1` in `localStorage` only.
    - Never calls `public.set_inventory_integration` (`20261223001200`, which itself returns `404 / PGRST202` on staging).
 
 8. **`ENR-05` — Android Revoked Enrollment Token Bypasses State D (P1)**

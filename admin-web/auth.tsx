@@ -7,8 +7,8 @@ import {
   type FormEvent,
 } from "react";
 import { ShieldCheck, Store, ArrowRight, KeyRound } from "lucide-react";
-import { connect, hosted, memberships, type Membership } from "./hosted";
-import type { Workspace, derive, GuarantorDashboardShop } from "./model";
+import { connect, hosted, memberships, type Membership } from "./src/shared/lib/hosted";
+import type { Workspace, derive, GuarantorDashboardShop } from "./src/shared/types/model";
 import { GuarantorPortal } from "./guarantor-portal";
 import "./auth.css";
 type DashboardProps = {

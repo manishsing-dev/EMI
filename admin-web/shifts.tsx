@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { money } from "./charts";
-import { parseHundredths } from "./money-input";
+import { money } from "./src/shared/components/charts";
+import { parseHundredths } from "./src/shared/lib/money-input";
 
 type Movement = {
   revision: number;

@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
-import { QrCodeSvg } from "./qr-code";
+import { QrCodeSvg } from "./src/shared/components/qr-code";
 import {
   calculateEmiSchedule,
   FAQ_ITEMS,

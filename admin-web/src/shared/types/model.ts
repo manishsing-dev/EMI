@@ -1,4 +1,4 @@
-import type { EnrollmentStatus } from "./sale-utils";
+import type { EnrollmentStatus } from "../lib/sale-utils";
 
 export type Row = Record<string, any>;
 export type CustomerLookupResult = {
@@ -288,19 +288,19 @@ export type DeviceFinancingRow = {
   }>;
 };
 export type Workspace = {
-  securityIncidentIndex?: import('./security-incidents').IncidentIndexApi;
-  securityIncidents?: import("./security-incidents").IncidentApi;
-  branchAdmin?:import("./branches").BranchAdminApi;
-  returns?:import("./returns").ReturnApi;
-  paymentsApi?:import("./payments").PaymentsApi;
-  integrations?:import("./integrations").IntegrationApi;
-  push?:import("./push-console").PushApi;
-  summary?:import("./operations").LoadSummary;
-  watch?: import("./realtime").Watch;
-  archive?: import("./archive").ArchiveApi;
+  securityIncidentIndex?: import("../../../security-incidents").IncidentIndexApi;
+  securityIncidents?: import("../../../security-incidents").IncidentApi;
+  branchAdmin?: import("../../../branches").BranchAdminApi;
+  returns?: import("../../../returns").ReturnApi;
+  paymentsApi?: import("../../../payments").PaymentsApi;
+  integrations?: import("../../../integrations").IntegrationApi;
+  push?: import("../../../push-console").PushApi;
+  summary?: import("../../../operations").LoadSummary;
+  watch?: import("../lib/realtime").Watch;
+  archive?: import("../../../archive").ArchiveApi;
   manageBorrowerLink?: (loan:string,revoke:boolean)=>Promise<string|null>;
-  shift?: import("./shifts").ShiftApi;
-  cashClose?: import("./cash-close").CloseApi;
+  shift?: import("../../../shifts").ShiftApi;
+  cashClose?: import("../../../cash-close").CloseApi;
   shop: string;
   name: string;
   user: string;
@@ -487,8 +487,8 @@ export type Workspace = {
     ) => Promise<{ session_id: string; loan_id: string; device_id: string; note: string }>;
   };
   deviceFinancing?: {
-    restore?:import('./restoration').RestoreApi;
-    commandHistory: (loan:string) => Promise<import("./command-history").Delivery[]>;
+    restore?: import("../../../restoration").RestoreApi;
+    commandHistory: (loan: string) => Promise<import("../../../command-history").Delivery[]>;
     overview: () => Promise<DeviceFinancingRow[]>;
     slaReport: () => Promise<DeviceSlaEvent[]>;
     auditLogs: () => Promise<ComplianceAuditLog[]>;

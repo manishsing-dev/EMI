@@ -1,4 +1,4 @@
-import { encodeQrMatrix } from "./qr-encoder";
+import { encodeQrMatrix } from "../lib/qr-encoder";
 
 export { encodeQrMatrix };
 

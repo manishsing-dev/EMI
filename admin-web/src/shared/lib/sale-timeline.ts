@@ -1,4 +1,4 @@
-import type { Row } from "./model";
+import type { Row } from "../types/model";
 import { ENROLLMENT_LABELS, type EnrollmentStatus } from "./sale-utils.ts";
 
 const formatInr = (paise: number) =>

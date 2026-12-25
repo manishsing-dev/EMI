@@ -50,13 +50,13 @@ Use the prompt below for the next implementation session. It contains **only** v
 
 5. **Web Security & Silent Data-Loss Quick Fixes (`REP-01`, `CUST-05`, `SYS-07`):**
    - Apply `csvCell()` to ledger export (`admin-web/main.tsx:1430`) and audit CSV export (`admin-web/device-financing.tsx:582`).
-   - Check `{ error }` returned by `record_kyc_document` in `admin-web/hosted.ts:271-279`; remove the uploaded Storage object if the RPC fails.
+   - Check `{ error }` returned by `record_kyc_document` in `admin-web/src/shared/lib/hosted.ts:271-279`; remove the uploaded Storage object if the RPC fails.
    - Remove unreferenced `public/assets/aistudio/` screenshots (1.95 MB copied into `dist/`), fix `scripts/staging-bundle.mjs` (remove hardcoded `!== 34`), add `lint:tokens` to `.github/workflows/ci.yml`, clean up root `.log` files, and harden `scripts/build-android.{ps1,sh}` against stale APK exports (add secret scan, Base64URL QR checksum, and `apksigner verify` to `.ps1`).
 
 ## Batch 2 — P1 Workflow Completion & Android Reliability
 
 1. **Wire Migration `#39` RPCs & Remove Fake Fallbacks (`AGR-01`, `AGR-02`, `AGR-03`, `AGR-04`, `INV-02`, `DAT-01`):**
-   - Wire `set_inventory_integration`, `cancel_agreement`, `archive_agreement`, and `data_management_summary` in `admin-web/hosted.ts`, `data-management.tsx`, `void-wizard.tsx`, and `main.tsx` (replacing the stub Cancel button and localStorage-only toggle).
+   - Wire `set_inventory_integration`, `cancel_agreement`, `archive_agreement`, and `data_management_summary` in `admin-web/src/shared/lib/hosted.ts`, `data-management.tsx`, `void-wizard.tsx`, and `main.tsx` (replacing the stub Cancel button and localStorage-only toggle).
    - Remove fake client-side UUID token generation (`main.tsx:1954-1959, 2331`, `device-financing.tsx:530,549`), fake `void-wizard.tsx:56-60` success, and fake `release-wizard.tsx:166-175` Stage 5 advance.
    - Remove `'verified'` from manual dropdown (`new-sale-wizard.tsx:1401`) and `canTransitionEnrollment` (`sale-utils.ts:255`).
 
@@ -70,7 +70,7 @@ Use the prompt below for the next implementation session. It contains **only** v
 
 3. **Web UX, PDF & Customer Portal Fixes (`CUST-03`, `DOC-01`, `AGR-06`, `AGR-07`, `POR-01`, `POR-02`):**
    - Add standalone customer profile edit in Customers directory; editable KYC review notes; paginate `listKycMeta()` and `storage.list`.
-   - Support Unicode (Devanagari/Gujarati) rendering in PDFs (`admin-web/pdf.ts`).
+   - Support Unicode (Devanagari/Gujarati) rendering in PDFs (`admin-web/src/shared/lib/pdf.ts`).
    - Show replacement device model/serial instead of raw UUID in `returns.tsx:214`; fix `sale-timeline.ts:55,68` field mismatch (`posted`/`opened`).
    - Validate `https://` scheme on `live.shop_maps_url` in `customer-web/portal.tsx:311`, hide `"Offline demo file (unverified)"` tab in hosted mode, add theme toggle, and fix `public/sw.js` route-aware offline fallback.
    - Remove dev/ADB/`simulated` copy from Android release UI, fix `QrScannerOverlay` TalkBack focus bleed, and localize hardcoded Compose strings into Hindi/Gujarati.

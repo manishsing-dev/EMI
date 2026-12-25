@@ -19,10 +19,10 @@ import {
   type DeviceCheckResult,
   type Row,
   type Workspace,
-} from "./model";
-import { money, date } from "./charts";
-import { parseHundredths } from "./money-input";
-import { QrCodeSvg } from "./qr-code";
+} from "./src/shared/types/model";
+import { money, date } from "./src/shared/components/charts";
+import { parseHundredths } from "./src/shared/lib/money-input";
+import { QrCodeSvg } from "./src/shared/components/qr-code";
 import {
   ENROLLMENT_LABELS,
   buildEnrollmentReferenceCode,
@@ -32,7 +32,7 @@ import {
   normalizeIndianPhone,
   parseDeviceScanPayload,
   type EnrollmentStatus,
-} from "./sale-utils";
+} from "./src/shared/lib/sale-utils";
 
 type WizardStep = 1 | 2 | 3 | 4;
 type CustomerMode = "new" | "existing" | "update_profile";

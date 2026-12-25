@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSaleTimeline, enrollmentStepIndex } from "../admin-web/sale-timeline.ts";
+import { buildSaleTimeline, enrollmentStepIndex } from "../admin-web/src/shared/lib/sale-timeline.ts";
 
 test("buildSaleTimeline emits chronological real events with zero fabrication", () => {
   const events = buildSaleTimeline({

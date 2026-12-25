@@ -7,10 +7,10 @@ import "../admin-web/src/design-system/utilities/design-system.css";
 import "../admin-web/style.css";
 import "../admin-web/retail.css";
 import "../admin-web/src/design-system/utilities/shared-components.scss";
-import { money, date } from "../admin-web/charts";
-import { connect } from "../admin-web/hosted";
+import { money, date } from "../admin-web/src/shared/components/charts";
+import { connect } from "../admin-web/src/shared/lib/hosted";
 import { OwnerQr } from "../admin-web/owner-qr";
-import { isValidHttpsUrl } from "../admin-web/sale-utils";
+import { isValidHttpsUrl } from "../admin-web/src/shared/lib/sale-utils";
 
 type Item = { day: string; amount: number; paid: number; number: string };
 type Statement = {
