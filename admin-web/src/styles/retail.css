@@ -1925,3 +1925,80 @@
   color: var(--ink);
   background: transparent;
 }
+
+/* ---- Premium polish for Workers / Directory toolbar & rows ---- */
+.app .directory.customers {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.app .directory.customers .pad,
+.app .directory.customers .toolbar,
+.app .directory.customers .directory-bar,
+.app .directory.customers .controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 12px;
+}
+
+.app .directory.customers select {
+  width: auto;
+  min-width: 165px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--ink);
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.app .directory.customers .cust-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.app .directory.customers table.cust-table .person,
+.app .directory.customers table.cust-table button.person,
+.app .directory.customers table.cust-table .cust-cell-main {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 2px 0 !important;
+  overflow: visible !important;
+  white-space: nowrap;
+  width: auto;
+  min-width: max-content;
+}
+
+.app .directory.customers table.cust-table thead th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 10px 12px;
+}
+
+.app .directory.customers table.cust-table tbody tr {
+  background: var(--card);
+  transition: background-color 120ms ease;
+}
+
+.app .directory.customers table.cust-table tbody tr:hover {
+  background: var(--bg);
+}
+
+.app .directory.customers table.cust-table td {
+  padding: 14px 12px;
+  vertical-align: middle;
+}
