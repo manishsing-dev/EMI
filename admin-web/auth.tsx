@@ -552,8 +552,12 @@ export function Auth({
             {error && <p role="alert">{error}</p>}
             {notice && <p role="status">{notice}</p>}
             {step === "login" && (
-              <button
-                className="outline"
+              <>
+                <a className="outline" href="#/apply" style={{ textAlign: "center", display: "block", marginBottom: 8 }}>
+                  Register your company
+                </a>
+                <button
+                  className="outline"
                 disabled={busy}
                 onClick={() => {
                   fail("");
@@ -563,6 +567,7 @@ export function Auth({
               >
                 Create staff account
               </button>
+              </>
             )}
             {step !== "loading" && (
               <button
