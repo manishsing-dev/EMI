@@ -125,6 +125,7 @@ import { pages, icons, PLATFORM_ADMIN_HASH, type DashboardSection, mask, initial
 import { WorkersPage } from "./src/modules/workers/pages/WorkersPage";
 import { InventoryPage } from "./src/modules/inventory/pages/InventoryPage";
 import { ReportsPage } from "./src/modules/reports/pages/ReportsPage";
+import { DisputesPage } from "./src/modules/disputes/pages/DisputesPage";
 export function App({
   initial,
   workspace,
@@ -1415,23 +1416,7 @@ export function App({
             </section>
           )}
           {page === 5 && (
-            <section>
-              {table(
-                ["Customer", "Reason", "Status"],
-                cases
-                  .filter((c) => list.some((l) => l.id === c.loan))
-                  .map((c) => (
-                    <tr key={c.id}>
-                      <td>{person(list.find((l) => l.id === c.loan)!)}</td>
-                      <td>{c.reason}</td>
-                      <td>{c.resolution || "Review hold"}</td>
-                    </tr>
-                  )),
-              )}
-              <div className="pad">
-                Open an agreement to submit or resolve a dispute.
-              </div>
-            </section>
+            <DisputesPage cases={cases} list={list} renderTable={table} renderPerson={person} />
           )}
           {page === 3 && saleView === "incidents" && workspace.securityIncidentIndex && (
             <SecurityIncidentIndex api={workspace.securityIncidentIndex} loans={list} revision={deviceRevision} openSale={open} />
