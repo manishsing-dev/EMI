@@ -33,6 +33,38 @@ internal object DeviceControlManager {
     fun isDeviceOwner(context: Context): Boolean =
         runCatching { dpm(context).isDeviceOwnerApp(context.packageName) }.getOrDefault(false)
 
+    /**
+     * Probes real OS and permission capabilities for honest device readiness reporting.
+     * Never reports unverified or simulated capabilities as true.
+     */
+    fun probeCapabilities(context: Context): org.json.JSONObject {
+        val manager = dpm(context)
+        val isOwner = runCatching { manager.isDeviceOwnerApp(context.packageName) }.getOrDefault(false)
+        val lockPermitted = isOwner && runCatching { manager.isLockTaskPermitted(context.packageName) }.getOrDefault(false)
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val notificationsEnabled = nm?.areNotificationsEnabled() == true
+        val alarmChannelReady = notificationsEnabled &&
+            nm?.getNotificationChannel("emiguard_local_ring")?.importance != NotificationManager.IMPORTANCE_NONE
+        val locGranted = DeviceLocationHelper.hasPermission(context)
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager
+        val gpsEnabled = runCatching { lm?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) == true }.getOrDefault(false)
+        val netEnabled = runCatching { lm?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) == true }.getOrDefault(false)
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        val batteryExempt = runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
+        return org.json.JSONObject()
+            .put("device_owner_active", isOwner)
+            .put("lock_task_permitted", lockPermitted)
+            .put("wipe_supported", isOwner && BuildConfig.IS_CORPORATE_MDM)
+            .put("ring_notifications_enabled", notificationsEnabled)
+            .put("ring_alarm_channel_ready", alarmChannelReady)
+            .put("location_permission_granted", locGranted)
+            .put("location_gps_enabled", gpsEnabled)
+            .put("location_network_enabled", netEnabled)
+            .put("battery_optimization_exempt", batteryExempt)
+            .put("background_sync_ready", isOwner || batteryExempt)
+            .put("amapi_linked", false)
+    }
+
     /** Reads actual Android OS policy state directly from DevicePolicyManager (never simulated). */
     fun readActualOsState(context: Context): Map<String, String> {
         val manager = dpm(context)

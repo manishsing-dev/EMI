@@ -12,6 +12,8 @@ import { AgreementActionsTab } from "../components/AgreementActionsTab";
 import { AgreementActivityTab } from "../components/AgreementActivityTab";
 import { AgreementCustomerTab } from "../components/AgreementCustomerTab";
 import { AgreementDeviceTab } from "../components/AgreementDeviceTab";
+import { AgreementDocumentsTab } from "../components/AgreementDocumentsTab";
+import { AgreementGuarantorsTab } from "../components/AgreementGuarantorsTab";
 import { AgreementHero, type SaleTab } from "../components/AgreementHero";
 import { AgreementOverviewTab } from "../components/AgreementOverviewTab";
 import { AgreementPaymentsTab } from "../components/AgreementPaymentsTab";
@@ -24,6 +26,7 @@ export interface AgreementDetailsViewProps {
   clerk: boolean;
   hasSignOut: boolean;
   workspace: Workspace;
+  customers: Row[];
   payments: Row[];
   inventoryIntegrationEnabled: boolean;
   deviceRevision: number;
@@ -150,8 +153,34 @@ export function AgreementDetailsView(p: AgreementDetailsViewProps) {
             />
           )}
 
+          {saleTab === "guarantors" && (
+            <AgreementGuarantorsTab
+              current={current}
+              owner={owner}
+              clerk={clerk}
+              customers={p.customers}
+              workspace={workspace}
+              onReload={onReload}
+              onNotice={setLinkNotice}
+              onError={p.fail}
+            />
+          )}
+
+          {saleTab === "documents" && (
+            <AgreementDocumentsTab
+              current={current}
+              owner={owner}
+              workspace={workspace}
+              onOpenReceipt={(loanId, receiptId) => {
+                pick(loanId);
+                setReceipt(receiptId);
+                show("Cash receipt");
+              }}
+            />
+          )}
+
           {saleTab === "customer" && (
-            <AgreementCustomerTab current={current} clerk={clerk} owner={owner} workspace={workspace} onManageGuarantor={() => go(9)} />
+            <AgreementCustomerTab current={current} clerk={clerk} owner={owner} workspace={workspace} onManageGuarantor={() => setSaleTab("guarantors")} />
           )}
 
           {saleTab === "actions" && (
@@ -165,7 +194,7 @@ export function AgreementDetailsView(p: AgreementDetailsViewProps) {
               onExportStatement={() => exportAgreementStatement(current, today)}
               onShareAgreementUrl={() => copyAgreementShareUrl(current.id, saleTab, setLinkNotice)}
               onOpenDeviceTab={() => setSaleTab("device")} onOpenReleaseWizard={() => p.setReleaseWizardOpen(true)}
-              onOpenReturnModal={() => show("Return or replace device")} onManageGuarantor={() => go(9)}
+              onOpenReturnModal={() => show("Return or replace device")} onManageGuarantor={() => setSaleTab("guarantors")}
               onOpenSignedHandover={() => show("Signed handover")} onOpenCustomerTab={() => setSaleTab("customer")}
               onOpenDispute={() => show("Open dispute")} onOpenActivityTab={() => setSaleTab("activity")}
               onOpenDeviceReturn={() => show("Record device return")} onOpenVoidWizard={() => p.setVoidWizardOpen(true)}

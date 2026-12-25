@@ -17,6 +17,7 @@ import type { DeviceControlAction, DeviceFinancingRow, Workspace } from "../../.
 import { connect } from "../../../shared/lib/hosted";
 import { formatDateTimeIST } from "../../../design-system/utilities/format";
 import { QrCodeSvg } from "../../../shared/components/qr-code";
+import { CorporateAssetDetailsPanel } from "../components/CorporateAssetDetailsPanel";
 import { CorporateOnboardingWizard } from "./corporate-onboarding-wizard";
 import "../corporate-mdm.css";
 
@@ -667,6 +668,8 @@ export function CorporateMdmConsole({
                       </div>
                     ) : <p className="mdm-empty-note">No assignment history recorded yet.</p>}
                   </div>
+
+                  <CorporateAssetDetailsPanel shop={workspace.shop} loanId={selected.loan} revision={history.length} />
                 </>
               )}
             </>

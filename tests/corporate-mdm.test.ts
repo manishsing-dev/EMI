@@ -133,3 +133,22 @@ test("update-apk-metadata.mjs computes 43-char Base64URL SHA-256 and rejects non
     ),
   );
 });
+
+test("Super Admin portal (#/super-admin) is locked exclusively to msms5476@gmail.com and supports 0-shop standalone boot", () => {
+  const constantsSrc = readFileSync("admin-web/src/shell/constants.ts", "utf8");
+  assert.ok(constantsSrc.includes('SUPER_ADMIN_EMAIL = "msms5476@gmail.com"'));
+  assert.ok(constantsSrc.includes('SUPER_ADMIN_HASH = "#/super-admin"'));
+
+  const hookSrc = readFileSync("admin-web/src/app/hooks/usePlatformAdmin.ts", "utf8");
+  assert.ok(hookSrc.includes('sb.rpc("is_platform_admin")'));
+  assert.ok(hookSrc.includes("email === SUPER_ADMIN_EMAIL"));
+
+  const pageSrc = readFileSync("admin-web/src/modules/corporate/pages/PlatformSuperAdminPage.tsx", "utf8");
+  assert.ok(pageSrc.includes("userEmail.trim().toLowerCase() !== SUPER_ADMIN_EMAIL"));
+  assert.ok(pageSrc.includes('"overview"') && pageSrc.includes('"applications"') && pageSrc.includes('"keys"') && pageSrc.includes('"support"'));
+
+  const authSrc = readFileSync("admin-web/src/modules/auth/pages/auth.tsx", "utf8");
+  assert.ok(authSrc.includes("identity.current.trim().toLowerCase() === SUPER_ADMIN_EMAIL"));
+  assert.ok(authSrc.includes("<PlatformSuperAdminPage"));
+  assert.ok(authSrc.includes("SUPER_ADMIN_HASH"));
+});

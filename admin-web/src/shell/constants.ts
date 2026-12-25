@@ -18,20 +18,20 @@ import {
 
 export const pages = [
   "Dashboard",
-  "Workers",
+  "Device Users",
   "Inventory",
-  "Allocating Assets",
-  "Collections",
+  "Sales",
+  "Payments",
   "Disputes",
   "Reports",
   "Settings",
-  "Device Controls",
+  "All Devices",
   "Guarantors",
   "Compatibility",
   "Learning Center",
   "Cash management",
   "Push diagnostics",
-  "Payments",
+  "Payments & UPI",
   "Returns & refunds",
   "Design system",
   "Platform Super Admin",
@@ -58,7 +58,11 @@ export const icons = [
   ShieldCheck,
 ];
 
+export const SUPER_ADMIN_EMAIL = "msms5476@gmail.com";
+export const SUPER_ADMIN_HASH = "#/super-admin";
 export const PLATFORM_ADMIN_HASH = "#/platform-admin";
+export const isPlatformAdminRouteHash = (hash: string) =>
+  hash === SUPER_ADMIN_HASH || hash === PLATFORM_ADMIN_HASH;
 export type DashboardSection = "overview" | "staff" | "emis" | "devices" | "insights";
 
 export const mask = (s: string) => "•••• " + s.slice(-4);

@@ -73,6 +73,60 @@ export function AgreementActionsTab({
 }: AgreementActionsTabProps) {
   return (
     <div className="sale-module-stack action-centre">
+      {current.sale_type === "cash" && (
+        <div className="action-centre-group">
+          <h3>Cash sale operations</h3>
+          <div className="action-centre-grid">
+            {current.balance > 0 && (
+              <button type="button" className="action-centre-item is-primary" onClick={onCollectPayment}>
+                <strong>Collect remaining balance</strong>
+                <span>Balance {money(current.balance)}</span>
+              </button>
+            )}
+            <button type="button" className="action-centre-item" onClick={onOpenPaymentHistory}>
+              <strong>Payment receipts</strong>
+              <span>{current.entries.length} receipts recorded</span>
+            </button>
+            {!clerk && (
+              <button type="button" className="action-centre-item" onClick={onManageGuarantor}>
+                <strong>Manage guarantor / reference</strong>
+                <span>Link or review customer contact</span>
+              </button>
+            )}
+            {owner && workspace.retail?.returnCashSale && current.status !== "Returned" && (
+              <button
+                type="button"
+                className="action-centre-item"
+                disabled={busy}
+                onClick={async () => {
+                  const reason = window.prompt("Reason for returning this cash sale (min 3 chars):");
+                  if (!reason || reason.trim().length < 3) return;
+                  setBusy(true);
+                  fail("");
+                  try {
+                    await workspace.retail!.returnCashSale!({
+                      saleId: current.id,
+                      condition: "resalable",
+                      reason: reason.trim(),
+                    });
+                    setLinkNotice("Cash sale returned and device freed as resalable.");
+                    await onReload();
+                  } catch (err) {
+                    fail(err instanceof Error ? err.message : "Could not return cash sale.");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <strong>Return cash sale (resalable)</strong>
+                <span>Free device for future resale while keeping invoice</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {current.sale_type !== "cash" && (
+      <>
       <div className="action-centre-group">
         <h3>Financial operations</h3>
         <div className="action-centre-grid">
@@ -199,6 +253,8 @@ export function AgreementActionsTab({
             onOpenDataManagement={onOpenDataManagement}
           />
         </div>
+      )}
+      </>
       )}
     </div>
   );

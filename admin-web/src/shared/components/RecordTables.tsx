@@ -45,7 +45,7 @@ export function renderAccounts(
   open: (loan: Row, modal?: string) => void,
 ) {
   return renderTable(
-    ["Customer", "Device", "Next due", "Due amount", "Status", "Action"],
+    ["Device User", "Device", "Next due", "Due amount", "Status", "Action"],
     items.map((l) => (
       <tr key={l.id}>
         <td>{renderPerson(l, open)}</td>

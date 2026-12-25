@@ -20,7 +20,7 @@ export function AgreementCustomerTab({
   return (
     <div className="sale-module-stack">
       <div className="agreement-enroll-bar">
-        <h3>Customer &amp; verification</h3>
+        <h3>Device User &amp; verification</h3>
         <div className="terms-grid">
           <div>
             <small>Name</small>
@@ -41,7 +41,7 @@ export function AgreementCustomerTab({
         </div>
         {!clerk && (
           <button type="button" className="outline" onClick={onManageGuarantor}>
-            Manage guarantor
+            Manage guarantors &amp; references ({Array.isArray(current.guarantors) ? current.guarantors.length : 0})
           </button>
         )}
       </div>

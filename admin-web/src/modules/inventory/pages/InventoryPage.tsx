@@ -48,21 +48,30 @@ export function InventoryPage({
           <EmptyState title="No phones found" description="Try another filter or add a new phone to stock." />
         ) : (
           <div className="ds-entity-grid">
-            {inventoryDirectory.items.map((d) => (
+            {inventoryDirectory.items.map((d) => {
+              const specs = [
+                d.ram_gb ? `${d.ram_gb} GB` : "",
+                d.storage_gb ? `${d.storage_gb} GB` : "",
+                d.color || "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return (
               <div key={d.id} className="ds-entity-grid-item">
                 <EntityCard
                   title={d.model}
-                  subtitle={d.brand || "Mobile device"}
+                  subtitle={[d.brand || "Mobile device", specs].filter(Boolean).join(" · ")}
                   avatar={<Smartphone size={18} aria-hidden="true" />}
                   status={d.tags[0] === "Available" ? "Active" : "Archived"}
-                  statusLabel={d.tags[0]}
+                  statusLabel={String(d.lifecycle_status || d.tags[0])}
                   stats={[
                     { icon: <Smartphone size={14} />, label: "Serial", value: mask(d.serial) },
                     { icon: <MapPin size={14} />, label: "Branch", value: d.branch },
                   ]}
                 />
               </div>
-            ))}
+              );
+            })}
           </div>
         )
       ) : (

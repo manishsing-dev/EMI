@@ -98,9 +98,10 @@ class BootCompletedReceiver : android.content.BroadcastReceiver() {
             DeviceControlManager.applyActiveEmiProtection(context)
         }
         DeviceSyncJobService.schedule(context)
-        val applied = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
-            .getString("applied_state", null)
-        if (BuildConfig.IS_CORPORATE_MDM && applied == "FULL_RESTRICTED" && EmiguardFeatureFlags.AUTO_ENTER_LOCK_TASK_ON_RESUME) {
+        val bootPrefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+        val applied = bootPrefs.getString("applied_state", null)
+        val recoveryActive = bootPrefs.getBoolean("recovery_active", false)
+        if (BuildConfig.IS_CORPORATE_MDM && (applied == "FULL_RESTRICTED" || recoveryActive) && EmiguardFeatureFlags.AUTO_ENTER_LOCK_TASK_ON_RESUME) {
             runCatching {
                 context.startActivity(
                     Intent(context, CustomerActivity::class.java).apply {

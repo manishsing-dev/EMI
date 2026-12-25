@@ -9,6 +9,12 @@ import {
 import { ShieldCheck, Store, ArrowRight, KeyRound } from "lucide-react";
 import { connect, hosted, memberships, type Membership } from "../../../shared/lib/hosted";
 import type { Workspace, derive, GuarantorDashboardShop } from "../../../shared/types/model";
+import {
+  isPlatformAdminRouteHash,
+  SUPER_ADMIN_EMAIL,
+  SUPER_ADMIN_HASH,
+} from "../../../shell/constants";
+import { PlatformSuperAdminPage } from "../../corporate/pages/PlatformSuperAdminPage";
 import { GuarantorPortal } from "../../guarantors/pages/guarantor-portal";
 import "../auth.css";
 type DashboardProps = {
@@ -45,6 +51,8 @@ export function Auth({
   const [scope,selectScope]=useState<BranchChoice>();
   const [items, list] = useState<Membership[]>([]),
     [guarantorShops, setGuarantorShops] = useState<GuarantorDashboardShop[]>([]),
+    [superAdmin, setSuperAdmin] = useState(false),
+    [superAdminView, setSuperAdminView] = useState(false),
     [view, display] = useState<DashboardProps>();
   const [factor, challenge] = useState({ id: "", qr: "", secret: "" });
   const recovery = useRef(false),
@@ -82,6 +90,9 @@ export function Auth({
     version.current++;
     display(undefined);
     list([]);
+    setGuarantorShops([]);
+    setSuperAdmin(false);
+    setSuperAdminView(false);
     scopes([]);selectScope(undefined);
     challenge({ id: "", qr: "", secret: "" });
     identity.current = "";
@@ -157,6 +168,18 @@ export function Auth({
     }
     const claim = await client!.rpc("claim_owner");
     if (claim.error) throw claim.error;
+    const isStrictSuperEmail = identity.current.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+    let isVerifiedSuperAdmin = false;
+    if (isStrictSuperEmail) {
+      const adminRes = await client!.rpc("is_platform_admin");
+      if (!adminRes.error && adminRes.data === true) {
+        isVerifiedSuperAdmin = true;
+      }
+    } else if (isPlatformAdminRouteHash(window.location.hash)) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    setSuperAdmin(isVerifiedSuperAdmin);
+
     const all = await memberships(client!);
     if (v !== version.current) return;
     const branchResult=await client!.rpc("my_branches");
@@ -165,6 +188,18 @@ export function Auth({
     const assigned:BranchChoice[]=branchResult.data||[];
     scopes(assigned);
     list(all);
+
+    // Super Admin (msms5476@gmail.com only) lands directly on the standalone Super Admin Dashboard
+    // even on a fresh database with 0 companies, and handles approvals/keys before SaaS workspaces.
+    if (isVerifiedSuperAdmin) {
+      if (!isPlatformAdminRouteHash(window.location.hash)) {
+        window.history.replaceState(null, "", SUPER_ADMIN_HASH);
+      }
+      setSuperAdminView(true);
+      set("ready");
+      return;
+    }
+
     if(assigned.length&&all.length===0&&assigned.length===1){selectScope(assigned[0]);set("ready");}
     else if(assigned.length)set("shops");
     else if (all.length === 1) await load(all[0], all, v);
@@ -371,6 +406,27 @@ export function Auth({
       lock(false);
     }
   }
+  if (step === "ready" && superAdmin && superAdminView) {
+    return (
+      <PlatformSuperAdminPage
+        standalone
+        userEmail={identity.current}
+        onSignOut={() => void logout()}
+        onOpenCorporateWorkspace={
+          items.length > 0 || branches.length > 0
+            ? () => {
+                setSuperAdminView(false);
+                if (items.length === 1 && branches.length === 0) {
+                  void load(items[0], items, version.current).catch(problem);
+                } else {
+                  set("shops");
+                }
+              }
+            : undefined
+        }
+      />
+    );
+  }
   if(step==="ready"&&scope&&client)return <BranchWorkspace client={client} choice={scope} logout={logout}/>;
   if (step === "ready" && view) return <Dashboard {...view} />;
   if (step === "ready" && guarantorShops.length > 0) {
@@ -412,14 +468,38 @@ export function Auth({
         ) : (
           <>
             {step === "blocked" && (
-              <p>
-                Ask the shop administrator to assign your verified account to a
-                shop. Your account ID is{" "}
-                <code className="u-wrap">
-                  {account.current}
-                </code>
-                .
-              </p>
+              <>
+                <p>
+                  No active company workspace is linked to{" "}
+                  <strong>{identity.current}</strong> yet. Submit a company
+                  registration application or ask an administrator to invite your
+                  account ID:{" "}
+                  <code className="u-wrap">{account.current}</code>.
+                </p>
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    window.location.hash = "#/apply";
+                    window.location.reload();
+                  }}
+                >
+                  Register your company
+                </button>
+              </>
+            )}
+            {step === "shops" && superAdmin && (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  window.history.replaceState(null, "", SUPER_ADMIN_HASH);
+                  setSuperAdminView(true);
+                  set("ready");
+                }}
+              >
+                <ShieldCheck /> Super Admin Dashboard
+              </button>
             )}
             {step==="shops"&&branches.map(b=><button key={b.shop} className="outline" onClick={()=>{selectScope(b);set("ready")}}>{b.name} · {b.branch} · {b.job}</button>)}
             {step === "shops" &&

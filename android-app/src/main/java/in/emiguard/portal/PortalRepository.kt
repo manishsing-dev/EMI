@@ -210,6 +210,67 @@ internal class PortalRepository(
         Unit
     }
 
+    suspend fun reportHealth(
+        agreementId: String,
+        health: JSONObject,
+        enrollmentToken: String,
+    ) = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("p_agreement", agreementId)
+            .put("p_enrollment_token", enrollmentToken.trim())
+            .put("p_health", health)
+        request("/rest/v1/rpc/device_report_health_by_token", body)
+        Unit
+    }
+
+    suspend fun reportCapabilities(
+        agreementId: String,
+        capabilities: JSONObject,
+        enrollmentToken: String,
+    ) = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("p_agreement", agreementId)
+            .put("p_enrollment_token", enrollmentToken.trim())
+            .put("p_capabilities", capabilities)
+        request("/rest/v1/rpc/device_report_capabilities_by_token", body)
+        Unit
+    }
+
+    suspend fun reportCommandState(
+        agreementId: String,
+        commandId: String,
+        lifecycleState: String,
+        detail: String? = null,
+        enrollmentToken: String? = null,
+    ) = withContext(Dispatchers.IO) {
+        val cleanToken = enrollmentToken?.trim()?.takeIf { it.isNotEmpty() }
+        val body = JSONObject()
+            .put("p_agreement", agreementId)
+            .put("p_command_id", commandId)
+            .put("p_lifecycle_state", lifecycleState)
+            .put("p_detail", detail ?: JSONObject.NULL)
+            .put("p_enrollment_token", cleanToken ?: JSONObject.NULL)
+        try {
+            if (sessions.hasSession() && cleanToken == null) {
+                withValidSession { access -> request("/rest/v1/rpc/device_report_command_state", body, access) }
+            } else if (cleanToken != null) {
+                request("/rest/v1/rpc/device_report_command_state", body)
+            }
+        } catch (err: PortalRequestFailed) {
+            if (err.code == "PGRST202" || err.code == "42883") {
+                val legacyStatus = when (lifecycleState) {
+                    "EXECUTED", "VERIFIED" -> "ACKED"
+                    "EXPIRED", "UNSUPPORTED", "FAILED", "DEVICE_OFFLINE" -> "FAILED"
+                    else -> return@withContext
+                }
+                ackCommand(agreementId, commandId, legacyStatus, detail, cleanToken)
+            } else {
+                throw err
+            }
+        }
+        Unit
+    }
+
     suspend fun pushRegistration(loan: String, credential: String, registration: String? = null, ack: String? = null) =
         withContext(Dispatchers.IO) {
             val body = JSONObject().put("p_agreement", loan).put("p_enrollment_token", credential)

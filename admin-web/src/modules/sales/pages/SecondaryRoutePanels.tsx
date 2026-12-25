@@ -6,7 +6,6 @@ import { DeviceFinancing } from "../../devices/pages/device-financing";
 import { CashClose } from "../../finance/pages/cash-close";
 import { OwnerPayments } from "../../finance/pages/owner-qr";
 import { Shifts } from "../../finance/pages/shifts";
-import { Guarantors } from "../../guarantors/pages/guarantors";
 
 const Returns = lazy(() =>
   import("../../finance/pages/returns").then((m) => ({ default: m.Returns })),
@@ -40,7 +39,7 @@ interface SecondaryRoutePanelsProps {
   open: (
     loan: Row,
     modal?: string,
-    tab?: "overview" | "payments" | "device" | "customer" | "actions" | "activity",
+    tab?: "overview" | "payments" | "device" | "guarantors" | "customer" | "documents" | "actions" | "activity",
   ) => void;
   onReload: () => Promise<void>;
   onLaunchTour: () => void;
@@ -195,12 +194,21 @@ export function SecondaryRoutePanels({
         />
       )}
       {page === 9 && !clerk && (
-        <Guarantors
-          workspace={workspace}
-          loans={list}
-          search={search}
-          onOpenAgreement={(loan) => open(loan)}
-        />
+        <section className="panel u-stack-sm">
+          <h2>Guarantors live inside Customers &amp; Sales</h2>
+          <p className="location-empty-note u-m-0">
+            Standalone guarantor accounts have been consolidated into canonical Customers. Open any
+            sale to link or review a guarantor or reference contact under its Guarantors tab.
+          </p>
+          <div className="row">
+            <button type="button" className="primary" onClick={() => go(3)}>
+              Open Sales
+            </button>
+            <button type="button" className="outline" onClick={() => go(1)}>
+              Open Customers
+            </button>
+          </div>
+        </section>
       )}
       {page === 10 && !clerk && <DeviceCompatibility workspace={workspace} />}
       {page === 11 && (

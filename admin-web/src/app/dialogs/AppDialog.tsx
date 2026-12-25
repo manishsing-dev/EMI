@@ -42,7 +42,7 @@ interface AppDialogProps {
   setLinkNotice: (msg: string) => void;
   setEnrollmentEdit: (v: boolean) => void;
   setShowSaleDevice: (v: boolean) => void;
-  setSaleTab: (tab: "overview" | "payments" | "device" | "customer" | "actions" | "activity") => void;
+  setSaleTab: (tab: "overview" | "payments" | "device" | "guarantors" | "customer" | "documents" | "actions" | "activity") => void;
   printButton: ReactNode;
   pick: (loanId: string) => void;
   show: (nextModal: string) => void;
@@ -51,7 +51,7 @@ interface AppDialogProps {
   submit: (e: FormEvent<HTMLFormElement>) => void;
   onClose: () => void;
   onReload: () => Promise<void>;
-  agreementProps: Omit<AgreementDetailsViewProps, "current">;
+  agreementProps: Omit<AgreementDetailsViewProps, "current" | "customers">;
 }
 
 export function AppDialog({
@@ -155,11 +155,15 @@ export function AppDialog({
               setIssuedToken(res.enrollmentToken);
             } else {
               setIssuedToken("");
-              setLinkNotice("Sale saved. Issue an enrollment credential from the Device tab when ready.");
+              setLinkNotice(
+                res.saleType === "cash"
+                  ? "Cash sale recorded cleanly without financing lock."
+                  : "Sale saved. Issue an enrollment credential from the Device tab when ready.",
+              );
             }
             setEnrollmentEdit(false);
-            setShowSaleDevice(true);
-            setSaleTab("device");
+            setShowSaleDevice(res.saleType !== "cash");
+            setSaleTab(res.saleType === "cash" ? "overview" : "device");
             pick(res.agreementId);
             show("Agreement details");
           }}
@@ -187,7 +191,7 @@ export function AppDialog({
             printButton={printButton} pick={pick} show={show} go={go} open={open}
           />
           {modal === "Agreement details" && current && (
-            <AgreementDetailsView current={current} {...agreementProps} />
+            <AgreementDetailsView current={current} customers={customers} {...agreementProps} />
           )}
           {error && <div role="alert">{error}</div>}
         </form>

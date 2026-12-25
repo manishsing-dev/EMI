@@ -665,6 +665,171 @@ export function hosted(
             }
           : undefined,
     },
+    retail: {
+      upsertCustomerProfile:
+        m.role === "owner" || m.role === "cashier"
+          ? async (payload) => {
+              const { data, error } = await client.rpc("upsert_customer_profile", {
+                p_shop: shop,
+                p_customer_id: payload.customerId ?? null,
+                p_name: payload.name ?? null,
+                p_phone: payload.phone ?? null,
+                p_alt_phone: payload.altPhone ?? null,
+                p_email: payload.email ?? null,
+                p_address: payload.address ?? null,
+                p_occupation: payload.occupation ?? null,
+                p_notes: payload.notes ?? null,
+                p_photo_path: payload.photoPath ?? null,
+                p_signature_path: payload.signaturePath ?? null,
+                p_status: payload.status ?? "active",
+              });
+              if (error) throw error;
+              return data as Row;
+            }
+          : undefined,
+      upsertDeviceMaster:
+        m.role === "owner" || m.role === "clerk"
+          ? async (payload) => {
+              const { data, error } = await client.rpc("upsert_device_master", {
+                p_shop: shop,
+                p_brand: payload.brand ?? null,
+                p_model: payload.model,
+                p_serial: payload.serial,
+                p_imei1: payload.imei1 ?? null,
+                p_imei2: payload.imei2 ?? null,
+                p_branch: payload.branch,
+                p_ram_gb: payload.ramGb ?? null,
+                p_storage_gb: payload.storageGb ?? null,
+                p_color: payload.color ?? null,
+                p_purchase_price: payload.purchasePrice ?? null,
+                p_down_payment: payload.downPayment ?? null,
+                p_purchase_date: payload.purchaseDate ?? null,
+                p_warranty_until: payload.warrantyUntil ?? null,
+                p_condition: payload.condition ?? "new",
+              });
+              if (error) throw error;
+              return String(data);
+            }
+          : undefined,
+      completeRetailSale:
+        m.role === "owner"
+          ? async (payload) => {
+              const { data, error } = await client.rpc("complete_retail_sale", {
+                p_shop: shop,
+                p_sale_type: payload.saleType,
+                p_customer_id: payload.customerId,
+                p_customer_mode: payload.customerMode,
+                p_customer_name: payload.customerName,
+                p_customer_phone: payload.customerPhone,
+                p_customer_alt_phone: payload.customerAltPhone || null,
+                p_customer_email: payload.customerEmail || null,
+                p_customer_address: payload.customerAddress || null,
+                p_customer_occupation: payload.customerOccupation || null,
+                p_customer_notes: payload.customerNotes || null,
+                p_device_source: payload.deviceSource,
+                p_device_id: payload.deviceId,
+                p_brand: payload.brand || null,
+                p_model: payload.model,
+                p_serial: payload.serial,
+                p_imei1: payload.imei1 || null,
+                p_imei2: payload.imei2 || null,
+                p_branch: payload.branch,
+                p_ram_gb: payload.ramGb ?? null,
+                p_storage_gb: payload.storageGb ?? null,
+                p_color: payload.color || null,
+                p_imei_override_reason: payload.imeiOverrideReason || null,
+                p_price: payload.price,
+                p_discount: payload.discount ?? 0,
+                p_tax: payload.tax ?? 0,
+                p_deposit: payload.deposit,
+                p_initial_payment: payload.initialPayment ?? 0,
+                p_initial_payment_mode: payload.initialPaymentMode || "cash",
+                p_initial_payment_ref: payload.initialPaymentRef || null,
+                p_fee: payload.fee,
+                p_bps: payload.bps,
+                p_months: payload.months,
+                p_method: payload.method,
+                p_first_due: payload.firstDue,
+                p_signer: payload.signer,
+                p_enrollment_status: payload.enrollmentStatus,
+                p_enrollment_note: payload.enrollmentNote || null,
+                p_issue_token: payload.issueToken,
+                p_enrollment_reference: payload.enrollmentReference || null,
+                p_guarantor: payload.guarantor
+                  ? {
+                      customer_id: payload.guarantor.customerId || null,
+                      name: payload.guarantor.name || null,
+                      phone: payload.guarantor.phone || null,
+                      relationship_type: payload.guarantor.relationshipType || "Family",
+                      role_kind: payload.guarantor.roleKind || "guarantor",
+                      accepted: Boolean(payload.guarantor.accepted),
+                      acceptance_note: payload.guarantor.acceptanceNote || null,
+                      signature_path: payload.guarantor.signaturePath || null,
+                    }
+                  : null,
+              });
+              if (error) throw error;
+              return data;
+            }
+          : undefined,
+      postSalePayment:
+        m.role === "owner" || m.role === "cashier"
+          ? async (payload) => {
+              const { data, error } = await client.rpc("post_sale_payment", {
+                p_shop: shop,
+                p_sale_id: payload.saleId,
+                p_amount: payload.amount,
+                p_ref: payload.ref,
+                p_mode: payload.mode ?? "cash",
+                p_undo_payment_id: payload.undoPaymentId ?? null,
+                p_reason: payload.reason ?? null,
+              });
+              if (error) throw error;
+              return String(data);
+            }
+          : undefined,
+      linkSaleGuarantor:
+        m.role === "owner" || m.role === "cashier"
+          ? async (payload) => {
+              const { data, error } = await client.rpc("link_sale_guarantor", {
+                p_shop: shop,
+                p_sale_id: payload.saleId,
+                p_guarantor_customer_id: payload.guarantorCustomerId ?? null,
+                p_name: payload.name ?? null,
+                p_phone: payload.phone ?? null,
+                p_relationship_type: payload.relationshipType ?? "Family",
+                p_role_kind: payload.roleKind ?? "guarantor",
+                p_accepted: Boolean(payload.accepted),
+                p_acceptance_note: payload.acceptanceNote ?? null,
+                p_signature_path: payload.signaturePath ?? null,
+              });
+              if (error) throw error;
+              return String(data);
+            }
+          : undefined,
+      revokeSaleGuarantor:
+        m.role === "owner"
+          ? async (saleGuarantorId) => {
+              const { error } = await client.rpc("revoke_sale_guarantor", {
+                p_shop: shop,
+                p_sale_guarantor_id: saleGuarantorId,
+              });
+              if (error) throw error;
+            }
+          : undefined,
+      returnCashSale:
+        m.role === "owner"
+          ? async (payload) => {
+              const { error } = await client.rpc("return_cash_sale", {
+                p_shop: shop,
+                p_sale_id: payload.saleId,
+                p_condition: payload.condition ?? "resalable",
+                p_reason: payload.reason,
+              });
+              if (error) throw error;
+            }
+          : undefined,
+    },
     dataManagement:
       m.role === "owner"
         ? {

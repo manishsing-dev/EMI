@@ -34,7 +34,7 @@ interface SalesCollectionsPageProps {
   open: (
     loan: Row,
     modal?: string,
-    tab?: "overview" | "payments" | "device" | "customer" | "actions" | "activity",
+    tab?: "overview" | "payments" | "device" | "guarantors" | "customer" | "documents" | "actions" | "activity",
   ) => void;
   onShowSaleDevice: () => void;
 }
@@ -208,7 +208,7 @@ export function SalesCollectionsPage({
                 </select>
               }
               columns={[
-                { label: "Customer", value: (sale) => sale.name, render: person, priority: 1 },
+                { label: "Device User", value: (sale) => sale.name, render: person, priority: 1 },
                 { label: "Phone model", value: (sale) => sale.model, priority: 1 },
                 {
                   label: "Left to pay",
@@ -232,15 +232,20 @@ export function SalesCollectionsPage({
                 {
                   label: "Phone setup",
                   value: (sale) =>
-                    ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending",
-                  render: (sale) => (
-                    <StatusBadge
-                      status={String(sale.enrollment_status || "pending_scan")}
-                      label={
-                        ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending"
-                      }
-                    />
-                  ),
+                    sale.sale_type === "cash"
+                      ? "Cash sale"
+                      : (ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending"),
+                  render: (sale) =>
+                    sale.sale_type === "cash" ? (
+                      <StatusBadge status="Active" label="Cash sale" />
+                    ) : (
+                      <StatusBadge
+                        status={String(sale.enrollment_status || "pending_scan")}
+                        label={
+                          ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending"
+                        }
+                      />
+                    ),
                   priority: 2,
                 },
                 { label: "Total price", value: (sale) => sale.price, render: (sale) => money(sale.price), numeric: true, priority: 3 },

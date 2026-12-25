@@ -33,6 +33,11 @@ import {
   parseDeviceScanPayload,
   type EnrollmentStatus,
 } from "../../../shared/lib/sale-utils";
+import {
+  INITIAL_GUARANTOR_DRAFT,
+  SaleGuarantorSection,
+  type SaleGuarantorDraft,
+} from "../components/SaleGuarantorSection";
 
 type WizardStep = 1 | 2 | 3 | 4;
 type CustomerMode = "new" | "existing" | "update_profile";
@@ -56,6 +61,7 @@ type NewSaleWizardProps = {
   registration?: RegistrationPrefill;
   onCompleted: (result: {
     agreementId: string;
+    saleType?: "cash" | "emi";
     enrollmentToken: string | null;
     enrollmentStatus: EnrollmentStatus;
     deviceSource: DeviceSource;
@@ -65,7 +71,7 @@ type NewSaleWizardProps = {
 };
 
 const STEP_TITLES: Array<{ step: WizardStep; label: string }> = [
-  { step: 1, label: "Customer" },
+  { step: 1, label: "Device User" },
   { step: 2, label: "Device" },
   { step: 3, label: "Enrollment QR" },
   { step: 4, label: "Review & Save" },
@@ -204,7 +210,13 @@ export function NewSaleWizard({
   }, [workspace.compliance, workspace.role, workspace.shop]);
 
   // Step 4: Terms & Quote state
+  const [saleType, setSaleType] = useState<"emi" | "cash">("emi");
   const [price, setPrice] = useState("20000");
+  const [discount, setDiscount] = useState("0");
+  const [cashInitialPayment, setCashInitialPayment] = useState("20000");
+  const [cashPaymentMode, setCashPaymentMode] = useState<"cash" | "upi" | "bank_transfer" | "card">("cash");
+  const [cashPaymentRef, setCashPaymentRef] = useState("");
+  const [guarantorDraft, setGuarantorDraft] = useState<SaleGuarantorDraft>(INITIAL_GUARANTOR_DRAFT);
   const [deposit, setDeposit] = useState("5000");
   const [fee, setFee] = useState("0");
   const [rate, setRate] = useState("12");
@@ -519,11 +531,11 @@ export function NewSaleWizard({
   }
 
   useEffect(() => {
-    if (step === 4) {
+    if (step === 4 && saleType === "emi") {
       void loadQuote();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  }, [step, saleType]);
 
   // Validation helpers
   const imei1Valid = !imei1.trim() || isValidImeiLuhn(imei1.trim());
@@ -572,6 +584,7 @@ export function NewSaleWizard({
       return null;
     }
     if (target === 3) {
+      if (saleType === "cash") return null;
       if (
         enrollmentStatus === "failed_or_skipped_with_reason" &&
         enrollmentNote.trim().length < 3
@@ -623,9 +636,26 @@ export function NewSaleWizard({
         return;
       }
     }
-    if (!schedule.length) {
+    if (saleType === "emi" && !schedule.length) {
       setError("Calculate a valid EMI schedule before activating.");
       return;
+    }
+    if (guarantorDraft.enabled) {
+      if (guarantorDraft.mode === "existing" && !guarantorDraft.customerId) {
+        setError("Select an existing customer for the guarantor/reference or switch to minimal profile.");
+        return;
+      }
+      if (
+        guarantorDraft.mode === "new" &&
+        (!guarantorDraft.name.trim() || !normalizeIndianPhone(guarantorDraft.phone))
+      ) {
+        setError("Enter a valid name and 10-digit mobile for the guarantor/reference customer.");
+        return;
+      }
+      if (guarantorDraft.roleKind === "guarantor" && !guarantorDraft.accepted) {
+        setError("Confirm explicit guarantor acceptance before linking as a legal guarantor.");
+        return;
+      }
     }
     const expectedName =
       (customerMode === "existing" || customerMode === "update_profile") && lookupResult?.name
@@ -646,12 +676,73 @@ export function NewSaleWizard({
     setSaving(true);
     try {
       const pPrice = parseHundredths(price);
+      const pDiscount = discount.trim() ? parseHundredths(discount) : 0;
       const pDeposit = parseHundredths(deposit);
+      const pCashInit = cashInitialPayment.trim() ? parseHundredths(cashInitialPayment) : 0;
       const pFee = parseHundredths(fee);
       const pBps = parseHundredths(rate);
       const pMonths = Number(months);
 
-      if (workspace.sales?.completeNewSale) {
+      if (workspace.retail?.completeRetailSale) {
+        const res = await workspace.retail.completeRetailSale({
+          saleType,
+          customerId:
+            customerMode === "existing" || customerMode === "update_profile"
+              ? customerId
+              : null,
+          customerMode,
+          customerName: expectedName,
+          customerPhone: phoneInput,
+          customerEmail: customerEmail.trim(),
+          customerAddress: customerAddress.trim(),
+          customerNotes: customerNotes.trim(),
+          deviceSource: registration ? "inventory" : deviceSource,
+          deviceId:
+            registration?.deviceId ??
+            (deviceSource === "inventory" ? selectedDeviceId : null),
+          brand: brand.trim(),
+          model: model.trim(),
+          serial: serial.trim().toUpperCase(),
+          imei1: imei1.trim(),
+          imei2: imei2.trim(),
+          branch: deviceBranch,
+          imeiOverrideReason: needsImeiOverride ? imeiOverrideReason.trim() : "",
+          price: pPrice,
+          discount: pDiscount,
+          deposit: saleType === "cash" ? pCashInit : pDeposit,
+          initialPayment: pCashInit,
+          initialPaymentMode: cashPaymentMode,
+          initialPaymentRef: cashPaymentRef.trim(),
+          fee: pFee,
+          bps: pBps,
+          months: pMonths,
+          method,
+          firstDue,
+          signer: expectedName,
+          enrollmentStatus: saleType === "cash" ? "verified" : enrollmentStatus,
+          enrollmentNote: enrollmentNote.trim(),
+          enrollmentReference: sessionRef,
+          issueToken: saleType === "emi" ? issueToken : false,
+          guarantor: guarantorDraft.enabled
+            ? {
+                customerId: guarantorDraft.mode === "existing" ? guarantorDraft.customerId : null,
+                name: guarantorDraft.mode === "new" ? guarantorDraft.name.trim() : undefined,
+                phone: guarantorDraft.mode === "new" ? guarantorDraft.phone.trim() : undefined,
+                relationshipType: guarantorDraft.relationshipType,
+                roleKind: guarantorDraft.roleKind,
+                accepted: guarantorDraft.roleKind === "guarantor" ? guarantorDraft.accepted : false,
+                acceptanceNote: guarantorDraft.acceptanceNote.trim() || undefined,
+              }
+            : null,
+        });
+        await onCompleted({
+          agreementId: res.agreement_id ?? res.sale_id,
+          saleType: res.sale_type,
+          enrollmentToken: res.enrollment_token,
+          enrollmentStatus: (res.enrollment_status as EnrollmentStatus) || "verified",
+          deviceSource: res.device_source,
+        });
+      } else if (workspace.sales?.completeNewSale) {
         const res = await workspace.sales.completeNewSale({
           customerId:
             customerMode === "existing" || customerMode === "update_profile"
@@ -1402,14 +1493,37 @@ export function NewSaleWizard({
           )}
           <div className="row">
             <div className="wizard-head-group">
-              <span className="wizard-kicker">Step 3 of 4 · Device Enrollment Setup</span>
-              <b>The actual scannable Enrollment QR opens immediately after you save on Step 4.</b>
+              <span className="wizard-kicker">Step 3 of 4 · Sale Type &amp; Device Setup</span>
+              <b>
+                {saleType === "cash"
+                  ? "Cash sale selected — no EMI lock or enrollment QR needed."
+                  : "The actual scannable Enrollment QR opens immediately after you save on Step 4."}
+              </b>
             </div>
-            <span className={`financing-state-pill ${enrollmentPillClass(enrollmentStatus)}`}>
-              {ENROLLMENT_LABELS[enrollmentStatus]}
-            </span>
+            <div className="ds-tabs ds-tabs-segmented" role="group" aria-label="Sale type">
+              <button
+                type="button"
+                className={saleType === "emi" ? "ds-tab is-active" : "ds-tab"}
+                onClick={() => setSaleType("emi")}
+              >
+                EMI financing
+              </button>
+              <button
+                type="button"
+                className={saleType === "cash" ? "ds-tab is-active" : "ds-tab"}
+                onClick={() => setSaleType("cash")}
+              >
+                Cash sale
+              </button>
+            </div>
           </div>
 
+          {saleType === "cash" ? (
+            <div className="wizard-info-banner" role="status">
+              <b>Cash sale mode:</b> No financing agreement, installment schedule, or Android device
+              restriction will be created. Proceed to Step 4 to record payment and complete the sale.
+            </div>
+          ) : (
           <div className="u-stack-md">
             <div className="wizard-info-banner" role="status">
               <b>Why is the live QR shown after saving?</b> The Android app needs the saved <b>Agreement ID + one-time activation token</b> (never a draft code). Complete Step 4 and the real QR opens immediately for scanning.
@@ -1500,6 +1614,7 @@ export function NewSaleWizard({
               </div>
             </details>
           </div>
+          )}
         </section>
       )}
 
@@ -1538,15 +1653,35 @@ export function NewSaleWizard({
 
           <div className="wizard-terms-box">
             <div className="row">
-              <b>Sale &amp; EMI terms</b>
-              <button
-                type="button"
-                className="outline"
-                disabled={quoteBusy}
-                onClick={() => void loadQuote()}
-              >
-                <RefreshCw size={14} /> {quoteBusy ? "Calculating…" : "Refresh schedule"}
-              </button>
+              <b>{saleType === "cash" ? "Cash sale & initial payment" : "Sale & EMI terms"}</b>
+              <div className="row">
+                <div className="ds-tabs ds-tabs-segmented" role="group" aria-label="Review sale type">
+                  <button
+                    type="button"
+                    className={saleType === "emi" ? "ds-tab is-active" : "ds-tab"}
+                    onClick={() => setSaleType("emi")}
+                  >
+                    EMI
+                  </button>
+                  <button
+                    type="button"
+                    className={saleType === "cash" ? "ds-tab is-active" : "ds-tab"}
+                    onClick={() => setSaleType("cash")}
+                  >
+                    Cash
+                  </button>
+                </div>
+                {saleType === "emi" && (
+                  <button
+                    type="button"
+                    className="outline"
+                    disabled={quoteBusy}
+                    onClick={() => void loadQuote()}
+                  >
+                    <RefreshCw size={14} /> {quoteBusy ? "Calculating…" : "Refresh schedule"}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="fields">
               <label>
@@ -1560,6 +1695,59 @@ export function NewSaleWizard({
                   onChange={(e) => setPrice(e.target.value)}
                 />
               </label>
+              {saleType === "cash" ? (
+                <>
+                  <label>
+                    Discount (₹)
+                    <input
+                      name="discount"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={discount}
+                      onChange={(e) => setDiscount(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Initial payment received (₹)
+                    <input
+                      name="initialPayment"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={cashInitialPayment}
+                      onChange={(e) => setCashInitialPayment(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Payment mode
+                    <select
+                      name="initialPaymentMode"
+                      value={cashPaymentMode}
+                      onChange={(e) =>
+                        setCashPaymentMode(
+                          e.target.value as "cash" | "upi" | "bank_transfer" | "card",
+                        )
+                      }
+                    >
+                      <option value="cash">Cash</option>
+                      <option value="upi">UPI</option>
+                      <option value="bank_transfer">Bank transfer</option>
+                      <option value="card">Card</option>
+                    </select>
+                  </label>
+                  <label>
+                    Payment reference (optional)
+                    <input
+                      name="initialPaymentRef"
+                      value={cashPaymentRef}
+                      onChange={(e) => setCashPaymentRef(e.target.value)}
+                      placeholder="Receipt / UPI ref"
+                    />
+                  </label>
+                </>
+              ) : (
+                <>
               <label>
                 Down payment (₹)
                 <input
@@ -1618,22 +1806,26 @@ export function NewSaleWizard({
                   onChange={(e) => setMonths(e.target.value)}
                 />
               </label>
+                </>
+              )}
             </div>
-            <label>
-              First due date
-              <input
-                name="start"
-                type="date"
-                min={today}
-                value={firstDue}
-                onChange={(e) => setFirstDue(e.target.value)}
-              />
-            </label>
+            {saleType === "emi" && (
+              <label>
+                First due date
+                <input
+                  name="start"
+                  type="date"
+                  min={today}
+                  value={firstDue}
+                  onChange={(e) => setFirstDue(e.target.value)}
+                />
+              </label>
+            )}
           </div>
 
-          {quoteError && <div role="alert">{quoteError}</div>}
+          {saleType === "emi" && quoteError && <div role="alert">{quoteError}</div>}
 
-          {schedule.length > 0 && (
+          {saleType === "emi" && schedule.length > 0 && (
             <>
               <div className="wizard-totals">
                 <span>
@@ -1669,6 +1861,13 @@ export function NewSaleWizard({
               </div>
             </>
           )}
+
+          <SaleGuarantorSection
+            draft={guarantorDraft}
+            onChange={setGuarantorDraft}
+            customers={customers}
+            buyerCustomerId={customerId}
+          />
 
           <label>
             Type the customer&apos;s full name to record acceptance
@@ -1726,7 +1925,11 @@ export function NewSaleWizard({
             disabled={saving || quoteBusy}
             onClick={() => void handleCompleteSale()}
           >
-            {saving ? "Activating…" : "Activate agreement"}
+            {saving
+              ? "Saving…"
+              : saleType === "cash"
+                ? "Complete cash sale"
+                : "Activate agreement"}
           </button>
         )}
       </div>

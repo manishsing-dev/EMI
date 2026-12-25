@@ -401,10 +401,10 @@ export function DataManagement({
             <Database size={18} />
           </span>
           <div>
-            <h2>Inventory integration</h2>
+            <h2>Enable Inventory Management</h2>
             <p>
-              Run EMI agreements independently of mobile stock inventory.
-              Disabling this never deletes existing inventory items or
+              Run sales and device financing independently of mobile stock inventory.
+              Disabling this hides Inventory navigation without deleting existing devices or
               historical records.
             </p>
           </div>

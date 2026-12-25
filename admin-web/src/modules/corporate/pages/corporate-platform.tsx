@@ -75,26 +75,56 @@ export function CorporatePlatform({ client, revision }: {
     } catch { setError("Could not allocate license seats."); }
     finally { setBusy(false); }
   }
+  async function updateProducts(event: FormEvent<HTMLFormElement>, company: Company) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      const result = await client.rpc("corporate_set_product_access", {
+        p_company: company.company_id,
+        p_salesteam: fields.get("salesteam") === "on",
+        p_safety_guard: fields.get("safety_guard") === "on",
+        p_reason: String(fields.get("reason") || "Platform product entitlement update"),
+      });
+      if (result.error) throw result.error;
+      setRefresh(value => value + 1);
+    } catch { setError("Could not update product entitlements."); }
+    finally { setBusy(false); }
+  }
 
   function renderCompanyForms(company: Company) {
     return (
       <div className="sa-company-card-forms">
         {company.state === "active" && (
-          <form className="sa-inline-form" onSubmit={event => void allocateSeats(event, company)}>
-            <label className="sa-field-compact">
-              Seats
-              <input name="seats" type="number" min={1} max={100000} defaultValue={10} required />
-            </label>
-            <label className="sa-field-compact">
-              Days
-              <input name="days" type="number" min={1} max={3650} defaultValue={365} required />
-            </label>
-            <label className="sa-field-reason">
-              Reason
-              <input name="reason" minLength={5} maxLength={500} defaultValue="Initial license allocation" required />
-            </label>
-            <button className="primary" disabled={busy}>Allocate seats</button>
-          </form>
+          <>
+            <form className="sa-inline-form" onSubmit={event => void allocateSeats(event, company)}>
+              <label className="sa-field-compact">
+                Seats
+                <input name="seats" type="number" min={1} max={100000} defaultValue={10} required />
+              </label>
+              <label className="sa-field-compact">
+                Days
+                <input name="days" type="number" min={1} max={3650} defaultValue={365} required />
+              </label>
+              <label className="sa-field-reason">
+                Reason
+                <input name="reason" minLength={5} maxLength={500} defaultValue="Initial license allocation" required />
+              </label>
+              <button className="primary" disabled={busy}>Allocate seats</button>
+            </form>
+            <form className="sa-inline-form" onSubmit={event => void updateProducts(event, company)}>
+              <label className="sa-field-compact">
+                <input name="salesteam" type="checkbox" defaultChecked /> SalesTeam
+              </label>
+              <label className="sa-field-compact">
+                <input name="safety_guard" type="checkbox" defaultChecked /> Safety Guard
+              </label>
+              <span className="location-empty-note">Family Guard: Deferred</span>
+              <input name="reason" type="hidden" value="Platform product update" />
+              <button className="outline" disabled={busy}>Save products</button>
+            </form>
+          </>
         )}
         {company.state !== "pending" && (
           <form className="sa-inline-form" onSubmit={event => void change(event, company)}>

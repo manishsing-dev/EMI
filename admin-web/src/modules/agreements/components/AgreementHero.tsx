@@ -13,7 +13,15 @@ import {
 import type { Row } from "../../../shared/types/model";
 import { mask } from "../../../shell/constants";
 
-export type SaleTab = "overview" | "payments" | "device" | "customer" | "actions" | "activity";
+export type SaleTab =
+  | "overview"
+  | "payments"
+  | "device"
+  | "guarantors"
+  | "customer"
+  | "documents"
+  | "actions"
+  | "activity";
 
 interface AgreementHeroProps {
   current: Row;
@@ -40,18 +48,23 @@ export function AgreementHero({
   onSelectTab,
   onCollectPayment,
 }: AgreementHeroProps) {
+  const isCash = current.sale_type === "cash";
   const statusLabel = current.onHold ? "Hold" : current.status;
-  const guidance = paymentGuidance(
-    {
-      ...current,
-      plan: current.plan.map((row: Row) => ({
-        day: row.day,
-        amount: row.amount,
-        remaining: row.remaining,
-      })),
-    },
-    today,
-  );
+  const guidance = isCash
+    ? current.balance > 0
+      ? "Cash sale · Partial payment recorded"
+      : "Cash sale · Paid in full"
+    : paymentGuidance(
+        {
+          ...current,
+          plan: current.plan.map((row: Row) => ({
+            day: row.day,
+            amount: row.amount,
+            remaining: row.remaining,
+          })),
+        },
+        today,
+      );
 
   return (
     <>
@@ -94,29 +107,33 @@ export function AgreementHero({
 
         <div className="agreement-hero-stats">
           <div>
-            <span>Financial</span>
-            <strong>{FINANCIAL_STATE_LABELS[deriveFinancialState(current)]}</strong>
+            <span>{isCash ? "Sale type" : "Financial"}</span>
+            <strong>{isCash ? "Cash sale" : FINANCIAL_STATE_LABELS[deriveFinancialState(current)]}</strong>
             <small>{guidance}</small>
           </div>
-          <div>
-            <span>Enrollment</span>
-            <strong>{lifecycle.label}</strong>
-          </div>
-          <div>
-            <span>Release</span>
-            <strong>
-              {RELEASE_STATE_LABELS[(current.release_status as DeviceReleaseState) || "not_requested"] ??
-                "Not requested"}
-            </strong>
-          </div>
-          <div>
-            <span>Next due</span>
-            <strong>{current.next ? date(current.next.day, true) : "Paid in full"}</strong>
-          </div>
-          <div>
-            <span>Next amount</span>
-            <strong>{current.next ? money(current.next.remaining) : "₹0"}</strong>
-          </div>
+          {!isCash && (
+            <>
+              <div>
+                <span>Enrollment</span>
+                <strong>{lifecycle.label}</strong>
+              </div>
+              <div>
+                <span>Release</span>
+                <strong>
+                  {RELEASE_STATE_LABELS[(current.release_status as DeviceReleaseState) || "not_requested"] ??
+                    "Not requested"}
+                </strong>
+              </div>
+              <div>
+                <span>Next due</span>
+                <strong>{current.next ? date(current.next.day, true) : "Paid in full"}</strong>
+              </div>
+              <div>
+                <span>Next amount</span>
+                <strong>{current.next ? money(current.next.remaining) : "₹0"}</strong>
+              </div>
+            </>
+          )}
           <div>
             <span>Inventory</span>
             <strong>
@@ -151,9 +168,11 @@ export function AgreementHero({
         {(
           [
             ["overview", "Overview"],
-            ["payments", "Payments"],
+            ["customer", "Device User"],
             ["device", "Device"],
-            ["customer", "Customer"],
+            ["guarantors", "Guarantors"],
+            ["payments", isCash ? "Payments" : "EMI & Payments"],
+            ["documents", "Documents"],
             ["actions", "Actions"],
             ["activity", "Activity"],
           ] as const

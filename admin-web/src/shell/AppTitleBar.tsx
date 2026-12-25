@@ -31,11 +31,9 @@ export function AppTitleBar({
   const heading =
     page === 0
       ? `Welcome back, ${firstName}`
-      : page === 3
-        ? "Allocations"
-        : page === 17
-          ? "Platform Super Admin"
-          : pages[page];
+      : page === 17
+        ? "Platform Super Admin"
+        : pages[page];
 
   const formattedDate = new Date(today + "T12:00:00").toLocaleDateString("en-IN", {
     weekday: "long",

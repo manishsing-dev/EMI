@@ -4,8 +4,19 @@ import {
   type deriveEnrollmentLifecycle,
 } from "../../../shared/lib/sale-utils";
 import type { Row, Workspace } from "../../../shared/types/model";
+import { mask } from "../../../shell/constants";
 import { DeviceFinancing } from "../../devices/pages/device-financing";
 import { AgreementQrPairing } from "./AgreementQrPairing";
+
+type SaleTab =
+  | "overview"
+  | "payments"
+  | "device"
+  | "guarantors"
+  | "customer"
+  | "documents"
+  | "actions"
+  | "activity";
 
 interface AgreementDeviceTabProps {
   current: Row;
@@ -41,11 +52,7 @@ interface AgreementDeviceTabProps {
   setLinkNotice: (msg: string) => void;
   fail: (msg: string) => void;
   onReload: () => Promise<void>;
-  onOpenAgreement: (
-    loan: Row,
-    modal?: string,
-    tab?: "overview" | "payments" | "device" | "customer" | "actions" | "activity",
-  ) => void;
+  onOpenAgreement: (loan: Row, modal?: string, tab?: SaleTab) => void;
   onOpenReleaseWizard: () => void;
 }
 
@@ -86,6 +93,36 @@ export function AgreementDeviceTab({
   onOpenAgreement,
   onOpenReleaseWizard,
 }: AgreementDeviceTabProps) {
+  if (current.sale_type === "cash") {
+    return (
+      <div className="sale-module-stack">
+        <div className="agreement-enroll-bar">
+          <h3>Sold smartphone</h3>
+          <div className="terms-grid">
+            <div>
+              <small>Brand / Model</small>
+              <span>{[current.brand, current.model].filter(Boolean).join(" ") || current.model}</span>
+            </div>
+            <div>
+              <small>Serial</small>
+              <span className="ds-mono">{mask(String(current.serial || ""))}</span>
+            </div>
+            <div>
+              <small>Branch</small>
+              <span>{current.branch}</span>
+            </div>
+            <div>
+              <small>Source</small>
+              <span>{current.device_source === "ad_hoc_sale" ? "Direct entry" : "Inventory stock"}</span>
+            </div>
+          </div>
+          <p className="location-empty-note u-m-0">
+            Cash sales never require EMI device management or enrollment QR codes.
+          </p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="sale-module-stack">
       {!clerk && showSaleDevice && (

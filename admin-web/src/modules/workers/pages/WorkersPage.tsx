@@ -52,7 +52,7 @@ export function WorkersPage({
   const exportSelected = () => {
     if (!activeSelected.length) return;
     const lines = [
-      ["Customer", "Phone", "Agreements", "Balance", "Status", "Contact consent"].map(csvCell).join(","),
+      ["Device User", "Phone", "Agreements", "Balance", "Status", "Contact consent"].map(csvCell).join(","),
       ...activeSelected.map((c) => [
         c.name,
         mask(c.phone),
@@ -112,8 +112,8 @@ export function WorkersPage({
         {customerDirectory.view === "grid" ? (
           items.length === 0 ? (
             <EmptyState
-              title="No matching workers"
-              description="Adjust status filters or add a new customer profile."
+              title="No matching device users"
+              description="Adjust status filters or add a new device user profile."
             />
           ) : (
             <div className="workers-card-grid">
@@ -167,6 +167,14 @@ export function WorkersPage({
                           <span className="ds-mono">{mask(c.phone)}</span>
                           <span aria-hidden="true">·</span>
                           <span className="ds-numeric">{c.count} {c.count === 1 ? "sale" : "sales"}</span>
+                          {Number(c.guaranteeCount || 0) > 0 ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="ds-numeric">
+                                {c.guaranteeCount} {c.guaranteeCount === 1 ? "guarantee" : "guarantees"}
+                              </span>
+                            </>
+                          ) : null}
                           {c.branchName ? (
                             <>
                               <span aria-hidden="true">·</span>

@@ -415,35 +415,77 @@ export function maskCredential(raw: string, visibleTail = 4): string {
 
 export type NormalizedCommandStatus =
   | "requested"
+  | "authorized"
+  | "queued"
+  | "delivered"
+  | "executing"
+  | "executed"
+  | "verified"
+  | "device_offline"
   | "pending"
   | "acknowledged"
   | "completed"
   | "failed"
   | "expired"
+  | "unsupported"
   | "cancelled";
 
 export const COMMAND_STATUS_LABELS: Record<NormalizedCommandStatus, string> = {
   requested: "Requested",
+  authorized: "Authorized",
+  queued: "Queued",
+  delivered: "Delivered",
+  executing: "Executing",
+  executed: "Executed (Unverified)",
+  verified: "Verified",
+  device_offline: "Device Offline",
   pending: "Pending",
   acknowledged: "Acknowledged",
   completed: "Completed",
   failed: "Failed",
   expired: "Expired",
+  unsupported: "Unsupported",
   cancelled: "Cancelled",
 };
 
 export function normalizeCommandStatus(
   rawStatus: string | null | undefined,
-  opts?: { hasAck?: boolean; expired?: boolean },
+  opts?: { hasAck?: boolean; expired?: boolean; lifecycleState?: string | null },
 ): NormalizedCommandStatus {
-  const s = String(rawStatus || "").toLowerCase();
-  if (s === "completed" || s === "acked" || s === "confirmed") return "completed";
-  if (s === "cancelled" || s === "canceled" || s === "dismissed") return "cancelled";
-  if (s === "failed" || s === "error") return "failed";
-  if (s === "expired" || opts?.expired) return "expired";
-  if (s === "acknowledged" || opts?.hasAck) return "acknowledged";
-  if (s === "requested" || s === "queued") return "requested";
+  const ls = String(opts?.lifecycleState || rawStatus || "").trim().toLowerCase();
+  if (ls === "verified") return "verified";
+  if (ls === "executed") return "executed";
+  if (ls === "executing") return "executing";
+  if (ls === "delivered") return "delivered";
+  if (ls === "device_offline") return "device_offline";
+  if (ls === "unsupported") return "unsupported";
+  if (ls === "authorized") return "authorized";
+  if (ls === "queued" || ls === "requested") return "requested";
+  if (ls === "completed" || ls === "acked" || ls === "confirmed") return "completed";
+  if (ls === "cancelled" || ls === "canceled" || ls === "dismissed") return "cancelled";
+  if (ls === "failed" || ls === "error") return "failed";
+  if (ls === "expired" || opts?.expired) return "expired";
+  if (ls === "acknowledged" || opts?.hasAck) return "acknowledged";
   return "pending";
+}
+
+export type DeviceAvailabilityInfo = {
+  state: "online" | "stale" | "offline";
+  label: string;
+  ageMinutes: number | null;
+};
+
+export function deriveDeviceAvailability(
+  lastCheckinAt: string | null | undefined,
+  nowMs = Date.now(),
+): DeviceAvailabilityInfo {
+  if (!lastCheckinAt) return { state: "offline", label: "Offline (never checked in)", ageMinutes: null };
+  const ts = Date.parse(lastCheckinAt);
+  if (!Number.isFinite(ts)) return { state: "offline", label: "Offline", ageMinutes: null };
+  const ageMin = Math.max(0, Math.round((nowMs - ts) / 60000));
+  if (ageMin <= 5) return { state: "online", label: "Online", ageMinutes: ageMin };
+  if (ageMin <= 60) return { state: "stale", label: `Stale (${ageMin}m ago)`, ageMinutes: ageMin };
+  return { state: "offline", label: `Offline (${Math.round(ageMin / 60)}h ago)`, ageMinutes: ageMin };
 }
 
 export type FinancialBreakdown = {

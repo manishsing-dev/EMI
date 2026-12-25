@@ -28,20 +28,24 @@ export function AgreementPaymentsTab({
   onOpenReceipt,
   onReversePayment,
 }: AgreementPaymentsTabProps) {
+  const isCash = current.sale_type === "cash";
+  const effectiveView = isCash ? "history" : paymentsView;
   return (
     <div id="sale-payments" className="sale-module-stack">
       <div className="u-flex-between">
         <div className="ds-tabs ds-tabs-segmented" role="group" aria-label="Payments view">
+          {!isCash && (
+            <button
+              type="button"
+              className={effectiveView === "schedule" ? "ds-tab is-active" : "ds-tab"}
+              onClick={() => setPaymentsView("schedule")}
+            >
+              Schedule ({current.plan.length})
+            </button>
+          )}
           <button
             type="button"
-            className={paymentsView === "schedule" ? "ds-tab is-active" : "ds-tab"}
-            onClick={() => setPaymentsView("schedule")}
-          >
-            Schedule ({current.plan.length})
-          </button>
-          <button
-            type="button"
-            className={paymentsView === "history" ? "ds-tab is-active" : "ds-tab"}
+            className={effectiveView === "history" ? "ds-tab is-active" : "ds-tab"}
             onClick={() => setPaymentsView("history")}
           >
             History ({current.entries.length})
@@ -54,7 +58,7 @@ export function AgreementPaymentsTab({
         )}
       </div>
 
-      {paymentsView === "schedule" ? (
+      {effectiveView === "schedule" ? (
         <div id="sale-schedule" className="agreement-schedule">
           {plan(current.plan)}
         </div>

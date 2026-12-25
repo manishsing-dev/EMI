@@ -1,6 +1,8 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useState } from "react";
+import { LogOut, ShieldCheck } from "lucide-react";
 import { Tabs } from "../../../design-system";
 import { connect as connectHosted } from "../../../shared/lib/hosted";
+import { SUPER_ADMIN_EMAIL } from "../../../shell/constants";
 
 const CorporatePlatformLazy = lazy(() =>
   import("./corporate-platform").then((m) => ({ default: m.CorporatePlatform })),
@@ -8,20 +10,45 @@ const CorporatePlatformLazy = lazy(() =>
 const CorporateApplicationsLazy = lazy(() =>
   import("./corporate-applications").then((m) => ({ default: m.CorporateApplications })),
 );
+const SeatRequestsLazy = lazy(() =>
+  import("./corporate-reports").then((m) => ({ default: m.SeatRequests })),
+);
+const CorporateSupportCasesLazy = lazy(() =>
+  import("./corporate-support-cases").then((m) => ({ default: m.CorporateSupportCases })),
+);
 
-type PlatformTab = "overview" | "applications";
+export type PlatformTab = "overview" | "applications" | "keys" | "support";
 
 type PlatformSuperAdminPageProps = {
-  platformTab: PlatformTab;
-  setPlatformTab: (tab: PlatformTab) => void;
-  onOpenCorporateWorkspace: () => void;
+  platformTab?: PlatformTab;
+  setPlatformTab?: (tab: PlatformTab) => void;
+  onOpenCorporateWorkspace?: () => void;
+  standalone?: boolean;
+  userEmail?: string;
+  onSignOut?: () => void;
 };
 
 export function PlatformSuperAdminPage({
-  platformTab,
-  setPlatformTab,
+  platformTab: controlledTab,
+  setPlatformTab: setControlledTab,
   onOpenCorporateWorkspace,
+  standalone = false,
+  userEmail,
+  onSignOut,
 }: PlatformSuperAdminPageProps) {
+  const [localTab, setLocalTab] = useState<PlatformTab>("overview");
+  const platformTab = controlledTab ?? localTab;
+  const setPlatformTab = setControlledTab ?? setLocalTab;
+
+  if (userEmail && userEmail.trim().toLowerCase() !== SUPER_ADMIN_EMAIL) {
+    return (
+      <section className="panel" role="alert">
+        <h2>Access denied</h2>
+        <p>Platform Super Admin is strictly restricted to the authorized platform administrator account.</p>
+      </section>
+    );
+  }
+
   const sb = connectHosted();
   if (!sb) {
     return (
@@ -30,22 +57,38 @@ export function PlatformSuperAdminPage({
       </section>
     );
   }
+
   const platformTabs = [
-    { key: "overview" as const, label: "Overview & Keys" },
-    { key: "applications" as const, label: "Company Applications" },
+    { key: "overview" as const, label: "Overview & Companies" },
+    { key: "applications" as const, label: "Registration Requests" },
+    { key: "keys" as const, label: "Key & Seat Requests" },
+    { key: "support" as const, label: "Platform Support" },
   ];
-  return (
+
+  const body = (
     <Suspense fallback={<p className="empty">Loading platform administration…</p>}>
       <section className="panel platform-admin-route">
         <div className="platform-admin-heading">
           <div>
-            <span className="dashboard-eyebrow">PLATFORM ACCESS</span>
-            <h2>Super Admin</h2>
-            <p>Manage company access and review applications.</p>
+            <span className="dashboard-eyebrow">
+              <ShieldCheck size={13} aria-hidden="true" style={{ verticalAlign: "middle", marginRight: 4 }} />
+              PLATFORM SUPER ADMIN · {SUPER_ADMIN_EMAIL}
+            </span>
+            <h2>Super Admin Console</h2>
+            <p>Review company registrations, assign license keys/seats, manage company access, and handle escalations.</p>
           </div>
-          <button type="button" className="outline" onClick={onOpenCorporateWorkspace}>
-            Corporate workspace
-          </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            {onOpenCorporateWorkspace && (
+              <button type="button" className="outline" onClick={onOpenCorporateWorkspace}>
+                Company SaaS Workspace
+              </button>
+            )}
+            {onSignOut && (
+              <button type="button" className="outline" onClick={onSignOut}>
+                <LogOut size={15} aria-hidden="true" /> Sign out
+              </button>
+            )}
+          </div>
         </div>
         <Tabs
           id="platform-admin-sections"
@@ -67,8 +110,19 @@ export function PlatformSuperAdminPage({
           {platformTab === "applications" && (
             <CorporateApplicationsLazy review={true} workspace={false} embedded={true} />
           )}
+          {platformTab === "keys" && <SeatRequestsLazy client={sb} />}
+          {platformTab === "support" && <CorporateSupportCasesLazy client={sb} platform={true} />}
         </div>
       </section>
     </Suspense>
   );
+
+  if (standalone) {
+    return (
+      <main className="app" style={{ maxWidth: 1280, margin: "0 auto", padding: "24px 16px" }}>
+        {body}
+      </main>
+    );
+  }
+  return body;
 }

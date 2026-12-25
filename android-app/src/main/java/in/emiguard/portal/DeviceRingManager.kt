@@ -29,6 +29,14 @@ class StopRingReceiver : BroadcastReceiver() {
     }
 }
 
+internal enum class RingStartOutcome {
+    STARTED,
+    ALREADY_RINGING,
+    COOLDOWN_ACTIVE,
+    BLOCKED_NOTIFICATIONS,
+    PREPARE_FAILED,
+}
+
 /**
  * Loud alarm-stream phone ringer for EMIGuard (uses the configured device volume).
  * Auto-stops after 30 seconds and always shows a clear ongoing notification with
@@ -53,19 +61,27 @@ internal object DeviceRingManager {
     val status = _status.asStateFlow()
 
     @Synchronized
-    fun start(context: Context) {
-        if (mediaPlayer != null) return
+    fun start(
+        context: Context,
+        onVerified: ((Boolean, String?) -> Unit)? = null,
+    ): RingStartOutcome {
+        if (mediaPlayer != null) {
+            onVerified?.invoke(_isRinging.value, null)
+            return RingStartOutcome.ALREADY_RINGING
+        }
         val app = context.applicationContext
         val now = android.os.SystemClock.elapsedRealtime()
         if (!AssistanceRules.canStart(lastStart, now)) {
             _status.value = "Wait one minute between alerts."
-            return
+            onVerified?.invoke(false, "1-minute ring cooldown active")
+            return RingStartOutcome.COOLDOWN_ACTIVE
         }
         val nm = app.getSystemService(NotificationManager::class.java)
-        if (!nm.areNotificationsEnabled() ||
+        if (nm == null || !nm.areNotificationsEnabled() ||
             nm.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE) {
             _status.value = "Enable phone alert notifications first."
-            return
+            onVerified?.invoke(false, "Alert notifications disabled on device")
+            return RingStartOutcome.BLOCKED_NOTIFICATIONS
         }
         try {
             val player = MediaPlayer()
@@ -74,8 +90,11 @@ internal object DeviceRingManager {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             player.setDataSource(app, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
             player.isLooping = true
-            player.setOnErrorListener { current, _, _ ->
-                if (mediaPlayer === current) failed(app)
+            player.setOnErrorListener { current, what, extra ->
+                if (mediaPlayer === current) {
+                    failed(app)
+                    onVerified?.invoke(false, "MediaPlayer error ($what/$extra)")
+                }
                 true
             }
             player.setOnPreparedListener { current ->
@@ -90,13 +109,22 @@ internal object DeviceRingManager {
                     runCatching {
                         vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 400, 800), 0))
                     }
-                } catch (_: Exception) { failed(app) }
+                    onVerified?.invoke(true, "Alarm stream playing at current device volume")
+                } catch (err: Exception) {
+                    failed(app)
+                    onVerified?.invoke(false, err.message ?: "Playback start failed")
+                }
             }
             lastStart = now
             _status.value = "Preparing alert…"
             stopRunnable = Runnable { stop(app) }.also { mainHandler.postDelayed(it, AUTO_STOP_MS) }
             player.prepareAsync()
-        } catch (_: Exception) { failed(app) }
+            return RingStartOutcome.STARTED
+        } catch (err: Exception) {
+            failed(app)
+            onVerified?.invoke(false, err.message ?: "Ring initialization failed")
+            return RingStartOutcome.PREPARE_FAILED
+        }
     }
 
     private fun failed(context: Context) {

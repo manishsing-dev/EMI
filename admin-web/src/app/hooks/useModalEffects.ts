@@ -2,7 +2,15 @@ import { useEffect, useRef } from "react";
 import { writeInventoryIntegrationSetting } from "../../shared/lib/sale-utils";
 import type { Row, Workspace } from "../../shared/types/model";
 
-type SaleTab = "overview" | "payments" | "device" | "customer" | "actions" | "activity";
+type SaleTab =
+  | "overview"
+  | "payments"
+  | "device"
+  | "guarantors"
+  | "customer"
+  | "documents"
+  | "actions"
+  | "activity";
 
 interface ModalEffectsOptions {
   modal: string;
@@ -108,7 +116,7 @@ export function useModalEffects({
           setPaymentsView("schedule");
         } else if (
           deepTab &&
-          ["overview", "payments", "device", "customer", "actions", "activity"].includes(deepTab)
+          ["overview", "payments", "device", "guarantors", "customer", "documents", "actions", "activity"].includes(deepTab)
         ) {
           setSaleTab(deepTab as SaleTab);
         }

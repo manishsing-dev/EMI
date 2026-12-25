@@ -1,0 +1,221 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+import { PGlite } from "@electric-sql/pglite";
+import { bootstrap } from "../admin-web/src/modules/data/lib/demo.ts";
+
+test("EMIGuard Ecosystem P0 Command Lifecycle, Capabilities & Recovery E2E (PGlite)", async (t) => {
+  const db = new PGlite({ extensions: { pgcrypto } });
+  const platformAdmin = "30000000-0000-4000-8000-000000000001";
+  const corpOwnerA = "30000000-0000-4000-8000-000000000002";
+  const corpOwnerB = "30000000-0000-4000-8000-000000000003";
+
+  try {
+    await db.exec(
+      bootstrap +
+        `
+create schema if not exists storage;
+create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
+alter table storage.objects enable row level security;
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,phone text,phone_confirmed_at timestamptz);
+insert into auth.users(id,email,email_confirmed_at) values
+  ('${platformAdmin}','super@emiguard.invalid',now()),
+  ('${corpOwnerA}','corp-a@example.invalid',now()),
+  ('${corpOwnerB}','corp-b@example.invalid',now());
+create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('aal',current_setting('test.aal')) $$;
+set test.aal='aal2';
+set demo.uid='${platformAdmin}';`,
+    );
+
+    const migrationFiles = readdirSync("supabase/migrations")
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
+    assert.ok(
+      migrationFiles.includes("20261224010600_ecosystem_simplification_and_reliability.sql"),
+    );
+
+    for (const file of migrationFiles) {
+      await db.transaction((tx) =>
+        tx.exec(readFileSync("supabase/migrations/" + file, "utf8")),
+      );
+    }
+
+    const q = async (sql: string, params: unknown[] = []) =>
+      (await db.query<any>(sql, params)).rows;
+
+    // Seed platform admin + two isolated companies (Corporate A & Corporate B)
+    await q(
+      `insert into emilock_private.platform_admins(actor, note) values ($1, 'super@emiguard.invalid')`,
+      [platformAdmin],
+    );
+
+    const [{ id: shopA }] = await q(
+      `insert into public.shops(name, branches, management_mode) values ('Corp Alpha', array['HQ'], 'corporate_mdm') returning id`,
+    );
+    const [{ id: shopB }] = await q(
+      `insert into public.shops(name, branches, management_mode) values ('Corp Beta', array['HQ'], 'corporate_mdm') returning id`,
+    );
+    await q(
+      `insert into corporate_private.companies(company_id, state) values ($1, 'active'), ($2, 'active')`,
+      [shopA, shopB],
+    );
+    await q(
+      `insert into public.members(shop, actor, role) values ($1, $2, 'owner'), ($3, $4, 'owner')`,
+      [shopA, corpOwnerA, shopB, corpOwnerB],
+    );
+
+    await t.test("1. Super Admin product entitlements keep Family Guard deferred and block non-admins", async () => {
+      await db.exec(`set demo.uid='${corpOwnerA}'`);
+      await assert.rejects(
+        q(`select public.corporate_set_product_access($1, true, true, 'Unauthorized attempt')`, [shopA]),
+        { code: "42501" },
+      );
+
+      await db.exec(`set demo.uid='${platformAdmin}'`);
+      const [{ res }] = await q(
+        `select public.corporate_set_product_access($1, true, true, 'Enable SalesTeam and Safety Guard') as res`,
+        [shopA],
+      );
+      assert.equal(res.salesteam_enabled, true);
+      assert.equal(res.safety_guard_enabled, true);
+      assert.equal(res.family_guard_deferred, true);
+      // Confirm legacy fg_* tables remain untouched
+      const [{ count }] = await q(
+        `select count(*)::int as count from information_schema.tables where table_schema='fg_private' or table_name like 'fg_%'`,
+      );
+      assert.ok(count >= 4);
+    });
+
+    await db.exec(`set demo.uid='${corpOwnerA}'`);
+    const [{ sale }] = await q(
+      `select public.complete_new_sale(
+        $1, null, 'new', 'Rohan FieldRep', '9811122233', null, null, null,
+        'ad_hoc_sale', null, 'Samsung', 'Galaxy A55', 'CORP-A55-01', null, null, 'HQ',
+        null, 3000000, 0, 0, 0, 12, 'Flat', (current_date + 30), 'Rohan FieldRep',
+        'qr_generated', 'Issued corporate enrollment QR', true, 'CORP-REF-01'
+      ) as sale`,
+      [shopA],
+    );
+
+    const loanId = sale.agreement_id;
+    const rawToken = sale.enrollment_token;
+    assert.ok(rawToken && rawToken.length >= 20);
+
+    await t.test("2. Authoritative command lifecycle distinguishes DELIVERED -> EXECUTING -> VERIFIED and UNSUPPORTED", async () => {
+      // Exchange token + report capabilities + heartbeat
+      const [{ ex }] = await q(
+        `select public.exchange_enrollment_token($1, $2) as ex`,
+        [loanId, rawToken],
+      );
+      const deviceToken = ex.device_credential;
+
+      await q(
+        `select public.device_send_heartbeat($1, 'ACTIVE_UNRESTRICTED', '0.25.0-corp', 84, 'wifi', $2)`,
+        [loanId, deviceToken],
+      );
+
+      await q(
+        `select public.device_report_capabilities_by_token($1, $2, $3::jsonb)`,
+        [
+          loanId,
+          deviceToken,
+          JSON.stringify({
+            device_owner_active: true,
+            lock_task_permitted: true,
+            wipe_supported: true,
+            ring_notifications_enabled: false,
+            ring_alarm_channel_ready: false,
+            location_permission_granted: true,
+            location_gps_enabled: true,
+            location_network_enabled: true,
+            background_sync_ready: true,
+          }),
+        ],
+      );
+
+      // Queue FULL_RESTRICT & RING_PHONE commands as owner A
+      const [{ cmd1 }] = await q(
+        `select public.issue_device_control_command($1, $2, 'request_full_restriction', 'Lost field unit lock') as cmd1`,
+        [shopA, loanId],
+      );
+      const [{ cmd2 }] = await q(
+        `select public.issue_device_control_command($1, $2, 'ring_phone', 'Search ringing') as cmd2`,
+        [shopA, loanId],
+      );
+      assert.ok(cmd1 && cmd2);
+
+      // Device polls commands -> transitions QUEUED -> DELIVERED
+      const [{ cmds }] = await q(
+        `select public.device_poll_commands($1, $2) as cmds`,
+        [loanId, deviceToken],
+      );
+      assert.equal(cmds.length, 2);
+      assert.equal(cmds[0].lifecycle_state, "DELIVERED");
+
+      // Device reports EXECUTING then VERIFIED on lock, UNSUPPORTED on blocked ring
+      const fullCmdId = cmds.find((c: any) => c.command_type === "FULL_RESTRICT").id;
+      const ringCmdId = cmds.find((c: any) => c.command_type === "RING_PHONE").id;
+
+      await q(
+        `select public.device_report_command_state($1, $2, 'EXECUTING', 'Applying lock task', $3)`,
+        [loanId, fullCmdId, deviceToken],
+      );
+      await q(
+        `select public.device_report_command_state($1, $2, 'VERIFIED', 'FULL_RESTRICTED confirmed', $3)`,
+        [loanId, fullCmdId, deviceToken],
+      );
+      await q(
+        `select public.device_report_command_state($1, $2, 'UNSUPPORTED', 'Notifications disabled on device', $3)`,
+        [loanId, ringCmdId, deviceToken],
+      );
+
+      // Open recovery incident & report recovery location
+      const [{ incId }] = await q(
+        `select public.corporate_report_recovery_incident($1, $2, 'lost', 'Missing from warehouse', 'Please call IT', '+919900001111') as "incId"`,
+        [shopA, loanId],
+      );
+      assert.ok(incId);
+
+      // Device checks borrower_status -> sees active recovery_active = true for TheftModeScreen
+      const [{ status }] = await q(
+        `select public.borrower_status_by_token($1, $2) as status`,
+        [loanId, deviceToken],
+      );
+      assert.equal(status.recovery_active, true);
+      assert.equal(status.recovery_incident.support_contact, "+919900001111");
+
+      // Corporate location upload succeeds because open recovery incident exists
+      await q(
+        `select public.device_report_location($1, 28.6139, 77.2090, 12.5, 'recovery', $2)`,
+        [loanId, deviceToken],
+      );
+
+      // Unified asset details view returns online availability, capabilities, fresh location & command lifecycle
+      const [{ details }] = await q(
+        `select public.corporate_asset_details($1, $2) as details`,
+        [shopA, loanId],
+      );
+      assert.equal(details.availability.status, "online");
+      assert.equal(details.capabilities.device_owner_active, true);
+      assert.equal(details.capabilities.ring_notifications_enabled, false);
+      assert.equal(details.latest_location.is_fresh, true);
+      assert.equal(details.recovery_incidents[0].status, "open");
+      const ringRow = details.commands.find((c: any) => c.id === ringCmdId);
+      const lockRow = details.commands.find((c: any) => c.id === fullCmdId);
+      assert.equal(ringRow.lifecycle_state, "UNSUPPORTED");
+      assert.equal(lockRow.lifecycle_state, "VERIFIED");
+    });
+
+    await t.test("3. Tenant B cannot read Corporate A asset details or capabilities", async () => {
+      await db.exec(`set demo.uid='${corpOwnerB}'`);
+      await assert.rejects(
+        q(`select public.corporate_asset_details($1, $2)`, [shopA, loanId]),
+        { code: "42501" },
+      );
+    });
+  } finally {
+    await db.close();
+  }
+});

@@ -79,11 +79,37 @@ export function StandardModals({
       )}
       {modal === "Add customer" && (
         <>
-          {formField("Full name", "name")}
-          {formField("Mobile number", "phone", "", "tel", {
-            pattern: "[0-9]{10}",
-            maxLength: 10,
-          })}
+          <div className="fields">
+            {formField("Full name", "name")}
+            {formField("Mobile number", "phone", "", "tel", {
+              pattern: "[0-9]{10}",
+              maxLength: 10,
+            })}
+            {workspace.retail?.upsertCustomerProfile && (
+              <>
+                <label>
+                  Alternative mobile (optional)
+                  <input name="altPhone" type="tel" pattern="[0-9]{10}" maxLength={10} />
+                </label>
+                <label>
+                  Email (optional)
+                  <input name="email" type="email" maxLength={160} />
+                </label>
+                <label>
+                  Occupation (optional)
+                  <input name="occupation" maxLength={120} placeholder="e.g. Store supervisor" />
+                </label>
+                <label>
+                  Address (optional)
+                  <input name="address" maxLength={400} placeholder="House / street / city" />
+                </label>
+                <label>
+                  Notes (optional)
+                  <input name="notes" maxLength={500} placeholder="Internal note" />
+                </label>
+              </>
+            )}
+          </div>
           {formConfirm("Customer consented to contact data storage")}
           {button("Save customer")}
         </>
@@ -91,7 +117,7 @@ export function StandardModals({
       {modal === "Add device" && (
         <>
           <div className="fields">
-            {workspace.compliance && (
+            {(workspace.compliance || workspace.retail?.upsertDeviceMaster) && (
               <label>
                 Brand (optional)
                 <input name="brand" maxLength={60} placeholder="e.g. Samsung" />
@@ -99,7 +125,7 @@ export function StandardModals({
             )}
             {formField("Model", "model")}
             {formField("Serial number", "serial", "", "text", { minLength: 5 })}
-            {workspace.compliance && (
+            {(workspace.compliance || workspace.retail?.upsertDeviceMaster) && (
               <>
                 <label>
                   IMEI-1 (15 digits, optional)
@@ -109,6 +135,35 @@ export function StandardModals({
                   IMEI-2 (15 digits, optional)
                   <input name="imei2" pattern="[0-9]{15}" maxLength={15} inputMode="numeric" />
                 </label>
+                {workspace.retail?.upsertDeviceMaster && (
+                  <>
+                    <label>
+                      RAM (GB, optional)
+                      <input name="ramGb" type="number" min="1" max="256" placeholder="8" />
+                    </label>
+                    <label>
+                      Storage (GB, optional)
+                      <input name="storageGb" type="number" min="8" max="4096" placeholder="128" />
+                    </label>
+                    <label>
+                      Color (optional)
+                      <input name="color" maxLength={60} placeholder="Midnight Blue" />
+                    </label>
+                    <label>
+                      Condition
+                      <select name="condition" defaultValue="new">
+                        <option value="new">New</option>
+                        <option value="open_box">Open box</option>
+                        <option value="refurbished">Refurbished</option>
+                        <option value="used">Used</option>
+                      </select>
+                    </label>
+                    <label>
+                      Warranty until (optional)
+                      <input name="warrantyUntil" type="date" />
+                    </label>
+                  </>
+                )}
                 <label>
                   Purchase price (optional)
                   <input name="purchasePrice" type="number" min="0" step="0.01" />
@@ -166,7 +221,7 @@ export function StandardModals({
               {formCash(
                 "Cash received",
                 "amount",
-                String(current.next.remaining / 100),
+                String((current.next ? current.next.remaining : current.balance) / 100),
                 0.01,
                 current.balance / 100,
               )}

@@ -87,7 +87,7 @@ export function PortfolioPulse({
     ],
   ];
   const summaries: [string, number | string, LucideIcon, () => void, string][] = [
-    ["Customers", customers, Users, () => go(1), "neutral"],
+    ["Device Users", customers, Users, () => go(1), "neutral"],
     ...filters.map(
       ([name, value, filter, Icon, tone]): [
         string,

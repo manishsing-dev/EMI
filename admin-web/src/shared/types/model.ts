@@ -132,6 +132,79 @@ export type Raw = {
   payments: Row[];
   cases: Row[];
   today: string;
+  sales?: Row[];
+  sale_payments?: Row[];
+  sale_guarantors?: Row[];
+  inventory_movements?: Row[];
+};
+export type SaleGuarantorLink = {
+  id: string;
+  shop?: string;
+  sale_id: string | null;
+  loan_id: string | null;
+  guarantor_customer_id: string;
+  guarantor_name: string;
+  guarantor_phone: string;
+  relationship_type: string;
+  role_kind: "reference" | "guarantor";
+  accepted_at: string | null;
+  acceptance_note: string | null;
+  acceptance_document_id?: string | null;
+  signature_path?: string | null;
+  buyer_name?: string;
+  sale_type?: string;
+  sold_at?: string;
+};
+export type RetailSalePayload = {
+  saleType: "cash" | "emi";
+  customerId: string | null;
+  customerMode: "existing" | "update_profile" | "new";
+  customerName: string;
+  customerPhone: string;
+  customerAltPhone?: string;
+  customerEmail: string;
+  customerAddress: string;
+  customerOccupation?: string;
+  customerNotes: string;
+  deviceSource: "inventory" | "ad_hoc_sale";
+  deviceId: string | null;
+  brand: string;
+  model: string;
+  serial: string;
+  imei1: string;
+  imei2: string;
+  branch: string;
+  ramGb?: number | null;
+  storageGb?: number | null;
+  color?: string;
+  imeiOverrideReason: string;
+  price: number;
+  discount?: number;
+  tax?: number;
+  deposit: number;
+  initialPayment?: number;
+  initialPaymentMode?: "cash" | "upi" | "bank_transfer" | "card" | "other";
+  initialPaymentRef?: string;
+  fee: number;
+  bps: number;
+  months: number;
+  method: "Flat" | "Reducing";
+  firstDue: string;
+  signer: string;
+  enrollmentStatus: EnrollmentStatus;
+  enrollmentNote: string;
+  enrollmentReference?: string;
+  issueToken: boolean;
+  guarantor?: {
+    customerId?: string | null;
+    name?: string;
+    phone?: string;
+    relationshipType?: string;
+    roleKind?: "reference" | "guarantor";
+    accepted?: boolean;
+    acceptanceNote?: string;
+    signaturePath?: string;
+  } | null;
 };
 export type Operation =
   | "customer"
@@ -427,6 +500,73 @@ export type Workspace = {
     cancelAgreement?: (loan: string, reason: string) => Promise<{ ok: boolean; release_status?: string; release_reference?: string }>;
     archiveAgreement?: (loan: string, archive: boolean, reason: string) => Promise<{ ok: boolean; archived: boolean }>;
   };
+  retail?: {
+    upsertCustomerProfile?: (payload: {
+      customerId?: string | null;
+      name?: string;
+      phone?: string;
+      altPhone?: string;
+      email?: string;
+      address?: string;
+      occupation?: string;
+      notes?: string;
+      photoPath?: string;
+      signaturePath?: string;
+      status?: "active" | "inactive" | "archived";
+    }) => Promise<Row>;
+    upsertDeviceMaster?: (payload: {
+      brand?: string;
+      model: string;
+      serial: string;
+      imei1?: string;
+      imei2?: string;
+      branch: string;
+      ramGb?: number | null;
+      storageGb?: number | null;
+      color?: string;
+      purchasePrice?: number | null;
+      downPayment?: number | null;
+      purchaseDate?: string | null;
+      warrantyUntil?: string | null;
+      condition?: "new" | "open_box" | "refurbished" | "used" | "returned" | "damaged";
+    }) => Promise<string>;
+    completeRetailSale?: (payload: RetailSalePayload) => Promise<{
+      sale_id: string;
+      sale_type: "cash" | "emi";
+      agreement_id: string | null;
+      customer_id: string;
+      device_id: string;
+      device_source: "inventory" | "ad_hoc_sale";
+      sale_guarantor_id: string | null;
+      enrollment_status: string;
+      enrollment_token: string | null;
+    }>;
+    postSalePayment?: (payload: {
+      saleId: string;
+      amount: number;
+      ref: string;
+      mode?: "cash" | "upi" | "bank_transfer" | "card" | "other";
+      undoPaymentId?: string | null;
+      reason?: string;
+    }) => Promise<string>;
+    linkSaleGuarantor?: (payload: {
+      saleId: string;
+      guarantorCustomerId?: string | null;
+      name?: string;
+      phone?: string;
+      relationshipType?: string;
+      roleKind?: "reference" | "guarantor";
+      accepted?: boolean;
+      acceptanceNote?: string;
+      signaturePath?: string;
+    }) => Promise<string>;
+    revokeSaleGuarantor?: (saleGuarantorId: string) => Promise<void>;
+    returnCashSale?: (payload: {
+      saleId: string;
+      condition?: "resalable" | "damaged" | "defective";
+      reason: string;
+    }) => Promise<void>;
+  };
   dataManagement?: {
     summary: () => Promise<{
       inventory_integration_enabled: boolean;
@@ -523,20 +663,33 @@ export function derive({
   payments,
   cases,
   today,
+  sales = [],
+  sale_payments = [],
+  sale_guarantors = [],
+  inventory_movements = [],
 }: Raw) {
-  const group = (rows: Row[]) => {
-    const byLoan = new Map<string, Row[]>();
+  const group = (rows: Row[], key = "loan") => {
+    const byKey = new Map<string, Row[]>();
     for (const row of rows) {
-      const items = byLoan.get(row.loan);
+      const k = row[key];
+      if (!k) continue;
+      const items = byKey.get(k);
       if (items) items.push(row);
-      else byLoan.set(row.loan, [row]);
+      else byKey.set(k, [row]);
     }
-    return byLoan;
+    return byKey;
   };
-  const receipts = group(payments), disputes = group(cases), schedule = group(plan);
+  const receipts = group(payments),
+    disputes = group(cases),
+    schedule = group(plan),
+    guarantorsBySale = group(sale_guarantors, "sale_id"),
+    guarantorsByLoan = group(sale_guarantors, "loan_id"),
+    salePaymentsBySale = group(sale_payments, "sale_id");
   for (const l of loans) {
+    l.sale_type = "emi";
     l.entries = receipts.get(l.id) ?? [];
     l.cases = disputes.get(l.id) ?? [];
+    l.guarantors = guarantorsByLoan.get(l.id) ?? guarantorsBySale.get(l.id) ?? [];
     l.onHold = l.cases.some((item: Row) => item.resolution === null);
     l.paid = sum(l.entries);
     let left = l.paid;
@@ -565,7 +718,73 @@ export function derive({
       "remaining",
     );
   }
-  return { customers, devices, loans, payments, cases, today };
+  const cashSales: Row[] = sales
+    .filter((s) => s.sale_type === "cash" && !s.agreement_id && !s.voided_at)
+    .map((s) => {
+      const firstItem = Array.isArray(s.items) ? s.items[0] : undefined;
+      const saleEntries = (salePaymentsBySale.get(s.id) ?? []).map((sp) => ({
+        ...sp,
+        loan: s.id,
+        posted: sp.posted_at,
+      }));
+      const totalAmt = Number(s.total_amount || 0);
+      const paidAmt = Number(s.paid_amount || 0);
+      const balanceAmt = Math.max(0, totalAmt - paidAmt);
+      return {
+        ...s,
+        sale_type: "cash",
+        name: s.customer_name || "",
+        phone: s.customer_phone || "",
+        device: firstItem?.device_id || "",
+        brand: firstItem?.brand || "",
+        model: firstItem?.model || firstItem?.description || "Cash item",
+        serial: firstItem?.serial || "CASH",
+        device_source: firstItem?.device_source || "ad_hoc_sale",
+        price: Number(s.subtotal_amount || totalAmt),
+        discount: Number(s.discount_amount || 0),
+        tax: Number(s.tax_amount || 0),
+        deposit: Number(s.down_payment || 0),
+        fee: 0,
+        bps: 0,
+        months: 0,
+        method: "Cash",
+        first_due: String(s.sold_at || today).slice(0, 10),
+        start: String(s.sold_at || today).slice(0, 10),
+        accepted_at: s.sold_at,
+        entries: saleEntries,
+        cases: [],
+        plan: [],
+        guarantors: s.guarantors ?? guarantorsBySale.get(s.id) ?? [],
+        onHold: false,
+        total: totalAmt,
+        paid: paidAmt,
+        balance: balanceAmt,
+        next: undefined,
+        due: 0,
+        late: 0,
+        enrollment_status: "verified",
+        status: s.returned_at
+          ? "Returned"
+          : s.cancelled_at
+            ? "Cancelled"
+            : balanceAmt === 0
+              ? "Completed"
+              : "Active",
+      };
+    });
+  return {
+    customers,
+    devices,
+    loans,
+    cashSales,
+    sales,
+    salePayments: sale_payments,
+    saleGuarantors: sale_guarantors,
+    inventoryMovements: inventory_movements,
+    payments,
+    cases,
+    today,
+  };
 }
 export function sum(rows: Row[], key = "amount") {
   return rows.reduce((a, x) => a + Number(x[key]), 0);

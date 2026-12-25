@@ -8,9 +8,13 @@ import { AppHeader } from "../shell/AppHeader";
 import { AppSidebar } from "../shell/AppSidebar";
 import { AppTitleBar } from "../shell/AppTitleBar";
 import { MobileBottomNav } from "../shell/MobileBottomNav";
-import { PLATFORM_ADMIN_HASH, type DashboardSection } from "../shell/constants";
+import {
+  isPlatformAdminRouteHash,
+  SUPER_ADMIN_HASH,
+  type DashboardSection,
+} from "../shell/constants";
 import { handleAppKeyDown } from "../shell/keyboardNav";
-import { PlatformSuperAdminPage } from "../modules/corporate/pages/PlatformSuperAdminPage";
+import { PlatformSuperAdminPage, type PlatformTab } from "../modules/corporate/pages/PlatformSuperAdminPage";
 import { DashboardPage } from "../modules/dashboard/pages/DashboardPage";
 import type { RegistrationPrefill } from "../modules/devices/pages/new-sale-wizard";
 import { DisputesPage } from "../modules/disputes/pages/DisputesPage";
@@ -38,7 +42,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
   const clerk = role === "clerk";
   const [stale, setStale] = useState(false);
   const [corpTab, setCorpTab] = useState<"branding" | "setup" | "team" | "reports" | "support">("branding");
-  const [platformTab, setPlatformTab] = useState<"overview" | "applications">("overview");
+  const [platformTab, setPlatformTab] = useState<PlatformTab>("overview");
   const [data, refresh] = useState(initial);
   const [page, setPage] = useState(clerk ? 2 : 0);
   const [branch, setBranch] = useState("");
@@ -85,7 +89,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
   const [compact, setCompact] = useState(localStorage.navCompact === "yes");
   const [savingSale, setSavingSale] = useState(false);
   const [saleView, setSaleView] = useState<"sales" | "incidents" | "returns">("sales");
-  const [saleTab, setSaleTab] = useState<"overview" | "payments" | "device" | "customer" | "actions" | "activity">("overview");
+  const [saleTab, setSaleTab] = useState<"overview" | "payments" | "device" | "guarantors" | "customer" | "documents" | "actions" | "activity">("overview");
   const [paymentsView, setPaymentsView] = useState<"schedule" | "history">("schedule");
   const [releaseWizardOpen, setReleaseWizardOpen] = useState(false);
   const [voidWizardOpen, setVoidWizardOpen] = useState(false);
@@ -100,7 +104,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
   const { isPlatformAdmin, platformAdminChecked } = usePlatformAdmin(owner, clerk, shop, page, setPage);
   const working = busy || savingSale || enrollmentBusy || voidBusy;
   const { syncError, connection, deviceRevision, deviceChanged, staffRevision, cashRevision } = useRealtimeSync(workspace, refresh, Boolean(working || modal), modal, working);
-  const { loans, payments, cases, today } = data;
+  const { loans, cashSales = [], payments, cases, today } = data;
   const dialog = useModalEffects({
     modal, id, owner, workspace, loans, fail, pick, show, setSaleTab, setPaymentsView,
     setCustomerCode, setPortalLink, setLinkNotice, setIssuedToken, setShopProv, setInventoryIntegrationEnabled,
@@ -116,18 +120,23 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
 
   const customers = data.customers.filter((c) => !c.archived_at);
   const devices = data.devices.filter((d) => !d.archived_at);
-  const list = loans.filter((l) => !branch || l.branch === branch);
+  const allSales = [...loans, ...cashSales];
+  const list = allSales.filter((l) => !branch || l.branch === branch);
+  const emiList = loans.filter((l) => !branch || l.branch === branch);
   const loanIds = new Set(list.map((l) => l.id));
   const ledger = payments.filter((p) => loanIds.has(p.loan));
   const recent = ledger.filter((p) => p.day.slice(0, 7) === today.slice(0, 7));
   const stock = devices.filter((d) => !d.sold && (!branch || d.branch === branch) && !loans.some((l) => l.device === d.id && !l.return_closed_at));
-  const current = loans.find((x) => x.id === id);
+  const current = allSales.find((x) => x.id === id);
   const entry = payments.find((x) => x.id === receipt);
 
   const go = (i: number, f = "", monthly = false) => {
     if (i === 17 && (!platformAdminChecked || !isPlatformAdmin)) return;
-    if (i === 17) window.location.hash = PLATFORM_ADMIN_HASH;
-    else if (window.location.hash === PLATFORM_ADMIN_HASH) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (i === 2 && !inventoryIntegrationEnabled) {
+      i = 3;
+    }
+    if (i === 17) window.location.hash = SUPER_ADMIN_HASH;
+    else if (isPlatformAdminRouteHash(window.location.hash)) window.history.replaceState(null, "", window.location.pathname + window.location.search);
     setSaleView("sales"); setPage(i); find(""); select(f); setCurrentMonthOnly(monthly); toggle(false); show(""); limit(12); window.scrollTo(0, 0);
   };
   const open = (l: Row, m = "Agreement details", tab: typeof saleTab = "overview") => {
@@ -145,15 +154,23 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
     .filter((l) => match(l.name, l.model, l.phone.slice(-4), l.id.slice(0, 8)) && matchesEmiFilter(l, filter, today, weekOut) && (!enrollFilter || String(l.enrollment_status || "pending_scan") === enrollFilter))
     .sort((a, b) => (a.next?.day || "z").localeCompare(b.next?.day || "z"));
   const visibleLedger = (currentMonthOnly ? recent : ledger).filter((e) => rows.some((loan) => loan.id === e.loan) || Boolean(search && !filter && match(e.ref)));
-  const metrics = buildDashboardMetrics(list, recent);
+  const metrics = buildDashboardMetrics(emiList, recent);
   const byCustomer = new Map<string, Row[]>();
   for (const l of list) {
     if (l.return_closed_at) continue;
     if (!byCustomer.has(l.customer)) byCustomer.set(l.customer, []);
     byCustomer.get(l.customer)!.push(l);
   }
+  const guaranteesByCustomer = new Map<string, Row[]>();
+  for (const sg of data.saleGuarantors ?? []) {
+    if (!sg.guarantor_customer_id) continue;
+    const listForCust = guaranteesByCustomer.get(sg.guarantor_customer_id) ?? [];
+    listForCust.push(sg);
+    guaranteesByCustomer.set(sg.guarantor_customer_id, listForCust);
+  }
   const customerDirectory = useDirectory(customers.filter((c) => match(c.name, c.phone.slice(-4)) && (!branch || byCustomer.has(c.id))).map((c) => {
     const agreements = byCustomer.get(c.id) || [];
+    const guarantees = guaranteesByCustomer.get(c.id) || [];
     const outstanding = sum(agreements, "balance");
     const totalPaid = sum(agreements, "paid");
     const totalRepayment = totalPaid + outstanding;
@@ -162,7 +179,19 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
     if (agreements.some((l) => l.onHold)) tags.push("Disputed");
     const activeAgreement = agreements.find((l) => l.next) || agreements[0];
     const nextDue = agreements.map((l) => l.next?.day).filter(Boolean).sort()[0] || "";
-    return { ...c, outstanding, totalPaid, totalRepayment, tags, count: agreements.length, latestModel: activeAgreement?.model || "", branchName: activeAgreement?.branch || "", nextDue };
+    return {
+      ...c,
+      outstanding,
+      totalPaid,
+      totalRepayment,
+      tags,
+      count: agreements.length,
+      guaranteeCount: guarantees.length,
+      guarantees,
+      latestModel: activeAgreement?.model || "",
+      branchName: activeAgreement?.branch || "",
+      nextDue,
+    };
   }), true, branch + "|" + search);
   const availableIds = new Set(stock.map((d) => d.id));
   const inventoryDirectory = useDirectory(devices.filter((d) => (!branch || branch === d.branch) && match(d.brand, d.model, d.serial, d.imei1_tail, d.imei2_tail)).map((d) => ({ ...d, tags: [availableIds.has(d.id) ? "Available" : "Sold"] })).sort((a, b) => Number(b.tags[0] === "Available") - Number(a.tags[0] === "Available")), false, branch + "|" + search);
@@ -191,6 +220,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
     <div className={dark ? "app dark" : "app"} data-compact={compact} onKeyDown={(e) => handleAppKeyDown(e, menu, () => toggle(false))}>
       <AppSidebar
         menu={menu} page={page} workspace={workspace} owner={owner} clerk={clerk} role={role}
+        inventoryIntegrationEnabled={inventoryIntegrationEnabled}
         platformAdminChecked={platformAdminChecked} isPlatformAdmin={isPlatformAdmin} go={go}
         onOpenStaffBranches={() => { setSettingsTab(workspace.staff ? "staff" : workspace.branchAdmin ? "branches" : "general"); go(7); }}
         onCloseMenu={() => toggle(false)}
@@ -262,7 +292,12 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
             />
           )}
           {page === 17 && platformAdminChecked && isPlatformAdmin && (
-            <PlatformSuperAdminPage platformTab={platformTab} setPlatformTab={setPlatformTab} onOpenCorporateWorkspace={() => go(7)} />
+            <PlatformSuperAdminPage
+              platformTab={platformTab}
+              setPlatformTab={setPlatformTab}
+              userEmail={workspace.user}
+              onOpenCorporateWorkspace={() => go(7)}
+            />
           )}
         </article>
       </main>

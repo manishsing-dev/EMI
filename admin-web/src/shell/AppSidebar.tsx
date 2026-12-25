@@ -9,6 +9,7 @@ interface AppSidebarProps {
   owner: boolean;
   clerk: boolean;
   role: string;
+  inventoryIntegrationEnabled: boolean;
   platformAdminChecked: boolean;
   isPlatformAdmin: boolean;
   go: (i: number) => void;
@@ -16,10 +17,11 @@ interface AppSidebarProps {
   onCloseMenu: () => void;
 }
 
-const CORE_INDICES = [0, 3, 1, 2] as const;
+const CORE_INDICES = [0, 3, 1, 2, 8] as const;
 const OPERATIONS_INDICES = [4, 12, 6] as const;
 const ADMIN_INDICES = [7, 17] as const;
-const SECONDARY_INDICES = [5, 8, 9, 10, 11, 13, 14, 16] as const;
+// Standalone Guarantors module (index 9) removed — guarantors live inside Sales & Customers
+const SECONDARY_INDICES = [5, 10, 11, 13, 14, 16] as const;
 
 export function AppSidebar({
   menu,
@@ -28,6 +30,7 @@ export function AppSidebar({
   owner,
   clerk,
   role,
+  inventoryIntegrationEnabled,
   platformAdminChecked,
   isPlatformAdmin,
   go,
@@ -38,6 +41,7 @@ export function AppSidebar({
   const displayName = formatDisplayName(workspace.user);
 
   const canShow = (i: number) => {
+    if (i === 2 && !inventoryIntegrationEnabled) return false;
     if (i === 16 && !import.meta.env.DEV) return false;
     if (i === 17 && (!platformAdminChecked || !isPlatformAdmin)) return false;
     if (i === 14 && (!owner || !workspace.compliance)) return false;
@@ -51,7 +55,7 @@ export function AppSidebar({
     if (!canShow(i)) return null;
     const Icon = icons[i];
     const label =
-      i === 0 ? "Overview" : i === 3 ? "Allocations" : i === 17 ? "Super Admin" : pages[i];
+      i === 0 ? "Overview" : i === 17 ? "Super Admin" : pages[i];
     const tourAttr =
       i === 0
         ? "nav-dashboard"

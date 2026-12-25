@@ -83,7 +83,7 @@ internal fun TheftModeScreen(
 
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "SAFETY GUARD · ASSET RECOVERY",
+                    "Safety Guard · Asset Recovery",
                     style = MaterialTheme.typography.labelSmall,
                     color = mutedText,
                     fontWeight = FontWeight.Bold,
@@ -125,7 +125,7 @@ internal fun TheftModeScreen(
                     Text(recoveryMessage, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE5E7EB))
                     HorizontalDivider(color = cardBorder)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Asset ID", style = MaterialTheme.typography.labelMedium, color = mutedText)
+                        Text("Asset ID:", style = MaterialTheme.typography.labelMedium, color = mutedText)
                         Text(assetId, style = MaterialTheme.typography.titleSmall, color = Color.White)
                     }
                     if (companyAddress.isNotBlank()) {
@@ -164,7 +164,7 @@ internal fun TheftModeScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Emergency services always available", style = MaterialTheme.typography.labelSmall, color = mutedText)
+                Text("Emergency Call (112 / 100 / 108)", style = MaterialTheme.typography.labelSmall, color = mutedText)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf("112" to "Emergency", "100" to "Police", "108" to "Ambulance").forEach { (num, label) ->
                         OutlinedButton(

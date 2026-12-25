@@ -53,6 +53,7 @@ import `in`.emiguard.portal.ui.EmiCustomerApp
 import `in`.emiguard.portal.ui.EmiLockScreen
 import `in`.emiguard.portal.ui.EmiThemeMode
 import `in`.emiguard.portal.ui.EmiguardTheme
+import `in`.emiguard.portal.ui.TheftModeScreen
 import `in`.emiguard.portal.ui.emiTokens
 import `in`.emiguard.portal.ui.EmiPrimaryButton
 import `in`.emiguard.portal.ui.EmiTextField
@@ -240,6 +241,54 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         mutable.value = mutable.value.copy(notice = R.string.dispute_submitted)
         sync()
     }
+    // Foreground recovery handler for corporate-owned assets when locate command or recovery mode is active
+    fun fulfillPendingCorporateLocateIfPermitted() {
+        if (!BuildConfig.IS_CORPORATE_MDM) return
+        val context = getApplication<Application>()
+        val enrolled = secureStore.readEnrolledAgreement() ?: return
+        val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
+        val pendingCmdId = prefs.getString("pending_locate_cmd_id", null)?.takeIf { it.isNotBlank() } ?: return
+        if (!DeviceLocationHelper.hasPermission(context)) return
+        viewModelScope.launch {
+            val fix = DeviceLocationHelper.getCurrentFix(context)
+            if (fix == null) {
+                runCatching {
+                    repository.reportCommandState(
+                        enrolled.first, pendingCmdId, "FAILED",
+                        "Foreground GPS/Network location fix unavailable",
+                        enrolled.second,
+                    )
+                }
+                prefs.edit().remove("pending_locate_cmd_id").apply()
+                return@launch
+            }
+            val uploaded = runCatching {
+                repository.reportLocation(
+                    enrolled.first, fix.lat, fix.lng, fix.accuracyM, "recovery", enrolled.second,
+                )
+            }
+            if (uploaded.isSuccess) {
+                runCatching {
+                    repository.reportCommandState(
+                        enrolled.first, pendingCmdId, "VERIFIED",
+                        "Foreground recovery location uploaded (${fix.source}, ±${fix.accuracyM?.toInt() ?: 0}m)",
+                        enrolled.second,
+                    )
+                }
+            } else {
+                val err = uploaded.exceptionOrNull()
+                runCatching {
+                    repository.reportCommandState(
+                        enrolled.first, pendingCmdId, "FAILED",
+                        err?.message ?: "Server rejected location upload",
+                        enrolled.second,
+                    )
+                }
+            }
+            prefs.edit().remove("pending_locate_cmd_id").apply()
+        }
+    }
+
     // Foreground refresh may restore access, never remove management or apply a requested tier.
     fun restoreIfRequired(activity: Activity) {
         val context = getApplication<Application>()
@@ -311,6 +360,13 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 // Credential renewal is serialized inside DeviceSyncJobService (syncLock) to avoid rotation races.
                 val status = repository.borrowerStatusByToken(enrolled.first, enrolled.second)
+                val recoveryIncident = status.optJSONObject("recovery_incident")
+                context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE).edit()
+                    .putBoolean("recovery_active", status.optBoolean("recovery_active", false))
+                    .putString("asset_ref", status.optString("asset_ref", enrolled.first.take(8).uppercase()))
+                    .putString("recovery_message", recoveryIncident?.optString("recovery_message").orEmpty())
+                    .putString("recovery_support_contact", recoveryIncident?.optString("support_contact").orEmpty())
+                    .apply()
                 // Delivery and execution acknowledgements are tracked separately.
                 runCatching { DeviceSyncJobService.wake(context) }
                 val now = System.currentTimeMillis()
@@ -444,22 +500,29 @@ class CustomerActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        val applied = getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, MODE_PRIVATE)
-            .getString("applied_state", null)
+        val prefs = getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, MODE_PRIVATE)
+        val applied = prefs.getString("applied_state", null)
+        val recoveryActive = BuildConfig.IS_CORPORATE_MDM && prefs.getBoolean("recovery_active", false)
+        val lockActive = applied == "FULL_RESTRICTED" || recoveryActive
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            val showOnLock = BuildConfig.IS_CORPORATE_MDM || applied == "FULL_RESTRICTED"
+            val showOnLock = BuildConfig.IS_CORPORATE_MDM || lockActive
             setShowWhenLocked(showOnLock)
-            setTurnScreenOn(applied == "FULL_RESTRICTED")
+            setTurnScreenOn(lockActive)
         }
         if (!EmiguardFeatureFlags.AUTO_ENTER_LOCK_TASK_ON_RESUME || !EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) return
         if (!DeviceControlManager.isDeviceOwner(this)) return
         runCatching {
             val dpm = getSystemService(android.app.admin.DevicePolicyManager::class.java)
             val admin = android.content.ComponentName(this, EmiguardDeviceAdminReceiver::class.java)
-            if (applied == "FULL_RESTRICTED") {
-                dpm?.setLockTaskPackages(admin, arrayOf(packageName))
+            if (lockActive) {
+                val allowed = DeviceControlManager.essentialPackages(this).toTypedArray()
+                dpm?.setLockTaskPackages(admin, allowed)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    dpm?.setLockTaskFeatures(admin, android.app.admin.DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
+                    dpm?.setLockTaskFeatures(
+                        admin,
+                        android.app.admin.DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or
+                            android.app.admin.DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS,
+                    )
                 }
                 startLockTask()
             } else {
@@ -492,11 +555,12 @@ private fun Portal(
         notificationsGranted = granted ||
             (context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true)
     }
-    LaunchedEffect(state.policies, state.deviceOwner) {
+    LaunchedEffect(state.policies, state.deviceOwner, state.lastSync) {
         val host = context as? Activity
         if (host != null && state.deviceOwner && state.policies.isNotEmpty()) {
             model.restoreIfRequired(host)
         }
+        model.fulfillPendingCorporateLocateIfPermitted()
     }
     var requestedDocument by remember { mutableStateOf<Pair<String, String?>?>(null) }
     val saveDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -655,15 +719,32 @@ private fun Portal(
                         },
                     )
                 } else {
-                    val appliedState = remember(state.lastSync, state.busy) {
+                    val dpcPrefs = remember(state.lastSync, state.busy) {
                         context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                            .getString("applied_state", null)
+                    }
+                    val appliedState = remember(state.lastSync, state.busy) {
+                        dpcPrefs.getString("applied_state", null)
                     }
                     val firstAgreement = state.agreements.optJSONObject(0)
                     val firstId = firstAgreement?.optString("id").orEmpty()
                     val firstPolicy = state.policies[firstId]
+                    val recoveryActive = BuildConfig.IS_CORPORATE_MDM &&
+                        dpcPrefs.getBoolean("recovery_active", false)
                     val isFullLock = appliedState == "FULL_RESTRICTED"
-                    if (isFullLock) {
+                    if (recoveryActive) {
+                        TheftModeScreen(
+                            companyName = firstAgreement?.optString("shop_name").orEmpty(),
+                            assetId = dpcPrefs.getString("asset_ref", null)
+                                ?.takeIf { it.isNotBlank() } ?: firstId.take(8).uppercase(),
+                            companyAddress = firstAgreement?.optString("shop_address").orEmpty(),
+                            supportPhone = dpcPrefs.getString("recovery_support_contact", null)
+                                ?.takeIf { it.isNotBlank() }
+                                ?: firstAgreement?.optString("support_phone").orEmpty(),
+                            recoveryMessage = dpcPrefs.getString("recovery_message", null)
+                                ?.takeIf { it.isNotBlank() }
+                                ?: "This device is a registered company-owned asset and has been reported lost or stolen. Please contact the company using the information below to arrange its safe return.",
+                        )
+                    } else if (isFullLock) {
                         EmiLockScreen(
                             shopName = firstAgreement?.optString("shop_name").orEmpty(),
                             shopPhone = firstAgreement?.optString("support_phone").orEmpty(),

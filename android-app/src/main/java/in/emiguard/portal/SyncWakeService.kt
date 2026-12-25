@@ -96,7 +96,9 @@ internal object SyncWake {
 
 class SyncWakeService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        if (BuildConfig.PUSH_CONFIGURED) DeviceSyncJobService.wake(this)
+        if (BuildConfig.PUSH_CONFIGURED) {
+            DeviceSyncJobService.wake(this)
+        }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
@@ -104,6 +106,14 @@ class SyncWakeService : FirebaseMessagingService() {
                 .getBoolean("push_enabled", true)) return
         val delivery = SyncWake.validId(message.data) ?: return
         SyncWake.notifySyncWake(this)
-        DeviceSyncJobService.wake(this, delivery)
+        // Execute immediately inside FCM background wake window so commands don't wait for JobScheduler batching.
+        val needsRetry = kotlinx.coroutines.runBlocking {
+            kotlinx.coroutines.withTimeoutOrNull(9_000L) {
+                DeviceSyncJobService.runSyncPass(this@SyncWakeService, delivery)
+            } ?: true
+        }
+        if (needsRetry) {
+            DeviceSyncJobService.wake(this, delivery)
+        }
     }
 }

@@ -89,8 +89,21 @@ export function useModalSubmit({
         return;
       }
       let next = "";
-      if (modal === "Add customer")
-        await execute("customer", [shop, f.name.trim(), f.phone]);
+      if (modal === "Add customer") {
+        if (workspace.retail?.upsertCustomerProfile) {
+          await workspace.retail.upsertCustomerProfile({
+            name: f.name.trim(),
+            phone: f.phone.trim(),
+            altPhone: f.altPhone?.trim() || undefined,
+            email: f.email?.trim() || undefined,
+            occupation: f.occupation?.trim() || undefined,
+            address: f.address?.trim() || undefined,
+            notes: f.notes?.trim() || undefined,
+          });
+        } else {
+          await execute("customer", [shop, f.name.trim(), f.phone]);
+        }
+      }
       if (modal === "Remove customer access" && workspace.unlinkCustomer)
         await workspace.unlinkCustomer(id);
       if (modal === "Link customer account" && workspace.linkCustomer)
@@ -98,7 +111,23 @@ export function useModalSubmit({
       if (modal === "Add device") {
         const imei1 = String(f.imei1 || "").trim();
         const imei2 = String(f.imei2 || "").trim();
-        if (workspace.compliance && (f.brand || imei1 || imei2 || f.purchasePrice || f.downPayment)) {
+        if (workspace.retail?.upsertDeviceMaster) {
+          await workspace.retail.upsertDeviceMaster({
+            brand: String(f.brand || "").trim(),
+            model: f.model.trim(),
+            serial: f.serial.trim().toUpperCase(),
+            imei1: imei1 || undefined,
+            imei2: imei2 || undefined,
+            branch: f.branch,
+            ramGb: f.ramGb ? Number(f.ramGb) : null,
+            storageGb: f.storageGb ? Number(f.storageGb) : null,
+            color: String(f.color || "").trim() || undefined,
+            warrantyUntil: f.warrantyUntil || null,
+            condition: (f.condition as "new" | "open_box" | "refurbished" | "used") || "new",
+            purchasePrice: f.purchasePrice ? parseHundredths(f.purchasePrice) : null,
+            downPayment: f.downPayment ? parseHundredths(f.downPayment) : null,
+          });
+        } else if (workspace.compliance && (f.brand || imei1 || imei2 || f.purchasePrice || f.downPayment)) {
           await workspace.compliance.registerDevice({
             brand: String(f.brand || "").trim(),
             model: f.model.trim(),
@@ -127,7 +156,15 @@ export function useModalSubmit({
           f.paymentMode === "upi" || f.paymentMode === "bank_transfer"
             ? f.paymentMode
             : "cash";
-        if (workspace.compliance && paymentMode !== "cash") {
+        if (current.sale_type === "cash" && workspace.retail?.postSalePayment) {
+          const postedId = await workspace.retail.postSalePayment({
+            saleId: id,
+            amount: parseHundredths(f.amount),
+            ref: f.ref.trim().toUpperCase(),
+            mode: paymentMode,
+          });
+          setReceipt(postedId);
+        } else if (workspace.compliance && paymentMode !== "cash") {
           const postedId = await workspace.compliance.postPayment(
             id,
             parseHundredths(f.amount),

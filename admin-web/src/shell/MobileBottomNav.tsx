@@ -1,5 +1,5 @@
 import { Files, LayoutDashboard, Settings, Shield, Users } from "lucide-react";
-import { PLATFORM_ADMIN_HASH } from "./constants";
+import { isPlatformAdminRouteHash } from "./constants";
 
 type MobileBottomNavProps = {
   page: number;
@@ -8,8 +8,8 @@ type MobileBottomNavProps = {
 
 const NAV_ITEMS = [
   { idx: 0, label: "Home", Icon: LayoutDashboard },
-  { idx: 1, label: "Workers", Icon: Users },
-  { idx: 3, label: "Assets", Icon: Files },
+  { idx: 1, label: "Device Users", Icon: Users },
+  { idx: 3, label: "Sales", Icon: Files },
   { idx: 8, label: "Devices", Icon: Shield },
   { idx: 7, label: "Settings", Icon: Settings },
 ] as const;
@@ -24,7 +24,7 @@ export function MobileBottomNav({ page, onSelectPage }: MobileBottomNavProps) {
           aria-current={page === idx ? "page" : undefined}
           className={page === idx ? "mobile-nav-item is-active" : "mobile-nav-item"}
           onClick={() => {
-            if (window.location.hash === PLATFORM_ADMIN_HASH) {
+            if (isPlatformAdminRouteHash(window.location.hash)) {
               window.history.replaceState(
                 null,
                 "",

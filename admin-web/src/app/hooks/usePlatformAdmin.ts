@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { connect as connectHosted } from "../../shared/lib/hosted";
-import { PLATFORM_ADMIN_HASH } from "../../shell/constants";
+import {
+  isPlatformAdminRouteHash,
+  SUPER_ADMIN_EMAIL,
+  SUPER_ADMIN_HASH,
+} from "../../shell/constants";
 
 export function usePlatformAdmin(
   owner: boolean,
@@ -21,10 +25,12 @@ export function usePlatformAdmin(
       return;
     }
     let active = true;
-    void sb.rpc("is_platform_admin").then(
-      ({ data, error }) => {
+    void Promise.all([sb.auth.getUser(), sb.rpc("is_platform_admin")]).then(
+      ([userRes, rpcRes]) => {
         if (!active) return;
-        setIsPlatformAdmin(!error && data === true);
+        const email = userRes.data.user?.email?.trim().toLowerCase() ?? "";
+        const allowedEmail = email === SUPER_ADMIN_EMAIL;
+        setIsPlatformAdmin(allowedEmail && !rpcRes.error && rpcRes.data === true);
         setPlatformAdminChecked(true);
       },
       () => {
@@ -40,8 +46,11 @@ export function usePlatformAdmin(
 
   useEffect(() => {
     if (!platformAdminChecked) return;
-    if (window.location.hash === PLATFORM_ADMIN_HASH) {
+    if (isPlatformAdminRouteHash(window.location.hash)) {
       if (isPlatformAdmin) {
+        if (window.location.hash !== SUPER_ADMIN_HASH) {
+          window.history.replaceState(null, "", SUPER_ADMIN_HASH);
+        }
         setPage(17);
       } else {
         window.history.replaceState(
@@ -58,7 +67,7 @@ export function usePlatformAdmin(
 
   useEffect(() => {
     const syncPlatformAdminRoute = () => {
-      if (window.location.hash === PLATFORM_ADMIN_HASH) {
+      if (isPlatformAdminRouteHash(window.location.hash)) {
         if (platformAdminChecked && isPlatformAdmin) setPage(17);
       } else if (page === 17) {
         setPage(clerk ? 2 : 0);
