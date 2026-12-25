@@ -10,7 +10,7 @@ export interface AuthPayload {
   isPlatformAdmin: boolean;
 }
 
-export interface AuthedRequest extends Request {
+export interface AuthedRequest<Params = Request["params"]> extends Request<Params> {
   auth?: AuthPayload;
 }
 

@@ -60,7 +60,7 @@ complianceRouter.get("/companies/:companyId/disclosures", requireAuth, requireCo
   }
 });
 
-complianceRouter.post("/companies/:companyId/disclosures", requireAuth, requireCompanyScope, async (req: AuthedRequest, res, next) => {
+complianceRouter.post("/companies/:companyId/disclosures", requireAuth, requireCompanyScope, async (req: AuthedRequest<{ companyId: string }>, res, next) => {
   try {
     const title = String(req.body?.title ?? "").trim();
     const body = String(req.body?.body ?? "").trim();
@@ -95,7 +95,7 @@ complianceRouter.get("/companies/:companyId/support-cases", requireAuth, require
   }
 });
 
-complianceRouter.post("/companies/:companyId/support-cases", requireAuth, requireCompanyScope, async (req: AuthedRequest, res, next) => {
+complianceRouter.post("/companies/:companyId/support-cases", requireAuth, requireCompanyScope, async (req: AuthedRequest<{ companyId: string }>, res, next) => {
   try {
     const subject = String(req.body?.subject ?? "").trim();
     const body = String(req.body?.body ?? "").trim();

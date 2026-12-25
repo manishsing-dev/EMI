@@ -16,6 +16,7 @@ import com.google.android.gms.tasks.Tasks
 internal object SyncWake {
     private const val CHANNEL_ID = "emiguard_device_sync"
     private const val NOTIFICATION_ID = 202611
+    const val LOCATION_COMMAND_EXTRA = "in.emiguard.portal.LOCATION_COMMAND"
 
     fun validId(data: Map<String,String>): String? {
         if (data.keys != setOf("wake", "delivery") || data["wake"] != "sync") return null
@@ -63,34 +64,43 @@ internal object SyncWake {
     }
 
     /** Shows a visible consent prompt notification when admin requests a foreground location share. */
-    fun notifyLocationRequest(context: Context) {
-        val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        if (!nm.areNotificationsEnabled()) return
-        runCatching {
+    fun notifyLocationRequest(context: Context, commandId: String? = null): Boolean {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return false
+        if (!nm.areNotificationsEnabled()) return false
+        return runCatching {
             val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Device Sync",
+                "emiguard_location_request",
+                "Location requests",
                 NotificationManager.IMPORTANCE_HIGH,
             )
             nm.createNotificationChannel(channel)
+            if (nm.getNotificationChannel(channel.id)?.importance == NotificationManager.IMPORTANCE_NONE) {
+                return false
+            }
             val open = PendingIntent.getActivity(
                 context,
                 NOTIFICATION_ID + 1,
                 Intent(context, CustomerActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    commandId?.let {
+                        data = android.net.Uri.fromParts("emiguard-recovery", it, null)
+                        putExtra(LOCATION_COMMAND_EXTRA, it)
+                    }
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val note = Notification.Builder(context, CHANNEL_ID)
+            val note = Notification.Builder(context, channel.id)
                 .setSmallIcon(R.drawable.ic_emiguard)
                 .setContentTitle("Location share requested")
-                .setContentText("Open Support to preview and share your location if you consent.")
+                .setContentText(if (commandId == null) "Open Support to preview and share your location." else "Open Safety Guard to review this company recovery request.")
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)
+                .setTimeoutAfter(15 * 60 * 1000L)
                 .setContentIntent(open)
                 .build()
-            nm.notify(NOTIFICATION_ID + 1, note)
-        }
+            nm.notify(commandId, NOTIFICATION_ID + 1, note)
+            true
+        }.getOrDefault(false)
     }
 }
 
@@ -105,15 +115,8 @@ class SyncWakeService : FirebaseMessagingService() {
         if (!BuildConfig.PUSH_CONFIGURED || !getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean("push_enabled", true)) return
         val delivery = SyncWake.validId(message.data) ?: return
-        SyncWake.notifySyncWake(this)
-        // Execute immediately inside FCM background wake window so commands don't wait for JobScheduler batching.
-        val needsRetry = kotlinx.coroutines.runBlocking {
-            kotlinx.coroutines.withTimeoutOrNull(9_000L) {
-                DeviceSyncJobService.runSyncPass(this@SyncWakeService, delivery)
-            } ?: true
-        }
-        if (needsRetry) {
-            DeviceSyncJobService.wake(this, delivery)
-        }
+        val urgent = message.priority == RemoteMessage.PRIORITY_HIGH
+        if (urgent) SyncWake.notifySyncWake(this)
+        DeviceSyncJobService.wake(this, delivery, expedited = urgent)
     }
 }

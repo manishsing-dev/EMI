@@ -137,6 +137,8 @@ Select-String -Path "android-app/build/generated/source/buildConfig/debug/in/emi
 Push-Location android-app; .\gradlew.bat --no-daemon testDebugUnitTest --tests "in.emiguard.portal.SyncWakeTest"; Pop-Location
 ```
 DEPENDENCIES: Matching Firebase Android app `in.emiguard.portal`, `APP_ID` prefix `1:${SENDER_ID}:android:`, server-side `push-dispatch` secrets (`FIREBASE_SERVICE_ACCOUNT`, `PUSH_DISPATCH_SHA256` or `PUSH_DISPATCH_SECRET`).
+
+Corporate QA checks `EMIGUARD_STAGING_FIREBASE_PROJECT_ID` against the build’s Firebase project and `EMIGUARD_PRODUCTION_FIREBASE_PROJECT_ID` against the separate production project. See the [Corporate QA release configuration](COMPLETE_DATABASE_ARCHITECTURE.md#176-corporate-qa-release-configuration).
 AUTHORIZATION REQUIREMENTS: Firebase project ownership; no Google DLC approval needed.
 VERIFICATION STATUS: `ENABLED_NOT_VERIFIED` (unit-tested locally; physical device delivery requires staged FCM credentials and test phone).
 

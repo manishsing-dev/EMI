@@ -17,7 +17,7 @@ try {
     if (m.type() === "error") console.log(m.text().slice(0, 400));
   });
   page.setDefaultTimeout(45000);
-  await page.goto(server.resolvedUrls.local[0]);
+  await page.goto(server.resolvedUrls.local[0], { waitUntil: "domcontentloaded" });
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).first().click();
   await page.locator(".dashboard-page").waitFor();
@@ -28,7 +28,7 @@ try {
   assert.equal(await page.locator(".platform-admin-route").count(), 0);
   await page.getByRole("tab", { name: "Insights" }).click();
   assert.equal(new URL(page.url()).searchParams.get("dashboard"), "insights");
-  await page.getByRole("heading", { name: "Performance & collections" }).waitFor();
+  await page.getByRole("group", { name: "Insights filters" }).waitFor();
   assert.equal(await page.locator(".dashboard-insights-filters select").count(), 1);
   await page.getByLabel("Chart period").selectOption("7");
   await page.getByRole("tab", { name: "Overview" }).click();
@@ -36,8 +36,7 @@ try {
   await page.getByRole("tab", { name: "Insights" }).click();
   assert.equal(await page.getByLabel("Chart period").inputValue(), "7");
   await page.getByRole("tab", { name: "Overview" }).click();
-  await page.getByText("More tools", {exact:true}).click();
-  await click("Device financing");
+  await click("All Devices");
   await page.getByRole("heading", { name: "Device control centre" }).waitFor();
   await page.getByText("Local simulation", { exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Restrict device" }).count(), 0);
@@ -47,20 +46,20 @@ try {
   assert.equal(await page.getByRole("button", { name: "Ring phone", exact: true }).isDisabled(), true);
   assert.equal(await page.getByRole("button", { name: "Live location", exact: true }).isDisabled(), true);
   await page.getByRole("button", { name: "View agreement" }).first().click();
-  await page.getByRole("dialog").getByRole("tab", {name:"Device",exact:true}).click();
+  await page.getByRole("dialog").getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Device", exact: true }).click();
   await page.getByRole("dialog").locator("#sale-enrollment").waitFor();
   await click("Close");
   await page.setViewportSize({ width: 390, height: 940 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   await page.setViewportSize({ width: 1440, height: 940 });
   await click("Overview");
-  await page.getByRole("button", { name: /Collected this month/ }).click();
+  await page.getByRole("region", { name: "Portfolio balance summary" }).getByRole("button", { name: /^This month/ }).click();
   await page
-    .getByRole("heading", { name: "Cash ledger · This month" })
+    .getByRole("heading", { name: "Money received · This month" })
     .waitFor();
   await click("Show all dates");
   await page
-    .getByRole("heading", { name: "Cash ledger", exact: true })
+    .getByRole("heading", { name: "Money received", exact: true })
     .waitFor();
   await click("Overview");
   await page.evaluate(() => document.fonts.ready);
@@ -110,7 +109,15 @@ try {
   for (const width of [360,390,768,1024,1440,1920]) {
     await page.setViewportSize({width,height:840});
     const modal = page.locator("dialog[open]");
-    assert.ok(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "Agreement overflow " + width);
+    const dimensions = await modal.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      overflow: Array.from(el.querySelectorAll("*"))
+        .filter((child) => child.getBoundingClientRect().right > el.getBoundingClientRect().right + 1)
+        .slice(0, 8).map((child) => child.getAttribute("class") || child.tagName),
+    }));
+    assert.ok(dimensions.scrollWidth <= dimensions.clientWidth + 1,
+      `Agreement overflow at ${width}px: ${JSON.stringify(dimensions)}`);
     if (process.env.AGREEMENT_PREVIEW && [390,1440].includes(width))
       await modal.screenshot({path:"docs/sales-refactor/after-agreement-"+width+".png"});
   }
@@ -150,7 +157,7 @@ try {
   await form.locator("[name=reason]").fill("Test reversal");
   await form.getByRole("checkbox").check();
   await click("Reverse payment");
-  await form.getByRole("tab", { name: "Payments", exact:true }).click();
+  await form.getByRole("tab", { name: "EMI & Payments", exact:true }).click();
   await form.getByRole("button", {name:/^History/}).click();
   await form.getByText("REV-", { exact: false }).first().waitFor();
   await form.getByRole("tab", { name: "Overview" }).click();
@@ -192,7 +199,7 @@ try {
   await form.getByRole("button",{name:/Release device/}).first().click();
   await form.getByRole("heading",{name:/Agreement review/}).waitFor();
   assert.equal(await form.getByRole("button", {name:/Choose reason/}).isDisabled(), true);
-  await form.getByRole("tab", {name:"Device",exact:true}).click();
+  await form.getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Device", exact: true }).click();
   await form.locator("#sale-enrollment").waitFor();
   const device = form.locator(".financing-detail");
   await device.waitFor({timeout:10000});

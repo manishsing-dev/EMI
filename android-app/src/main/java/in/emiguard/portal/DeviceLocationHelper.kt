@@ -33,7 +33,7 @@ internal object DeviceLocationHelper {
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission")
-    suspend fun getCurrentFix(context: Context): DeviceLocationFix? = withContext(Dispatchers.IO) {
+    suspend fun getCurrentFix(context: Context, afterElapsedMs: Long? = null): DeviceLocationFix? = withContext(Dispatchers.IO) {
         if (!hasPermission(context)) return@withContext null
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return@withContext null
 
@@ -48,6 +48,7 @@ internal object DeviceLocationHelper {
 
         // Fast path: return fresh cached fix immediately without blocking on GPS hardware.
         for (provider in providers) {
+            if (afterElapsedMs != null) break
             val cached = runCatching { lm.getLastKnownLocation(provider) }.getOrNull() ?: continue
             val elapsed = cached.elapsedRealtimeNanos / 1_000_000
             if (AssistanceRules.recent(android.os.SystemClock.elapsedRealtime() - elapsed)) {
@@ -63,6 +64,7 @@ internal object DeviceLocationHelper {
                 requestCurrentLocation(lm, provider, context)
             } ?: continue
             val elapsed = loc.elapsedRealtimeNanos / 1_000_000
+            if (afterElapsedMs != null && elapsed < afterElapsedMs) continue
             if (!AssistanceRules.recent(android.os.SystemClock.elapsedRealtime() - elapsed)) continue
             return@withContext DeviceLocationFix(
                 loc.time, elapsed, loc.latitude, loc.longitude,

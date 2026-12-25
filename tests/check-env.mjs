@@ -19,11 +19,15 @@ if (
 ) {
   throw Error("Supabase URL must be an HTTPS project origin.");
 }
-if (!["production", "staging"].includes(profile)) {
-  throw Error("VITE_EMIGUARD_PROFILE must be production or staging.");
+if (!["production", "staging", "corporate_mdm"].includes(profile)) {
+  throw Error("VITE_EMIGUARD_PROFILE must be production, staging or corporate_mdm.");
 }
 if (process.argv.includes("--staging") && profile !== "staging") {
   throw Error("Staging builds require VITE_EMIGUARD_PROFILE=staging.");
+}
+const corporateQa = process.argv.includes("--corporate-qa");
+if (corporateQa && profile !== "corporate_mdm") {
+  throw Error("Corporate QA requires VITE_EMIGUARD_PROFILE=corporate_mdm.");
 }
 if (!productionUrl) {
   throw Error("Configured builds require VITE_EMIGUARD_PRODUCTION_URL.");
@@ -41,7 +45,7 @@ if (!productionUrl) {
     throw Error("Production backend must be an HTTPS project origin.");
   }
   if (
-    (profile === "staging" && backend.origin === production.origin) ||
+    ((profile === "staging" || corporateQa) && backend.origin === production.origin) ||
     (profile === "production" && backend.origin !== production.origin)
   ) {
     throw Error(`${profile} backend does not match its configured origin.`);

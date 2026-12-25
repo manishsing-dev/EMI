@@ -139,10 +139,12 @@ const deviceSchema = new Schema<IDevice>(
 deviceSchema.index({ companyId: 1, assetTag: 1 }, { unique: true });
 export const Device = mongoose.model<IDevice>("Device", deviceSchema);
 
+export const deviceCommandActions = ["partial_lock", "full_lock", "unlock", "release", "ring", "stop_ring", "locate"] as const;
+
 export interface IDeviceCommand {
   companyId: Types.ObjectId;
   deviceId: Types.ObjectId;
-  action: "partial_lock" | "full_lock" | "unlock" | "release" | "ring" | "stop_ring" | "locate";
+  action: typeof deviceCommandActions[number];
   status: "pending" | "acked" | "failed" | "cancelled";
   reason: string;
   issuedBy: Types.ObjectId;
@@ -153,7 +155,7 @@ const deviceCommandSchema = new Schema<IDeviceCommand>(
   {
     companyId: { type: Schema.Types.ObjectId, ref: "Company", required: true, index: true },
     deviceId: { type: Schema.Types.ObjectId, ref: "Device", required: true, index: true },
-    action: { type: String, enum: ["partial_lock", "full_lock", "unlock", "release", "ring", "stop_ring", "locate"], required: true },
+    action: { type: String, enum: deviceCommandActions, required: true },
     status: { type: String, enum: ["pending", "acked", "failed", "cancelled"], default: "pending" },
     reason: { type: String, required: true, trim: true },
     issuedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },

@@ -20,7 +20,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Periodic and push-triggered background heartbeat & command-poll engine.
- * - Executes directly during high-priority FCM wakes and via expedited JobScheduler fallback.
+ * - Schedules work on FCM wakes and falls back to ordinary jobs when expedited work is unavailable.
  * - Routes every command through central DevicePolicyEngine safety checks (no bypass).
  * - Reports authoritative command lifecycle states (EXECUTING -> VERIFIED / UNSUPPORTED / FAILED).
  * - Verifies OS post-conditions before ACKing UNLOCK / RELEASE_DEVICE.
@@ -77,7 +77,8 @@ class DeviceSyncJobService : JobService() {
             try {
                 if (BuildConfig.PUSH_CONFIGURED) {
                     runCatching {
-                        com.google.firebase.messaging.FirebaseMessaging.getInstance().isAutoInitEnabled = true
+                        com.google.firebase.messaging.FirebaseMessaging.getInstance().isAutoInitEnabled =
+                            prefs.getBoolean("push_enabled", true)
                     }
                 }
                 if (SecureDpcStore.from(context).readEnrolledAgreement() != (loanId to token)) return false
@@ -146,6 +147,7 @@ class DeviceSyncJobService : JobService() {
                 // Fetch live server state so background commands NEVER bypass 30/60 DPD, hold, or balance checks.
                 currentStep = "borrower_status"
                 val liveStatus = repo.borrowerStatusByToken(loanId, activeToken)
+                val companyManaged = BuildConfig.IS_CORPORATE_MDM && liveStatus.optString("management_mode") == "corporate_mdm"
                 var credentialKind = liveStatus.optString("credential_kind")
                 var credentialExpiresAt = liveStatus.optString("credential_expires_at")
 
@@ -201,7 +203,7 @@ class DeviceSyncJobService : JobService() {
                     }
                 }
 
-                val recoveryActive = liveStatus.optBoolean("recovery_active", false)
+                val recoveryActive = companyManaged && liveStatus.optBoolean("recovery_active", false)
                 val recoveryIncident = liveStatus.optJSONObject("recovery_incident")
                 prefs.edit()
                     .putString("credential_kind", credentialKind)
@@ -215,7 +217,8 @@ class DeviceSyncJobService : JobService() {
                 val dpd = liveStatus.optInt("dpd", 0)
                 val onHold = liveStatus.optBoolean("on_hold", false)
 
-                if (EmiguardFeatureFlags.ENFORCE_PROTECTION_ON_SYNC && isOwner && (BuildConfig.IS_CORPORATE_MDM || (balancePaise > 0L && !onHold)) && !leaseExpired) {
+                if (EmiguardFeatureFlags.ENFORCE_PROTECTION_ON_SYNC && isOwner &&
+                    (companyManaged || (!BuildConfig.IS_CORPORATE_MDM && balancePaise > 0L && !onHold)) && !leaseExpired) {
                     DeviceControlManager.applyActiveEmiProtection(context)
                 }
 
@@ -239,7 +242,12 @@ class DeviceSyncJobService : JobService() {
                     val id = cmd.getString("id")
                     val type = cmd.getString("command_type")
 
-                    runCatching { repo.reportCommandState(loanId, id, "EXECUTING", "Processing $type", activeToken) }
+                    try {
+                        repo.reportCommandState(loanId, id, "EXECUTING", "Processing $type", activeToken)
+                    } catch (err: PortalRequestFailed) {
+                        if (err.code == "22023" && err.serverMessage == "Command not in executable state") continue
+                        throw err
+                    }
 
                     if (DevicePolicyEngine.isRingCommand(type)) {
                         currentStep = "ack_command"
@@ -255,13 +263,17 @@ class DeviceSyncJobService : JobService() {
                                     repo.reportCommandState(loanId, id, "FAILED", "1-minute ring cooldown active", activeToken)
                                 RingStartOutcome.PREPARE_FAILED ->
                                     repo.reportCommandState(loanId, id, "FAILED", "Unable to start alarm audio player", activeToken)
-                                RingStartOutcome.ALREADY_RINGING ->
-                                    repo.reportCommandState(loanId, id, "VERIFIED", "Alarm ringer already active", activeToken)
+                                RingStartOutcome.ALREADY_RINGING -> {
+                                    val playing = resultDeferred.await().first
+                                    repo.reportCommandState(loanId, id, if (playing) "VERIFIED" else "FAILED",
+                                        if (playing) "Alarm playback already active" else "Existing alarm has not started playback", activeToken)
+                                }
                                 RingStartOutcome.STARTED -> {
                                     val verified = withTimeoutOrNull(3_500L) { resultDeferred.await() }
                                     if (verified?.first == true) {
                                         repo.reportCommandState(loanId, id, "VERIFIED", verified.second ?: "Alarm playback confirmed", activeToken)
                                     } else {
+                                        DeviceRingManager.stop(context)
                                         repo.reportCommandState(loanId, id, "FAILED", verified?.second ?: "Alarm playback timed out", activeToken)
                                     }
                                 }
@@ -287,8 +299,9 @@ class DeviceSyncJobService : JobService() {
                                 "Consumer agreements require manual foreground share via Support tab",
                                 activeToken,
                             )
+                        } else if (!isOwner || !companyManaged) {
+                            repo.reportCommandState(loanId, id, "UNSUPPORTED", "Location recovery requires a company-managed Device Owner asset", activeToken)
                         } else if (!DeviceLocationHelper.hasPermission(context)) {
-                            SyncWake.notifyLocationRequest(context)
                             repo.reportCommandState(
                                 loanId, id, "UNSUPPORTED",
                                 "Location permission not granted on corporate asset",
@@ -301,23 +314,13 @@ class DeviceSyncJobService : JobService() {
                                 activeToken,
                             )
                         } else {
-                            prefs.edit().putString("pending_locate_cmd_id", id).apply()
-                            SyncWake.notifyLocationRequest(context)
                             repo.reportCommandState(
-                                loanId, id, "EXECUTING",
-                                "Awaiting foreground recovery window to read OS location",
+                                loanId, id, "USER_INTERACTION_REQUIRED",
+                                "Open the Safety Guard notification and approve the location share before the request expires",
                                 activeToken,
                             )
-                            runCatching {
-                                context.startActivity(
-                                    android.content.Intent(context, CustomerActivity::class.java).apply {
-                                        addFlags(
-                                            android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
-                                                android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                                android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                        )
-                                    },
-                                )
+                            if (!SyncWake.notifyLocationRequest(context, id)) {
+                                repo.reportCommandState(loanId, id, "UNSUPPORTED", "Location request notifications are disabled", activeToken)
                             }
                         }
                         continue
@@ -325,15 +328,12 @@ class DeviceSyncJobService : JobService() {
 
                     if (DevicePolicyEngine.isWipeCommand(type)) {
                         currentStep = "ack_command"
-                        if (!BuildConfig.IS_CORPORATE_MDM || !isOwner) {
-                            repo.reportCommandState(loanId, id, "UNSUPPORTED", "Remote wipe requires corporate_mdm Device Owner", activeToken)
+                        if (!companyManaged || !isOwner || !EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) {
+                            repo.reportCommandState(loanId, id, "UNSUPPORTED", "Remote wipe requires enabled corporate Device Owner management", activeToken)
                             continue
                         }
-                        repo.reportCommandState(loanId, id, "EXECUTED", "Remote wipe initiated via DevicePolicyManager.wipeData", activeToken)
                         val wipeRes = DeviceControlManager.wipeCorporateDevice(context)
-                        if (!wipeRes.ok) {
-                            runCatching { repo.reportCommandState(loanId, id, "FAILED", wipeRes.detail, activeToken) }
-                        }
+                        repo.reportCommandState(loanId, id, if (wipeRes.ok) "EXECUTED" else "FAILED", wipeRes.detail, activeToken)
                         return false
                     }
 
@@ -348,7 +348,8 @@ class DeviceSyncJobService : JobService() {
                     val verifiedVoid = type == "RELEASE_DEVICE" && isOwner && balancePaise != 0L &&
                         repo.voidReleaseEligible(loanId, id, activeToken)
                     val allowRestriction = if (type == "PARTIAL_RESTRICT" || type == "FULL_RESTRICT") {
-                        EmiguardFeatureFlags.ALLOW_REMOTE_LOCK_COMMANDS
+                        EmiguardFeatureFlags.ALLOW_REMOTE_LOCK_COMMANDS &&
+                            EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED && (!BuildConfig.IS_CORPORATE_MDM || companyManaged)
                     } else {
                         true
                     }
@@ -361,10 +362,10 @@ class DeviceSyncJobService : JobService() {
                         dpd = dpd,
                         lockLeaseExpired = false,
                         realRestrictionsEnabled = allowRestriction,
-                        corporateMdmMode = BuildConfig.IS_CORPORATE_MDM,
+                        corporateMdmMode = companyManaged,
                     )
-                    currentStep = "ack_command"
                     if (plan == null) {
+                        currentStep = "ack_command"
                         repo.reportCommandState(loanId, id, "UNSUPPORTED", "Command blocked by compliance or enrollment rules", activeToken)
                         continue
                     }
@@ -411,7 +412,18 @@ class DeviceSyncJobService : JobService() {
                                 editor.remove("last_verified_lock_elapsed")
                             }
                             editor.commit()
-                            repo.reportCommandState(loanId, id, "VERIFIED", res.verifiedState, activeToken)
+                            val activeLockTask = context.getSystemService(android.app.ActivityManager::class.java)
+                                ?.lockTaskModeState == android.app.ActivityManager.LOCK_TASK_MODE_LOCKED
+                            val reportedState = when {
+                                plan.simulatedOnly -> "EXECUTED"
+                                plan.effectiveTier == PolicyTier.FULL && !activeLockTask -> "EXECUTED"
+                                plan.effectiveTier == PolicyTier.PARTIAL && res.detail.isNotEmpty() -> "EXECUTED"
+                                else -> "VERIFIED"
+                            }
+                            val detail = if (plan.effectiveTier == PolicyTier.FULL && !activeLockTask && !plan.simulatedOnly) {
+                                "Lock Task allowed by Android. Active kiosk state is unconfirmed."
+                            } else if (res.detail.isNotBlank()) res.detail else res.verifiedState
+                            repo.reportCommandState(loanId, id, reportedState, detail, activeToken)
                             if (plan.effectiveTier == PolicyTier.FULL && !plan.simulatedOnly) {
                                 runCatching {
                                     context.startActivity(
@@ -484,6 +496,8 @@ class DeviceSyncJobService : JobService() {
                         .putBoolean("bg_sync_auth_rejected", false)
                 }
                 outcome.apply()
+            } catch (err: kotlinx.coroutines.CancellationException) {
+                throw err
             } catch (err: Exception) {
                 val reason = classifyThrowable(err)
                 val authRejected = shouldPauseBackgroundRetries(reason) || isCredentialRejected(err)
@@ -517,7 +531,7 @@ class DeviceSyncJobService : JobService() {
             cancelAll(context)
         }
 
-        fun wake(context: Context, delivery: String? = null): Boolean {
+        fun wake(context: Context, delivery: String? = null, expedited: Boolean = false): Boolean {
             val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
             val enrolledId = prefs.getString("loan_id", null)?.takeIf { it.isNotBlank() }
                 ?: SecureDpcStore.from(context).readEnrolledAgreement()?.first
@@ -526,19 +540,19 @@ class DeviceSyncJobService : JobService() {
             delivery?.let { extras.putString("delivery", it) }
             val slot = if (delivery != null) (delivery.hashCode() and 0x0FFFFFFF) % 10000 + 2 else 1
             val id = JOB_ID + slot
-            val builder = JobInfo.Builder(id, ComponentName(context, DeviceSyncJobService::class.java))
+            fun builder() = JobInfo.Builder(id, ComponentName(context, DeviceSyncJobService::class.java))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setExtras(extras)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                runCatching {
-                    return context.getSystemService(JobScheduler::class.java)
-                        .schedule(builder.setExpedited(true).build()) == JobScheduler.RESULT_SUCCESS
-                }
+            val scheduler = context.getSystemService(JobScheduler::class.java)
+            if (expedited && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                val accepted = runCatching { scheduler.schedule(builder().setExpedited(true).build()) }
+                    .getOrDefault(JobScheduler.RESULT_FAILURE) == JobScheduler.RESULT_SUCCESS
+                if (accepted) return true
             }
-            val info = builder
+            val info = builder()
                 .setBackoffCriteria(30000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
                 .build()
-            return context.getSystemService(JobScheduler::class.java).schedule(info) == JobScheduler.RESULT_SUCCESS
+            return scheduler.schedule(info) == JobScheduler.RESULT_SUCCESS
         }
 
         fun schedule(context: Context) {

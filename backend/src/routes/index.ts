@@ -6,6 +6,7 @@ import {
   Company,
   Device,
   DeviceCommand,
+  deviceCommandActions,
   Employee,
   LicenseAllocation,
   RecoveryIncident,
@@ -135,7 +136,7 @@ apiRouter.patch("/platform/companies/:id/state", requireAuth, requirePlatformAdm
   }
 });
 
-apiRouter.post("/platform/companies/:id/licenses", requireAuth, requirePlatformAdmin, async (req: AuthedRequest, res, next) => {
+apiRouter.post("/platform/companies/:id/licenses", requireAuth, requirePlatformAdmin, async (req: AuthedRequest<{ id: string }>, res, next) => {
   try {
     const seats = Number(req.body?.seats ?? 0);
     const days = Number(req.body?.days ?? 365);
@@ -168,7 +169,7 @@ apiRouter.get("/companies/:companyId/employees", requireAuth, requireCompanyScop
   }
 });
 
-apiRouter.post("/companies/:companyId/employees", requireAuth, requireCompanyScope, async (req, res, next) => {
+apiRouter.post("/companies/:companyId/employees", requireAuth, requireCompanyScope, async (req: AuthedRequest<{ companyId: string }>, res, next) => {
   try {
     const name = String(req.body?.name ?? "").trim();
     const employeeCode = String(req.body?.employeeCode ?? `EMP-${Date.now().toString().slice(-6)}`).trim();
@@ -200,7 +201,7 @@ apiRouter.get("/companies/:companyId/devices", requireAuth, requireCompanyScope,
   }
 });
 
-apiRouter.post("/companies/:companyId/devices", requireAuth, requireCompanyScope, async (req, res, next) => {
+apiRouter.post("/companies/:companyId/devices", requireAuth, requireCompanyScope, async (req: AuthedRequest<{ companyId: string }>, res, next) => {
   try {
     const assetTag = String(req.body?.assetTag ?? `ASSET-${Date.now().toString().slice(-6)}`).trim();
     const model = String(req.body?.model ?? "").trim();
@@ -222,10 +223,14 @@ apiRouter.post("/companies/:companyId/devices", requireAuth, requireCompanyScope
   }
 });
 
-apiRouter.post("/companies/:companyId/commands", requireAuth, requireCompanyScope, async (req: AuthedRequest, res, next) => {
+apiRouter.post("/companies/:companyId/commands", requireAuth, requireCompanyScope, async (req: AuthedRequest<{ companyId: string }>, res, next) => {
   try {
     const deviceId = String(req.body?.deviceId ?? "");
-    const action = String(req.body?.action ?? "");
+    const action = deviceCommandActions.find((candidate) => candidate === req.body?.action);
+    if (!action) {
+      res.status(400).json({ error: "Unsupported device command" });
+      return;
+    }
     const reason = String(req.body?.reason ?? "Admin command").trim();
     const command = await DeviceCommand.create({
       companyId: req.params.companyId,
@@ -240,7 +245,7 @@ apiRouter.post("/companies/:companyId/commands", requireAuth, requireCompanyScop
   }
 });
 
-apiRouter.post("/companies/:companyId/recovery", requireAuth, requireCompanyScope, async (req: AuthedRequest, res, next) => {
+apiRouter.post("/companies/:companyId/recovery", requireAuth, requireCompanyScope, async (req: AuthedRequest<{ companyId: string }>, res, next) => {
   try {
     const incident = await RecoveryIncident.create({
       companyId: req.params.companyId,

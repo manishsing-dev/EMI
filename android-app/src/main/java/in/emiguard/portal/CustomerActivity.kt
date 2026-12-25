@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -241,52 +242,25 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         mutable.value = mutable.value.copy(notice = R.string.dispute_submitted)
         sync()
     }
-    // Foreground recovery handler for corporate-owned assets when locate command or recovery mode is active
-    fun fulfillPendingCorporateLocateIfPermitted() {
-        if (!BuildConfig.IS_CORPORATE_MDM) return
+    suspend fun shareCorporateRecoveryLocation(commandId: String): String {
         val context = getApplication<Application>()
-        val enrolled = secureStore.readEnrolledAgreement() ?: return
-        val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
-        val pendingCmdId = prefs.getString("pending_locate_cmd_id", null)?.takeIf { it.isNotBlank() } ?: return
-        if (!DeviceLocationHelper.hasPermission(context)) return
-        viewModelScope.launch {
-            val fix = DeviceLocationHelper.getCurrentFix(context)
-            if (fix == null) {
-                runCatching {
-                    repository.reportCommandState(
-                        enrolled.first, pendingCmdId, "FAILED",
-                        "Foreground GPS/Network location fix unavailable",
-                        enrolled.second,
-                    )
-                }
-                prefs.edit().remove("pending_locate_cmd_id").apply()
-                return@launch
-            }
-            val uploaded = runCatching {
-                repository.reportLocation(
-                    enrolled.first, fix.lat, fix.lng, fix.accuracyM, "recovery", enrolled.second,
-                )
-            }
-            if (uploaded.isSuccess) {
-                runCatching {
-                    repository.reportCommandState(
-                        enrolled.first, pendingCmdId, "VERIFIED",
-                        "Foreground recovery location uploaded (${fix.source}, ±${fix.accuracyM?.toInt() ?: 0}m)",
-                        enrolled.second,
-                    )
-                }
-            } else {
-                val err = uploaded.exceptionOrNull()
-                runCatching {
-                    repository.reportCommandState(
-                        enrolled.first, pendingCmdId, "FAILED",
-                        err?.message ?: "Server rejected location upload",
-                        enrolled.second,
-                    )
-                }
-            }
-            prefs.edit().remove("pending_locate_cmd_id").apply()
+        if (!BuildConfig.IS_CORPORATE_MDM || !DeviceControlManager.isDeviceOwner(context)) {
+            return "Company device management is unavailable."
         }
+        val (loanId, token) = secureStore.readEnrolledAgreement() ?: return "Device enrollment is unavailable."
+        repository.submitRecoveryLocation(loanId, commandId, token)
+        val fix = DeviceLocationHelper.getCurrentFix(context, afterElapsedMs = android.os.SystemClock.elapsedRealtime())
+        if (fix == null) {
+            val reason = if (DeviceLocationHelper.hasPermission(context)) {
+                "No current fix. Check that location services are enabled."
+            } else {
+                "Location permission is unavailable."
+            }
+            repository.reportCommandState(loanId, commandId, "FAILED", reason, token)
+            return reason
+        }
+        repository.submitRecoveryLocation(loanId, commandId, token, fix)
+        return "Location shared with your company."
     }
 
     // Foreground refresh may restore access, never remove management or apply a requested tier.
@@ -475,6 +449,46 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
 
 class CustomerActivity : ComponentActivity() {
     private val model by viewModels<CustomerViewModel>()
+    private var locationShare: kotlinx.coroutines.Job? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        val commandId = intent.getStringExtra(SyncWake.LOCATION_COMMAND_EXTRA) ?: return
+        intent.removeExtra(SyncWake.LOCATION_COMMAND_EXTRA)
+        if (!BuildConfig.IS_CORPORATE_MDM || !DeviceControlManager.isDeviceOwner(this)) return
+        if (getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked == true) {
+            SyncWake.notifyLocationRequest(this, commandId)
+            return
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Share location with your company?")
+            .setMessage("Safety Guard will request one location fix for company device recovery.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Share location") { _, _ ->
+                if (locationShare?.isActive == true) return@setPositiveButton
+                locationShare = lifecycleScope.launch {
+                    val result = try {
+                        model.shareCorporateRecoveryLocation(commandId)
+                    } catch (err: CancellationException) {
+                        throw err
+                    } catch (_: Exception) {
+                        "Location could not be shared. This request may have expired or the device may be offline."
+                    }
+                    android.widget.Toast.makeText(this@CustomerActivity, result, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
+    }
+
+    override fun onPause() {
+        locationShare?.cancel()
+        super.onPause()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -505,8 +519,7 @@ class CustomerActivity : ComponentActivity() {
         val recoveryActive = BuildConfig.IS_CORPORATE_MDM && prefs.getBoolean("recovery_active", false)
         val lockActive = applied == "FULL_RESTRICTED" || recoveryActive
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            val showOnLock = BuildConfig.IS_CORPORATE_MDM || lockActive
-            setShowWhenLocked(showOnLock)
+            setShowWhenLocked(lockActive)
             setTurnScreenOn(lockActive)
         }
         if (!EmiguardFeatureFlags.AUTO_ENTER_LOCK_TASK_ON_RESUME || !EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) return
@@ -555,12 +568,15 @@ private fun Portal(
         notificationsGranted = granted ||
             (context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true)
     }
+    var locationGranted by remember { mutableStateOf(DeviceLocationHelper.hasPermission(context)) }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { locationGranted = DeviceLocationHelper.hasPermission(context) }
     LaunchedEffect(state.policies, state.deviceOwner, state.lastSync) {
         val host = context as? Activity
         if (host != null && state.deviceOwner && state.policies.isNotEmpty()) {
             model.restoreIfRequired(host)
         }
-        model.fulfillPendingCorporateLocateIfPermitted()
     }
     var requestedDocument by remember { mutableStateOf<Pair<String, String?>?>(null) }
     val saveDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -744,6 +760,63 @@ private fun Portal(
                                 ?.takeIf { it.isNotBlank() }
                                 ?: "This device is a registered company-owned asset and has been reported lost or stolen. Please contact the company using the information below to arrange its safe return.",
                         )
+                    } else if (BuildConfig.IS_CORPORATE_MDM && state.enrolledByDevice) {
+                        var restoreCode by remember { mutableStateOf("") }
+                        val support = firstPolicy?.optString("shop_phone").orEmpty()
+                        val deviceUser = firstAgreement?.optString("customer").orEmpty()
+                        val corporateEnrollment = firstPolicy?.optString("management_mode") == "corporate_mdm"
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                            contentPadding = PaddingValues(24.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            item {
+                                Text("Safety Guard", style = MaterialTheme.typography.labelLarge)
+                                Text(firstPolicy?.optString("shop_name").orEmpty().ifBlank { "Company device" },
+                                    style = MaterialTheme.typography.headlineMedium)
+                            }
+                            item {
+                                Text("Asset ${dpcPrefs.getString("asset_ref", null) ?: firstId.take(8).uppercase()}")
+                                firstAgreement?.optString("device")?.takeIf(String::isNotBlank)?.let { Text(it) }
+                                if (deviceUser.isNotBlank()) Text("Device User · $deviceUser")
+                            }
+                            item {
+                                Text("Enrollment and management", style = MaterialTheme.typography.titleMedium)
+                                Text(if (corporateEnrollment) "Company registration confirmed" else "Waiting for company registration confirmation")
+                                Text(if (state.deviceOwner) "Android Device Owner active" else "Android Device Owner unavailable")
+                                Text(if (state.offline) "Device communication unavailable" else if (state.lastSync != null) "Server communication confirmed" else "Waiting for first check-in")
+                                Text(if (BuildConfig.PUSH_CONFIGURED) "Push client configured · delivery check pending" else "Push client configuration missing")
+                                Text(if (isFullLock) "Company restriction requested" else "Company recovery readiness requires IT verification")
+                                TextButton(onClick = model::refresh, enabled = !state.busy) { Text("Refresh status") }
+                            }
+                            item {
+                                Text("Management disclosure", style = MaterialTheme.typography.titleMedium)
+                                Text("Your company manages this device. Recovery alerts are visible. A recovery location request requires your approval and permission from Android.")
+                                if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    TextButton(onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Allow recovery alerts") }
+                                }
+                                if (!locationGranted) {
+                                    TextButton(onClick = {
+                                        locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                    }) { Text("Allow location while using Safety Guard") }
+                                }
+                            }
+                            item {
+                                Text("Support and recovery", style = MaterialTheme.typography.titleMedium)
+                                if (support.isNotBlank()) TextButton(onClick = {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", support, null))) }
+                                }) { Text("Call company support · $support") }
+                                TextButton(onClick = {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "112", null))) }
+                                }) { Text("Emergency dialer") }
+                                if (isFullLock && context is ComponentActivity) {
+                                    OutlinedTextField(value = restoreCode, onValueChange = { restoreCode = it },
+                                        label = { Text("IT recovery code") }, singleLine = true)
+                                    TextButton(onClick = { model.tryEmergencyUnlock(context, restoreCode) },
+                                        enabled = restoreCode.isNotBlank() && !state.busy) { Text("Restore access") }
+                                }
+                            }
+                        }
                     } else if (isFullLock) {
                         EmiLockScreen(
                             shopName = firstAgreement?.optString("shop_name").orEmpty(),

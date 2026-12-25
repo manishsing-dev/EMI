@@ -12,8 +12,11 @@ type AssetDetailsData = {
   loan_id: string;
   asset_ref: string;
   company_name: string;
+  branch: string | null;
   management_mode: string;
   enrollment_status: string;
+  release_status: string | null;
+  latest_push: { state: string; requested: string; synced_at: string | null; error_code: string | null } | null;
   device_user: {
     customer_id: string;
     name: string;
@@ -52,6 +55,8 @@ type AssetDetailsData = {
     age_seconds: number;
     is_fresh: boolean;
     recovery_purpose: string | null;
+    command_id: string | null;
+    requested_by: string | null;
   } | null;
   recovery_incidents: Array<Record<string, any>>;
   assignments: Array<Record<string, any>>;
@@ -72,57 +77,115 @@ export function CorporateAssetDetailsPanel({
   shop,
   loanId,
   revision,
+  owner,
 }: {
   shop: string;
   loanId: string;
   revision?: number;
+  owner: boolean;
 }) {
   const client = connect();
   const [data, setData] = useState<AssetDetailsData | null>(null);
   const [tab, setTab] = useState<AssetTab>("overview");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [recoveryAction, setRecoveryAction] = useState("ring_phone");
+  const [reason, setReason] = useState("");
+  const [commandBusy, setCommandBusy] = useState(false);
+  const [feedback, setFeedback] = useState("");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     if (!client || !shop || !loanId) return;
-    setLoading(true);
-    setError("");
+    if (!signal) setLoading(true);
     try {
-      const { data: res, error: rpcErr } = await client.rpc("corporate_asset_details", {
+      const request = client.rpc("corporate_asset_details", {
         p_shop: shop,
         p_loan: loanId,
       });
+      const { data: res, error: rpcErr } = await (signal ? request.abortSignal(signal) : request);
+      if (signal?.aborted) return;
       if (rpcErr) throw rpcErr;
       setData(res as AssetDetailsData);
+      setError("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load asset details.");
+      if (!signal?.aborted) setError(err instanceof Error ? err.message : "Could not refresh asset details.");
     } finally {
       setLoading(false);
     }
   }, [client, shop, loanId]);
 
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    let pending = false;
+    async function refresh() {
+      if (pending || document.visibilityState === "hidden") return;
+      pending = true;
+      try {
+        await load(controller.signal);
+      } finally {
+        pending = false;
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 15_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [load, revision]);
 
   if (!client) return null;
-  if (error) return <div className="mdm-banner is-error">{error}</div>;
-  if (!data) return <p className="empty">{loading ? "Loading unified asset profile…" : "Select an asset."}</p>;
+  if (!data) return error
+    ? <div className="mdm-banner is-error" role="status">{error}</div>
+    : <p className="empty">Loading asset details…</p>;
 
   const avail = deriveDeviceAvailability(data.availability.last_communication_at);
   const openIncident = data.recovery_incidents.find((r) => r.status === "open");
   const caps = data.capabilities;
+  const released = data.release_status === "confirmed";
+  const push = data.latest_push;
+  const recentLocate = data.commands.find((command) => command.command_type === "LOCATE_DEVICE");
+  const locateStatus = recentLocate && normalizeCommandStatus(recentLocate.status, { lifecycleState: recentLocate.lifecycle_state });
+  const location = data.latest_location;
+  const matchesCurrentRequest = location && recentLocate && location.command_id === recentLocate.id && locateStatus === "verified" && location.is_fresh;
   const capabilityRows: Array<[string, string, string]> = caps
     ? [
-        ["Device Owner enrollment", caps.device_owner_active ? "Verified" : "Unsupported", "Core lock/wipe/protection authority"],
-        ["Full Lock Task", caps.lock_task_permitted ? "Verified" : caps.device_owner_active ? "Available (Untested)" : "Unsupported", "Emergency dialer preserved"],
-        ["Remote Factory Wipe", caps.wipe_supported ? "Verified" : "Unsupported", "Corporate-MDM Device Owner only"],
-        ["Lost-Device Alert Ring", caps.ring_notifications_enabled && caps.ring_alarm_channel_ready ? "Verified" : "Permission Required", "Requires alarm & notification channel"],
-        ["On-Demand Recovery Location", caps.location_permission_granted ? (caps.location_gps_enabled || caps.location_network_enabled ? "Verified" : "Failed") : "Permission Required", "Foreground/recovery-authorized fix only"],
-        ["Push Wake & Background Sync", caps.fcm_token_registered && caps.background_sync_ready ? "Verified" : caps.fcm_token_registered ? "Available (Untested)" : "Failed", "FCM registration + battery exemption"],
-        ["Managed Google Play / AMAPI", caps.amapi_linked ? "Verified" : "Provider Auth Required", "Silent app install/uninstall requires EMM link"],
+        ["Device Owner enrollment", caps.device_owner_active ? "Reported active" : "Inactive", "Reported by the device"],
+        ["Full Lock Task", caps.lock_task_permitted ? "Permitted by Android" : "Permission unconfirmed", "Check command history for execution"],
+        ["Remote factory wipe", caps.wipe_supported ? "Device capability reported" : "Unavailable", "Requires separate authorization and hardware acceptance"],
+        ["Lost-device alert ring", caps.ring_notifications_enabled && caps.ring_alarm_channel_ready ? "Notifications available" : "Notification access required", "Check command history for playback"],
+        ["On-demand recovery location", caps.location_permission_granted ? (caps.location_gps_enabled || caps.location_network_enabled ? "Provider enabled" : "Location services disabled") : "Permission required", "Requires device user approval"],
+        ["Push wake", caps.fcm_token_registered ? "Device token registered" : "Token unavailable", "Confirm delivery with a background device check"],
+        ["Managed Google Play / AMAPI", caps.amapi_linked ? "Connection reported" : "Provider authorization required", "Managed app installs require an EMM link"],
       ]
-    : [["OS Capability Probe", "Available (Untested)", "Awaiting first device health & capability check-in"]];
+    : [["Device capabilities", "Awaiting device report", "Enroll the device and wait for its first check-in"]];
+
+  async function requestRecovery(sync = false) {
+    if (!client || commandBusy || !owner || released) return;
+    setCommandBusy(true);
+    setFeedback("");
+    try {
+      const result = sync
+        ? await client.rpc("push_console", { p_shop: shop, p_request: loanId })
+        : await client.rpc("issue_device_control_command", { p_shop: shop, p_loan: loanId, p_action: recoveryAction, p_reason: reason.trim() });
+      if (result.error) {
+        setFeedback(result.error.code === "42501" ? "An authorized company owner with MFA is required." : result.error.message);
+        return;
+      }
+      setFeedback(sync ? "Device check-in requested. Waiting for a response." : "Command queued. Waiting for the device.");
+      if (!sync) {
+        setReason("");
+        setTab(recoveryAction === "locate_device" ? "location" : "commands");
+      }
+      await load();
+    } catch {
+      setFeedback("Could not confirm the request. Refresh status before retrying.");
+    } finally {
+      setCommandBusy(false);
+    }
+  }
 
   return (
     <div className="mdm-card" style={{ padding: 16 }}>
@@ -142,6 +205,27 @@ export function CorporateAssetDetailsPanel({
           <RefreshCw size={14} /> Refresh
         </button>
       </div>
+      {error && <div className="mdm-banner is-error" role="status">{error} Last received details are shown.</div>}
+      {owner && !released && (
+        <form className="mdm-stack" onSubmit={(event) => { event.preventDefault(); void requestRecovery(); }}>
+          <div className="mdm-row">
+            <label className="mdm-field">Recovery action
+              <select value={recoveryAction} onChange={(event) => setRecoveryAction(event.target.value)}>
+                <option value="ring_phone">Ring device</option>
+                <option value="stop_ring">Stop ring</option>
+                <option value="locate_device">Request location</option>
+                <option value="restore_access">Restore access</option>
+              </select>
+            </label>
+            <label className="mdm-field">Recovery reason
+              <input value={reason} onChange={(event) => setReason(event.target.value)} minLength={3} maxLength={500} required />
+            </label>
+            <button type="submit" className="mdm-btn is-primary" disabled={commandBusy || reason.trim().length < 3}>Request recovery</button>
+            <button type="button" className="mdm-btn" disabled={commandBusy || !caps?.fcm_token_registered} onClick={() => void requestRecovery(true)}>Request device check-in</button>
+          </div>
+        </form>
+      )}
+      {feedback && <p role="status">{feedback}</p>}
 
       <nav className="mdm-nav" aria-label="Asset detail tabs" style={{ marginTop: 10 }}>
         {(
@@ -169,8 +253,11 @@ export function CorporateAssetDetailsPanel({
       {tab === "overview" && (
         <div className="mdm-details-grid">
           <div className="mdm-detail-item"><span>Availability</span><strong>{avail.label}</strong></div>
-          <div className="mdm-detail-item"><span>Confirmed OS State</span><strong>{data.availability.applied_state || "Unconfirmed"}</strong></div>
+          <div className="mdm-detail-item"><span>Company / Branch</span><strong>{data.company_name} · {data.branch || "Unassigned"}</strong></div>
+          <div className="mdm-detail-item"><span>Enrollment</span><strong>{data.enrollment_status.replaceAll("_", " ")}</strong></div>
+          <div className="mdm-detail-item"><span>Reported management state</span><strong>{data.availability.applied_state || "Unconfirmed"}</strong></div>
           <div className="mdm-detail-item"><span>Last Communication</span><strong>{data.availability.last_communication_at ? formatDateTimeIST(data.availability.last_communication_at) : "Never"}</strong></div>
+          {push && <div className="mdm-detail-item"><span>Latest push attempt</span><strong>{push.synced_at ? "Device checked in" : push.state.replaceAll("_", " ")}{push.error_code && ` · ${push.error_code}`} · {formatDateTimeIST(push.requested)}</strong></div>}
           <div className="mdm-detail-item"><span>Battery / Network</span><strong>{data.availability.battery_pct ?? "—"}% · {data.availability.network_type || "unknown"}</strong></div>
           <div className="mdm-detail-item"><span>Serial / IMEI</span><strong>••••{data.device.serial_tail}{data.device.imei1_tail ? ` / ••••${data.device.imei1_tail}` : ""}</strong></div>
           <div className="mdm-detail-item"><span>Active Recovery</span><strong>{openIncident ? `${openIncident.incident_type.toUpperCase()} (${formatDateTimeIST(openIncident.reported_at)})` : "None"}</strong></div>
@@ -179,13 +266,20 @@ export function CorporateAssetDetailsPanel({
 
       {tab === "location" && (
         <div className="mdm-stack">
-          {data.latest_location ? (
+          {recentLocate && locateStatus && <p role="status">
+            {COMMAND_STATUS_LABELS[locateStatus]}
+            {recentLocate.failed_reason && ` · ${recentLocate.failed_reason}`}
+            {recentLocate.verification_detail && !recentLocate.failed_reason && ` · ${recentLocate.verification_detail}`}
+            {recentLocate.expires_at && ["queued", "delivered", "executing", "user_interaction_required"].includes(locateStatus) && ` · Expires ${formatDateTimeIST(recentLocate.expires_at)}`}
+          </p>}
+          {location ? (
             <div className="mdm-details-grid">
-              <div className="mdm-detail-item"><span>Coordinates</span><strong>{data.latest_location.lat.toFixed(5)}, {data.latest_location.lng.toFixed(5)}</strong></div>
-              <div className="mdm-detail-item"><span>Freshness</span><strong>{data.latest_location.is_fresh ? "Fresh (< 5m)" : `Stale (${Math.round(data.latest_location.age_seconds / 60)}m old)`}</strong></div>
-              <div className="mdm-detail-item"><span>Accuracy / Source</span><strong>±{Math.round(data.latest_location.accuracy_m ?? 0)}m · {data.latest_location.source}</strong></div>
-              <div className="mdm-detail-item"><span>Recorded</span><strong>{formatDateTimeIST(data.latest_location.recorded_at)}</strong></div>
-              <div className="mdm-detail-item"><span>Purpose / Audit</span><strong>{data.latest_location.recovery_purpose || "Recovery check"}</strong></div>
+              <div className="mdm-detail-item"><span>Coordinates</span><strong>{location.lat.toFixed(5)}, {location.lng.toFixed(5)}</strong></div>
+              <div className="mdm-detail-item"><span>Freshness</span><strong>{matchesCurrentRequest ? "Current request received" : "Last known location"} · {Math.floor(location.age_seconds / 60)}m old</strong></div>
+              <div className="mdm-detail-item"><span>Accuracy / Source</span><strong>{location.accuracy_m === null ? "Accuracy unavailable" : `±${Math.round(location.accuracy_m)}m`} · {location.source}</strong></div>
+              <div className="mdm-detail-item"><span>Recorded</span><strong>{formatDateTimeIST(location.recorded_at)}</strong></div>
+              <div className="mdm-detail-item"><span>Purpose / Audit</span><strong>{location.recovery_purpose || "Recovery check"}</strong></div>
+              {location.requested_by && <div className="mdm-detail-item"><span>Requester account ID</span><strong>{location.requested_by}</strong></div>}
             </div>
           ) : (
             <p className="location-empty-note">No recovery or opt-in location reported yet for this asset.</p>
@@ -248,7 +342,7 @@ export function CorporateAssetDetailsPanel({
       {tab === "commands" && (
         <div className="mdm-table-wrap">
           <table className="mdm-table">
-            <thead><tr><th>Command</th><th>Lifecycle State</th><th>Queued</th><th>Verified / Detail</th></tr></thead>
+            <thead><tr><th>Command</th><th>Status</th><th>Requester account ID</th><th>Queued</th><th>Delivered</th><th>Executed</th><th>Verified</th><th>Detail</th></tr></thead>
             <tbody>
               {data.commands.map((c) => {
                 const norm = normalizeCommandStatus(c.status, { lifecycleState: c.lifecycle_state });
@@ -256,8 +350,12 @@ export function CorporateAssetDetailsPanel({
                   <tr key={c.id}>
                     <td><strong>{String(c.command_type).replaceAll("_", " ")}</strong></td>
                     <td><span className="mdm-pill">{COMMAND_STATUS_LABELS[norm]}</span></td>
+                    <td>{c.requested_by || "—"}</td>
                     <td>{formatDateTimeIST(c.queued_at)}</td>
-                    <td>{c.failed_reason || c.verification_detail || (c.verified_at ? formatDateTimeIST(c.verified_at) : "Pending")}</td>
+                    <td>{formatDateTimeIST(c.delivered_at)}</td>
+                    <td>{formatDateTimeIST(c.executed_at)}</td>
+                    <td>{formatDateTimeIST(c.verified_at)}</td>
+                    <td>{c.failed_reason || (norm === "expired" ? "Device did not complete the request before expiry" : c.verification_detail) || "—"}</td>
                   </tr>
                 );
               })}
