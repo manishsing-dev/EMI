@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import type { Row } from "./src/shared/types/model";
+import type { Row } from "../../../shared/types/model";
 type Dispatch = {
   id: string;
   loan: string;

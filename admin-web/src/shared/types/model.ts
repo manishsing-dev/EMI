@@ -288,13 +288,13 @@ export type DeviceFinancingRow = {
   }>;
 };
 export type Workspace = {
-  securityIncidentIndex?: import("../../../security-incidents").IncidentIndexApi;
-  securityIncidents?: import("../../../security-incidents").IncidentApi;
+  securityIncidentIndex?: import("../../modules/devices/components/security-incidents").IncidentIndexApi;
+  securityIncidents?: import("../../modules/devices/components/security-incidents").IncidentApi;
   branchAdmin?: import("../../modules/branches/pages/branches").BranchAdminApi;
   returns?: import("../../modules/finance/pages/returns").ReturnApi;
   paymentsApi?: import("../../modules/finance/pages/payments").PaymentsApi;
   integrations?: import("../../modules/settings/pages/integrations").IntegrationApi;
-  push?: import("../../../push-console").PushApi;
+  push?: import("../../modules/devices/components/push-console").PushApi;
   summary?: import("../../modules/dashboard/components/operations").LoadSummary;
   watch?: import("../lib/realtime").Watch;
   archive?: import("../../modules/data/pages/archive").ArchiveApi;
