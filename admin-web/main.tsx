@@ -147,6 +147,7 @@ import { DashboardPage } from "./src/modules/dashboard/pages/DashboardPage";
 import { SalesCollectionsPage } from "./src/modules/sales/pages/SalesCollectionsPage";
 import { SecondaryRoutePanels } from "./src/modules/sales/pages/SecondaryRoutePanels";
 import { SettingsPage } from "./src/modules/settings/pages/SettingsPage";
+import { AgreementHero } from "./src/modules/agreements/components/AgreementHero";
 export function App({
   initial,
   workspace,
@@ -1200,123 +1201,22 @@ export function App({
 
             return (
             <div className="agreement-modal">
-              <div className="agreement-hero">
-                <div className="row">
-                  <div>
-                    <p className="agreement-kicker u-m-0">
-                      {current.name} · {mask(current.phone)} · {current.branch}
-                    </p>
-                    <div className="agreement-device">
-                      {current.model} · {mask(current.serial)} · #{current.id.slice(0, 8)}
-                    </div>
-                  </div>
-                  <span
-                    className={`financing-state-pill ${
-                      current.onHold
-                        ? "st-reminder"
-                        : current.status === "Completed"
-                          ? "st-released"
-                          : current.status === "Overdue"
-                            ? "st-restricted"
-                            : current.status === "Due today"
-                              ? "st-reminder"
-                              : "st-active"
-                    }`}
-                  >
-                    {current.onHold ? "Hold" : current.status}
-                  </span>
-                </div>
-
-                <div className="agreement-balance-row">
-                  <div className="agreement-balance-wrap">
-                    <span className="agreement-hero-label">Outstanding</span>
-                    <span className="agreement-balance">{money(breakdown.outstanding)}</span>
-                  </div>
-                  <div className="agreement-progress-meta">
-                    <span>
-                      Paid {money(breakdown.paidTotal)} of {money(breakdown.totalRepayment)} ({breakdown.progressPct}%)
-                    </span>
-                  </div>
-                </div>
-                <div className="progress-mini lg">
-                  <div style={{ width: `${breakdown.progressPct}%` }} />
-                </div>
-
-                <div className="agreement-hero-stats">
-                  <div>
-                    <span>Financial</span>
-                    <strong>{FINANCIAL_STATE_LABELS[deriveFinancialState(current)]}</strong>
-                    <small>{paymentGuidance({ ...current, plan: current.plan.map((row: Row) => ({
-                      day: row.day, amount: row.amount, remaining: row.remaining,
-                    })) }, today)}</small>
-                  </div>
-                  <div>
-                    <span>Enrollment</span>
-                    <strong>{lifecycle.label}</strong>
-                  </div>
-                  <div>
-                    <span>Release</span>
-                    <strong>{RELEASE_STATE_LABELS[(current.release_status as DeviceReleaseState) || "not_requested"] ?? "Not requested"}</strong>
-                  </div>
-                  <div>
-                    <span>Next due</span>
-                    <strong>{current.next ? date(current.next.day, true) : "Paid in full"}</strong>
-                  </div>
-                  <div>
-                    <span>Next amount</span>
-                    <strong>{current.next ? money(current.next.remaining) : "₹0"}</strong>
-                  </div>
-                  <div>
-                    <span>Inventory</span>
-                    <strong>{inventoryIntegrationEnabled ? (current.device_source === "ad_hoc_sale" ? "Manual" : "Linked") : "Independent"}</strong>
-                  </div>
-                </div>
-              </div>
-
-              {current.balance > 0 && !current.onHold && saleTab !== "payments" && !releaseWizardOpen && (
-                <div className="agreement-sticky-pay">
-                  <span>
-                    {current.next
-                      ? `Next: ${money(current.next.remaining)} due ${date(current.next.day, true)}`
-                      : `Balance: ${money(current.balance)}`}
-                  </span>
-                  <button type="button" className="primary" onClick={() => show("Record payment")}>
-                    Collect payment
-                  </button>
-                </div>
-              )}
-
-              <nav className="ds-tabs ds-tabs-pills sale-workspace-tabs" role="tablist" aria-label="Agreement sections">
-                {([
-                  ["overview", "Overview"],
-                  ["payments", "Payments"],
-                  ["device", "Device"],
-                  ["customer", "Customer"],
-                  ["actions", "Actions"],
-                  ["activity", "Activity"],
-                ] as const).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={saleTab === key}
-                    className={saleTab === key ? "ds-tab is-active" : "ds-tab"}
-                    onClick={() => {
-                      setSaleTab(key);
-                      setReleaseWizardOpen(false);
-                      if (key === "device") setShowSaleDevice(true);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </nav>
-
-              {linkNotice && (
-                <p role="status" className="settings-alert ok u-m-0">
-                  {linkNotice}
-                </p>
-              )}
+              <AgreementHero
+                current={current}
+                today={today}
+                breakdown={breakdown}
+                lifecycle={lifecycle}
+                inventoryIntegrationEnabled={inventoryIntegrationEnabled}
+                saleTab={saleTab}
+                releaseWizardOpen={releaseWizardOpen}
+                linkNotice={linkNotice}
+                onSelectTab={(key) => {
+                  setSaleTab(key);
+                  setReleaseWizardOpen(false);
+                  if (key === "device") setShowSaleDevice(true);
+                }}
+                onCollectPayment={() => show("Record payment")}
+              />
 
               {releaseWizardOpen ? (
                 <ReleaseWizard
