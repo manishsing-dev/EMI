@@ -1595,3 +1595,64 @@
     }
   }
 }
+
+/* Unified mobile native-feel curved cards, smooth pill rows, and tight spacing */
+@media screen and (max-width: 760px) {
+  .app .panel {
+    border-radius: 16px;
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .app .grid-tabs,
+  .app .sales-tabs,
+  .app .settings-tabs,
+  .app .pills,
+  .app .filters {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 8px;
+    padding-bottom: 2px;
+  }
+
+  .app .grid-tabs::-webkit-scrollbar,
+  .app .sales-tabs::-webkit-scrollbar,
+  .app .settings-tabs::-webkit-scrollbar,
+  .app .pills::-webkit-scrollbar,
+  .app .filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app .grid-tabs > *,
+  .app .sales-tabs > *,
+  .app .settings-tabs > *,
+  .app .pills > *,
+  .app .filters > * {
+    flex: 0 0 auto;
+  }
+
+  .app .directory.grid tbody tr,
+  .app table.cust-table tbody tr {
+    border-radius: 14px;
+    padding: 12px;
+  }
+
+  .app .cash-close form,
+  .app .cash-close .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .app button,
+  .app a.outline,
+  .app select,
+  .app input {
+    border-radius: 12px;
+    min-height: 40px;
+  }
+}
