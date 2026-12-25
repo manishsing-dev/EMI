@@ -124,6 +124,7 @@ type Data = ReturnType<typeof derive>;
 import { pages, icons, PLATFORM_ADMIN_HASH, type DashboardSection, mask, initials } from "./src/shell/constants";
 import { WorkersPage } from "./src/modules/workers/pages/WorkersPage";
 import { InventoryPage } from "./src/modules/inventory/pages/InventoryPage";
+import { ReportsPage } from "./src/modules/reports/pages/ReportsPage";
 export function App({
   initial,
   workspace,
@@ -1481,60 +1482,7 @@ export function App({
               <button type="button" className="primary" onClick={() => go(3)}>Open Sales</button>
             </section>
           ))}
-          {page === 6 && (
-            <section className="panel">
-              <h2>Portfolio summary · {branch || "All branches"}</h2>
-              {[
-                ["Sale value", sum(list, "price")],
-                ["Down payments", sum(list, "deposit")],
-                [
-                  "Financed principal",
-                  sum(list, "price") - sum(list, "deposit"),
-                ],
-                [
-                  "Interest",
-                  sum(list, "total") -
-                    sum(list, "price") +
-                    sum(list, "deposit") -
-                    sum(list, "fee"),
-                ],
-                ["Fees", sum(list, "fee")],
-                ["Net EMI collections", sum(ledger)],
-                ["Outstanding", sum(list, "balance")],
-                ["Overdue", sum(list, "late")],
-              ].map(([k, v]) => (
-                <p key={k} className="row">
-                  {k}
-                  <b>{money(+v)}</b>
-                </p>
-              ))}
-              <button
-                className="outline"
-                onClick={() => {
-                  const a = document.createElement("a");
-                  a.href = URL.createObjectURL(
-                    new Blob(
-                      [
-                        [
-                          "Date,Entry ID,Amount (paise)",
-                          ...ledger.map((e) =>
-                            [csvCell(e.day), csvCell(e.id), csvCell(e.amount)].join(","),
-                          ),
-                        ].join("\n"),
-                      ],
-                      { type: "text/csv" },
-                    ),
-                  );
-                  a.download = "cash-ledger.csv";
-                  a.click();
-                  URL.revokeObjectURL(a.href);
-                }}
-              >
-                <Download />
-                Export ledger
-              </button>
-            </section>
-          )}
+          {page === 6 && <ReportsPage branch={branch} list={list} ledger={ledger} />}
           {page === 7 && (workspace.staff || workspace.branchAdmin || workspace.integrations) && (
             <div className="ds-tabs ds-tabs-segmented sale-view-tabs settings-tabs" role="tablist" aria-label="Settings sections">
               <button type="button" role="tab" aria-selected={settingsTab === "general"} className={settingsTab === "general" ? "ds-tab is-active" : "ds-tab"} onClick={() => setSettingsTab("general")}>
