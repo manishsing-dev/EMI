@@ -293,7 +293,7 @@ export type Workspace = {
   branchAdmin?: import("../../modules/branches/pages/branches").BranchAdminApi;
   returns?: import("../../modules/finance/pages/returns").ReturnApi;
   paymentsApi?: import("../../modules/finance/pages/payments").PaymentsApi;
-  integrations?: import("../../../integrations").IntegrationApi;
+  integrations?: import("../../modules/settings/pages/integrations").IntegrationApi;
   push?: import("../../../push-console").PushApi;
   summary?: import("../../modules/dashboard/components/operations").LoadSummary;
   watch?: import("../lib/realtime").Watch;

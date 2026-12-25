@@ -178,7 +178,7 @@ VERIFICATION STATUS: `ENABLED_NOT_VERIFIED`
 
 FEATURE: `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` / `VITE_EMIGUARD_PROFILE` / `VITE_EMIGUARD_PRODUCTION_URL` (Connected Web Mode vs Demo Mode)
 FILE: `vite.config.ts` / `admin-web/main.tsx` / `admin-web/src/shared/lib/hosted.ts` / `customer-web/portal.tsx` / `family-guard/supabase.ts`
-LINE: `vite.config.ts:5-25`, `admin-web/main.tsx:189,289,3069-3072`, `admin-web/src/shared/lib/hosted.ts:21-22`, `admin-web/compliance-settings.tsx:17`, `admin-web/src/modules/devices/pages/device-financing.tsx:294`, `admin-web/src/modules/devices/pages/new-sale-wizard.tsx:179,191`, `customer-web/portal.tsx:58`, `family-guard/supabase.ts:19-30`
+LINE: `vite.config.ts:5-25`, `admin-web/main.tsx:189,289,3069-3072`, `admin-web/src/shared/lib/hosted.ts:21-22`, `admin-web/src/modules/settings/pages/compliance-settings.tsx:17`, `admin-web/src/modules/devices/pages/device-financing.tsx:294`, `admin-web/src/modules/devices/pages/new-sale-wizard.tsx:179,191`, `customer-web/portal.tsx:58`, `family-guard/supabase.ts:19-30`
 CURRENT VALUE: Configured via `.env.local` or CI vars/secrets (staging ref `zemqoiraiiuchmfukirf`)
 DEFAULT VALUE: Profile `production`; URL/key and production origin required for configured builds
 STAGING VALUE: Staging HTTPS Supabase URL + `sb_publishable_*` key; profile `staging`; production origin must be different

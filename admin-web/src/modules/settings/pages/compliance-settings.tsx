@@ -1,8 +1,8 @@
-import {ownerUpiUri} from "./src/shared/lib/upi";
+import {ownerUpiUri} from "../../../shared/lib/upi";
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, MapPin, ShieldCheck, Smartphone, AlertCircle } from "lucide-react";
-import type { Workspace } from "./src/shared/types/model";
-import { isValidApiBaseUrl, isValidApkSha256, isValidHttpsUrl } from "./src/shared/lib/sale-utils";
+import type { Workspace } from "../../../shared/types/model";
+import { isValidApiBaseUrl, isValidApkSha256, isValidHttpsUrl } from "../../../shared/lib/sale-utils";
 
 export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
   const api = workspace.compliance;

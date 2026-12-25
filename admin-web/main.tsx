@@ -1,4 +1,4 @@
-import {Integrations} from "./integrations";
+import {Integrations} from "./src/modules/settings/pages/integrations";
 import {BranchAdmin} from "./src/modules/branches/pages/branches";
 import { Operations } from "./src/modules/dashboard/components/operations";
 import { Archive } from "./src/modules/data/pages/archive";
@@ -9,7 +9,7 @@ import { useState, useEffect, useRef, lazy, Suspense, Fragment, type FormEvent }
 import { createRoot } from "react-dom/client";
 import "./src/design-system/tokens.scss";
 import { Staff } from "./src/modules/staff/pages/staff";
-import { ComplianceSettings } from "./compliance-settings";
+import { ComplianceSettings } from "./src/modules/settings/pages/compliance-settings";
 import { DeviceFinancing } from "./src/modules/devices/pages/device-financing";
 import { Guarantors } from "./src/modules/guarantors/pages/guarantors";
 import { DeviceCompatibility } from "./src/modules/devices/pages/compatibility";

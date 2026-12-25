@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import "./integrations.css";
+import "../integrations.css";
 type Targets = { firebase: string; merchant: string };
 export type IntegrationApi = {
   targets: (values?: Targets) => Promise<Targets>;
