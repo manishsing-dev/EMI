@@ -126,6 +126,7 @@ import { WorkersPage } from "./src/modules/workers/pages/WorkersPage";
 import { InventoryPage } from "./src/modules/inventory/pages/InventoryPage";
 import { ReportsPage } from "./src/modules/reports/pages/ReportsPage";
 import { DisputesPage } from "./src/modules/disputes/pages/DisputesPage";
+import { PlatformSuperAdminPage } from "./src/modules/corporate/pages/PlatformSuperAdminPage";
 export function App({
   initial,
   workspace,
@@ -1644,58 +1645,13 @@ export function App({
               </Suspense>
             );
           })()}
-          {page === 17 && platformAdminChecked && isPlatformAdmin && (() => {
-            const sb = connectHosted();
-            if (!sb) {
-              return (
-                <section className="panel" role="alert">
-                  Platform administration is unavailable while offline.
-                </section>
-              );
-            }
-            const platformTabs = [
-              { key: "overview" as const, label: "Overview & Keys" },
-              { key: "applications" as const, label: "Company Applications" },
-            ];
-            return (
-              <Suspense fallback={<p className="empty">Loading platform administration…</p>}>
-                <section className="panel platform-admin-route">
-                  <div className="platform-admin-heading">
-                    <div>
-                      <span className="dashboard-eyebrow">PLATFORM ACCESS</span>
-                      <h2>Super Admin</h2>
-                      <p>Manage company access and review applications.</p>
-                    </div>
-                    <button type="button" className="outline" onClick={() => go(7)}>
-                      Corporate workspace
-                    </button>
-                  </div>
-                  <Tabs
-                    id="platform-admin-sections"
-                    label="Platform administration sections"
-                    active={platformTab}
-                    onChange={setPlatformTab}
-                    className="platform-admin-tabs"
-                    items={platformTabs}
-                  />
-                  <div
-                    id={`platform-admin-sections-panel-${encodeURIComponent(platformTab)}`}
-                    role="tabpanel"
-                    aria-labelledby={`platform-admin-sections-tab-${encodeURIComponent(platformTab)}`}
-                    tabIndex={0}
-                    className="platform-admin-panel"
-                  >
-                    {platformTab === "overview" && (
-                      <CorporatePlatformLazy client={sb} revision="0" />
-                    )}
-                    {platformTab === "applications" && (
-                      <CorporateApplicationsLazy review={true} workspace={false} />
-                    )}
-                  </div>
-                </section>
-              </Suspense>
-            );
-          })()}
+          {page === 17 && platformAdminChecked && isPlatformAdmin && (
+            <PlatformSuperAdminPage
+              platformTab={platformTab}
+              setPlatformTab={setPlatformTab}
+              onOpenCorporateWorkspace={() => go(7)}
+            />
+          )}
         </article>
       </main>
       <nav className="mobile-bottom-nav" aria-label="Quick navigation">
