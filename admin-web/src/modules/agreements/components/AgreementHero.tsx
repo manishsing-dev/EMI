@@ -1,3 +1,5 @@
+import { CalendarClock, CreditCard } from "lucide-react";
+import { StatusBadge } from "../../../design-system";
 import { date, money } from "../../../shared/components/charts";
 import {
   FINANCIAL_STATE_LABELS,
@@ -38,47 +40,55 @@ export function AgreementHero({
   onSelectTab,
   onCollectPayment,
 }: AgreementHeroProps) {
+  const statusLabel = current.onHold ? "Hold" : current.status;
+  const guidance = paymentGuidance(
+    {
+      ...current,
+      plan: current.plan.map((row: Row) => ({
+        day: row.day,
+        amount: row.amount,
+        remaining: row.remaining,
+      })),
+    },
+    today,
+  );
+
   return (
     <>
-      <div className="agreement-hero">
-        <div className="row">
-          <div>
+      <section className="agreement-hero" aria-label="Agreement summary">
+        <div className="agreement-hero-top">
+          <div className="agreement-hero-identity">
             <p className="agreement-kicker u-m-0">
               {current.name} · {mask(current.phone)} · {current.branch}
             </p>
-            <div className="agreement-device">
+            <h2 className="agreement-device u-m-0">
               {current.model} · {mask(current.serial)} · #{current.id.slice(0, 8)}
-            </div>
+            </h2>
           </div>
-          <span
-            className={`financing-state-pill ${
-              current.onHold
-                ? "st-reminder"
-                : current.status === "Completed"
-                  ? "st-released"
-                  : current.status === "Overdue"
-                    ? "st-restricted"
-                    : current.status === "Due today"
-                      ? "st-reminder"
-                      : "st-active"
-            }`}
-          >
-            {current.onHold ? "Hold" : current.status}
-          </span>
+          <StatusBadge status={statusLabel} label={statusLabel} />
         </div>
 
         <div className="agreement-balance-row">
           <div className="agreement-balance-wrap">
-            <span className="agreement-hero-label">Outstanding</span>
+            <span className="agreement-hero-label">Outstanding balance</span>
             <span className="agreement-balance">{money(breakdown.outstanding)}</span>
           </div>
           <div className="agreement-progress-meta">
             <span>
-              Paid {money(breakdown.paidTotal)} of {money(breakdown.totalRepayment)} ({breakdown.progressPct}%)
+              Paid {money(breakdown.paidTotal)} of {money(breakdown.totalRepayment)}
             </span>
+            <strong>{breakdown.progressPct}%</strong>
           </div>
         </div>
-        <div className="progress-mini lg">
+
+        <div
+          className="progress-mini lg"
+          role="progressbar"
+          aria-valuenow={breakdown.progressPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Repayment progress"
+        >
           <div style={{ width: `${breakdown.progressPct}%` }} />
         </div>
 
@@ -86,19 +96,7 @@ export function AgreementHero({
           <div>
             <span>Financial</span>
             <strong>{FINANCIAL_STATE_LABELS[deriveFinancialState(current)]}</strong>
-            <small>
-              {paymentGuidance(
-                {
-                  ...current,
-                  plan: current.plan.map((row: Row) => ({
-                    day: row.day,
-                    amount: row.amount,
-                    remaining: row.remaining,
-                  })),
-                },
-                today,
-              )}
-            </small>
+            <small>{guidance}</small>
           </div>
           <div>
             <span>Enrollment</span>
@@ -130,22 +128,26 @@ export function AgreementHero({
             </strong>
           </div>
         </div>
-      </div>
+      </section>
 
       {current.balance > 0 && !current.onHold && saleTab !== "payments" && !releaseWizardOpen && (
         <div className="agreement-sticky-pay">
-          <span>
-            {current.next
-              ? `Next: ${money(current.next.remaining)} due ${date(current.next.day, true)}`
-              : `Balance: ${money(current.balance)}`}
-          </span>
+          <div className="agreement-sticky-pay-info">
+            <CalendarClock size={16} aria-hidden="true" />
+            <span>
+              {current.next
+                ? `Next installment: ${money(current.next.remaining)} due ${date(current.next.day, true)}`
+                : `Remaining balance: ${money(current.balance)}`}
+            </span>
+          </div>
           <button type="button" className="primary" onClick={onCollectPayment}>
+            <CreditCard size={15} aria-hidden="true" />
             Collect payment
           </button>
         </div>
       )}
 
-      <nav className="ds-tabs ds-tabs-pills sale-workspace-tabs" role="tablist" aria-label="Agreement sections">
+      <nav className="ds-tabs sale-workspace-tabs" role="tablist" aria-label="Agreement sections">
         {(
           [
             ["overview", "Overview"],

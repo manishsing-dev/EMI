@@ -103,19 +103,25 @@ export function SalesCollectionsPage({
         <section className="u-stack-md">
           {page === 3 && (
             <div className="alloc-kpi-grid" aria-label="Allocation summary">
-              <StatCard label="Total allocations" value={list.length} />
+              <StatCard label="All plans" value={list.length} />
               <StatCard
-                label="Due today / Overdue"
-                value={list.filter((l) => matchesEmiFilter(l, "Due today", today, weekOut) || matchesEmiFilter(l, "Date passed", today, weekOut)).length}
+                label="Due or overdue"
+                value={
+                  list.filter(
+                    (l) =>
+                      matchesEmiFilter(l, "Due today", today, weekOut) ||
+                      matchesEmiFilter(l, "Overdue", today, weekOut),
+                  ).length
+                }
                 tone="warning"
               />
               <StatCard
-                label="Outstanding balance"
+                label="Left to collect"
                 value={money(list.reduce((acc, l) => acc + Number(l.balance || 0), 0))}
                 tone="info"
               />
               <StatCard
-                label="Total collected"
+                label="Already paid"
                 value={money(list.reduce((acc, l) => acc + Number(l.paid || 0), 0))}
                 tone="success"
               />
@@ -123,7 +129,7 @@ export function SalesCollectionsPage({
           )}
           <div className="pad filter-header alloc-filter-bar">
             <h2>
-              {page === 3 ? "Allocations" : "EMI schedule"} ({rows.length})
+              {page === 3 ? "Filter by status" : "Payments to collect"} ({rows.length})
             </h2>
             <div className="filter-pills" role="tablist" aria-label="EMI due status filter">
               {EMI_FILTER_PILLS.map(([key, label]) => {
@@ -132,27 +138,30 @@ export function SalesCollectionsPage({
                   <button
                     key={label}
                     type="button"
+                    data-pill-key={key || "all"}
                     className={filter === key ? "filter-pill active" : "filter-pill"}
                     onClick={() => {
                       select(key);
                       limit(12);
                     }}
                   >
-                    {label} <span className="pill-count">{n}</span>
+                    <span className="pill-dot" aria-hidden="true" />
+                    <span>{label}</span>
+                    <span className="pill-count">{n}</span>
                   </button>
                 );
               })}
               {(filter || enrollFilter) && (
                 <button
                   type="button"
-                  className="outline"
+                  className="outline filter-reset-btn"
                   onClick={() => {
                     select("");
                     setEnrollFilter("");
                     limit(12);
                   }}
                 >
-                  Reset filters
+                  Clear filters
                 </button>
               )}
             </div>
@@ -171,7 +180,7 @@ export function SalesCollectionsPage({
                   value={enrollFilter}
                   onChange={(e) => setEnrollFilter(e.target.value)}
                 >
-                  <option value="">All enrollment states</option>
+                  <option value="">All phone setups</option>
                   {(Object.keys(ENROLLMENT_LABELS) as EnrollmentStatus[]).map((st) => (
                     <option key={st} value={st}>
                       {ENROLLMENT_LABELS[st]}
@@ -180,17 +189,44 @@ export function SalesCollectionsPage({
                 </select>
               }
               columns={[
-                {
-                  label: "Sale ID",
-                  value: (sale) => sale.id.slice(0, 8),
-                  priority: 1,
-                  render: (sale) => (
-                    <button type="button" className="link ds-mono" onClick={() => open(sale)}>
-                      {sale.id.slice(0, 8)}
-                    </button>
-                  ),
-                },
                 { label: "Customer", value: (sale) => sale.name, render: person, priority: 1 },
+                { label: "Phone model", value: (sale) => sale.model, priority: 1 },
+                {
+                  label: "Left to pay",
+                  value: (sale) => sale.balance,
+                  render: (sale) => (
+                    <strong className="sale-balance-amt ds-numeric" data-zero={sale.balance <= 0 ? "true" : undefined}>
+                      {money(sale.balance)}
+                    </strong>
+                  ),
+                  numeric: true,
+                  priority: 1,
+                },
+                { label: "Paid", value: (sale) => sale.paid, render: (sale) => money(sale.paid), numeric: true, priority: 1 },
+                { label: "Next due", value: (sale) => sale.next?.day || "", render: (sale) => (sale.next ? date(sale.next.day, true) : "—"), priority: 2 },
+                {
+                  label: "Status",
+                  value: (sale) => (sale.onHold ? "Hold" : sale.status),
+                  render: (sale) => <StatusBadge status={sale.onHold ? "Hold" : sale.status} />,
+                  priority: 1,
+                },
+                {
+                  label: "Phone setup",
+                  value: (sale) =>
+                    ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending",
+                  render: (sale) => (
+                    <StatusBadge
+                      status={String(sale.enrollment_status || "pending_scan")}
+                      label={
+                        ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending"
+                      }
+                    />
+                  ),
+                  priority: 2,
+                },
+                { label: "Total price", value: (sale) => sale.price, render: (sale) => money(sale.price), numeric: true, priority: 3 },
+                { label: "Down payment", value: (sale) => sale.deposit, render: (sale) => money(sale.deposit), numeric: true, priority: 3 },
+                { label: "Loan amount", value: (sale) => sale.price - sale.deposit, render: (sale) => money(sale.price - sale.deposit), numeric: true, priority: 3 },
                 {
                   label: "Mobile",
                   value: (sale) =>
@@ -215,32 +251,15 @@ export function SalesCollectionsPage({
                   },
                   priority: 3,
                 },
-                { label: "Device", value: (sale) => sale.model, priority: 2 },
-                { label: "Sale amount", value: (sale) => sale.price, render: (sale) => money(sale.price), numeric: true, priority: 2 },
-                { label: "Down payment", value: (sale) => sale.deposit, render: (sale) => money(sale.deposit), numeric: true, priority: 3 },
-                { label: "Financed", value: (sale) => sale.price - sale.deposit, render: (sale) => money(sale.price - sale.deposit), numeric: true, priority: 3 },
-                { label: "Paid", value: (sale) => sale.paid, render: (sale) => money(sale.paid), numeric: true, priority: 2 },
-                { label: "Outstanding", value: (sale) => sale.balance, render: (sale) => money(sale.balance), numeric: true, priority: 1 },
-                { label: "Next EMI", value: (sale) => sale.next?.day || "", render: (sale) => (sale.next ? date(sale.next.day, true) : "—"), priority: 2 },
                 {
-                  label: "Payment status",
-                  value: (sale) => (sale.onHold ? "Hold" : sale.status),
-                  render: (sale) => <StatusBadge status={sale.onHold ? "Hold" : sale.status} />,
-                  priority: 1,
-                },
-                {
-                  label: "Enrollment",
-                  value: (sale) =>
-                    ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending",
+                  label: "Ref ID",
+                  value: (sale) => sale.id.slice(0, 8),
+                  priority: 3,
                   render: (sale) => (
-                    <StatusBadge
-                      status={String(sale.enrollment_status || "pending_scan")}
-                      label={
-                        ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending"
-                      }
-                    />
+                    <button type="button" className="link ds-mono" onClick={() => open(sale)}>
+                      #{sale.id.slice(0, 8)}
+                    </button>
                   ),
-                  priority: 2,
                 },
                 {
                   label: "Actions",
@@ -249,20 +268,24 @@ export function SalesCollectionsPage({
                   render: (sale) => (
                     <div className="sale-row-actions">
                       {sale.balance > 0 && !sale.onHold && (
-                        <button type="button" className="link" onClick={() => open(sale, "Record payment")}>
+                        <button
+                          type="button"
+                          className="primary sale-act-collect"
+                          onClick={() => open(sale, "Record payment")}
+                        >
                           Collect
                         </button>
                       )}
                       {!clerk && (
                         <button
                           type="button"
-                          className="link"
+                          className="outline sale-act-device"
                           onClick={() => {
                             open(sale, "Agreement details", "device");
                             onShowSaleDevice();
                           }}
                         >
-                          Manage device
+                          Manage
                         </button>
                       )}
                     </div>
@@ -345,7 +368,7 @@ export function SalesCollectionsPage({
         <section className="u-stack-sm">
           <div className="pad filter-header">
             <h2>
-              {currentMonthOnly ? "Cash ledger · This month" : "Cash ledger"}
+              {currentMonthOnly ? "Money received · This month" : "Money received"}
             </h2>
             {currentMonthOnly && (
               <button
@@ -364,10 +387,10 @@ export function SalesCollectionsPage({
             storageKey="collections-cash-ledger"
             defaultView="list"
             keyExtractor={(entry) => entry.id}
-            emptyTitle="No cash entries"
+            emptyTitle="No payments recorded yet"
             toolbar={
               <span className="dm-row-subtitle">
-                {visibleLedger.length} {visibleLedger.length === 1 ? "entry" : "entries"}
+                {visibleLedger.length} {visibleLedger.length === 1 ? "payment" : "payments"}
               </span>
             }
             renderCard={(entry) => (
@@ -378,7 +401,7 @@ export function SalesCollectionsPage({
                 status="Completed"
                 statusLabel="Recorded"
                 stats={[
-                  { icon: <Receipt size={14} />, label: "Net cash", value: money(entry.amount) },
+                  { icon: <Receipt size={14} />, label: "Amount received", value: money(entry.amount) },
                   { icon: <Calendar size={14} />, label: "Date", value: date(entry.day, true) },
                 ]}
               />

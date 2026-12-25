@@ -45,14 +45,14 @@ export function InventoryPage({
       )}
       {inventoryDirectory.view === "grid" ? (
         inventoryDirectory.items.length === 0 ? (
-          <EmptyState title="No devices found" description="Adjust filters or add a device to inventory." />
+          <EmptyState title="No phones found" description="Try another filter or add a new phone to stock." />
         ) : (
           <div className="ds-entity-grid">
             {inventoryDirectory.items.map((d) => (
               <div key={d.id} className="ds-entity-grid-item">
                 <EntityCard
                   title={d.model}
-                  subtitle={d.brand || "Device record"}
+                  subtitle={d.brand || "Mobile device"}
                   avatar={<Smartphone size={18} aria-hidden="true" />}
                   status={d.tags[0] === "Available" ? "Active" : "Archived"}
                   statusLabel={d.tags[0]}

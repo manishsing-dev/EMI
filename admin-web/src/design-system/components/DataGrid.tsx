@@ -470,7 +470,7 @@ export function DataGrid<T extends { id: string }>({
                         )}
                         {primaryCol && (
                           <div className="ds-record-card-id">
-                            <span className="ds-record-label">{primaryCol.label}</span>
+                            <span className="ds-record-label sr-only">{primaryCol.label}</span>
                             <div className="ds-record-val">
                               {primaryCol.render ? primaryCol.render(item) : primaryCol.value(item)}
                             </div>

@@ -392,10 +392,11 @@ body {
 .qr-frame {
   display: grid;
   place-items: center;
-  width: fit-content;
-  min-width: 220px;
+  width: min(100%, 248px);
+  min-width: 0;
   max-width: 100%;
-  padding: var(--space-4);
+  box-sizing: border-box;
+  padding: var(--space-3);
   border: var(--border-width) solid var(--border-default);
   border-radius: var(--radius-md);
   background: var(--qr-bg);
@@ -404,23 +405,28 @@ body {
 .qr-frame img,
 .qr-frame .qr-svg {
   display: block;
+  width: 100%;
   max-width: 100%;
+  height: auto;
   background: var(--qr-bg);
 }
 
 .qr-svg {
-  box-sizing: content-box;
-  min-width: 220px;
-  padding: var(--space-4);
+  box-sizing: border-box;
+  width: min(100%, 220px);
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  padding: var(--space-3);
   border: var(--border-width) solid var(--border-default);
   border-radius: var(--radius-md);
   background: var(--qr-bg);
 }
 
 .qr-frame .qr-svg {
-  min-width: 220px;
-  padding: var(--space-4);
-  box-sizing: content-box;
+  min-width: 0;
+  padding: var(--space-2);
+  box-sizing: border-box;
 }
 
 .auth-setup-key {

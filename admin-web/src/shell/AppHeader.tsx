@@ -47,25 +47,21 @@ export function AppHeader({
         <Menu />
       </button>
       <div className="search" data-tour="global-search">
-        <Search />
+        <Search aria-hidden="true" />
         <input
           aria-label="Search records"
-          placeholder={
-            window.innerWidth < 760
-              ? "Search…"
-              : "Search customers, devices, agreements..."
-          }
+          placeholder="Search customers, devices, IDs..."
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
         />
         {search && (
-          <button aria-label="Clear search" onClick={() => onSearchChange("")}>
-            <X />
+          <button type="button" aria-label="Clear search" onClick={() => onSearchChange("")}>
+            <X aria-hidden="true" />
           </button>
         )}
       </div>
       <label className="branch" data-tour="branch-filter">
-        <MapPin />
+        <MapPin aria-hidden="true" />
         <select
           value={branch}
           aria-label="Branch"
@@ -76,28 +72,29 @@ export function AppHeader({
             <option key={b}>{b}</option>
           ))}
         </select>
-        <ChevronDown />
+        <ChevronDown aria-hidden="true" />
       </label>
       <button
-        className="lc-help-btn"
+        type="button"
+        className="lc-help-btn header-help-btn"
         aria-label="Help and product tour"
         title="Show me how"
         onClick={onHelpClick}
       >
-        <HelpCircle />
+        <HelpCircle aria-hidden="true" />
         <span>Help</span>
       </button>
       <button
         type="button"
-        className="lc-help-btn"
+        className="lc-help-btn header-theme-btn"
         aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
         title={dark ? "Light theme" : "Dark theme"}
         onClick={toggleTheme}
       >
-        {dark ? <Sun /> : <Moon />}
+        {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
       </button>
-      <button className="bell" aria-label="Collection alerts" onClick={onOpenAlerts}>
-        <Bell />
+      <button type="button" className="bell" aria-label="Collection alerts" onClick={onOpenAlerts}>
+        <Bell aria-hidden="true" />
         {hasAlerts && <i />}
       </button>
     </header>

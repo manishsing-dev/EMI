@@ -9,14 +9,14 @@
   color-scheme: light;
 
   /* ---- Backgrounds & Surfaces ---- */
-  --color-bg-primary: var(--p-neutral-50);
-  --color-bg-secondary: var(--p-neutral-100);
-  --color-bg-tertiary: var(--p-neutral-150);
+  --color-bg-primary: var(--p-neutral-100);
+  --color-bg-secondary: var(--p-neutral-150);
+  --color-bg-tertiary: var(--p-neutral-200);
   --color-bg-inverse: var(--p-rail-900);
 
   --color-surface: var(--p-neutral-0);
-  --color-surface-subtle: var(--p-neutral-25);
-  --color-surface-sunken: var(--p-neutral-50);
+  --color-surface-subtle: var(--p-neutral-50);
+  --color-surface-sunken: var(--p-neutral-100);
   --color-surface-elevated: var(--p-neutral-0);
   --color-surface-hover: var(--p-neutral-100);
   --color-surface-active: var(--p-neutral-150);
@@ -131,8 +131,8 @@
   --color-hero-track: var(--p-rail-700);
   --color-hero-glow: rgba(245, 158, 11, 0.28);
 
-  --color-card-hover-border: var(--p-amber-400);
-  --shadow-card: var(--p-shadow-xs);
+  --color-card-hover-border: var(--p-brand-400);
+  --shadow-card: var(--p-shadow-sm);
   --shadow-elevated: var(--p-shadow-md);
   --shadow-popover: var(--p-shadow-lg);
   --shadow-dialog: var(--p-shadow-xl);

@@ -1088,7 +1088,9 @@
     border-radius: var(--control-radius);
   }
   .app .records-grid table th { height: var(--table-heading-height); }
-  .app .records-grid table td { height: var(--table-row-height); }
+  @media (min-width: 641px) {
+    .app .records-grid table td { height: var(--table-row-height); }
+  }
   .app .sale-row-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .app .sale-row-actions .link + .link { margin-inline-start: 0; }
   .app .agreement-modal .financing-center { min-width: 0; }

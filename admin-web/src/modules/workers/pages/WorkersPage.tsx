@@ -48,7 +48,6 @@ export function WorkersPage({
   const activeCount = items.filter((c) => c.tags.includes("Active")).length;
   const overdueCount = items.filter((c) => c.tags.includes("Overdue")).length;
   const completedCount = items.filter((c) => c.tags.includes("Completed")).length;
-  const noAgreementCount = items.filter((c) => c.tags.includes("No agreement")).length;
 
   const exportSelected = () => {
     if (!activeSelected.length) return;
@@ -82,35 +81,33 @@ export function WorkersPage({
   return (
     <section className="directory customers workers-shell">
       <div className="workers-main">
-        {customerDirectory.controls}
-
-        <div className="cust-toolbar-row">
-          {owner && workspace.archive ? (
+        <div className="workers-filter-bar" role="region" aria-label="Workers filters">
+          {customerDirectory.controls}
+          {owner && workspace.archive && (
             <Archive
               kind="customer"
               records={unlinkedCustomers}
               save={workspace.archive}
               reload={onReload}
             />
-          ) : (
-            <span />
-          )}
-          {activeSelected.length > 0 && (
-            <div className="cust-selection-bar" role="region" aria-label="Selected workers">
-              <span>{activeSelected.length} selected</span>
-              <button type="button" className="cust-sel-btn" onClick={exportSelected}>
-                <Download size={14} /> Export CSV
-              </button>
-              <button
-                type="button"
-                className="cust-sel-btn subtle"
-                onClick={() => setSelectedCustomers([])}
-              >
-                Clear
-              </button>
-            </div>
           )}
         </div>
+
+        {activeSelected.length > 0 && (
+          <div className="cust-selection-bar" role="region" aria-label="Selected workers">
+            <span>{activeSelected.length} selected</span>
+            <button type="button" className="cust-sel-btn" onClick={exportSelected}>
+              <Download size={14} /> Export CSV
+            </button>
+            <button
+              type="button"
+              className="cust-sel-btn subtle"
+              onClick={() => setSelectedCustomers([])}
+            >
+              Clear
+            </button>
+          </div>
+        )}
 
         {customerDirectory.view === "grid" ? (
           items.length === 0 ? (
@@ -170,11 +167,16 @@ export function WorkersPage({
                         <span>{c.count === 1 ? "Sale" : "Sales"}</span>
                       </div>
                       <div>
-                        <strong className="ds-numeric">{money(c.outstanding)}</strong>
-                        <span>Pending</span>
+                        <strong
+                          className="ds-numeric worker-pending-val"
+                          data-has-due={c.outstanding > 0 ? "true" : "false"}
+                        >
+                          {money(c.outstanding)}
+                        </strong>
+                        <span>Left to pay</span>
                       </div>
                       <div>
-                        <strong>{c.branchName || "—"}</strong>
+                        <strong>{c.branchName || "Main"}</strong>
                         <span>Branch</span>
                       </div>
                     </div>
@@ -182,7 +184,7 @@ export function WorkersPage({
                     <div className="worker-progress-block">
                       <div className="worker-progress-label">
                         <span>{dueLabel}</span>
-                        <span className="ds-numeric">{pct}%</span>
+                        <span className="ds-numeric">{pct}% paid</span>
                       </div>
                       <div className="worker-progress-track" aria-hidden="true">
                         <div
@@ -196,7 +198,7 @@ export function WorkersPage({
                     <div className="worker-card-footer">
                       <button
                         type="button"
-                        className="outline"
+                        className="primary worker-view-btn"
                         onClick={() => onOpenSalesForCustomer(c.name)}
                       >
                         View sales
@@ -374,49 +376,32 @@ export function WorkersPage({
         {customerDirectory.footer}
       </div>
 
-      <aside className="workers-summary-panel" aria-label="People summary">
-        <div className="workers-summary-head">
-          <span className="dashboard-eyebrow">SUMMARY</span>
-          <h3>{items.length} {items.length === 1 ? "person" : "people"}</h3>
+      <div role="region" className="workers-kpi-strip" aria-label="Workers summary">
+        <div className="workers-kpi-card" data-tone="neutral">
+          <span>Total</span>
+          <strong className="ds-numeric">{items.length}</strong>
         </div>
-
-        <div className="workers-ring-wrap">
-          <div
-            className="workers-ring"
-            style={{ "--workers-pct": `${collectionPct}%` } as React.CSSProperties}
-          >
-            <div className="workers-ring-inner">
-              <span>Collected</span>
-              <strong className="ds-numeric">{collectionPct}%</strong>
-            </div>
-          </div>
+        <div className="workers-kpi-card" data-tone="warning">
+          <span>Active</span>
+          <strong className="ds-numeric">{activeCount}</strong>
         </div>
-
-        <div className="workers-kpi-grid">
-          <div className="workers-kpi-tile" data-tone="info">
-            <span>Total</span>
-            <strong className="ds-numeric">{items.length}</strong>
-          </div>
-          <div className="workers-kpi-tile" data-tone="success">
-            <span>Completed</span>
-            <strong className="ds-numeric">{completedCount}</strong>
-          </div>
-          <div className="workers-kpi-tile" data-tone="warning">
-            <span>Active</span>
-            <strong className="ds-numeric">{activeCount}</strong>
-          </div>
-          <div className="workers-kpi-tile" data-tone="danger">
-            <span>Overdue</span>
-            <strong className="ds-numeric">{overdueCount}</strong>
-          </div>
+        <div className="workers-kpi-card" data-tone="success">
+          <span>Completed</span>
+          <strong className="ds-numeric">{completedCount}</strong>
         </div>
-
-        <div className="workers-summary-balance">
-          <span>Pending across view</span>
+        <div className="workers-kpi-card" data-tone="danger">
+          <span>Overdue</span>
+          <strong className="ds-numeric">{overdueCount}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone={totalPending > 0 ? "danger" : "success"}>
+          <span>Pending</span>
           <strong className="ds-numeric">{money(totalPending)}</strong>
-          <small>{noAgreementCount} without active sales</small>
         </div>
-      </aside>
+        <div className="workers-kpi-card" data-tone="info">
+          <span>Collected</span>
+          <strong className="ds-numeric">{collectionPct}%</strong>
+        </div>
+      </div>
     </section>
   );
 }

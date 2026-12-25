@@ -9,17 +9,17 @@
   color-scheme: dark;
 
   /* ---- Backgrounds & Surfaces ---- */
-  --color-bg-primary: var(--p-neutral-900);
-  --color-bg-secondary: var(--p-neutral-850);
-  --color-bg-tertiary: var(--p-neutral-800);
+  --color-bg-primary: var(--p-neutral-950);
+  --color-bg-secondary: var(--p-neutral-900);
+  --color-bg-tertiary: var(--p-neutral-850);
   --color-bg-inverse: var(--p-neutral-50);
 
-  --color-surface: var(--p-neutral-800);
-  --color-surface-subtle: var(--p-neutral-850);
-  --color-surface-sunken: var(--p-neutral-900);
-  --color-surface-elevated: var(--p-neutral-750);
-  --color-surface-hover: var(--p-neutral-750);
-  --color-surface-active: var(--p-neutral-700);
+  --color-surface: var(--p-neutral-850);
+  --color-surface-subtle: var(--p-neutral-900);
+  --color-surface-sunken: var(--p-neutral-950);
+  --color-surface-elevated: var(--p-neutral-800);
+  --color-surface-hover: var(--p-neutral-800);
+  --color-surface-active: var(--p-neutral-750);
   --color-surface-selected: var(--p-amber-900);
 
   /* ---- Navigation Rail ---- */
@@ -131,8 +131,8 @@
   --color-hero-track: var(--p-rail-700);
   --color-hero-glow: rgba(255, 189, 82, 0.22);
 
-  --color-card-hover-border: var(--p-amber-400);
-  --shadow-card: var(--p-shadow-dark-xs);
+  --color-card-hover-border: var(--p-brand-300);
+  --shadow-card: var(--p-shadow-dark-sm);
   --shadow-elevated: var(--p-shadow-dark-md);
   --shadow-popover: var(--p-shadow-dark-lg);
   --shadow-dialog: var(--p-shadow-dark-xl);

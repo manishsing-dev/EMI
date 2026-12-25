@@ -1288,6 +1288,7 @@
 
 .ds-record-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -1297,7 +1298,8 @@
 .ds-record-card-title {
   display: flex;
   align-items: center;
-  gap: var(--space-2-5);
+  gap: var(--space-2);
+  flex: 1 1 140px;
   min-width: 0;
 }
 
@@ -1424,7 +1426,7 @@
 .sales-records-grid .ds-record-card {
   gap: var(--space-3);
   padding: var(--space-4);
-  border-inline-start: var(--p-border-2) solid var(--accent-primary);
+  border: var(--border-width) solid var(--border-default);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
   box-shadow: var(--card-shadow);
@@ -1447,9 +1449,10 @@
   border-radius: 0;
   background: none;
   color: var(--text-primary);
-  font-size: var(--type-section-title);
+  font-size: var(--type-card-title);
   font-weight: var(--p-weight-semibold);
   text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .sales-records-grid .ds-record-card-subject .avatar {

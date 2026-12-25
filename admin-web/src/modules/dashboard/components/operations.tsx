@@ -69,20 +69,20 @@ export function Operations({
         Loading device and till activity…
       </section>
     );
-  const metrics: [string, number, number][] = [
-    ["Enrolled", data.enrolled, 8],
-    ["Seen in 30 min", data.recent, 8],
-    ["Last seen over 30 min", data.stale, 8],
-    ["No heartbeat", data.noSignal, 8],
-    ["Pending commands", data.pending, 8],
-    ["Failed requests · 24h", data.failed, 8],
-    ["Release receipts", data.released, 8],
-    ["Open tills", data.openShifts, 12],
+  const metrics: [string, number, number, string][] = [
+    ["Connected", data.enrolled, 8, "blue"],
+    ["Active (30 min)", data.recent, 8, "green"],
+    ["Idle (>30 min)", data.stale, 8, "orange"],
+    ["No signal", data.noSignal, 8, data.noSignal > 0 ? "red" : "neutral"],
+    ["Waiting tasks", data.pending, 8, data.pending > 0 ? "orange" : "neutral"],
+    ["Failed (24h)", data.failed, 8, data.failed > 0 ? "red" : "neutral"],
+    ["Released", data.released, 8, "green"],
+    ["Open tills", data.openShifts, 12, "blue"],
   ];
   return (
     <section className="pulse ops">
       <div className="row pad ops-header">
-        <h2>Device and till activity</h2>
+        <h2>Phones &amp; cash tills</h2>
         <small className="ops-timestamp">
           {branch || "All branches"} ·{" "}
           {new Date(data.asOf).toLocaleTimeString("en-IN", {
@@ -92,16 +92,15 @@ export function Operations({
         </small>
       </div>
       <div className="pulse-stats ops-stats-rail" role="region" aria-label="Device and till activity metrics">
-        {metrics.map(([name, n, target]) => (
-          <button key={name} type="button" onClick={() => go(target)}>
+        {metrics.map(([name, n, target, tone]) => (
+          <button key={name} type="button" data-tone={tone} onClick={() => go(target)}>
             <span className="ops-metric-label">{name}</span>
             <strong className="ds-numeric">{n}</strong>
           </button>
         ))}
       </div>
       <small className="ops-note">
-        Enrollment reflects recorded status. Missing heartbeats do not establish
-        a restriction. Commercial controls are disabled.
+        Shows recorded setup status only. A missing signal does not mean a phone is locked.
       </small>
     </section>
   );

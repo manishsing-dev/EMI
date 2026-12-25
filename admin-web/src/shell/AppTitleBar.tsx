@@ -1,6 +1,6 @@
 import { CalendarDays, Plus } from "lucide-react";
 import type { Connection } from "../shared/lib/realtime";
-import { pages } from "./constants";
+import { formatDisplayName, pages } from "./constants";
 
 interface AppTitleBarProps {
   page: number;
@@ -27,41 +27,65 @@ export function AppTitleBar({
   action,
   onLaunch,
 }: AppTitleBarProps) {
+  const firstName = formatDisplayName(userName).split(/\s+/)[0];
+  const heading =
+    page === 0
+      ? `Welcome back, ${firstName}`
+      : page === 3
+        ? "Allocations"
+        : page === 17
+          ? "Platform Super Admin"
+          : pages[page];
+
+  const formattedDate = new Date(today + "T12:00:00").toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  if (page === 1) {
+    return owner ? (
+      <div className="row title title-compact">
+        <button type="button" className="primary" data-tour="primary-action" onClick={onLaunch}>
+          <Plus aria-hidden="true" />
+          {action}
+        </button>
+      </div>
+    ) : null;
+  }
+
   return (
     <div className="row title">
-      <div>
-        <h1>
-          {page === 0
-            ? `Welcome back, ${userName.split(/\s+/)[0]}`
-            : page === 3
-              ? "Allocating Assets & Gift Release"
-              : pages[page]}
-        </h1>
+      <div className="title-heading-block">
+        <h1>{heading}</h1>
         {page === 0 && (
-          <p className="dashboard-subtitle">Your portfolio overview for today.</p>
+          <p className="dashboard-subtitle">Today&apos;s payments, dues, and phone sales at a glance.</p>
         )}
-        {hasWatch && (
-          <small
-            className="sync-state"
-            role="status"
-            data-live={connection === "Live" && !syncError}
-          >
-            {syncError ? "Refresh failed · Retrying" : connection}
+        <div className="title-meta-row">
+          {hasWatch && (
+            <small
+              className="sync-state"
+              role="status"
+              data-live={connection === "Live" && !syncError}
+            >
+              {syncError ? "Refresh failed · Retrying" : connection}
+            </small>
+          )}
+          {hasWatch && (
+            <span className="title-meta-sep" aria-hidden="true">
+              ·
+            </span>
+          )}
+          <small className="title-date">
+            <CalendarDays size={13} aria-hidden="true" />
+            {formattedDate}
           </small>
-        )}
-        <small>
-          <CalendarDays />
-          {new Date(today + "T12:00:00").toLocaleDateString("en-IN", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          })}
-        </small>
+        </div>
       </div>
       {page < 5 && (owner || page === 4 || (clerk && page === 2)) && (
-        <button className="primary" data-tour="primary-action" onClick={onLaunch}>
-          <Plus />
+        <button type="button" className="primary" data-tour="primary-action" onClick={onLaunch}>
+          <Plus aria-hidden="true" />
           {action}
         </button>
       )}

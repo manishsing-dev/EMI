@@ -77,17 +77,20 @@ export function DashboardPage({
         {metrics.map(([label, value, Icon, color, sub, i, f]) => (
           <button
             key={label}
+            type="button"
+            className="kpi-card-friendly"
             data-tone={color}
             onClick={() => go(i, f, label === "Collected this month")}
           >
-            <div className="row">
-              <span>{label}</span>
-              <em className={color}>
+            <div className="kpi-card-top">
+              <em className={`kpi-icon-badge ${color}`} aria-hidden="true">
                 <Icon />
               </em>
+              <span className="kpi-tap-hint" aria-hidden="true">→</span>
             </div>
-            <strong>{money(value)}</strong>
-            <small>{sub}</small>
+            <span className="kpi-card-label">{label}</span>
+            <strong className="kpi-card-value ds-numeric">{money(value)}</strong>
+            <small className="kpi-card-sub">{sub}</small>
           </button>
         ))}
       </div>

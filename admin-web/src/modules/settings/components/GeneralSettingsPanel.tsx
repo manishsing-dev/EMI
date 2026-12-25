@@ -26,18 +26,20 @@ export function GeneralSettingsPanel({
 }: GeneralSettingsPanelProps) {
   return (
     <section className="panel u-stack-md">
-      <h2>{workspace.name}</h2>
-      <p>
-        {workspace.user} · {role}
-      </p>
-      {hasSignOut ? (
-        <p>Connected to Supabase staging.</p>
-      ) : (
-        <p>
-          Local simulation only. Use fictional information. Records stay
-          in this browser.
+      <div className="settings-general-head">
+        <h2>{workspace.name}</h2>
+        <p className="settings-general-meta">
+          {workspace.user} · {role}
         </p>
-      )}
+        {hasSignOut ? (
+          <p className="settings-general-status">Connected to Supabase staging.</p>
+        ) : (
+          <p className="settings-general-status">
+            Local simulation only. Use fictional information. Records stay
+            in this browser.
+          </p>
+        )}
+      </div>
       {workspace.changeShop && (
         <button className="outline" onClick={workspace.changeShop}>
           Switch shop

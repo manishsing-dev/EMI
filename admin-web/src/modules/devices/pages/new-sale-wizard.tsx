@@ -1046,8 +1046,8 @@ export function NewSaleWizard({
                     />
                   )}
                 </label>
-                <div>
-                  <span style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+                <div className="sale-signature-field">
+                  <span className="sale-signature-label">
                     Signature (draw below)
                   </span>
                   <canvas
@@ -1091,8 +1091,7 @@ export function NewSaleWizard({
                   {hasSignature && (
                     <button
                       type="button"
-                      className="outline"
-                      style={{ marginTop: 6 }}
+                      className="outline sale-signature-clear"
                       onClick={() => {
                         const canvas = sigCanvasRef.current;
                         const ctx = canvas?.getContext("2d");
