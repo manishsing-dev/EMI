@@ -130,6 +130,7 @@ import { PlatformSuperAdminPage } from "./src/modules/corporate/pages/PlatformSu
 import { MobileBottomNav } from "./src/shell/MobileBottomNav";
 import { GeneralSettingsPanel } from "./src/modules/settings/components/GeneralSettingsPanel";
 import { CorporateWorkspaceSection } from "./src/modules/corporate/components/CorporateWorkspaceSection";
+import { renderTable, renderPerson, renderAccounts, renderHistory, renderEmiPlan } from "./src/shared/components/RecordTables";
 export function App({
   initial,
   workspace,
@@ -533,160 +534,17 @@ export function App({
   }),true,branch+"|"+search);
   const availableIds=new Set(stock.map(d=>d.id));
   const inventoryDirectory=useDirectory(devices.filter(d=>(!branch||branch===d.branch)&&match(d.brand,d.model,d.serial,d.imei1_tail,d.imei2_tail)).map(d=>({...d,tags:[availableIds.has(d.id)?"Available":"Sold"]})).sort((a,b)=>Number(b.tags[0]==="Available")-Number(a.tags[0]==="Available")),false,branch+"|"+search);
-  function table(heads: string[], body: React.ReactNode[]) {
-    return (
-      <div className="scroll">
-        <table className={heads[3] === "Sales goal" ? "accounts" : ""}>
-          <thead>
-            <tr>
-              {heads.map((h) => (
-                <th key={h}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>{body}</tbody>
-        </table>
-        {!body.length && <p className="empty">No matching records</p>}
-      </div>
-    );
-  }
-  const person = (l: Row) => (
-    <button className="person" onClick={() => open(l)}>
-      <span aria-hidden="true" className={"avatar a" + (l.phone.slice(-2) % 5)}>
-        {initials(l.name)}
-      </span>
-      {l.name}
-    </button>
-  );
-  function accounts(items: Row[]) {
-    return table(
-      ["Customer", "Device", "Next due", "Due amount", "Status", "Action"],
-      items.map((l) => (
-        <tr key={l.id}>
-          <td>{person(l)}</td>
-          <td>{l.model}</td>
-          <td>
-            {filter === "Due today"
-              ? date(today, true)
-              : l.next
-                ? date(l.next.day, true)
-                : "—"}
-          </td>
-          <td>
-            <b>
-              {money(filter === "Due today" ? l.due : l.next?.remaining || 0)}
-            </b>
-          </td>
-          <td>
-            <span className={"badge s" + statuses.indexOf(l.status)}>
-              {l.status}
-            </span>
-            {l.onHold && " · Hold"}
-          </td>
-          <td>
-            <button
-              className="link"
-              onClick={() =>
-                open(
-                  l,
-                  l.balance && !l.onHold
-                    ? "Record payment"
-                    : "Agreement details",
-                )
-              }
-            >
-              {l.balance && !l.onHold ? "Collect" : "View"}{" "}
-              <ChevronRight size={14} />
-            </button>
-          </td>
-        </tr>
-      )),
-    );
-  }
-  function history(items: Row[]) {
-    return table(
-      ["Reference", "Date", "Net cash", "Receipt"],
-      items.map((e) => (
-        <tr key={e.id}>
-          <td>{e.ref}</td>
-          <td>{date(e.day, true)}</td>
-          <td>{money(e.amount)}</td>
-          <td>
-            <button
-              className="link"
-              onClick={() => {
-                pick(e.loan);
-                setReceipt(e.id);
-                show("Cash receipt");
-              }}
-            >
-              View receipt
-            </button>
-          </td>
-        </tr>
-      )),
-    );
-  }
-  function plan(items: Row[]) {
-    return (
-      <div className="emi-schedule-list">
-        {items.map((x) => {
-          const paid = Number(x.paid || 0);
-          const amount = Number(x.amount);
-          const rem = Math.max(0, amount - paid);
-          const isPaid = paid >= amount;
-          const isPartial = paid > 0 && !isPaid;
-          const dpd = !isPaid && x.day < today ? Math.max(1, Math.floor((Date.parse(today) - Date.parse(x.day)) / 86400000)) : 0;
-          const label = isPaid
-            ? "Paid"
-            : x.day < today
-              ? isPartial
-                ? "Partial · Late"
-                : "Date passed"
-              : x.day === today
-                ? "Due today"
-                : isPartial
-                  ? "Partial"
-                  : "Coming up";
-          const cls = isPaid
-            ? "st-released"
-            : x.day < today
-              ? "st-restricted"
-              : x.day === today
-                ? "st-reminder"
-                : "st-active";
-          return (
-            <div key={x.seq} className={`emi-inst-card${isPaid ? " is-paid" : dpd > 0 ? " is-overdue" : ""}`}>
-              <div className="emi-inst-head">
-                <div className="emi-inst-title">
-                  <span className="emi-inst-num">#{x.seq}</span>
-                  <span>{date(x.day, true)}</span>
-                </div>
-                <span className={`financing-state-pill ${cls}`}>{label}</span>
-              </div>
-              <div className="emi-inst-body">
-                <div className="emi-inst-amounts">
-                  <strong className="ds-numeric">{money(amount)}</strong>
-                  <small className="ds-numeric">
-                    Paid {money(paid)}{rem > 0 ? ` · Due ${money(rem)}` : ""}{dpd > 0 ? ` · ${dpd}d late` : ""}
-                  </small>
-                </div>
-                {!isPaid && current && !current.onHold && (
-                  <button
-                    type="button"
-                    className="emi-inst-collect"
-                    onClick={() => show("Record payment")}
-                  >
-                    Collect
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
+  const table = renderTable;
+  const person = (l: Row) => renderPerson(l, open);
+  const accounts = (items: Row[]) => renderAccounts(items, filter, today, open);
+  const history = (items: Row[]) =>
+    renderHistory(items, (loanId, receiptId) => {
+      pick(loanId);
+      setReceipt(receiptId);
+      show("Cash receipt");
+    });
+  const plan = (items: Row[]) =>
+    renderEmiPlan(items, today, current, () => show("Record payment"));
   const action =
     page === 1
       ? "Add customer"
