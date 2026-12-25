@@ -9,7 +9,7 @@ import {
 import { ShieldCheck, Store, ArrowRight, KeyRound } from "lucide-react";
 import { connect, hosted, memberships, type Membership } from "../../../shared/lib/hosted";
 import type { Workspace, derive, GuarantorDashboardShop } from "../../../shared/types/model";
-import { GuarantorPortal } from "../../../../guarantor-portal";
+import { GuarantorPortal } from "../../guarantors/pages/guarantor-portal";
 import "../auth.css";
 type DashboardProps = {
   workspace: Workspace;

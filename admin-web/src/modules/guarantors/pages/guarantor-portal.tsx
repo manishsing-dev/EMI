@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ShieldCheck, LogOut } from "lucide-react";
-import type { GuarantorDashboardShop } from "./src/shared/types/model";
-import { date, money } from "./src/shared/components/charts";
+import type { GuarantorDashboardShop } from "../../../shared/types/model";
+import { date, money } from "../../../shared/components/charts";
 
 export function GuarantorPortal({
   shops,

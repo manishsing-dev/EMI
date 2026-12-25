@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { UserCheck, Plus, RefreshCw, Mail, Link2 } from "lucide-react";
-import type { GuarantorRow, Row, Workspace } from "./src/shared/types/model";
-import { date, money } from "./src/shared/components/charts";
+import type { GuarantorRow, Row, Workspace } from "../../../shared/types/model";
+import { date, money } from "../../../shared/components/charts";
 
 export function Guarantors({
   workspace,

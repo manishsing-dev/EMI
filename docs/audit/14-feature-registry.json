@@ -124,7 +124,7 @@
       "module": "Customer Management",
       "feature": "Guarantor Management & Read-Only Guarantor Portal",
       "status": "IMPLEMENTED BUT NOT FULLY TESTED",
-      "frontend": "admin-web/guarantors.tsx, admin-web/guarantor-portal.tsx",
+      "frontend": "admin-web/src/modules/guarantors/pages/guarantors.tsx, admin-web/src/modules/guarantors/pages/guarantor-portal.tsx",
       "backend": "20261222103000_guarantors.sql (guarantor_overview MISSING AAL2 check)",
       "android": "N/A",
       "test_evidence": "tests/guarantors.test.ts (3/3 PGlite pass)",
