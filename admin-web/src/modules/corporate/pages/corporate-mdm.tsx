@@ -669,7 +669,7 @@ export function CorporateMdmConsole({
                     ) : <p className="mdm-empty-note">No assignment history recorded yet.</p>}
                   </div>
 
-                  <CorporateAssetDetailsPanel shop={workspace.shop} loanId={selected.loan} revision={history.length} />
+                  <CorporateAssetDetailsPanel key={`${workspace.shop}:${selected.loan}`} shop={workspace.shop} loanId={selected.loan} owner={owner} revision={history.length} />
                 </>
               )}
             </>

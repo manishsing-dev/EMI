@@ -419,6 +419,8 @@ export type NormalizedCommandStatus =
   | "queued"
   | "delivered"
   | "executing"
+  | "user_interaction_required"
+  | "authorization_required"
   | "executed"
   | "verified"
   | "device_offline"
@@ -436,6 +438,8 @@ export const COMMAND_STATUS_LABELS: Record<NormalizedCommandStatus, string> = {
   queued: "Queued",
   delivered: "Delivered",
   executing: "Executing",
+  user_interaction_required: "Awaiting device user approval",
+  authorization_required: "Authorization required",
   executed: "Executed (Unverified)",
   verified: "Verified",
   device_offline: "Device Offline",
@@ -453,14 +457,18 @@ export function normalizeCommandStatus(
   opts?: { hasAck?: boolean; expired?: boolean; lifecycleState?: string | null },
 ): NormalizedCommandStatus {
   const ls = String(opts?.lifecycleState || rawStatus || "").trim().toLowerCase();
+  if (opts?.expired && ["requested", "authorized", "queued", "delivered", "executing", "user_interaction_required", "device_offline", "pending"].includes(ls)) return "expired";
   if (ls === "verified") return "verified";
   if (ls === "executed") return "executed";
   if (ls === "executing") return "executing";
+  if (ls === "user_interaction_required") return "user_interaction_required";
+  if (ls === "authorization_required") return "authorization_required";
   if (ls === "delivered") return "delivered";
   if (ls === "device_offline") return "device_offline";
   if (ls === "unsupported") return "unsupported";
   if (ls === "authorized") return "authorized";
-  if (ls === "queued" || ls === "requested") return "requested";
+  if (ls === "queued") return opts?.lifecycleState ? "queued" : "requested";
+  if (ls === "requested") return "requested";
   if (ls === "completed" || ls === "acked" || ls === "confirmed") return "completed";
   if (ls === "cancelled" || ls === "canceled" || ls === "dismissed") return "cancelled";
   if (ls === "failed" || ls === "error") return "failed";

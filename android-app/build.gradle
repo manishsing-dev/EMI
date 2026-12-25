@@ -37,6 +37,17 @@ android {
    matchingFallbacks = ['release']
    if (signingReady) signingConfig signingConfigs.production
   }
+  corporateQaRelease {
+   debuggable false
+   minifyEnabled true
+   shrinkResources true
+   proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+   buildConfigField 'String', 'DISTRIBUTION', '"Safety Guard Corporate QA"'
+   buildConfigField 'boolean', 'IS_DPC_QA_BUILD', 'false'
+   buildConfigField 'boolean', 'IS_HARDWARE_QA_BUILD', 'false'
+   matchingFallbacks = ['release']
+   if (signingReady) signingConfig signingConfigs.production
+  }
   dpcQaRelease {
    debuggable false
    minifyEnabled true
@@ -151,6 +162,12 @@ android {
  }
 }
 androidComponents {
+ onVariants(selector().withBuildType('corporateQaRelease')) { variant ->
+  variant.outputs.each { output ->
+   output.versionCode.set(25)
+   output.versionName.set('0.24.0-corporate-qa')
+  }
+ }
  onVariants(selector().withBuildType('dpcQaRelease')) { variant ->
   variant.outputs.each { output ->
    output.versionCode.set(22)
@@ -174,6 +191,29 @@ dependencies {
 }
 
 tasks.configureEach { task ->
+ if (task.name == 'preCorporateQaReleaseBuild') {
+  task.doFirst {
+   if (!signingReady || !file(releaseSecrets.KEYSTORE).isFile()) {
+    throw new GradleException('Existing authorized signing credentials are required for corporateQaRelease.')
+   }
+   def staging = System.getenv('EMIGUARD_BACKEND_URL')?.replaceAll('/$', '')
+   def production = System.getenv('EMIGUARD_PRODUCTION_ORIGIN')?.replaceAll('/$', '')
+   if (!staging || !production || staging.equalsIgnoreCase(production) ||
+       staging.equalsIgnoreCase('https://zemqoiraiiuchmfukirf.supabase.co') || !System.getenv('EMIGUARD_PUBLISHABLE_KEY')) {
+    throw new GradleException('Corporate QA requires a distinct staging backend, production origin and staging publishable key.')
+   }
+   if (System.getenv('EMIGUARD_PROFILE') != 'corporate_mdm' || System.getenv('EMIGUARD_ENABLE_REAL_RESTRICTIONS') != 'false') {
+    throw new GradleException('Corporate QA requires the corporate_mdm profile with real restrictions disabled.')
+   }
+   def firebase = ['APP_ID', 'API_KEY', 'PROJECT_ID', 'SENDER_ID']
+   if (!firebase.every { System.getenv('EMIGUARD_FIREBASE_' + it) } ||
+       System.getenv('EMIGUARD_FIREBASE_PROJECT_ID') != System.getenv('EMIGUARD_STAGING_FIREBASE_PROJECT_ID') ||
+       !System.getenv('EMIGUARD_PRODUCTION_FIREBASE_PROJECT_ID') ||
+       System.getenv('EMIGUARD_FIREBASE_PROJECT_ID') == System.getenv('EMIGUARD_PRODUCTION_FIREBASE_PROJECT_ID')) {
+    throw new GradleException('Corporate QA requires all four settings from the approved staging Firebase project, separate from production.')
+   }
+  }
+ }
  if (task.name == 'preHardwareQaReleaseBuild') {
   task.doFirst {
    if (!signingReady || !file(releaseSecrets.KEYSTORE).isFile()) {

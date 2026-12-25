@@ -36,8 +36,7 @@ try {
   await page.getByRole("tab", { name: "Insights" }).click();
   assert.equal(await page.getByLabel("Chart period").inputValue(), "7");
   await page.getByRole("tab", { name: "Overview" }).click();
-  await page.getByText("More tools", {exact:true}).click();
-  await click("Device financing");
+  await click("All Devices");
   await page.getByRole("heading", { name: "Device control centre" }).waitFor();
   await page.getByText("Local simulation", { exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Restrict device" }).count(), 0);

@@ -13,7 +13,7 @@ financeRouter.get("/companies/:companyId/agreements", requireAuth, requireCompan
   }
 });
 
-financeRouter.post("/companies/:companyId/agreements", requireAuth, requireCompanyScope, async (req: AuthedRequest, res, next) => {
+financeRouter.post("/companies/:companyId/agreements", requireAuth, requireCompanyScope, async (req: AuthedRequest<{ companyId: string }>, res, next) => {
   try {
     const principalPaise = Number(req.body?.principalPaise ?? 0);
     const downPaymentPaise = Number(req.body?.downPaymentPaise ?? 0);
@@ -42,7 +42,7 @@ financeRouter.post("/companies/:companyId/agreements", requireAuth, requireCompa
   }
 });
 
-financeRouter.post("/companies/:companyId/agreements/:id/payments", requireAuth, requireCompanyScope, async (req: AuthedRequest, res, next) => {
+financeRouter.post("/companies/:companyId/agreements/:id/payments", requireAuth, requireCompanyScope, async (req: AuthedRequest<{ companyId: string; id: string }>, res, next) => {
   try {
     const amountPaise = Number(req.body?.amountPaise ?? 0);
     if (!Number.isFinite(amountPaise) || amountPaise <= 0) {

@@ -1,8 +1,6 @@
 name: Safety Guard Corporate MDM Release
 
 on:
-  push:
-    branches: ["main", "feat/company-mdm-safety-guard"]
   workflow_dispatch:
 
 permissions:
@@ -16,9 +14,13 @@ concurrency:
 
 jobs:
   build-and-publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: safety-guard-production
     env:
       EMIGUARD_PROFILE: corporate_mdm
+      EMIGUARD_ENABLE_REAL_RESTRICTIONS: "false"
+      EMIGUARD_PRODUCTION_ORIGIN: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN }}
       VITE_EMIGUARD_PROFILE: corporate_mdm
       EMIGUARD_BACKEND_URL: ${{ vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
       EMIGUARD_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_PUBLISHABLE_KEY || secrets.EMIGUARD_PUBLISHABLE_KEY }}
@@ -71,22 +73,25 @@ jobs:
         if: env.EMIGUARD_PUBLISHABLE_KEY != ''
         working-directory: android-app
         env:
-          EMIGUARD_KEYSTORE: ${{ secrets.EMIGUARD_KEYSTORE }}
+          MDM_KEYSTORE_BASE64: ${{ secrets.EMIGUARD_KEYSTORE }}
           EMIGUARD_STORE_PASSWORD: ${{ secrets.EMIGUARD_STORE_PASSWORD }}
           EMIGUARD_KEY_ALIAS: ${{ secrets.EMIGUARD_KEY_ALIAS }}
           EMIGUARD_KEY_PASSWORD: ${{ secrets.EMIGUARD_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           chmod +x ./gradlew
-          if [ -n "$EMIGUARD_KEYSTORE" ] && [ -n "$EMIGUARD_STORE_PASSWORD" ]; then
-            ./gradlew --no-daemon testReleaseUnitTest assembleRelease --stacktrace
-            APK=$(find build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)
-          else
-            ./gradlew --no-daemon testDebugUnitTest assembleDebug --stacktrace
-            APK=$(find build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)
-          fi
+          test -n "$MDM_KEYSTORE_BASE64" && test -n "$EMIGUARD_STORE_PASSWORD"
+          test -n "$EMIGUARD_FIREBASE_APP_ID" && test -n "$EMIGUARD_FIREBASE_PROJECT_ID"
+          umask 077
+          export EMIGUARD_KEYSTORE="$RUNNER_TEMP/safety-guard-production.jks"
+          trap 'rm -f -- "$EMIGUARD_KEYSTORE"' EXIT
+          printf '%s' "$MDM_KEYSTORE_BASE64" | base64 --decode > "$EMIGUARD_KEYSTORE"
+          ./gradlew --no-daemon testReleaseUnitTest assembleRelease lintRelease --stacktrace
+          APK=$(find build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)
           test -n "$APK"
           cp "$APK" ../SafetyGuard-MDM.apk
-          node ../scripts/compute-apk-checksum.mjs ../SafetyGuard-MDM.apk > ../SafetyGuard-MDM.sha256-b64url
+          node ../scripts/compute-apk-checksum.mjs ../SafetyGuard-MDM.apk
+          cp ../SafetyGuard-MDM.apk.sha256-base64url ../SafetyGuard-MDM.sha256-b64url
           sha256sum ../SafetyGuard-MDM.apk > ../SafetyGuard-MDM.sha256
 
       - name: Upload APK artifact

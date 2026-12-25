@@ -257,7 +257,7 @@ internal class PortalRepository(
                 request("/rest/v1/rpc/device_report_command_state", body)
             }
         } catch (err: PortalRequestFailed) {
-            if (err.code == "PGRST202" || err.code == "42883") {
+            if (!BuildConfig.IS_CORPORATE_MDM && (err.code == "PGRST202" || err.code == "42883")) {
                 val legacyStatus = when (lifecycleState) {
                     "EXECUTED", "VERIFIED" -> "ACKED"
                     "EXPIRED", "UNSUPPORTED", "FAILED", "DEVICE_OFFLINE" -> "FAILED"
@@ -268,6 +268,28 @@ internal class PortalRepository(
                 throw err
             }
         }
+        Unit
+    }
+
+    internal suspend fun submitRecoveryLocation(
+        agreementId: String,
+        commandId: String,
+        enrollmentToken: String,
+        fix: DeviceLocationFix? = null,
+    ) = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("p_agreement", agreementId)
+            .put("p_command_id", commandId)
+            .put("p_enrollment_token", enrollmentToken)
+        if (fix != null) {
+            body.put("p_fix", JSONObject()
+                .put("lat", fix.lat)
+                .put("lng", fix.lng)
+                .put("accuracy_m", fix.accuracyM ?: JSONObject.NULL)
+                .put("source", fix.source)
+                .put("captured_at", java.time.Instant.ofEpochMilli(fix.time).toString()))
+        }
+        request("/rest/v1/rpc/device_submit_recovery_location", body)
         Unit
     }
 

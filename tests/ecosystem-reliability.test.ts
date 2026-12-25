@@ -186,11 +186,33 @@ set demo.uid='${platformAdmin}';`,
       assert.equal(status.recovery_active, true);
       assert.equal(status.recovery_incident.support_contact, "+919900001111");
 
-      // Corporate location upload succeeds because open recovery incident exists
-      await q(
+      // An incident alone cannot authorize provider location uploads.
+      await assert.rejects(q(
         `select public.device_report_location($1, 28.6139, 77.2090, 12.5, 'recovery', $2)`,
         [loanId, deviceToken],
-      );
+      ), { code: "42501" });
+      await q(`select public.issue_device_control_command($1, $2, 'locate_device', 'Recover field unit')`, [shopA, loanId]);
+      const [{ locate }] = await q(`select public.device_poll_commands($1, $2) as locate`, [loanId, deviceToken]);
+      const locateId = locate.find((c: any) => c.command_type === "LOCATE_DEVICE").id;
+      await q(`select public.device_report_command_state($1, $2, 'EXECUTING', null, $3)`, [loanId, locateId, deviceToken]);
+      await q(`select public.device_report_command_state($1, $2, 'USER_INTERACTION_REQUIRED', null, $3)`, [loanId, locateId, deviceToken]);
+      const [{ waiting }] = await q(`select public.device_poll_commands($1, $2) as waiting`, [loanId, deviceToken]);
+      assert.equal(waiting.some((c: any) => c.id === locateId), false);
+      await assert.rejects(q(`select public.device_report_command_state($1, $2, 'VERIFIED', null, $3)`, [loanId, locateId, deviceToken]), { code: "22023" });
+      await q(`select public.device_submit_recovery_location($1, $2, $3)`, [loanId, locateId, deviceToken]);
+      const fix = `jsonb_build_object('lat',28.6139,'lng',77.2090,'accuracy_m',12.5,'source','gps','captured_at',now())`;
+      await q(`select public.device_submit_recovery_location($1, $2, $3, ${fix})`, [loanId, locateId, deviceToken]);
+      await q(`select public.device_submit_recovery_location($1, $2, $3, ${fix})`, [loanId, locateId, deviceToken]);
+      const [{ count }] = await q(`select count(*)::int from public.device_locations where command_id=$1`, [locateId]);
+      assert.equal(count, 1);
+
+      await q(`select public.issue_device_control_command($1, $2, 'locate_device', 'Recover missing asset again')`, [shopA, loanId]);
+      const [{ next }] = await q(`select public.device_poll_commands($1, $2) as next`, [loanId, deviceToken]);
+      const expiresId = next.find((c: any) => c.command_type === "LOCATE_DEVICE").id;
+      await q(`select public.device_report_command_state($1, $2, 'EXECUTING', null, $3)`, [loanId, expiresId, deviceToken]);
+      await q(`select public.device_report_command_state($1, $2, 'USER_INTERACTION_REQUIRED', null, $3)`, [loanId, expiresId, deviceToken]);
+      await q(`update public.device_commands set expires_at=now()-interval '1 minute' where id=$1`, [expiresId]);
+      await assert.rejects(q(`select public.device_submit_recovery_location($1, $2, $3, ${fix})`, [loanId, expiresId, deviceToken]), { code: "22023" });
 
       // Unified asset details view returns online availability, capabilities, fresh location & command lifecycle
       const [{ details }] = await q(
@@ -201,6 +223,11 @@ set demo.uid='${platformAdmin}';`,
       assert.equal(details.capabilities.device_owner_active, true);
       assert.equal(details.capabilities.ring_notifications_enabled, false);
       assert.equal(details.latest_location.is_fresh, true);
+      assert.equal(details.latest_location.command_id, locateId);
+      assert.equal(details.commands.find((c: any) => c.id === expiresId).lifecycle_state, "EXPIRED");
+      await q(`select emilock_private.expire_corporate_commands()`);
+      const [{ lifecycle_state }] = await q(`select lifecycle_state from public.device_commands where id=$1`, [expiresId]);
+      assert.equal(lifecycle_state, "EXPIRED");
       assert.equal(details.recovery_incidents[0].status, "open");
       const ringRow = details.commands.find((c: any) => c.id === ringCmdId);
       const lockRow = details.commands.find((c: any) => c.id === fullCmdId);

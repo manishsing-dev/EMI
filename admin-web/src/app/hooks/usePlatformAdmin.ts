@@ -46,33 +46,18 @@ export function usePlatformAdmin(
 
   useEffect(() => {
     if (!platformAdminChecked) return;
-    if (isPlatformAdminRouteHash(window.location.hash)) {
-      if (isPlatformAdmin) {
-        if (window.location.hash !== SUPER_ADMIN_HASH) {
-          window.history.replaceState(null, "", SUPER_ADMIN_HASH);
-        }
+    const syncPlatformAdminRoute = () => {
+      if (!isPlatformAdminRouteHash(window.location.hash)) {
+        if (page === 17) setPage(clerk ? 2 : 0);
+      } else if (isPlatformAdmin) {
+        if (window.location.hash !== SUPER_ADMIN_HASH) window.history.replaceState(null, "", SUPER_ADMIN_HASH);
         setPage(17);
       } else {
-        window.history.replaceState(
-          null,
-          "",
-          window.location.pathname + window.location.search,
-        );
-        setPage(clerk ? 2 : 0);
-      }
-    } else if (page === 17 && !isPlatformAdmin) {
-      setPage(clerk ? 2 : 0);
-    }
-  }, [clerk, isPlatformAdmin, page, platformAdminChecked, setPage]);
-
-  useEffect(() => {
-    const syncPlatformAdminRoute = () => {
-      if (isPlatformAdminRouteHash(window.location.hash)) {
-        if (platformAdminChecked && isPlatformAdmin) setPage(17);
-      } else if (page === 17) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
         setPage(clerk ? 2 : 0);
       }
     };
+    syncPlatformAdminRoute();
     window.addEventListener("hashchange", syncPlatformAdminRoute);
     return () => window.removeEventListener("hashchange", syncPlatformAdminRoute);
   }, [clerk, isPlatformAdmin, page, platformAdminChecked, setPage]);

@@ -1,0 +1,142 @@
+name: Safety Guard Corporate QA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/safety-guard-functional-release]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: safety-guard-corporate-qa
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/fix/safety-guard-functional-release'
+    environment: safety-guard-staging
+    runs-on: ubuntu-latest
+    env:
+      EMIGUARD_PROFILE: corporate_mdm
+      EMIGUARD_ENABLE_REAL_RESTRICTIONS: 'false'
+      EMIGUARD_BACKEND_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL }}
+      EMIGUARD_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_STAGING_PUBLISHABLE_KEY }}
+      EMIGUARD_PRODUCTION_ORIGIN: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN }}
+      EMIGUARD_FIREBASE_APP_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_APP_ID }}
+      EMIGUARD_FIREBASE_API_KEY: ${{ vars.EMIGUARD_STAGING_FIREBASE_API_KEY }}
+      EMIGUARD_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_PROJECT_ID }}
+      EMIGUARD_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_SENDER_ID }}
+      EMIGUARD_STAGING_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_PROJECT_ID }}
+      EMIGUARD_PRODUCTION_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_PRODUCTION_FIREBASE_PROJECT_ID }}
+      VITE_EMIGUARD_PROFILE: corporate_mdm
+      VITE_SUPABASE_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_STAGING_PUBLISHABLE_KEY }}
+      VITE_EMIGUARD_PRODUCTION_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Validate and build portal
+        run: |
+          set -euo pipefail
+          node tests/check-env.mjs --corporate-qa
+          npm ci
+          npm run lint
+          node scripts/generate-restriction-flags.mjs --check
+          npm test | tee web-tests.txt
+          npx playwright install --with-deps msedge
+          npm run test:browser | tee browser-tests.txt
+          npm audit --audit-level=high
+          npm ci --prefix backend
+          npm run build --prefix backend
+          npm audit --prefix backend --audit-level=high
+          npm run build
+          node --input-type=module -e '
+            const response = await fetch(new URL("/rest/v1/", process.env.EMIGUARD_BACKEND_URL), {
+              headers: { apikey: process.env.EMIGUARD_PUBLISHABLE_KEY }, redirect: "error",
+              signal: AbortSignal.timeout(15_000),
+            });
+            if (!response.ok || !(await response.json()).paths?.["/rpc/device_submit_recovery_location"]) {
+              throw new Error("Staging recovery RPC unavailable. Reconcile and apply the staging migrations before QA distribution.");
+            }
+          '
+      - name: Build and verify signed Android QA packages
+        working-directory: android-app
+        env:
+          QA_KEYSTORE_BASE64: ${{ secrets.EMIGUARD_KEYSTORE }}
+          EMIGUARD_STORE_PASSWORD: ${{ secrets.EMIGUARD_STORE_PASSWORD }}
+          EMIGUARD_KEY_ALIAS: ${{ secrets.EMIGUARD_KEY_ALIAS }}
+          EMIGUARD_KEY_PASSWORD: ${{ secrets.EMIGUARD_KEY_PASSWORD }}
+          QA_SIGNER_SHA256: ${{ vars.EMIGUARD_APK_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_KEYSTORE_BASE64" && test -n "$QA_SIGNER_SHA256"
+          umask 077
+          export EMIGUARD_KEYSTORE="$RUNNER_TEMP/safety-guard-qa.jks"
+          trap 'rm -f -- "$EMIGUARD_KEYSTORE"' EXIT
+          printf '%s' "$QA_KEYSTORE_BASE64" | base64 --decode > "$EMIGUARD_KEYSTORE"
+          bash ./gradlew --no-daemon testCorporateQaReleaseUnitTest lintCorporateQaRelease assembleCorporateQaRelease bundleCorporateQaRelease
+          mkdir -p ../qa-release
+          cp build/outputs/apk/corporateQaRelease/*.apk ../qa-release/SafetyGuard-Corporate-QA.apk
+          cp build/outputs/bundle/corporateQaRelease/*.aab ../qa-release/SafetyGuard-Corporate-QA.aab
+          cd ../qa-release
+          tools="$ANDROID_SDK_ROOT/build-tools/36.0.0"
+          "$tools/apksigner" verify --print-certs SafetyGuard-Corporate-QA.apk | tee apk-signature.txt
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' apk-signature.txt)
+          test "${actual,,}" = "${QA_SIGNER_SHA256,,}"
+          "$tools/aapt" dump badging SafetyGuard-Corporate-QA.apk > apk-badging.txt
+          grep -F "package: name='in.emiguard.portal' versionCode='25' versionName='0.24.0-corporate-qa'" apk-badging.txt
+          if grep -q '^application-debuggable' apk-badging.txt; then exit 1; fi
+          printf 'Commit %s\nProfile corporate_mdm\nDistribution Corporate QA\nRestrictions disabled\nPhysical QA pending\n' "$GITHUB_SHA" > build-report.txt
+          cp ../web-tests.txt ../browser-tests.txt .
+          sha256sum SafetyGuard-Corporate-QA.apk SafetyGuard-Corporate-QA.aab > SHA256SUMS
+          node ../scripts/compute-apk-checksum.mjs SafetyGuard-Corporate-QA.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: safety-guard-corporate-qa
+          path: qa-release
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: safety-guard-staging-portal
+          path: dist
+          if-no-files-found: error
+
+  prerelease:
+    needs: build
+    environment: safety-guard-staging
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: safety-guard-corporate-qa
+          path: qa-release
+      - name: Prepare and publish QA prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="safety-guard-qa-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          sed -n '/^### 17\.5 Physical QA/,/^### 17\.6/{ /^### 17\.6/!p; }' COMPLETE_DATABASE_ARCHITECTURE.md > qa-release/physical-qa.md
+          test -s qa-release/physical-qa.md
+          gh release create "$TAG" qa-release/* \
+            --target "$GITHUB_SHA" --prerelease --title "Safety Guard Corporate QA" \
+            --notes "Authorized staging test devices only. Real restrictions disabled. See the attached build report and hardware checklist."
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/SafetyGuard-Corporate-QA.apk" \
+            --output "$RUNNER_TEMP/qa-download.apk"
+          test "$(sha256sum "$RUNNER_TEMP/qa-download.apk" | cut -d' ' -f1)" = "$(head -n1 qa-release/SHA256SUMS | cut -d' ' -f1)"

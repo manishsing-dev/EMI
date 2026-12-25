@@ -48,7 +48,7 @@ try {
       `
     create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,phone text,phone_confirmed_at timestamptz);
     create schema storage;
-    create table storage.buckets(id text,name text,public boolean,file_size_limit integer,allowed_mime_types text[]);
+    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit integer,allowed_mime_types text[]);
     create table storage.objects(bucket_id text,name text);
     alter table storage.objects enable row level security;
     create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('aal',current_setting('test.aal')) $$;
@@ -140,6 +140,8 @@ try {
       user.factors = [factor];
       return send(session("aal2"));
     }
+    if (path.endsWith("/is_platform_admin"))
+      return send((await rows("select public.is_platform_admin() as allowed"))[0].allowed);
     if (!access) throw Error("Data requested before MFA");
     if (path.endsWith("/claim_owner"))
       return send((await rows("select claim_owner() as ok"))[0].ok);
@@ -397,7 +399,7 @@ try {
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
   await page.getByText("Staff sign in").waitFor();
-  await page.screenshot({ path: "docs/staff-login.png" });
+  if (process.env.SAVE_SCREENSHOTS) await page.screenshot({ path: "docs/staff-login.png" });
   await click("Create staff account");
   await page.getByLabel("Work email").fill(user.email);
   await page.getByLabel("Password", { exact: true }).fill("fictional-password");
@@ -503,12 +505,14 @@ try {
         throw err;
       });
     if (role === "owner") {
-      await page.getByText("Device and till activity").waitFor();
+      await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Overview", exact: true }).click();
+      await page.getByRole("tab", { name: "Overview", exact: true }).click();
+      await page.getByRole("region", { name: "Device and till activity metrics" }).waitFor();
       await click("Sales");
       await click("Returns & replacements");
       await page.getByText("No matching records").waitFor();
       await page.getByText("More tools", {exact:true}).click();
-      await click("Payments");
+      await click("Payments & UPI");
       await page.getByRole("heading",{name:"Owner UPI QR"}).waitFor();
       await page.getByText("No valid owner UPI ID is configured.").waitFor();
       await click("Push diagnostics");
@@ -518,11 +522,11 @@ try {
       await page.getByText("No shifts for this branch.").waitFor();
       await page.getByLabel("Amount (₹)", {exact:true}).fill("123.45");
       await click("Save operation");
-      await page.getByText("Expected ₹123.45").waitFor();
+      await page.locator(".cash-summary-line").filter({ hasText: "Expected" }).getByText("₹123.45", { exact: true }).waitFor();
       await page.getByLabel("Amount (₹)", {exact:true}).fill("123.45");
       await click("Save operation");
       await page.getByRole("heading", {name:/· submitted/}).waitFor();
-      await click("Customers");
+      await click("Device Users");
       await click("Add customer");
       await page.getByLabel("Full name").fill("Test User");
       await page.getByLabel("Mobile number").fill("9000000000");
@@ -674,7 +678,7 @@ try {
     } else {
       await page.getByRole("button", { name: "Add device" }).waitFor();
       assert.equal(
-        await page.getByRole("button", { name: "Customers" }).count(),
+        await page.getByRole("button", { name: "Device Users" }).count(),
         0,
       );
     }

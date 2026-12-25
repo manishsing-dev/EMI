@@ -11,7 +11,10 @@ import {
 import type { Row, Workspace } from "../../../shared/types/model";
 import { date, money } from "../../../shared/components/charts";
 import { downloadBlob } from "../../../shared/lib/pdf";
-import { FINANCIAL_STATE_LABELS, deriveFinancialState } from "../../../shared/lib/sale-utils";
+import {
+  FINANCIAL_STATE_LABELS,
+  deriveFinancialState,
+} from "../../../shared/lib/sale-utils";
 
 type Category =
   | "agreements"
@@ -403,9 +406,9 @@ export function DataManagement({
           <div>
             <h2>Enable Inventory Management</h2>
             <p>
-              Run sales and device financing independently of mobile stock inventory.
-              Disabling this hides Inventory navigation without deleting existing devices or
-              historical records.
+              Run sales and device financing independently of mobile stock
+              inventory. Disabling this hides Inventory navigation without
+              deleting existing devices or historical records.
             </p>
           </div>
         </div>
@@ -474,10 +477,7 @@ export function DataManagement({
           </div>
         </div>
 
-        <nav
-          className="ds-tabs ds-tabs-underline"
-          aria-label="Data categories"
-        >
+        <nav className="ds-tabs ds-tabs-underline" aria-label="Data categories">
           {CATEGORIES.map((c) => (
             <button
               key={c.key}
