@@ -3,12 +3,10 @@ import { csvCell } from "../../../design-system/utilities/format";
 import { money } from "../../../shared/components/charts";
 import { sum, type Row } from "../../../shared/types/model";
 
-type LedgerEntry = { day: string; id: string; amount: number };
-
 type ReportsPageProps = {
   branch: string;
   list: Row[];
-  ledger: LedgerEntry[];
+  ledger: Row[];
 };
 
 export function ReportsPage({ branch, list, ledger }: ReportsPageProps) {
