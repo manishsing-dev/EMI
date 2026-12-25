@@ -1,4 +1,4 @@
-import {BranchWorkspace,type BranchChoice} from "./src/modules/branches/pages/branches";
+import {BranchWorkspace,type BranchChoice} from "../../branches/pages/branches";
 import {
   useEffect,
   useRef,
@@ -7,10 +7,10 @@ import {
   type FormEvent,
 } from "react";
 import { ShieldCheck, Store, ArrowRight, KeyRound } from "lucide-react";
-import { connect, hosted, memberships, type Membership } from "./src/shared/lib/hosted";
-import type { Workspace, derive, GuarantorDashboardShop } from "./src/shared/types/model";
-import { GuarantorPortal } from "./guarantor-portal";
-import "./auth.css";
+import { connect, hosted, memberships, type Membership } from "../../../shared/lib/hosted";
+import type { Workspace, derive, GuarantorDashboardShop } from "../../../shared/types/model";
+import { GuarantorPortal } from "../../../../guarantor-portal";
+import "../auth.css";
 type DashboardProps = {
   workspace: Workspace;
   initial: ReturnType<typeof derive>;

@@ -16,7 +16,7 @@
 4. **Customer location opt-in gate** (`public.agreements.location_consent_at` / `location_consent_by` enforced in `emilock_private.device_report_location` and `device_control_overview`).
 5. **Android SharedPreferences push toggle** (`push_enabled`, default `true`, in `android-app/src/main/java/in/emiguard/portal/SyncWakeService.kt:29,104`).
 6. **Android Manifest privacy & security flags** (`firebase_messaging_auto_init_enabled=false`, `firebase_analytics_collection_enabled=false`, `allowBackup=false`, `usesCleartextTraffic=false` in both app manifests).
-7. **Web environment & build gates**: `import.meta.env.DEV` (Design System page in `admin-web/main.tsx:870`), `import.meta.env.PROD` (Service Worker registration in `admin-web/main.tsx:3073`), `import.meta.env.MODE === "demo"` (`admin-web/main.tsx:3072`, `customer-web/portal.tsx:58`), `import.meta.env.BASE_URL` (`admin-web/main.tsx:2655,3076`, `admin-web/auth.tsx:297,320`), `family-guard/supabase.ts:19-30`, and `SESSION_IDLE_MS` (60 hours in `admin-web/auth.tsx:33`).
+7. **Web environment & build gates**: `import.meta.env.DEV` (Design System page in `admin-web/main.tsx:870`), `import.meta.env.PROD` (Service Worker registration in `admin-web/main.tsx:3073`), `import.meta.env.MODE === "demo"` (`admin-web/main.tsx:3072`, `customer-web/portal.tsx:58`), `import.meta.env.BASE_URL` (`admin-web/main.tsx:2655,3076`, `admin-web/src/modules/auth/pages/auth.tsx:297,320`), `family-guard/supabase.ts:19-30`, and `SESSION_IDLE_MS` (60 hours in `admin-web/src/modules/auth/pages/auth.tsx:33`).
 8. **Edge Function secrets & env vars**: `STAFF_ORIGIN`, `INTEGRATION_SHOP_ID`, `PUSH_DISPATCH_SHA256`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_SHOP_ID`, `RAZORPAY_TEST_KEY_ID`, `RAZORPAY_TEST_KEY_SECRET`, `RAZORPAY_TEST_ACCOUNT_ID`, `RAZORPAY_TEST_WEBHOOK_SECRET`, `RESTORE_SIGNING_PRIVATE_KEY`.
 9. **Ops & distribution script env vars**: `EMIGUARD_ENROLLMENT_TOKEN` (`scripts/emergency-unlock-code.mjs:13`), `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` (`scripts/send-apk-telegram.mjs:13-14`), `GOOGLE_APPLICATION_CREDENTIALS` (`scripts/configure-staging-push.ps1:17`), `ANDROID_HOME` (`scripts/verify-release-apk.ps1:14`).
 10. **GitHub Actions workflows** (`ci.yml`, `admin-android.yml`, `staging-apk.yml`, `static.yml`, `family-guard-release.yml`, `qa-auto-release.yml`) including manual inputs, staging variables, and release artifact rules.
@@ -508,8 +508,8 @@ VERIFICATION STATUS: `CONFIGURATION_MISSING` (must be set per target hosted proj
 ---
 
 FEATURE: `import.meta.env.DEV` / `import.meta.env.PROD` / `import.meta.env.MODE` / `import.meta.env.BASE_URL` (Web compile-time environment gates)
-FILE: `admin-web/main.tsx` / `admin-web/auth.tsx` / `customer-web/portal.tsx`
-LINE: `admin-web/main.tsx:870,2655,3072-3076`, `admin-web/auth.tsx:297,320`, `customer-web/portal.tsx:58`
+FILE: `admin-web/main.tsx` / `admin-web/src/modules/auth/pages/auth.tsx` / `customer-web/portal.tsx`
+LINE: `admin-web/main.tsx:870,2655,3072-3076`, `admin-web/src/modules/auth/pages/auth.tsx:297,320`, `customer-web/portal.tsx:58`
 CURRENT VALUE: Set automatically by Vite (`vite` = `DEV:true`, `vite build` = `PROD:true`, `vite build --mode demo` = `MODE:"demo"`)
 DEFAULT VALUE: Production build (`PROD:true`, `DEV:false`, `MODE:"production"`, `BASE_URL:"/"`)
 STAGING VALUE: Same as production (use `VITE_EMIGUARD_PROFILE=staging` if needed for QA)
@@ -1194,7 +1194,7 @@ VERIFICATION STATUS: `CONFIGURATION_MISSING`
 | Offline restore ticket | `600s` (10 min) TTL; `30s` issuance cooldown | `20261223002000_security_hardening_and_indexes.sql:278-282` | `DevicePolicyEngine.kt:95-110` | Exception |
 | Manual push cooldown | `1 minute` per loan (`push_console`) | `20261223000200_push_delivery.sql:77-78` | — | Exception |
 | Push retry & expiry | Max `6` attempts, exponential `60 * 2^(attempts-1)` sec backoff, `1 hour` expiry | `20261223000200_push_delivery.sql:95-96,120-122` | — | `DELIVERY_TIMEOUT` |
-| Staff web idle timeout | `60 hours` (`SESSION_IDLE_MS = 60 * 60 * 60 * 1000`) | — | `admin-web/auth.tsx:33` | Sign-out |
+| Staff web idle timeout | `60 hours` (`SESSION_IDLE_MS = 60 * 60 * 60 * 1000`) | — | `admin-web/src/modules/auth/pages/auth.tsx:33` | Sign-out |
 
 ---
 

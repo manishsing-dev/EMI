@@ -30,7 +30,7 @@ flowchart TD
 
 | Stage | Step | Actor | UI Component / Route | Backend RPC / Table / Android File | Status | Exact Gap (if any) |
 |---|---|---|---|---|---|---|
-| 1. Signup | Login screen entry to `#/apply` | Applicant | `admin-web/auth.tsx:554-560` | `<a href="#/apply">Register your company</a>` | **Complete** | None (added in `825b1d0`) |
+| 1. Signup | Login screen entry to `#/apply` | Applicant | `admin-web/src/modules/auth/pages/auth.tsx:554-560` | `<a href="#/apply">Register your company</a>` | **Complete** | None (added in `825b1d0`) |
 | 1. Signup | Public application route | Applicant | `admin-web/main.tsx:3193-3201` | `<CorporateApplicationsLazy review={false} workspace={false} />` | **Complete** | Requires verified email + `aal2` MFA |
 | 1. Signup | Submit application RPC | Applicant | `admin-web/corporate-applications.tsx` | `public.corporate_submit_application` (`003200:76-99`) | **Complete** | Live in `pg_proc` |
 | 2. Super Admin | Platform admin role table & check | Super Admin | `admin-web/main.tsx` (`isPlatformAdmin`) | `emilock_private.platform_admins` + `public.is_platform_admin()` (`003800`) | **Complete** | `msms5476@gmail.com` = `true`, `shivamelectronics@proton.me` = `false` |

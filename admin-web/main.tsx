@@ -3486,7 +3486,7 @@ if (window.location.hash === "#/apply" && hasSupabaseConfig) {
     </main>,
   );
 } else {
-  import("./auth")
+  import("./src/modules/auth/pages/auth")
     .then(({ Auth }) =>
       root.render(
         <DesignSystemProvider>

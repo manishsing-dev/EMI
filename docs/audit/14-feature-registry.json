@@ -735,7 +735,7 @@
       "module": "Staff & Branches",
       "feature": "Shop-Wide Staff RBAC (owner / cashier / clerk) + Mandatory AAL2 MFA",
       "status": "FULLY IMPLEMENTED AND VERIFIED",
-      "frontend": "admin-web/auth.tsx, admin-web/staff.tsx",
+      "frontend": "admin-web/src/modules/auth/pages/auth.tsx, admin-web/staff.tsx",
       "backend": "20261220160211, 20261220160214, 20261220160346",
       "android": "N/A",
       "test_evidence": "tests/access.test.ts (6/6 PGlite pass)",

@@ -5,7 +5,7 @@
 | Metric | Before | After |
 | --- | --- | --- |
 | Design-token architecture | Ad-hoc `.app` CSS variables across 6 stylesheets | 3-layer system (`primitives` → `semantic` → `components`) + `light`/`dark` themes + 3 density modes |
-| Hardcoded hex colors in CSS (`style.css`, `retail.css`, `learning-center.css`, `auth.css`, `integrations.css`, `test-device.css`) | **271** | **0** |
+| Hardcoded hex colors in CSS (`style.css`, `retail.css`, `learning-center.css`, `admin-web/src/modules/auth/auth.css`, `integrations.css`, `test-device.css`) | **271** | **0** |
 | Hardcoded color literals in application TSX/TS (`charts.tsx`, `learning-center.tsx`, `enrollment-scan.tsx`, etc.) | **32** | **0** (excl. QR SVG contrast exception) |
 | Automated token lint (`npm run lint:tokens`) | None | Active (`scripts/check-design-tokens.mjs`, **0 violations** across 68 scanned files) |
 | Shared DataGrid implementation | Legacy `Grid` without mobile card view, density tokens, skeletons, or bulk action bar | Centralized `DataGrid` in `design-system/components/DataGrid.tsx`; `grid.tsx` delegates directly |
@@ -35,7 +35,7 @@ All 17 admin routes + customer portal + auth + guarantor portal + branch workspa
 15. Payments & Owner UPI QR
 16. Returns & refunds
 17. Design system preview (new internal reference route)
-18. Authentication (`auth.css`, `auth.tsx`) & Customer Portal (`customer-web/index.html`, `customer-web/portal.tsx`)
+18. Authentication (`admin-web/src/modules/auth/auth.css`, `admin-web/src/modules/auth/pages/auth.tsx`) & Customer Portal (`customer-web/index.html`, `customer-web/portal.tsx`)
 19. Android app token alignment (`EmiDesignSystem.kt` updated with `EmiDensityMode`, `minTouchTarget`, `EmiRadius.xs`, parity comments)
 
 ## Key Bugs Discovered & Fixed During Migration
