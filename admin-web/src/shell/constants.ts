@@ -58,11 +58,12 @@ export const icons = [
   ShieldCheck,
 ];
 
-export const SUPER_ADMIN_EMAIL = "msms5476@gmail.com";
 export const SUPER_ADMIN_HASH = "#/super-admin";
 export const PLATFORM_ADMIN_HASH = "#/platform-admin";
-export const isPlatformAdminRouteHash = (hash: string) =>
-  hash === SUPER_ADMIN_HASH || hash === PLATFORM_ADMIN_HASH;
+export const isPlatformAdminRouteHash = (hash: string) => {
+  const normalized = (hash || "").trim().toLowerCase().split("?")[0].replace(/\/+$/, "");
+  return normalized === SUPER_ADMIN_HASH || normalized === PLATFORM_ADMIN_HASH;
+};
 export type DashboardSection = "overview" | "staff" | "emis" | "devices" | "insights";
 
 export const mask = (s: string) => "•••• " + s.slice(-4);

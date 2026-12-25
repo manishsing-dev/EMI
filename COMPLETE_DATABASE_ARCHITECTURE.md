@@ -31,6 +31,7 @@
 15. [15. Documentation Completeness Verification](#15-documentation-completeness-verification)
 16. [16. Ecosystem Simplification, P0 Corporate Reliability & Reconciliation Plan (`010500`–`010600`)](#16-ecosystem-simplification-p0-corporate-reliability-and-reconciliation-plan-010500010600)
 17. [17. Safety Guard functional integration and controlled QA](#17-safety-guard-functional-integration-and-controlled-qa)
+18. [18. Unified Authentication, User Roles, Organization Access & Routing (`010800`)](#18-unified-authentication-user-roles-organization-access-and-routing-010800)
 
 ---
 
@@ -4687,4 +4688,42 @@ Measure enrollment completions / attempts, device-confirmed push wakes / attempt
 | Physical tests and performance | No ADB devices attached. All hardware rows are `BLOCKED_PHYSICAL_QA`. |
 
 The internal debug artifact is `dist-android/SafetyGuard-Corporate-Local-Debug.apk`, `in.emiguard.portal` version `0.20.0` (20), signed by the local Android Debug certificate, with `PUSH_CONFIGURED=true` and real restrictions disabled. It uses the local production-project configuration for compilation and package verification. Keep it out of staged provisioning. Its SHA-256 is `303b0b329d20979ea6569e0d0e79f4ffcae8fc729a9fee970ec4ab9c9327727f`. Its provisioning-format checksum is `MDsLMp0gl56mVp4NDnn0_8ro_HKan-6XDsSrnJMncn8`.
+
+---
+
+## 18. Unified Authentication, User Roles, Organization Access and Routing (`010800`)
+
+> [!IMPORTANT]
+> Migration `supabase/migrations/20261224010800_unified_auth_and_access_context.sql` and the Platform Owner assignment (`platform_owner`) remain **UNAPPLIED to live production `zemqoiraiiuchmfukirf`** (`BLOCKED_AWAITING_EXPLICIT_APPROVAL` under the Section 2 safety gate). All Section 18 tests were verified locally on `fix/unified-auth-role-routing` using embedded PostgreSQL (PGlite) and Vite/TypeScript builds.
+
+### 18.1 Root Causes Resolved
+1. **Fragmented Auth & Routing Loops:** `bootstrap.tsx` checked `window.location.hash === "#/apply"` once on load outside `<Auth>`, `App.tsx` ran duplicate `usePlatformAdmin` RPCs (`getUser` + `is_platform_admin`) separate from `auth.tsx`, and newly added routes (`#/super-admin`, `#/pending-approval`, `#/onboarding`, `#/select-organization`, `#/access-denied`, `#/reports`, etc.) lacked a centralized route parser/resolver synchronized across refresh and `hashchange`.
+2. **Hardcoded Client Email Check:** Client-side checks (`SUPER_ADMIN_EMAIL`) compared email strings instead of relying purely on backend role state. Removed completely from `constants.ts`, `usePlatformAdmin.ts`, `PlatformSuperAdminPage.tsx`, and `auth.tsx`.
+3. **Missing Canonical Profile, `platform_role`, & Canonical Retail/Employee Roles:** Added `public.user_profiles`, extended `emilock_private.platform_admins` (`platform_owner` | `platform_admin`, `is_active`, `granted_by`, `revoked_at`, `corporate_private.platform_admin_audit`), extended `corporate_private.memberships` & `company_invitations` for `'sales_employee'` and `'accountant'`, and added single-source `public.get_my_access_context(p_organization_id uuid default null)`.
+
+### 18.2 Existing-to-Proposed Schema & Role Mapping (`010800`)
+
+| Legacy / Existing Object | Consolidated Canonical Role / Behavior | Notes |
+|---|---|---|
+| `auth.users` | Single Identity UUID (`user_id`) | Unchanged auth source across SalesTeam & Safety Guard |
+| *(New)* `public.user_profiles` | Canonical User Profile (`id`, `full_name`, `email`, `phone`, `avatar_url`, `status`) | Self-update via `update_my_user_profile()`; `zz_guard_user_profile_protected_fields` blocks self-promotion/unsuspension |
+| `emilock_private.platform_admins` | `platform_role` (`platform_owner` \| `platform_admin`), `is_active`, `revoked_at`, audit log `platform_admin_audit` | Platform Owner row checked at `aal2` via `is_platform_owner()` / `is_platform_admin()` / `is_platform_reviewer()` |
+| `corporate_private.memberships` (`company_owner`, `company_admin`, `it_admin`, `hr_manager`, `asset_manager`, `sales_employee`, `accountant`, `auditor`, `viewer`) + `public.members` (`owner`, `cashier`, `clerk`) | `company_owner` (`owner`->`company_owner`), `company_admin` (`it_admin`/`hr_manager` mapped with exact scoped permissions preserved), `asset_manager` (`clerk`->`asset_manager`), `sales_employee`, `accountant` (`cashier`->`accountant`), `viewer` (`auditor`->`viewer`) | Resolves exact `permissions` from `corporate_private.role_permissions` without elevating privileges |
+
+### 18.3 Centralized Access Context (`public.get_my_access_context`)
+- Derives `auth.uid()` and `auth.jwt()->>'aal'` exclusively from session claims (never accepts a target `p_user_id`).
+- If `account_status = 'suspended'` -> withholds roles/orgs/permissions and returns `default_route: '/access-denied'`.
+- If `mfa_verified = false` (`aal1`) -> withholds `is_platform_owner`, `is_super_admin`, `organizations`, and `permissions`, returning `default_route: '/mfa'`.
+- At `aal2`, resolves `platform_role`, active `organizations` with `product_entitlements`, effective `permissions`, `pending_application`, and deterministic `default_route` matching: `/super-admin` -> `/select-organization` -> `/dashboard` (`company_owner` / `company_admin`) -> `/workspace` -> `/pending-approval` -> `/onboarding`.
+
+### 18.4 Unified Frontend Auth & GitHub Pages Hash Routing
+- **AuthProvider (`admin-web/src/modules/auth/AuthContext.tsx`)**: Exports `AuthProvider`, `useAuth`, `usePermissions`, `useOrganization`, `ProtectedRoute`, `PlatformRoute`, and `OrganizationRoute`. Fetches `get_my_access_context()` once per session/org switch/focus revalidation.
+- **Route Resolver (`admin-web/src/modules/auth/routeResolver.ts`)**: Uses hash URLs (`#/super-admin`, `#/dashboard`, `#/workspace`, `#/sales`, `#/workers`, `#/payments`, `#/reports`, `#/settings`, `#/onboarding`, `#/pending-approval`, `#/select-organization`, `#/apply`, `#/agreement/<id>`) fully compatible with Vite `--base=/EMI/` on GitHub Pages refresh.
+- **Dynamic Sidebar (`admin-web/src/shell/AppSidebar.tsx`)**: Driven from `NAV_ITEMS` + `isNavItemAllowed()` backed by `AuthProvider` (`accessContext`).
+- **Automated Verification (`tests/unified-auth-routing.test.ts`, `tests/corporate-mdm.test.ts`)**: Covers all 21 Section 21 role, MFA, suspension, revocation, direct-URL denial, storage-tampering resistance, onboarding approval, and multi-tenant isolation scenarios in PGlite + TypeScript.
+
+### 18.5 Pending Production Operations (`BLOCKED_AWAITING_EXPLICIT_APPROVAL`)
+1. Apply additive migration `supabase/migrations/20261224010800_unified_auth_and_access_context.sql` to live Supabase `zemqoiraiiuchmfukirf`.
+2. Promote the verified UUID `21da8cec-0373-4504-952a-485166082bdc` (`msms5476@gmail.com`) inside `emilock_private.platform_admins` to `platform_role = 'platform_owner'`.
+3. Merge `fix/unified-auth-role-routing` into `main` and deploy updated GitHub Pages bundle (`manishsing-dev.github.io/EMI/`).
 

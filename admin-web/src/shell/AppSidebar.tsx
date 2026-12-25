@@ -1,6 +1,10 @@
+import { useMemo } from "react";
 import { ChevronRight, ShieldCheck, Store, UserCheck } from "lucide-react";
+import { useAuth } from "../modules/auth/AuthContext";
+import { isNavItemAllowed, NAV_ITEMS } from "../modules/auth/routeResolver";
+import type { AccessContext, CanonicalOrgRole, NavItemSpec } from "../modules/auth/types";
 import type { Workspace } from "../shared/types/model";
-import { formatDisplayName, icons, initials, pages } from "./constants";
+import { formatDisplayName, icons, initials } from "./constants";
 
 interface AppSidebarProps {
   menu: boolean;
@@ -17,72 +21,110 @@ interface AppSidebarProps {
   onCloseMenu: () => void;
 }
 
-const CORE_INDICES = [0, 3, 1, 2, 8] as const;
-const OPERATIONS_INDICES = [4, 12, 6] as const;
-const ADMIN_INDICES = [7, 17] as const;
-// Standalone Guarantors module (index 9) removed — guarantors live inside Sales & Customers
-const SECONDARY_INDICES = [5, 10, 11, 13, 14, 16] as const;
+function buildDemoContext(workspace: Workspace): AccessContext {
+  const canonicalRole: CanonicalOrgRole =
+    workspace.role === "owner"
+      ? "company_owner"
+      : workspace.role === "cashier"
+        ? "accountant"
+        : "asset_manager";
+  return {
+    user_id: "demo-user",
+    email: workspace.user || "demo@emiguard.local",
+    full_name: workspace.user || "Demo Owner",
+    account_status: "active",
+    platform_role: null,
+    is_platform_owner: false,
+    is_super_admin: false,
+    organization_id: workspace.shop,
+    organization_role: canonicalRole,
+    legacy_role: workspace.role,
+    organizations: [
+      {
+        organization_id: workspace.shop,
+        organization_name: workspace.name,
+        branches: workspace.branches,
+        management_mode: "corporate_mdm",
+        role: canonicalRole,
+        legacy_role: workspace.role,
+        status: "active",
+        product_entitlements: {
+          salesteam_enabled: true,
+          safety_guard_enabled: Boolean(workspace.compliance),
+          family_guard_deferred: true,
+        },
+      },
+    ],
+    permissions: [],
+    pending_application: null,
+    requires_mfa: false,
+    mfa_verified: true,
+    default_route: "/dashboard",
+  };
+}
 
 export function AppSidebar({
   menu,
   page,
   workspace,
   owner,
-  clerk,
   role,
   inventoryIntegrationEnabled,
-  platformAdminChecked,
-  isPlatformAdmin,
   go,
   onOpenStaffBranches,
   onCloseMenu,
 }: AppSidebarProps) {
   const { signOut } = workspace;
+  const auth = useAuth();
   const displayName = formatDisplayName(workspace.user);
 
-  const canShow = (i: number) => {
-    if (i === 2 && !inventoryIntegrationEnabled) return false;
-    if (i === 16 && !import.meta.env.DEV) return false;
-    if (i === 17 && (!platformAdminChecked || !isPlatformAdmin)) return false;
-    if (i === 14 && (!owner || !workspace.compliance)) return false;
-    if (i === 13 && !workspace.push) return false;
-    if (i === 12 && !workspace.shift) return false;
-    if (clerk && i !== 2 && i !== 7 && i !== 11) return false;
-    return true;
+  const effectiveCtx = useMemo(() => {
+    if (import.meta.env.MODE === "demo" && !signOut) {
+      return buildDemoContext(workspace);
+    }
+    return auth.accessContext;
+  }, [auth.accessContext, signOut, workspace]);
+
+  const filterOpts = {
+    inventoryIntegrationEnabled,
+    hasCompliance: Boolean(owner && workspace.compliance),
+    hasPush: Boolean(workspace.push),
+    hasShift: Boolean(workspace.shift),
+    isDev: import.meta.env.DEV,
   };
 
-  const renderLink = (i: number) => {
-    if (!canShow(i)) return null;
-    const Icon = icons[i];
-    const label =
-      i === 0 ? "Overview" : i === 17 ? "Super Admin" : pages[i];
+  const renderNavItem = (item: NavItemSpec) => {
+    if (!isNavItemAllowed(item, effectiveCtx, filterOpts)) return null;
+    const Icon = icons[item.pageIndex];
     const tourAttr =
-      i === 0
+      item.pageIndex === 0
         ? "nav-dashboard"
-        : i === 10
+        : item.pageIndex === 10
           ? "nav-compatibility"
-          : i === 11
+          : item.pageIndex === 11
             ? "nav-learning"
             : undefined;
     return (
       <button
-        key={pages[i]}
+        key={`${item.pageIndex}-${item.label}`}
         type="button"
         data-tour={tourAttr}
-        aria-current={page === i ? "page" : undefined}
-        className={page === i ? "active" : ""}
-        onClick={() => go(i)}
+        aria-current={page === item.pageIndex ? "page" : undefined}
+        className={page === item.pageIndex ? "active" : ""}
+        onClick={() => go(item.pageIndex)}
       >
         <Icon aria-hidden="true" />
-        <span>{label}</span>
+        <span>{item.label}</span>
       </button>
     );
   };
 
-  const coreLinks = CORE_INDICES.map(renderLink).filter(Boolean);
-  const opsLinks = OPERATIONS_INDICES.map(renderLink).filter(Boolean);
-  const adminLinks = ADMIN_INDICES.map(renderLink).filter(Boolean);
-  const secondaryLinks = SECONDARY_INDICES.map(renderLink).filter(Boolean);
+  const coreLinks = NAV_ITEMS.filter((i) => i.group === "workspace").map(renderNavItem).filter(Boolean);
+  const opsLinks = NAV_ITEMS.filter((i) => i.group === "finance").map(renderNavItem).filter(Boolean);
+  const adminLinks = NAV_ITEMS.filter((i) => i.group === "administration").map(renderNavItem).filter(Boolean);
+  const secondaryItems = NAV_ITEMS.filter((i) => i.group === "secondary");
+  const secondaryLinks = secondaryItems.map(renderNavItem).filter(Boolean);
+  const openSecondary = secondaryItems.some((i) => i.pageIndex === page);
 
   return (
     <>
@@ -132,10 +174,7 @@ export function AppSidebar({
             </div>
           )}
           {secondaryLinks.length > 0 && (
-            <details
-              className="secondary-nav"
-              open={SECONDARY_INDICES.includes(page as (typeof SECONDARY_INDICES)[number]) || undefined}
-            >
+            <details className="secondary-nav" open={openSecondary || undefined}>
               <summary>More tools</summary>
               <div className="sidebar-nav-group">{secondaryLinks}</div>
             </details>
