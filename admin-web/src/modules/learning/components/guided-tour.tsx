@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { X, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
-import type { TourStep } from "./learning-data";
+import type { TourStep } from "../lib/learning-data";
 
 export function GuidedTour({
   title,

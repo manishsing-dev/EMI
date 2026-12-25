@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
-import { QrCodeSvg } from "./src/shared/components/qr-code";
+import { QrCodeSvg } from "../../../shared/components/qr-code";
 import {
   calculateEmiSchedule,
   FAQ_ITEMS,
@@ -30,8 +30,8 @@ import {
   type LearningModuleId,
   type LearningProgress,
   type QrScenarioId,
-} from "./learning-data";
-import "./learning-center.css";
+} from "../lib/learning-data";
+import "../learning-center.css";
 
 const inr = (amount: number) =>
   "₹" + Math.round(amount).toLocaleString("en-IN");
