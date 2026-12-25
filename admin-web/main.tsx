@@ -131,6 +131,7 @@ import { MobileBottomNav } from "./src/shell/MobileBottomNav";
 import { GeneralSettingsPanel } from "./src/modules/settings/components/GeneralSettingsPanel";
 import { CorporateWorkspaceSection } from "./src/modules/corporate/components/CorporateWorkspaceSection";
 import { renderTable, renderPerson, renderAccounts, renderHistory, renderEmiPlan } from "./src/shared/components/RecordTables";
+import { formField, formCash, formConfirm, submitButton, PrintButton } from "./src/app/lib/formHelpers";
 export function App({
   initial,
   workspace,
@@ -716,42 +717,11 @@ export function App({
       setBusy(false);
     }
   }
-  const field = (
-    label: string,
-    name: string,
-    value = "",
-    type = "text",
-    props: Row = {},
-  ) => (
-    <label>
-      {label}
-      <input required name={name} type={type} defaultValue={value} {...props} />
-    </label>
-  );
-  const cash = (
-    label: string,
-    name: string,
-    value: string,
-    min = 0,
-    max = 10000000,
-  ) => field(label + " (₹)", name, value, "number", { min, max, step: 0.01 });
-  const confirm = (s: string) => (
-    <label className="check">
-      <input type="checkbox" required />
-      {s}
-    </label>
-  );
-  const button = (s: string) => (
-    <button disabled={busy} className="primary">
-      {busy ? "Saving…" : s}
-    </button>
-  );
-  const print = (
-    <button type="button" className="outline" onClick={() => window.print()}>
-      <Printer />
-      Print / Save PDF
-    </button>
-  );
+  const field = formField;
+  const cash = formCash;
+  const confirm = formConfirm;
+  const button = (s: string) => submitButton(s, busy);
+  const print = <PrintButton />;
   const alerts = list.filter((l) => l.late || l.due);
 
   if (stale)
