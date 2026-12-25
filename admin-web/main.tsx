@@ -21,6 +21,11 @@ const DesignSystemPreview = lazy(() => import("./design-system-preview"));
 const CorporateSetupLazy = lazy(() => import("./corporate-setup").then((m) => ({ default: m.CompanySetup })));
 const CorporateBrandingLazy = lazy(() => import("./corporate-branding").then((m) => ({ default: m.CorporateBranding })));
 const CorporatePlatformLazy = lazy(() => import("./corporate-platform").then((m) => ({ default: m.CorporatePlatform })));
+const CorporateManagementLazy = lazy(() => import("./corporate-management").then((m) => ({ default: m.CorporateManagement })));
+const CorporateApplicationsLazy = lazy(() => import("./corporate-applications").then((m) => ({ default: m.CorporateApplications })));
+const CorporateComplianceReportLazy = lazy(() => import("./corporate-reports").then((m) => ({ default: m.ComplianceReport })));
+const CorporateSupportCasesLazy = lazy(() => import("./corporate-support-cases").then((m) => ({ default: m.CorporateSupportCases })));
+import "./corporate-applications.css";
 import { connect as connectHosted } from "./hosted";
 import {
   DesignSystemProvider,
@@ -167,6 +172,18 @@ export function App({
   const owner = role === "owner",
     clerk = role === "clerk";
   const [stale, setStale] = useState(false);
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+
+  useEffect(() => {
+    const sb = connectHosted();
+    if (!sb || !owner) { setIsPlatformAdmin(false); return; }
+    let active = true;
+    void sb.rpc("is_platform_admin").then(({ data, error }) => {
+      if (!active) return;
+      setIsPlatformAdmin(!error && data === true);
+    });
+    return () => { active = false; };
+  }, [owner, workspace.shop]);
 
   const [data, refresh] = useState(initial),
     [page, setPage] = useState(clerk ? 2 : 0),
@@ -1735,16 +1752,25 @@ export function App({
             if (!sb) return null;
             return (
               <Suspense fallback={<p className="empty">Loading SaaS modules…</p>}>
-                <details className="panel" style={{ marginTop: 12 }}>
-                  <summary style={{ cursor: "pointer", fontWeight: 600 }}>
-                    Multi-Tenant SaaS · Company Setup, Branding &amp; Platform Keys
-                  </summary>
-                  <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
+                <section className="panel" style={{ marginTop: 12 }}>
+                  <h2>Corporate Admin · Company &amp; Tenant Controls</h2>
+                  <div style={{ display: "grid", gap: 16, marginTop: 12 }}>
                     <CorporateBrandingLazy client={sb} company={workspace.shop} canManage={owner} />
                     <CorporateSetupLazy client={sb} company={workspace.shop} revision={0} canManage={owner} />
-                    <CorporatePlatformLazy client={sb} revision="0" />
+                    <CorporateManagementLazy client={sb} company={workspace.shop} />
+                    <CorporateComplianceReportLazy client={sb} company={workspace.shop} revision={0} />
+                    <CorporateSupportCasesLazy client={sb} company={workspace.shop} platform={false} />
                   </div>
-                </details>
+                </section>
+                {isPlatformAdmin && (
+                  <section className="panel" style={{ marginTop: 12 }}>
+                    <h2>Platform Super Admin</h2>
+                    <div style={{ display: "grid", gap: 16, marginTop: 12 }}>
+                      <CorporatePlatformLazy client={sb} revision="0" />
+                      <CorporateApplicationsLazy review={true} workspace={false} />
+                    </div>
+                  </section>
+                )}
               </Suspense>
             );
           })()}
