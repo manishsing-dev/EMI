@@ -30,45 +30,51 @@ export function Breakdown({
   return (
     <section className="panel">
       <h2>Agreement status</h2>
-      <div className="breakdown">
-        <div className="ring">
-          <svg viewBox="0 0 120 120" role="img" aria-label="Agreement status breakdown">
-            {counts.map((n, i) => {
-              const width = (n * 100) / (loans.length || 1);
-              const start = offset;
-              offset += width;
-              return (
-                <circle
-                  key={i}
-                  cx="60"
-                  cy="60"
-                  r="51"
-                  fill="none"
-                  strokeWidth="14"
-                  stroke={chartColors[i]}
-                  pathLength="100"
-                  strokeDasharray={Math.max(0, width - 0.65) + " 100"}
-                  strokeDashoffset={-start}
-                  transform="rotate(-90 60 60)"
-                />
-              );
-            })}
-          </svg>
-          <div>
-            <strong className="ds-numeric">{loans.length}</strong>
-            <small>Agreements</small>
+      {loans.length === 0 ? (
+        <div className="dashboard-chart-empty" role="status">
+          No agreement data for this selection.
+        </div>
+      ) : (
+        <div className="breakdown">
+          <div className="ring">
+            <svg viewBox="0 0 120 120" role="img" aria-label="Agreement status breakdown">
+              {counts.map((n, i) => {
+                const width = (n * 100) / loans.length;
+                const start = offset;
+                offset += width;
+                return (
+                  <circle
+                    key={i}
+                    cx="60"
+                    cy="60"
+                    r="51"
+                    fill="none"
+                    strokeWidth="14"
+                    stroke={chartColors[i]}
+                    pathLength="100"
+                    strokeDasharray={Math.max(0, width - 0.65) + " 100"}
+                    strokeDashoffset={-start}
+                    transform="rotate(-90 60 60)"
+                  />
+                );
+              })}
+            </svg>
+            <div>
+              <strong className="ds-numeric">{loans.length}</strong>
+              <small>Agreements</small>
+            </div>
+          </div>
+          <div className="legend">
+            {statuses.map((s, i) => (
+              <button key={s} onClick={() => open(s)}>
+                <i style={{ "--chart-color": chartColors[i] } as CSSProperties} />
+                {s}
+                <b className="ds-numeric">{counts[i]}</b>
+              </button>
+            ))}
           </div>
         </div>
-        <div className="legend">
-          {statuses.map((s, i) => (
-            <button key={s} onClick={() => open(s)}>
-              <i style={{ "--chart-color": chartColors[i] } as CSSProperties} />
-              {s}
-              <b className="ds-numeric">{counts[i]}</b>
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
     </section>
   );
 }
@@ -99,6 +105,7 @@ export function Trend({
       amount: sum(entries.filter((e) => e.day >= start && e.day <= end)),
     };
   });
+  const hasActivity = data.some((point) => point.amount !== 0);
   const max = Math.max(
     40000,
     Math.ceil(Math.max(...data.map((x) => x.amount)) / 40000) * 40000,
@@ -145,51 +152,59 @@ export function Trend({
         </select>
       </div>
       <div className="plot" onPointerLeave={() => setHover(undefined)}>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className="gridline" style={{ top: i * 25 + "%" }}>
-            <span className="ds-numeric">{i === 4 ? "₹0" : "₹" + (max * (4 - i)) / 400000 + "k"}</span>
-          </div>
-        ))}
-        <svg
-          aria-label={"Collections " + money(sum(data))}
-          viewBox="0 0 600 160"
-          preserveAspectRatio="none"
-        >
-          <path d={path + " L600 160 H0 Z"} fill="var(--accent-soft)" />
-          <path
-            d={path}
-            stroke="var(--color-chart-1)"
-            fill="none"
-            strokeWidth="3"
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
-        {data.map((x, i) => (
-          <button
-            key={i}
-            className="point"
-            style={{ left: X(i) / 6 + "%", width: 100 / (n - 1) + "%" }}
-            aria-label={date(x.day) + " " + money(x.amount)}
-            onFocus={() => setHover(i)}
-            onBlur={() => setHover(undefined)}
-            onPointerEnter={() => setHover(i)}
-          >
-            {(i % Math.ceil(n / 6) === 0 || (i === n - 1 && n === 15)) && (
-              <span>{date(x.day)}</span>
+        {hasActivity ? (
+          <>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="gridline" style={{ top: i * 25 + "%" }}>
+                <span className="ds-numeric">{i === 4 ? "₹0" : "₹" + (max * (4 - i)) / 400000 + "k"}</span>
+              </div>
+            ))}
+            <svg
+              aria-label={"Collections " + money(sum(data))}
+              viewBox="0 0 600 160"
+              preserveAspectRatio="none"
+            >
+              <path d={path + " L600 160 H0 Z"} fill="var(--accent-soft)" />
+              <path
+                d={path}
+                stroke="var(--color-chart-1)"
+                fill="none"
+                strokeWidth="3"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+            {data.map((x, i) => (
+              <button
+                key={i}
+                className="point"
+                style={{ left: X(i) / 6 + "%", width: 100 / (n - 1) + "%" }}
+                aria-label={date(x.day) + " " + money(x.amount)}
+                onFocus={() => setHover(i)}
+                onBlur={() => setHover(undefined)}
+                onPointerEnter={() => setHover(i)}
+              >
+                {(i % Math.ceil(n / 6) === 0 || (i === n - 1 && n === 15)) && (
+                  <span>{date(x.day)}</span>
+                )}
+              </button>
+            ))}
+            {hover !== undefined && (
+              <div
+                className="tip ds-numeric"
+                style={{
+                  left: Math.min(80, Math.max(20, X(hover) / 6)) + "%",
+                  top: Y(hover) - 10,
+                }}
+              >
+                {date(data[hover].start)}
+                {step > 1 ? " – " + date(data[hover].day) : ""} ·{" "}
+                {money(data[hover].amount)}
+              </div>
             )}
-          </button>
-        ))}
-        {hover !== undefined && (
-          <div
-            className="tip ds-numeric"
-            style={{
-              left: Math.min(80, Math.max(20, X(hover) / 6)) + "%",
-              top: Y(hover) - 10,
-            }}
-          >
-            {date(data[hover].start)}
-            {step > 1 ? " – " + date(data[hover].day) : ""} ·{" "}
-            {money(data[hover].amount)}
+          </>
+        ) : (
+          <div className="dashboard-chart-empty" role="status">
+            No collections recorded for this period.
           </div>
         )}
       </div>

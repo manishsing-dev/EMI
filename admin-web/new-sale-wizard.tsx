@@ -795,7 +795,7 @@ export function NewSaleWizard({
 
   return (
     <div ref={wizardRef} className="wizard-shell">
-      <nav className="wizard-steps" aria-label="New sale steps">
+      <nav className="sale-wizard-stepper" aria-label="New sale steps">
         {STEP_TITLES.map(({ step: s, label }) => {
           const active = step === s;
           const done = step > s;
@@ -803,7 +803,8 @@ export function NewSaleWizard({
             <button
               key={s}
               type="button"
-              className={`wizard-step ${active ? "active" : ""} ${done ? "done" : ""}`}
+              className={`sale-wizard-step ${active ? "active" : ""} ${done ? "done" : ""}`}
+              aria-current={active ? "step" : undefined}
               onClick={() => {
                 if (s <= step || !validateStep(step)) {
                   setError("");
@@ -811,8 +812,8 @@ export function NewSaleWizard({
                 }
               }}
             >
-              <span className="wizard-step-num">{done ? <Check size={13} /> : s}</span>
-              <span>{label}</span>
+              <span className="sale-wizard-step-number">{done ? <Check size={13} /> : s}</span>
+              <span className="sale-wizard-step-label">{label}</span>
             </button>
           );
         })}
