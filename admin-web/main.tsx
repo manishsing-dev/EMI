@@ -18,6 +18,10 @@ import {OwnerPayments} from "./owner-qr";
 const PushConsole = lazy(()=>import("./push-console").then(m=>({default:m.PushConsole})));
 const LearningCenter = lazy(() => import("./learning-center"));
 const DesignSystemPreview = lazy(() => import("./design-system-preview"));
+const CorporateSetupLazy = lazy(() => import("./corporate-setup").then((m) => ({ default: m.CompanySetup })));
+const CorporateBrandingLazy = lazy(() => import("./corporate-branding").then((m) => ({ default: m.CorporateBranding })));
+const CorporatePlatformLazy = lazy(() => import("./corporate-platform").then((m) => ({ default: m.CorporatePlatform })));
+import { connect as connectHosted } from "./hosted";
 import {
   DesignSystemProvider,
   StatusBadge,
@@ -1726,6 +1730,24 @@ export function App({
               </label>
             </section>
           )}
+          {page === 7 && owner && (() => {
+            const sb = connectHosted();
+            if (!sb) return null;
+            return (
+              <Suspense fallback={<p className="empty">Loading SaaS modules…</p>}>
+                <details className="panel" style={{ marginTop: 12 }}>
+                  <summary style={{ cursor: "pointer", fontWeight: 600 }}>
+                    Multi-Tenant SaaS · Company Setup, Branding &amp; Platform Keys
+                  </summary>
+                  <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
+                    <CorporateBrandingLazy client={sb} company={workspace.shop} canManage={owner} />
+                    <CorporateSetupLazy client={sb} company={workspace.shop} revision={0} canManage={owner} />
+                    <CorporatePlatformLazy client={sb} revision="0" />
+                  </div>
+                </details>
+              </Suspense>
+            );
+          })()}
         </article>
       </main>
       <nav className="mobile-bottom-nav" aria-label="Quick navigation">
