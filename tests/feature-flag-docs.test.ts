@@ -56,7 +56,7 @@ test("FEATURE_FLAG_COMMAND_REFERENCE.md covers all env vars in Gradle, Vite, Adm
     envVars.add(`EMIGUARD_ADMIN_${k}`);
   }
 
-  for (const file of ["vite.config.ts", "admin-web/src/modules/devices/pages/device-financing.tsx", "admin-web/main.tsx"]) {
+  for (const file of ["vite.config.ts", "admin-web/src/modules/devices/pages/device-financing.tsx", "admin-web/main.tsx", "admin-web/src/app/bootstrap.tsx", "admin-web/src/app/App.tsx"]) {
     const src = readFileSync(file, "utf8");
     for (const m of src.matchAll(/\b((?:VITE|EMIGUARD)_[A-Z0-9_]+)\b/g)) {
       if (m[1] !== "VITE_SUPABASE_") envVars.add(m[1]);
