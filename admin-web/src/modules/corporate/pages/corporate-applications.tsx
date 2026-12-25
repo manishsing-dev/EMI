@@ -39,7 +39,15 @@ const statusLabel: Record<string, string> = {
   rejected: "Rejected",
 };
 
-export function CorporateApplications({ review, workspace }: { review: boolean; workspace: boolean }) {
+export function CorporateApplications({
+  review,
+  workspace,
+  embedded = false,
+}: {
+  review: boolean;
+  workspace: boolean;
+  embedded?: boolean;
+}) {
   const {themeMode, setThemeMode} = useDesignSystem();
   const [client] = useState(() => connect());
   const [principal, setPrincipal] = useState("");
@@ -53,7 +61,25 @@ export function CorporateApplications({ review, workspace }: { review: boolean; 
     return () => data.subscription.unsubscribe();
   }, [client]);
 
-  if (!client) return <main className="panel">Safety Guard is unavailable until the backend is configured.</main>;
+  if (!client) return <div className="panel">Safety Guard is unavailable until the backend is configured.</div>;
+  if (embedded) {
+    return (
+      <div className="sa-embedded-review">
+        {initializing ? (
+          <p role="status">Loading applications…</p>
+        ) : (
+          <ApplicationSession
+            key={principal}
+            client={client}
+            principal={principal}
+            review={review}
+            workspace={workspace}
+            embedded={true}
+          />
+        )}
+      </div>
+    );
+  }
   return (
     <main className="corporate-journey">
       <header className="guard-header">
@@ -63,16 +89,17 @@ export function CorporateApplications({ review, workspace }: { review: boolean; 
         </select></label>
       </header>
       {initializing ? <p role="status">Opening Safety Guard…</p>
-        : <ApplicationSession key={principal} client={client} principal={principal} review={review} workspace={workspace} />}
+        : <ApplicationSession key={principal} client={client} principal={principal} review={review} workspace={workspace} embedded={false} />}
     </main>
   );
 }
 
-function ApplicationSession({ client, principal, review, workspace }: {
+function ApplicationSession({ client, principal, review, workspace, embedded }: {
   client: NonNullable<ReturnType<typeof connect>>;
   principal: string;
   review: boolean;
   workspace: boolean;
+  embedded: boolean;
 }) {
   const [applications, setApplications] = useState<CompanyApplication[]>([]);
   const [activeFactor, setActiveFactor] = useState("");
@@ -144,7 +171,7 @@ function ApplicationSession({ client, principal, review, workspace }: {
 
   return (
     <>
-      {principal && <button disabled={busy} onClick={() => void act(async () => {
+      {principal && !embedded && <button disabled={busy} onClick={() => void act(async () => {
         const result = await client.auth.signOut();
         if (result.error) throw result.error;
       })}>Sign out</button>}
@@ -214,9 +241,9 @@ function ApplicationSession({ client, principal, review, workspace }: {
         </section>
       ) : workspace ? <CompanyAssetWorkspace client={client} /> : (
         <>
-          {review && <CorporatePlatform client={client} revision={applications.map(application => application.id + application.state).join(",")} />}
-          {review && <SeatRequests client={client} />}
-          {review && <CorporateSupportCases client={client} platform />}
+          {review && !embedded && <CorporatePlatform client={client} revision={applications.map(application => application.id + application.state).join(",")} />}
+          {review && !embedded && <SeatRequests client={client} />}
+          {review && !embedded && <CorporateSupportCases client={client} platform />}
           {!review && <form className="panel" key={editing?.id ?? "new"} onSubmit={event => form(event, async data => {
             const result = await client.rpc("corporate_submit_verified_company", {
               p_application: editing?.id ?? null,
@@ -267,7 +294,7 @@ function ApplicationSession({ client, principal, review, workspace }: {
                 <RegistrationDocuments client={client} application={application.id} />
                 {!review && application.state === "approved" &&
                   <a href="?company=workspace">Open company workspace</a>}
-                {review && application.company_id && <form onSubmit={event => form(event, async data => {
+                {review && application.company_id && <form className="sa-review-grid" onSubmit={event => form(event, async data => {
                   const term = data.get("term");
                   const allocation = {
                     p_company: application.company_id, p_seats: Number(data.get("seats")), p_reason: data.get("reason"),
@@ -281,7 +308,7 @@ function ApplicationSession({ client, principal, review, workspace }: {
                   <label>Seats <input name="seats" type="number" min={1} max={100000} required /></label>
                   <LicenseTerm />
                   <label>Reason <input name="reason" minLength={5} maxLength={500} required /></label>
-                  <button disabled={busy}>Allocate seats</button>
+                  <button className="primary" disabled={busy}>Allocate seats</button>
                 </form>}
                 {review && application.company_id && <AllocationEditor key={application.company_id + message} company={application.company_id} client={client} />}
                 {!review && application.state === "additional_information_required" &&

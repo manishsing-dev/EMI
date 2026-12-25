@@ -3,7 +3,11 @@
    Every reusable UI primitive consumes these tokens or Layer 2 semantics.
    ========================================================================== */
 
-:root {
+:root,
+[data-theme="light"],
+[data-theme="dark"],
+.app:not(.dark),
+.app.dark {
   /* ---- Buttons ---- */
   --btn-height: var(--density-control-h);
   --btn-height-sm: var(--density-control-h-sm);

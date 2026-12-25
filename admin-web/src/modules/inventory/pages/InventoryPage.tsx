@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { MapPin, Smartphone } from "lucide-react";
+import { EmptyState, EntityCard, StatusBadge } from "../../../design-system";
 import { Archive } from "../../data/pages/archive";
 import type { Row, Workspace } from "../../../shared/types/model";
 import { mask } from "../../../shell/constants";
@@ -28,7 +30,7 @@ export function InventoryPage({
   renderTable,
 }: InventoryPageProps) {
   return (
-    <section className={"directory devices " + inventoryDirectory.view}>
+    <section className="directory devices">
       {inventoryDirectory.controls}
       {owner && workspace.archive && (
         <Archive kind="device" records={archivableDevices} save={workspace.archive} reload={onReload} />
@@ -41,18 +43,45 @@ export function InventoryPage({
           </button>
         </div>
       )}
-      {renderTable(
-        ["Model", "Serial", "Branch", "Status"],
-        inventoryDirectory.items.map((d) => (
-          <tr key={d.id}>
-            <td><strong>{d.model}</strong></td>
-            <td data-title="Serial">{mask(d.serial)}</td>
-            <td data-title="Branch">{d.branch}</td>
-            <td data-title="Status">
-              <span className="record-chip" data-status={d.tags[0]}>{d.tags[0]}</span>
-            </td>
-          </tr>
-        )),
+      {inventoryDirectory.view === "grid" ? (
+        inventoryDirectory.items.length === 0 ? (
+          <EmptyState title="No devices found" description="Adjust filters or add a device to inventory." />
+        ) : (
+          <div className="ds-entity-grid">
+            {inventoryDirectory.items.map((d) => (
+              <div key={d.id} className="ds-entity-grid-item">
+                <EntityCard
+                  title={d.model}
+                  subtitle={d.brand || "Device record"}
+                  avatar={<Smartphone size={18} aria-hidden="true" />}
+                  status={d.tags[0] === "Available" ? "Active" : "Archived"}
+                  statusLabel={d.tags[0]}
+                  stats={[
+                    { icon: <Smartphone size={14} />, label: "Serial", value: mask(d.serial) },
+                    { icon: <MapPin size={14} />, label: "Branch", value: d.branch },
+                  ]}
+                />
+              </div>
+            ))}
+          </div>
+        )
+      ) : (
+        renderTable(
+          ["Model", "Serial", "Branch", "Status"],
+          inventoryDirectory.items.map((d) => (
+            <tr key={d.id}>
+              <td><strong>{d.model}</strong></td>
+              <td data-title="Serial" className="ds-mono">{mask(d.serial)}</td>
+              <td data-title="Branch">{d.branch}</td>
+              <td data-title="Status">
+                <StatusBadge
+                  status={d.tags[0] === "Available" ? "Active" : "Archived"}
+                  label={d.tags[0]}
+                />
+              </td>
+            </tr>
+          )),
+        )
       )}
       {inventoryDirectory.footer}
     </section>

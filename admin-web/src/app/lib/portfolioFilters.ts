@@ -35,13 +35,18 @@ export function matchesEmiFilter(l: Row, f: string, today: string, weekOut: stri
 }
 
 export function buildDashboardMetrics(list: Row[], recent: Row[]) {
+  const receiptCount = recent.filter((e) => !e.undo).length;
+  const dueCount = list.filter((l) => l.due).length;
+  const lateCount = list.filter((l) => l.late).length;
+  const activeCount = list.filter((l) => l.balance).length;
+
   return [
     [
       "Collected this month",
       sum(recent),
       HandCoins,
       "green",
-      recent.filter((e) => !e.undo).length + " receipts",
+      `${receiptCount} ${receiptCount === 1 ? "receipt" : "receipts"}`,
       4,
       "",
     ],
@@ -50,7 +55,7 @@ export function buildDashboardMetrics(list: Row[], recent: Row[]) {
       sum(list, "due"),
       Clock3,
       "orange",
-      list.filter((l) => l.due).length + " installments",
+      `${dueCount} ${dueCount === 1 ? "installment" : "installments"}`,
       4,
       "Due today",
     ],
@@ -59,7 +64,7 @@ export function buildDashboardMetrics(list: Row[], recent: Row[]) {
       sum(list, "late"),
       TriangleAlert,
       "red",
-      list.filter((l) => l.late).length + " agreements",
+      `${lateCount} ${lateCount === 1 ? "agreement" : "agreements"}`,
       4,
       "Overdue",
     ],
@@ -68,7 +73,7 @@ export function buildDashboardMetrics(list: Row[], recent: Row[]) {
       sum(list, "balance"),
       IndianRupee,
       "blue",
-      list.filter((l) => l.balance).length + " active agreements",
+      `${activeCount} active ${activeCount === 1 ? "agreement" : "agreements"}`,
       3,
       "Active",
     ],

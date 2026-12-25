@@ -111,14 +111,227 @@ body {
   .ds-btn,
   .ds-icon-btn,
   .ds-tab,
-  .mobile-nav-item
-):not(.corporate-workspace-nav button):not(.app aside nav button) {
+  .mobile-nav-item,
+  .sale-wizard-step,
+  .filter-pill,
+  .person,
+  .cust-person,
+  .ds-search-clear,
+  .ds-th-sort,
+  .ds-sort-btn,
+  .ds-col-picker-reset
+):not(.corporate-workspace-nav button):not(.app aside nav button):not(dialog button[aria-label="Close"]):not(th button):not(.view-switch button):not(.ds-view-toggle button):not(.ds-view-switch button):not(.settings-side-nav button):not(.settings-subnav button) {
   padding-inline: var(--space-3);
   border: var(--border-width) solid var(--color-action-secondary-border);
   background: var(--color-action-secondary-bg);
   color: var(--color-action-secondary-fg);
   font-family: var(--font-sans);
   font-weight: var(--p-weight-semibold);
+}
+
+/* Smooth flat table sort headers & row person links (no button boxes) */
+.app table thead th {
+  background: var(--grid-header-bg);
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-semibold);
+  letter-spacing: var(--p-tracking-normal);
+  border-bottom: var(--border-width) solid var(--border-default);
+}
+
+.app table thead th button,
+.app .ds-th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: auto;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-family: var(--font-sans);
+  font-size: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+}
+
+.app table thead th button:hover,
+.app .ds-th-sort:hover {
+  color: var(--text-primary);
+  background: transparent;
+}
+
+.app table tbody td .person,
+.app table tbody td .cust-person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+  font-weight: var(--p-weight-medium);
+  text-align: start;
+}
+
+.app table tbody td .person:hover,
+.app table tbody td .cust-person:hover {
+  color: var(--accent-primary);
+  background: transparent;
+}
+
+/* Prevent nested double borders inside SearchInput */
+.app .ds-search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-field-height);
+  padding-inline: var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.app .ds-search input {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  min-height: calc(var(--control-field-height) - var(--space-1));
+  padding: 0;
+  outline: none;
+  width: 100%;
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
+  line-height: var(--p-leading-normal);
+}
+
+.app .ds-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.app .ds-search:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 var(--p-border-3) var(--color-focus-halo);
+}
+
+.app .ds-search .ds-search-clear {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  min-height: auto;
+  color: var(--text-muted);
+}
+
+/* Smooth view toggle group */
+.app .view-switch,
+.app .ds-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--p-border-2);
+  padding: var(--p-space-0-5);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+}
+
+.app .view-switch button,
+.app .ds-view-toggle button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  min-height: var(--space-8);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+.app .view-switch button.active,
+.app .view-switch button[aria-pressed="true"],
+.app .ds-view-toggle button.is-active,
+.app .ds-view-toggle button[aria-pressed="true"] {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+}
+
+/* Unified filter chips */
+.app .filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--space-8);
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+  white-space: nowrap;
+}
+
+.app .filter-pill.active,
+.app .filter-pill[aria-pressed="true"] {
+  border-color: var(--color-bg-inverse);
+  background: var(--color-bg-inverse);
+  color: var(--color-text-inverse);
+}
+
+.app .filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Unified underline tabs everywhere */
+.app .ds-tabs-segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  background: transparent;
+  border: 0;
+  border-bottom: var(--border-width) solid var(--border-subtle);
+  border-radius: 0;
+  padding: 0;
+}
+
+.app .ds-tabs-segmented .ds-tab {
+  min-height: var(--control-field-height);
+  padding: var(--space-2) var(--space-0);
+  background: transparent;
+  border: 0;
+  border-bottom: var(--border-width-strong) solid transparent;
+  border-radius: 0;
+  color: var(--text-muted);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-medium);
+  box-shadow: none;
+}
+
+.app .ds-tabs-segmented .ds-tab:hover {
+  color: var(--text-primary);
+  background: transparent;
+}
+
+.app .ds-tabs-segmented .ds-tab.is-active {
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--accent-primary);
+  color: var(--accent-primary);
+  font-weight: var(--p-weight-semibold);
+  box-shadow: none;
 }
 
 :is(.app, .corporate-journey, .mdm-shell, .auth) :is(button.primary, .btn-primary) {

@@ -155,12 +155,14 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
   const customerDirectory = useDirectory(customers.filter((c) => match(c.name, c.phone.slice(-4)) && (!branch || byCustomer.has(c.id))).map((c) => {
     const agreements = byCustomer.get(c.id) || [];
     const outstanding = sum(agreements, "balance");
+    const totalPaid = sum(agreements, "paid");
+    const totalRepayment = totalPaid + outstanding;
     const tags = [!agreements.length ? "No agreement" : outstanding ? "Active" : "Completed"];
     if (agreements.some((l) => l.next?.day < today)) tags.push("Overdue");
     if (agreements.some((l) => l.onHold)) tags.push("Disputed");
     const activeAgreement = agreements.find((l) => l.next) || agreements[0];
     const nextDue = agreements.map((l) => l.next?.day).filter(Boolean).sort()[0] || "";
-    return { ...c, outstanding, tags, count: agreements.length, latestModel: activeAgreement?.model || "", branchName: activeAgreement?.branch || "", nextDue };
+    return { ...c, outstanding, totalPaid, totalRepayment, tags, count: agreements.length, latestModel: activeAgreement?.model || "", branchName: activeAgreement?.branch || "", nextDue };
   }), true, branch + "|" + search);
   const availableIds = new Set(stock.map((d) => d.id));
   const inventoryDirectory = useDirectory(devices.filter((d) => (!branch || branch === d.branch) && match(d.brand, d.model, d.serial, d.imei1_tail, d.imei2_tail)).map((d) => ({ ...d, tags: [availableIds.has(d.id) ? "Available" : "Sold"] })).sort((a, b) => Number(b.tags[0] === "Available") - Number(a.tags[0] === "Available")), false, branch + "|" + search);

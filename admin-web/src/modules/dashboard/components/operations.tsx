@@ -81,9 +81,9 @@ export function Operations({
   ];
   return (
     <section className="pulse ops">
-      <div className="row pad">
+      <div className="row pad ops-header">
         <h2>Device and till activity</h2>
-        <small>
+        <small className="ops-timestamp">
           {branch || "All branches"} ·{" "}
           {new Date(data.asOf).toLocaleTimeString("en-IN", {
             timeZone: "Asia/Kolkata",
@@ -91,11 +91,11 @@ export function Operations({
           IST
         </small>
       </div>
-      <div className="pulse-stats">
+      <div className="pulse-stats ops-stats-rail" role="region" aria-label="Device and till activity metrics">
         {metrics.map(([name, n, target]) => (
-          <button key={name} onClick={() => go(target)}>
-            {name}
-            <strong>{n}</strong>
+          <button key={name} type="button" onClick={() => go(target)}>
+            <span className="ops-metric-label">{name}</span>
+            <strong className="ds-numeric">{n}</strong>
           </button>
         ))}
       </div>

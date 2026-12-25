@@ -278,7 +278,9 @@
   border-radius: var(--input-radius);
   background: var(--input-bg);
   color: var(--text-primary);
-  font: var(--type-body) var(--font-sans);
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
+  line-height: var(--p-leading-normal);
 }
 
 .app textarea,
@@ -754,3 +756,1899 @@
     transition-duration: var(--p-duration-instant);
   }
 }
+
+/* ==========================================================================
+   Unified Design System Overrides (100% tokenized, loads last)
+   ========================================================================== */
+
+/* 1. Smooth flat table headers, sort controls & row person links */
+.app table thead th {
+  background: var(--grid-header-bg);
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-semibold);
+  letter-spacing: var(--p-tracking-normal);
+  border-block-start: 0;
+  border-block-end: var(--border-width) solid var(--border-default);
+}
+
+.app table thead th :is(button, .ds-sort-btn, .ds-th-sort) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: auto;
+  min-height: auto;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-family: var(--font-sans);
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: var(--p-leading-snug);
+  cursor: pointer;
+}
+
+.app table thead th :is(button, .ds-sort-btn, .ds-th-sort):hover {
+  color: var(--text-primary);
+  background: transparent;
+}
+
+.app table thead th .ds-sort-idle {
+  opacity: 0.45;
+}
+
+.app table thead th:is(.ds-align-right) :is(button, .ds-sort-btn) {
+  justify-content: flex-end;
+}
+
+.app table tbody td :is(.person, .cust-person) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: auto;
+  min-height: auto;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-medium);
+  text-align: start;
+  cursor: pointer;
+}
+
+.app table tbody td :is(.person, .cust-person):hover {
+  color: var(--accent-primary);
+  background: transparent;
+}
+
+.app table tbody td .ds-numeric,
+.app table tbody td.ds-align-right,
+.app table thead th.ds-align-right {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.app table tbody td .ds-col-picker-reset,
+.app .ds-col-picker-reset {
+  min-height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-primary);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+}
+
+/* 2. Single-border SearchInput (prevents nested double borders) */
+.app .ds-search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: min(100%, 240px);
+  min-height: var(--control-field-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--input-bg);
+  color: var(--text-muted);
+}
+
+.app .ds-search .ds-search-icon {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  color: var(--text-muted);
+}
+
+.app .ds-search input[type="search"],
+.app .ds-search input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--control-field-height) - var(--space-1));
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
+  line-height: var(--p-leading-normal);
+  outline: none;
+}
+
+.app .ds-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.app .ds-search:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 var(--p-border-3) var(--color-focus-halo);
+}
+
+.app .ds-search .ds-search-clear {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+/* 3. Smooth DataGrid & shared Toolbar (single row, compact selects) */
+.app .ds-datagrid-toolbar,
+.app .ds-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.app .ds-datagrid-toolbar {
+  padding: var(--space-3) var(--space-4);
+  border-block-end: var(--border-width) solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.app .ds-datagrid-search {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+
+.app .ds-datagrid-toolbar .ds-datagrid-field,
+.app .ds-datagrid-toolbar .ds-datagrid-extra select,
+.app .ds-toolbar select {
+  width: auto;
+  min-width: 140px;
+  max-width: 220px;
+  flex: 0 0 auto;
+}
+
+.app .ds-datagrid-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.app .ds-dataview {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.app .ds-dataview-toolbar {
+  justify-content: space-between;
+}
+
+.app .ds-dataview-toolbar-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 4. Unified ViewToggle */
+.app :is(.view-switch, .ds-view-toggle, .ds-view-switch) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--p-border-2);
+  flex: 0 0 auto;
+  padding: var(--p-space-0-5);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+}
+
+.app :is(.view-switch, .ds-view-toggle, .ds-view-switch) button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  min-height: var(--space-8);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.app :is(.view-switch, .ds-view-toggle, .ds-view-switch) button:is(.active, .is-active, [aria-pressed="true"]) {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+}
+
+/* 5. Unified underline Tabs everywhere (segmented / underline / pills all match) */
+.app :is(.ds-tabs, .ds-tabs-segmented, .ds-tabs-pills, .ds-tabs-underline) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-5);
+  padding: 0;
+  border: 0;
+  border-block-end: var(--border-width) solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.app :is(.ds-tabs, .ds-tabs-segmented, .ds-tabs-pills, .ds-tabs-underline)::-webkit-scrollbar {
+  display: none;
+}
+
+.app :is(.ds-tabs, .ds-tabs-segmented, .ds-tabs-pills, .ds-tabs-underline) .ds-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  min-height: var(--control-field-height);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-block-end: var(--border-width-strong) solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.app :is(.ds-tabs, .ds-tabs-segmented, .ds-tabs-pills, .ds-tabs-underline) .ds-tab:hover {
+  color: var(--text-primary);
+  background: transparent;
+}
+
+.app :is(.ds-tabs, .ds-tabs-segmented, .ds-tabs-pills, .ds-tabs-underline) .ds-tab:is(.is-active, [aria-selected="true"]) {
+  border-block-end-color: var(--accent-primary);
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent-primary);
+  font-weight: var(--p-weight-semibold);
+}
+
+/* 6. Unified Filter chips */
+.app .filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.app .filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--space-8);
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.app .filter-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.app .filter-pill:is(.active, [aria-selected="true"], [aria-pressed="true"]) {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app .filter-pill .pill-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.app .filter-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* 7. EntityCard & Responsive Card Grid (reference design) */
+.app .ds-entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.app .ds-entity-grid-item {
+  display: flex;
+  min-width: 0;
+}
+
+.app .ds-entity-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--entity-card-shadow);
+  color: var(--text-primary);
+}
+
+.app .ds-entity-card.is-selected {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 var(--border-width) var(--accent-primary), var(--entity-card-shadow);
+}
+
+.app .ds-entity-card-banner {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 68px;
+  padding: var(--space-3);
+  background: var(--entity-card-banner-bg);
+}
+
+.app .ds-entity-card-chip {
+  background: var(--entity-card-chip-bg);
+  color: var(--entity-card-chip-fg);
+  border: var(--border-width) solid var(--entity-card-chip-border);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+}
+
+.app .ds-entity-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.app .ds-entity-card-head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-top: calc(var(--space-6) * -1);
+}
+
+.app .ds-entity-card-avatar {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border: var(--p-border-3) solid var(--entity-card-avatar-ring);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-subtle);
+  color: var(--accent-primary);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app .ds-entity-card-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: var(--space-6);
+}
+
+.app .ds-entity-card-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--type-card-title);
+  font-weight: var(--p-weight-semibold);
+  line-height: var(--p-leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.app .ds-entity-card-subtitle {
+  margin: var(--p-space-0-5) 0 0;
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  line-height: var(--p-leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.app .ds-entity-card-head-action {
+  flex: 0 0 auto;
+  padding-top: var(--space-6);
+}
+
+.app .ds-entity-card-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-block: var(--border-width) solid var(--border-subtle);
+}
+
+.app .ds-entity-card-stat {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.app .ds-entity-card-stat-icon {
+  flex: none;
+  color: var(--text-muted);
+  margin-top: var(--p-border-2);
+}
+
+.app .ds-entity-card-stat-text {
+  display: grid;
+  gap: var(--p-border-2);
+  min-width: 0;
+}
+
+.app .ds-entity-card-stat-text strong {
+  color: var(--text-primary);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-semibold);
+  line-height: var(--p-leading-snug);
+}
+
+.app .ds-entity-card-stat-text span {
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  line-height: var(--p-leading-snug);
+}
+
+.app .ds-entity-card-extra {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.app .ds-entity-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.app .ds-entity-card-actions > :first-child {
+  flex: 1 1 auto;
+}
+
+/* 8. Settings left-side menu shell */
+.app .settings-shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.app .settings-side-nav {
+  position: sticky;
+  inset-block-start: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.app .settings-side-nav button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-field-height);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-medium);
+  text-align: start;
+  cursor: pointer;
+}
+
+.app .settings-side-nav button:hover {
+  background: var(--bg-surface-subtle);
+  color: var(--text-primary);
+}
+
+.app .settings-side-nav button.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app .settings-content {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.app .settings-subnav {
+  display: flex;
+  gap: var(--space-5);
+  border-block-end: var(--border-width) solid var(--border-subtle);
+  margin-block-end: var(--space-2);
+}
+
+.app .settings-subnav button {
+  min-height: var(--control-field-height);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-block-end: var(--border-width-strong) solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-medium);
+  cursor: pointer;
+}
+
+.app .settings-subnav button.is-active {
+  border-block-end-color: var(--accent-primary);
+  color: var(--accent-primary);
+  font-weight: var(--p-weight-semibold);
+}
+
+/* 9. Data management compact rows & aligned checkboxes */
+.app .dm-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: var(--space-3);
+}
+
+.app .dm-summary-cell {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+}
+
+.app .dm-summary-cell span {
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+}
+
+.app .dm-summary-cell strong {
+  color: var(--text-primary);
+  font-size: var(--type-amount-lg);
+  font-weight: var(--p-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.app .dm-toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.app .dm-status-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-semibold);
+  color: var(--text-primary);
+}
+
+.app .dm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+
+.app .dm-list {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.app .dm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+}
+
+.app .dm-row-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.app .dm-row-check input[type="checkbox"] {
+  flex: none;
+  margin-top: var(--p-border-2);
+}
+
+.app .dm-row-content {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.app .dm-row-title {
+  color: var(--text-primary);
+  font-size: var(--type-card-title);
+  font-weight: var(--p-weight-semibold);
+  line-height: var(--p-leading-snug);
+}
+
+.app .dm-row-subtitle {
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  line-height: var(--p-leading-snug);
+}
+
+/* 10. Super Admin compact metrics & inline company forms */
+.app .sa-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0 var(--space-5);
+}
+
+.app .sa-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.app .sa-inline-form label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+}
+
+.app .sa-inline-form .sa-field-compact {
+  flex: 0 0 104px;
+  width: 104px;
+}
+
+.app .sa-inline-form .sa-field-reason {
+  flex: 1 1 200px;
+  min-width: 180px;
+}
+
+.app .sa-inline-form input {
+  min-height: var(--control-field-height);
+}
+
+.app .sa-company-card-forms {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-block-start: var(--border-width) solid var(--border-subtle);
+}
+
+.app .sa-embedded-review {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.app .sa-embedded-review .panel {
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.app .sa-embedded-review article {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+}
+
+.app .sa-embedded-review article + article {
+  margin-top: var(--space-3);
+}
+
+.app .sa-review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.app .sa-review-grid label {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+  color: var(--text-secondary);
+}
+
+.app .sa-review-grid small {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--type-label);
+}
+
+/* 11. Cash management compact rows & inline summary */
+.app .cash-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+  border: 0;
+  padding: 0;
+}
+
+.app .cash-toolbar label {
+  display: grid;
+  gap: var(--space-1);
+  flex: 0 1 220px;
+  min-width: 180px;
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+  color: var(--text-secondary);
+}
+
+.app .cash-summary-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  color: var(--text-secondary);
+  font-size: var(--type-body);
+  white-space: nowrap;
+}
+
+.app .cash-summary-line strong {
+  color: var(--text-primary);
+  font-size: var(--type-section-title);
+  font-weight: var(--p-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.app .cash-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.app .cash-form-grid label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+  color: var(--text-secondary);
+}
+
+.app .shift-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+
+.app .shift-form label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+  color: var(--text-secondary);
+}
+
+/* 12. Inventory & Directory clean toolbar (fixes white box inside grey card & stretched selects) */
+.app .directory-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-block-end: var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.app .directory-tools .directory-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-end: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app .directory-tools select {
+  width: auto;
+  min-width: 148px;
+  max-width: 200px;
+  flex: 0 0 auto;
+}
+
+.app .directory .row.pad {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0 0 var(--space-3);
+}
+
+.app .directory .row.pad h2 {
+  margin: 0;
+  font-size: var(--type-section-title);
+}
+
+/* 13. Responsive adjustments */
+@include bp.respond-down("lg") {
+  .app .sa-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@include bp.respond-down("md") {
+  .app .settings-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .app .settings-side-nav {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .app .settings-side-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app .settings-side-nav button {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .app .ds-datagrid-search {
+    max-width: none;
+    flex: 1 1 100%;
+  }
+
+  .app .ds-datagrid-actions {
+    margin-inline-start: 0;
+  }
+}
+
+@include bp.respond-down("sm") {
+  .app .sa-metrics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app .sa-inline-form .sa-field-compact,
+  .app .sa-inline-form .sa-field-reason,
+  .app .cash-toolbar label,
+  .app .directory-tools select {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+}
+
+/* 14. Floating detached Agreement details dialog (detached on all 4 sides like sidebar) */
+.app dialog.agreement-route-page[open] {
+  position: fixed;
+  inset: var(--space-4);
+  width: min(1120px, calc(100vw - var(--space-8)));
+  max-width: calc(100vw - var(--space-8));
+  height: auto;
+  max-height: calc(100dvh - var(--space-8));
+  margin: auto;
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  overflow: auto;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  box-shadow: var(--dialog-shadow);
+}
+
+.app dialog.agreement-route-page::backdrop {
+  background: var(--bg-overlay);
+  backdrop-filter: blur(4px);
+}
+
+.app dialog.agreement-route-page > .row:first-child {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-block-end: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.app dialog.agreement-route-page button[aria-label="Close"] {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  min-height: var(--space-8);
+  padding: 0;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+}
+
+.app dialog.agreement-route-page button[aria-label="Close"]:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+@include bp.respond-down("sm") {
+  .app dialog.agreement-route-page[open] {
+    inset: var(--space-2);
+    width: calc(100vw - var(--space-4));
+    max-width: calc(100vw - var(--space-4));
+    max-height: calc(100dvh - var(--space-4));
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+  }
+}
+
+/* 15. Workers / People Cards + Summary Sidebar (matching reference Images 1 & 2) */
+.app .workers-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 268px;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.app .workers-main {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.app .workers-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.app .worker-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--entity-card-shadow);
+  min-width: 0;
+}
+
+.app .worker-card.is-selected {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 var(--border-width) var(--accent-primary), var(--entity-card-shadow);
+}
+
+.app .worker-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.app .worker-card-check {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.app .worker-card-identity {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  text-align: center;
+  padding-block: var(--space-1);
+}
+
+.app .worker-avatar-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--space-1);
+}
+
+.app .worker-avatar {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-pill);
+  border: var(--p-border-3) solid var(--bg-surface);
+  box-shadow: 0 0 0 var(--p-border-2) var(--border-subtle);
+  font-size: var(--type-section-title);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app .worker-status-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  border: var(--p-border-2) solid var(--bg-surface);
+  background: var(--text-muted);
+}
+
+.app .worker-status-dot[data-status="Active"],
+.app .worker-status-dot[data-status="Completed"] {
+  background: var(--status-success-text);
+}
+
+.app .worker-status-dot[data-status="Overdue"],
+.app .worker-status-dot[data-status="Disputed"] {
+  background: var(--status-danger-text);
+}
+
+.app .worker-card-name {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--type-card-title);
+  font-weight: var(--p-weight-semibold);
+  line-height: var(--p-leading-snug);
+}
+
+.app .worker-card-phone {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-label);
+}
+
+.app .worker-card-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-block: var(--border-width) solid var(--border-subtle);
+  text-align: center;
+}
+
+.app .worker-card-stats > div {
+  display: grid;
+  gap: var(--p-border-2);
+  min-width: 0;
+}
+
+.app .worker-card-stats strong {
+  color: var(--text-primary);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app .worker-card-stats span {
+  color: var(--text-muted);
+  font-size: var(--type-label);
+}
+
+.app .worker-progress-block {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.app .worker-progress-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--type-label);
+}
+
+.app .worker-progress-track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-subtle);
+  overflow: hidden;
+}
+
+.app .worker-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+}
+
+.app .worker-progress-fill[data-status="Overdue"],
+.app .worker-progress-fill[data-status="Disputed"] {
+  background: var(--status-danger-text);
+}
+
+.app .worker-progress-fill[data-status="Completed"] {
+  background: var(--status-success-text);
+}
+
+.app .worker-card-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+.app .worker-card-footer > .outline:first-child {
+  flex: 1 1 auto;
+}
+
+.app .workers-summary-panel {
+  position: sticky;
+  inset-block-start: var(--space-4);
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--entity-card-shadow);
+}
+
+.app .workers-summary-head h3 {
+  margin: var(--space-1) 0 0;
+  font-size: var(--type-section-title);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app .workers-ring-wrap {
+  display: grid;
+  place-items: center;
+  padding-block: var(--space-2);
+}
+
+.app .workers-ring {
+  display: grid;
+  place-items: center;
+  width: 128px;
+  height: 128px;
+  border-radius: var(--radius-pill);
+  background: conic-gradient(var(--accent-primary) var(--workers-pct, 0%), var(--bg-surface-subtle) 0);
+}
+
+.app .workers-ring-inner {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 100px;
+  height: 100px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  text-align: center;
+}
+
+.app .workers-ring-inner span {
+  color: var(--text-muted);
+  font-size: var(--type-label);
+}
+
+.app .workers-ring-inner strong {
+  color: var(--text-primary);
+  font-size: var(--type-amount-lg);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app .workers-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.app .workers-kpi-tile {
+  display: grid;
+  gap: var(--p-border-2);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-inline-start: var(--p-border-3) solid var(--accent-primary);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+}
+
+.app .workers-kpi-tile[data-tone="success"] {
+  border-inline-start-color: var(--status-success-text);
+}
+
+.app .workers-kpi-tile[data-tone="warning"] {
+  border-inline-start-color: var(--status-warning-text);
+}
+
+.app .workers-kpi-tile[data-tone="danger"] {
+  border-inline-start-color: var(--status-danger-text);
+}
+
+.app .workers-kpi-tile span {
+  color: var(--text-muted);
+  font-size: var(--type-label);
+}
+
+.app .workers-kpi-tile strong {
+  color: var(--text-primary);
+  font-size: var(--type-section-title);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app .workers-summary-balance {
+  display: grid;
+  gap: var(--p-border-2);
+  padding-top: var(--space-3);
+  border-block-start: var(--border-width) solid var(--border-subtle);
+}
+
+.app .workers-summary-balance span,
+.app .workers-summary-balance small {
+  color: var(--text-muted);
+  font-size: var(--type-label);
+}
+
+.app .workers-summary-balance strong {
+  color: var(--text-primary);
+  font-size: var(--type-amount-lg);
+  font-weight: var(--p-weight-semibold);
+}
+
+/* 16. Allocating Assets KPI Grid & Filter Bar (matching reference Image 3) */
+.app .alloc-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.app .alloc-filter-bar {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.app .alloc-filter-bar h2 {
+  margin: 0;
+  font-size: var(--type-section-title);
+}
+
+@include bp.respond-down("lg") {
+  .app .workers-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app .workers-summary-panel {
+    position: static;
+  }
+
+  .app .alloc-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@include bp.respond-down("sm") {
+  .app .alloc-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   17. Executive Corporate Polish & Mobile Horizontal Scroll Rails
+   100% tokenized; enforces container-scoped scrolling (never page overflow)
+   ========================================================================== */
+
+/* 17a. Mismatch-proof theme surface on ALL dialogs & floating mobile sheets */
+.app dialog[open] {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: var(--border-width) solid var(--border-default);
+  box-shadow: var(--dialog-shadow);
+}
+
+.app dialog[open] > .row:first-child {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-block-end: var(--border-width) solid var(--border-subtle);
+}
+
+.app dialog[open] > .row:first-child h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--type-section-title);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app dialog[open] > small {
+  display: block;
+  margin-block: var(--space-2) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+}
+
+.app dialog[open] form {
+  display: grid;
+  gap: var(--space-4);
+  color: var(--text-primary);
+}
+
+.app dialog[open] form label {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-medium);
+}
+
+.app dialog[open] form label.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--p-weight-normal);
+  color: var(--text-primary);
+}
+
+.app dialog[open] :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]), select, textarea) {
+  background: var(--input-bg);
+  color: var(--text-primary);
+  border: var(--border-width) solid var(--border-default);
+}
+
+.app dialog[open] button[aria-label="Close"] {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  min-height: var(--space-8);
+  padding: 0;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+}
+
+.app dialog[open] button[aria-label="Close"]:hover {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.app dialog::backdrop {
+  background: var(--bg-overlay);
+  backdrop-filter: blur(4px);
+}
+
+/* 17b. Header search: single crisp border (overrides retail.css light input rule) */
+:root[data-theme="light"] .app main > header .search input,
+:root[data-theme="dark"] .app main > header .search input,
+.app[data-theme="light"] main > header .search input,
+.app[data-theme="dark"] main > header .search input,
+.app main > header .search input {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  padding: 0;
+  min-height: calc(var(--control-field-height) - var(--space-1));
+  color: var(--text-primary);
+}
+
+.app main > header .search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.app main > header .search:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 var(--p-border-3) var(--color-focus-halo);
+}
+
+/* 17c. Strict container-scoped horizontal scroll (never whole-page overflow) */
+.app,
+.app main,
+.app main > article,
+.app .dashboard-page,
+.app .dashboard-tab-panel,
+.app .dashboard-overview-panels,
+.app .dashboard-portfolio,
+.app .dashboard-operations,
+.app .dashboard-widget,
+.app .pulse.ops {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.app :is(.scroll, .table-scroll, .ds-datagrid-scroll, .pulse-table, .dashboard-upcoming-list) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 17d. Executive corporate dashboard styling (desktop & mobile) */
+.app .dashboard-page .dashboard-metrics button {
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-width) solid var(--border-default);
+  border-block-start-width: var(--p-border-3);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--entity-card-shadow);
+  gap: var(--space-2);
+}
+
+.app .dashboard-page .dashboard-metrics button:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-elevated);
+}
+
+.app .dashboard-page .dashboard-metrics .row {
+  justify-content: flex-start;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+}
+
+.app .dashboard-page .dashboard-metrics strong {
+  font-size: var(--type-amount-lg);
+  font-weight: var(--p-weight-semibold);
+  letter-spacing: var(--p-tracking-normal);
+  line-height: var(--p-leading-tight);
+}
+
+.app .dashboard-page .dashboard-metrics small {
+  color: var(--text-muted);
+  font-size: var(--type-label);
+}
+
+/* Unified underline tabs on Dashboard (replaces boxed button pill bar) */
+.app .dashboard-page .dashboard-section-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-block-end: var(--border-width) solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.app .dashboard-page .dashboard-section-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.app .dashboard-page .dashboard-section-tabs .ds-tab {
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-block-end: var(--border-width-strong) solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-medium);
+  white-space: nowrap;
+}
+
+.app .dashboard-page .dashboard-section-tabs .ds-tab:hover {
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.app .dashboard-page .dashboard-section-tabs .ds-tab.is-active {
+  border-block-end-color: var(--accent-primary);
+  background: transparent;
+  color: var(--accent-primary);
+  font-weight: var(--p-weight-semibold);
+}
+
+/* Operations snapshot executive header & structured metric tiles */
+.app .dashboard-operations {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--entity-card-shadow);
+}
+
+.app .dashboard-portfolio {
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--entity-card-shadow);
+}
+
+.app .dashboard-operations .pulse.ops {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.app .dashboard-operations .ops-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-3);
+  border-block-end: var(--border-width) solid var(--border-subtle);
+}
+
+.app .dashboard-operations .ops-header h2 {
+  margin: 0;
+  font-size: var(--type-card-title);
+  font-weight: var(--p-weight-semibold);
+  color: var(--text-primary);
+}
+
+.app .dashboard-operations .ops-timestamp {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--p-space-0-5) var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-subtle);
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  white-space: nowrap;
+}
+
+.app .dashboard-operations .ops .pulse-stats.ops-stats-rail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  background: transparent;
+}
+
+.app .dashboard-operations .ops .pulse-stats.ops-stats-rail button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 84px;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  text-align: start;
+}
+
+.app .dashboard-operations .ops .pulse-stats.ops-stats-rail button:hover {
+  border-color: var(--border-focus);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.app .dashboard-operations .ops .ops-metric-label {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+  line-height: var(--p-leading-snug);
+}
+
+.app .dashboard-operations .ops .pulse-stats.ops-stats-rail strong {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--type-section-title);
+  font-weight: var(--p-weight-semibold);
+  line-height: 1;
+}
+
+.app .dashboard-operations .ops-note {
+  display: block;
+  padding-top: var(--space-2);
+  border-block-start: var(--border-width) solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  line-height: var(--p-leading-relaxed);
+}
+
+/* 17e. Mobile Horizontal Scrollable Rails & Floating Sheets (<= 768px) */
+@include bp.respond-down("md") {
+  /* KPI cards: horizontal snap carousel with peeking next card */
+  .app .dashboard-page .dashboard-metrics {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--space-3);
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: visible;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-block: var(--p-space-0-5) var(--space-1);
+  }
+
+  .app .dashboard-page .dashboard-metrics::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app .dashboard-page .dashboard-metrics > button {
+    flex: 0 0 min(78%, 248px);
+    min-width: 210px;
+    scroll-snap-align: start;
+    padding: var(--space-4);
+  }
+
+  /* Portfolio snapshot: clean compact horizontal snap rail */
+  .app .dashboard-page .dashboard-snapshot {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-block: var(--p-space-0-5) var(--space-1);
+  }
+
+  .app .dashboard-page .dashboard-snapshot::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app .dashboard-page .dashboard-snapshot > button {
+    flex: 0 0 136px;
+    min-width: 136px;
+    min-height: 82px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+    scroll-snap-align: start;
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+  }
+
+  .app .dashboard-page .dashboard-snapshot .dashboard-snapshot-label {
+    min-height: 0;
+    gap: var(--space-1);
+    font-size: var(--type-label);
+    white-space: nowrap;
+  }
+
+  .app .dashboard-page .dashboard-snapshot strong {
+    font-size: var(--type-section-title);
+  }
+
+  /* Operations snapshot: clean compact horizontal snap rail */
+  .app .dashboard-operations,
+  .app .dashboard-portfolio {
+    padding: var(--space-4);
+  }
+
+  .app .dashboard-operations .ops-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+
+  .app .dashboard-operations .ops .pulse-stats.ops-stats-rail {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-block: var(--space-3) var(--space-2);
+  }
+
+  .app .dashboard-operations .ops .pulse-stats.ops-stats-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app .dashboard-operations .ops .pulse-stats.ops-stats-rail > button {
+    flex: 0 0 156px;
+    min-width: 156px;
+    min-height: 88px;
+    scroll-snap-align: start;
+  }
+
+  /* Single-row horizontally scrollable filter chips & allocation/super-admin KPIs on mobile */
+  .app .filter-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-block-end: var(--p-space-0-5);
+  }
+
+  .app .filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app .alloc-kpi-grid,
+  .app .sa-metrics-grid {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--space-3);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-block-end: var(--p-space-0-5);
+  }
+
+  .app .alloc-kpi-grid::-webkit-scrollbar,
+  .app .sa-metrics-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app .alloc-kpi-grid > *,
+  .app .sa-metrics-grid > * {
+    flex: 0 0 min(72%, 220px);
+    min-width: 180px;
+    scroll-snap-align: start;
+  }
+
+  /* Bottom clearance above floating pill navigation */
+  .app main > article {
+    padding-block-end: calc(var(--mobile-nav-clearance) + var(--space-4) + var(--safe-bottom));
+  }
+}
+
+@include bp.respond-down("sm") {
+  /* Standard dialogs float as crisp rounded sheets (no dark-mismatch full-screen slab) */
+  .app dialog[open]:not(.agreement-route-page):not(.asset-allocation-drawer) {
+    position: fixed;
+    inset: auto var(--space-3) calc(var(--space-3) + var(--safe-bottom));
+    width: calc(100vw - var(--space-6));
+    max-width: calc(100vw - var(--space-6));
+    height: auto;
+    max-height: calc(100dvh - var(--space-8) - var(--safe-bottom));
+    margin: 0 auto;
+    padding: var(--space-4);
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-xl);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    box-shadow: var(--dialog-shadow);
+  }
+
+  .app dialog[open]:not(.agreement-route-page):not(.asset-allocation-drawer) > .row:first-child {
+    top: calc(var(--space-4) * -1);
+    padding-block: var(--space-3);
+    margin-block-end: var(--space-2);
+    background: var(--bg-surface);
+  }
+
+  .app .dashboard-page .dashboard-metrics > button {
+    flex: 0 0 min(80%, 248px);
+  }
+}
+
+
+

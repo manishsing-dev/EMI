@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { StatusBadge } from "../../../design-system";
+import { Calendar, Receipt } from "lucide-react";
+import { DataView, EntityCard, StatCard, StatusBadge } from "../../../design-system";
 import { date, money } from "../../../shared/components/charts";
 import { Grid } from "../../../shared/components/grid";
 import { ENROLLMENT_LABELS, type EnrollmentStatus } from "../../../shared/lib/sale-utils";
@@ -67,7 +68,7 @@ export function SalesCollectionsPage({
   return (
     <>
       {page === 3 && (workspace.securityIncidentIndex || workspace.returns) && (
-        <div className="ds-tabs ds-tabs-segmented sale-view-tabs" role="group" aria-label="Sales view">
+        <div className="ds-tabs ds-tabs-underline sale-view-tabs" role="group" aria-label="Sales view">
           <button
             type="button"
             className={saleView === "sales" ? "ds-tab is-active" : "ds-tab"}
@@ -99,10 +100,30 @@ export function SalesCollectionsPage({
         </div>
       )}
       {(page === 4 || (page === 3 && saleView === "sales")) && (
-        <section>
-          <div className="pad filter-header">
+        <section className="u-stack-md">
+          {page === 3 && (
+            <div className="alloc-kpi-grid" aria-label="Allocation summary">
+              <StatCard label="Total allocations" value={list.length} />
+              <StatCard
+                label="Due today / Overdue"
+                value={list.filter((l) => matchesEmiFilter(l, "Due today", today, weekOut) || matchesEmiFilter(l, "Date passed", today, weekOut)).length}
+                tone="warning"
+              />
+              <StatCard
+                label="Outstanding balance"
+                value={money(list.reduce((acc, l) => acc + Number(l.balance || 0), 0))}
+                tone="info"
+              />
+              <StatCard
+                label="Total collected"
+                value={money(list.reduce((acc, l) => acc + Number(l.paid || 0), 0))}
+                tone="success"
+              />
+            </div>
+          )}
+          <div className="pad filter-header alloc-filter-bar">
             <h2>
-              {page === 3 ? "Sales" : "EMI schedule"} ({rows.length})
+              {page === 3 ? "Allocations" : "EMI schedule"} ({rows.length})
             </h2>
             <div className="filter-pills" role="tablist" aria-label="EMI due status filter">
               {EMI_FILTER_PILLS.map(([key, label]) => {
@@ -121,6 +142,19 @@ export function SalesCollectionsPage({
                   </button>
                 );
               })}
+              {(filter || enrollFilter) && (
+                <button
+                  type="button"
+                  className="outline"
+                  onClick={() => {
+                    select("");
+                    setEnrollFilter("");
+                    limit(12);
+                  }}
+                >
+                  Reset filters
+                </button>
+              )}
             </div>
           </div>
           {page === 3 ? (
@@ -237,7 +271,68 @@ export function SalesCollectionsPage({
               ]}
             />
           ) : (
-            accounts(rows.slice(0, count))
+            <DataView
+              items={rows.slice(0, count)}
+              storageKey="collections-emi-schedule"
+              defaultView="list"
+              keyExtractor={(loan) => loan.id}
+              emptyTitle="No matching accounts"
+              toolbar={
+                <span className="dm-row-subtitle">
+                  {rows.length} {rows.length === 1 ? "account" : "accounts"}
+                </span>
+              }
+              renderCard={(loan) => (
+                <EntityCard
+                  title={loan.name}
+                  subtitle={`${loan.model} · ${mask(String(loan.phone || ""))}`}
+                  status={loan.onHold ? "Hold" : loan.status}
+                  stats={[
+                    {
+                      icon: <Calendar size={14} />,
+                      label: "Next due",
+                      value:
+                        filter === "Due today"
+                          ? date(today, true)
+                          : loan.next
+                            ? date(loan.next.day, true)
+                            : "—",
+                    },
+                    {
+                      icon: <Receipt size={14} />,
+                      label: "Due amount",
+                      value: money(filter === "Due today" ? loan.due : loan.next?.remaining || 0),
+                    },
+                  ]}
+                  primaryAction={
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() =>
+                        open(
+                          loan,
+                          loan.balance && !loan.onHold
+                            ? "Record payment"
+                            : "Agreement details",
+                        )
+                      }
+                    >
+                      {loan.balance && !loan.onHold ? "Collect" : "View"}
+                    </button>
+                  }
+                  secondaryAction={
+                    <button
+                      type="button"
+                      className="outline"
+                      onClick={() => open(loan, "Agreement details")}
+                    >
+                      Details
+                    </button>
+                  }
+                />
+              )}
+              renderTable={(items) => accounts(items)}
+            />
           )}
           {page === 4 && count < rows.length && (
             <button className="outline more" onClick={() => limit(count + 20)}>
@@ -247,8 +342,8 @@ export function SalesCollectionsPage({
         </section>
       )}
       {page === 4 && (
-        <section>
-          <div className="pad">
+        <section className="u-stack-sm">
+          <div className="pad filter-header">
             <h2>
               {currentMonthOnly ? "Cash ledger · This month" : "Cash ledger"}
             </h2>
@@ -264,7 +359,32 @@ export function SalesCollectionsPage({
               </button>
             )}
           </div>
-          {history(visibleLedger.slice(0, count))}
+          <DataView
+            items={visibleLedger.slice(0, count)}
+            storageKey="collections-cash-ledger"
+            defaultView="list"
+            keyExtractor={(entry) => entry.id}
+            emptyTitle="No cash entries"
+            toolbar={
+              <span className="dm-row-subtitle">
+                {visibleLedger.length} {visibleLedger.length === 1 ? "entry" : "entries"}
+              </span>
+            }
+            renderCard={(entry) => (
+              <EntityCard
+                title={entry.ref}
+                subtitle={date(entry.day, true)}
+                avatar={<Receipt size={18} aria-hidden="true" />}
+                status="Completed"
+                statusLabel="Recorded"
+                stats={[
+                  { icon: <Receipt size={14} />, label: "Net cash", value: money(entry.amount) },
+                  { icon: <Calendar size={14} />, label: "Date", value: date(entry.day, true) },
+                ]}
+              />
+            )}
+            renderTable={(entries) => history(entries)}
+          />
           {visibleLedger.length > count && (
             <button className="outline more" onClick={() => limit(count + 20)}>
               Show more

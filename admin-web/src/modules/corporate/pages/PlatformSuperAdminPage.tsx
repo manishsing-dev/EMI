@@ -50,6 +50,7 @@ export function PlatformSuperAdminPage({
         <Tabs
           id="platform-admin-sections"
           label="Platform administration sections"
+          variant="underline"
           active={platformTab}
           onChange={setPlatformTab}
           className="platform-admin-tabs"
@@ -63,7 +64,9 @@ export function PlatformSuperAdminPage({
           className="platform-admin-panel"
         >
           {platformTab === "overview" && <CorporatePlatformLazy client={sb} revision="0" />}
-          {platformTab === "applications" && <CorporateApplicationsLazy review={true} workspace={false} />}
+          {platformTab === "applications" && (
+            <CorporateApplicationsLazy review={true} workspace={false} embedded={true} />
+          )}
         </div>
       </section>
     </Suspense>

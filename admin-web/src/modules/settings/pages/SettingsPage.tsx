@@ -1,3 +1,13 @@
+import { useState } from "react";
+import {
+  Building2,
+  Database,
+  Headphones,
+  Palette,
+  Plug,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import type { DensityMode, ThemeMode } from "../../../design-system";
 import { writeInventoryIntegrationSetting } from "../../../shared/lib/sale-utils";
 import type { Row, Workspace } from "../../../shared/types/model";
@@ -11,6 +21,14 @@ import { Integrations } from "./integrations";
 
 type SettingsTab = "general" | "staff" | "branches" | "integrations" | "data";
 type CorpTab = "branding" | "setup" | "team" | "reports" | "support";
+type SideMenuKey =
+  | "company"
+  | "branding"
+  | "team"
+  | "integrations"
+  | "data"
+  | "compliance"
+  | "support";
 
 interface SettingsPageProps {
   workspace: Workspace;
@@ -71,129 +89,238 @@ export function SettingsPage({
   onReload,
   onGoInventory,
 }: SettingsPageProps) {
+  const [sideKey, setSideKey] = useState<SideMenuKey>(() => {
+    if (settingsTab === "integrations") return "integrations";
+    if (settingsTab === "data") return "data";
+    if (settingsTab === "staff" || settingsTab === "branches") return "team";
+    return "company";
+  });
+  const [teamSub, setTeamSub] = useState<"staff" | "branches" | "org">(() => {
+    if (settingsTab === "branches") return "branches";
+    if (settingsTab === "staff") return "staff";
+    return workspace.staff ? "staff" : workspace.branchAdmin ? "branches" : "org";
+  });
+
+  const menuItems: Array<{ key: SideMenuKey; label: string; icon: typeof Building2; show: boolean }> = [
+    { key: "company", label: "Company", icon: Building2, show: true },
+    { key: "branding", label: "Branding", icon: Palette, show: owner },
+    {
+      key: "team",
+      label: "Team",
+      icon: Users,
+      show: Boolean(workspace.staff || workspace.branchAdmin || owner),
+    },
+    { key: "integrations", label: "Integrations", icon: Plug, show: Boolean(workspace.integrations) },
+    { key: "data", label: "Data management", icon: Database, show: owner },
+    { key: "compliance", label: "Compliance", icon: ShieldCheck, show: owner },
+    { key: "support", label: "Support", icon: Headphones, show: owner },
+  ];
+
+  const visibleMenu = menuItems.filter((item) => item.show);
+  const activeKey: SideMenuKey = visibleMenu.some((item) => item.key === sideKey)
+    ? sideKey
+    : "company";
+
+  function selectMenu(next: SideMenuKey) {
+    setSideKey(next);
+    if (next === "integrations") {
+      setSettingsTab("integrations");
+    } else if (next === "data") {
+      setSettingsTab("data");
+    } else if (next === "team") {
+      if (teamSub === "branches" && workspace.branchAdmin) setSettingsTab("branches");
+      else if (workspace.staff) setSettingsTab("staff");
+      else {
+        setSettingsTab("general");
+        setCorpTab("team");
+      }
+    } else {
+      setSettingsTab("general");
+      if (next === "branding") setCorpTab("branding");
+      if (next === "company") setCorpTab("setup");
+      if (next === "compliance") setCorpTab("reports");
+      if (next === "support") setCorpTab("support");
+    }
+  }
+
   return (
-    <>
-      {(workspace.staff || workspace.branchAdmin || workspace.integrations) && (
-        <div
-          className="ds-tabs ds-tabs-segmented sale-view-tabs settings-tabs"
-          role="tablist"
-          aria-label="Settings sections"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={settingsTab === "general"}
-            className={settingsTab === "general" ? "ds-tab is-active" : "ds-tab"}
-            onClick={() => setSettingsTab("general")}
-          >
-            Shop &amp; Theme
-          </button>
-          {workspace.staff && (
+    <div className="settings-shell">
+      <nav className="settings-side-nav" aria-label="Settings menu">
+        {visibleMenu.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeKey === item.key;
+          return (
             <button
+              key={item.key}
               type="button"
-              role="tab"
-              aria-selected={settingsTab === "staff"}
-              className={settingsTab === "staff" ? "ds-tab is-active" : "ds-tab"}
-              onClick={() => setSettingsTab("staff")}
+              className={isActive ? "is-active" : undefined}
+              aria-current={isActive ? "page" : undefined}
+              onClick={() => selectMenu(item.key)}
             >
-              Staff
+              <Icon size={16} aria-hidden="true" />
+              <span>{item.label}</span>
             </button>
-          )}
-          {workspace.branchAdmin && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={settingsTab === "branches"}
-              className={settingsTab === "branches" ? "ds-tab is-active" : "ds-tab"}
-              onClick={() => setSettingsTab("branches")}
-            >
-              Branches
-            </button>
-          )}
-          {workspace.integrations && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={settingsTab === "integrations"}
-              className={settingsTab === "integrations" ? "ds-tab is-active" : "ds-tab"}
-              onClick={() => setSettingsTab("integrations")}
-            >
-              Integrations
-            </button>
-          )}
-          {owner && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={settingsTab === "data"}
-              className={settingsTab === "data" ? "ds-tab is-active" : "ds-tab"}
-              onClick={() => setSettingsTab("data")}
-            >
-              Data management
-            </button>
-          )}
-        </div>
-      )}
-      {settingsTab === "data" && owner && (
-        <DataManagement
-          workspace={workspace}
-          customers={customers}
-          devices={devices}
-          loans={loans}
-          inventoryIntegrationEnabled={inventoryIntegrationEnabled}
-          onToggleInventoryIntegration={async (enabled) => {
-            if (workspace.dataManagement) {
-              const saved = await workspace.dataManagement.setInventoryIntegration(enabled);
-              writeInventoryIntegrationSetting(saved);
-              setInventoryIntegrationEnabled(saved);
-              await onReload();
-            } else {
-              writeInventoryIntegrationSetting(enabled);
-              setInventoryIntegrationEnabled(enabled);
-            }
-          }}
-          onOpenAgreement={onOpenAgreement}
-          onReload={onReload}
-        />
-      )}
-      {settingsTab === "integrations" && workspace.integrations && (
-        <Integrations key={shop} api={workspace.integrations} />
-      )}
-      {settingsTab === "branches" && workspace.branchAdmin && (
-        <BranchAdmin api={workspace.branchAdmin} branches={branches} revision={staffRevision} />
-      )}
-      {settingsTab === "staff" && workspace.staff && (
-        <Staff
-          key={shop + "-" + branch}
-          revision={staffRevision}
-          workspace={workspace}
-          loans={list}
-          reload={onReload}
-          inventory={onGoInventory}
-        />
-      )}
-      {settingsTab === "general" && <ComplianceSettings workspace={workspace} />}
-      {settingsTab === "general" && (
-        <GeneralSettingsPanel
-          workspace={workspace}
-          role={role}
-          hasSignOut={hasSignOut}
-          themeMode={themeMode}
-          setThemeMode={setThemeMode}
-          density={density}
-          setDensity={setDensity}
-          dark={dark}
-          toggleTheme={toggleTheme}
-        />
-      )}
-      {owner && (
-        <CorporateWorkspaceSection
-          company={workspace.shop}
-          owner={owner}
-          corpTab={corpTab}
-          setCorpTab={setCorpTab}
-        />
-      )}
-    </>
+          );
+        })}
+      </nav>
+
+      <div className="settings-content">
+        {activeKey === "company" && (
+          <>
+            <GeneralSettingsPanel
+              workspace={workspace}
+              role={role}
+              hasSignOut={hasSignOut}
+              themeMode={themeMode}
+              setThemeMode={setThemeMode}
+              density={density}
+              setDensity={setDensity}
+              dark={dark}
+              toggleTheme={toggleTheme}
+            />
+            {owner && (
+              <CorporateWorkspaceSection
+                company={workspace.shop}
+                owner={owner}
+                corpTab={corpTab}
+                setCorpTab={setCorpTab}
+                singleSection="setup"
+              />
+            )}
+          </>
+        )}
+
+        {activeKey === "branding" && owner && (
+          <CorporateWorkspaceSection
+            company={workspace.shop}
+            owner={owner}
+            corpTab={corpTab}
+            setCorpTab={setCorpTab}
+            singleSection="branding"
+          />
+        )}
+
+        {activeKey === "team" && (
+          <>
+            <div className="settings-subnav" role="tablist" aria-label="Team settings">
+              {workspace.staff && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={teamSub === "staff"}
+                  className={teamSub === "staff" ? "is-active" : undefined}
+                  onClick={() => {
+                    setTeamSub("staff");
+                    setSettingsTab("staff");
+                  }}
+                >
+                  Staff
+                </button>
+              )}
+              {workspace.branchAdmin && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={teamSub === "branches"}
+                  className={teamSub === "branches" ? "is-active" : undefined}
+                  onClick={() => {
+                    setTeamSub("branches");
+                    setSettingsTab("branches");
+                  }}
+                >
+                  Branches
+                </button>
+              )}
+              {owner && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={teamSub === "org"}
+                  className={teamSub === "org" ? "is-active" : undefined}
+                  onClick={() => {
+                    setTeamSub("org");
+                    setCorpTab("team");
+                  }}
+                >
+                  Team &amp; Org
+                </button>
+              )}
+            </div>
+            {teamSub === "staff" && workspace.staff && (
+              <Staff
+                key={shop + "-" + branch}
+                revision={staffRevision}
+                workspace={workspace}
+                loans={list}
+                reload={onReload}
+                inventory={onGoInventory}
+              />
+            )}
+            {teamSub === "branches" && workspace.branchAdmin && (
+              <BranchAdmin api={workspace.branchAdmin} branches={branches} revision={staffRevision} />
+            )}
+            {teamSub === "org" && owner && (
+              <CorporateWorkspaceSection
+                company={workspace.shop}
+                owner={owner}
+                corpTab={corpTab}
+                setCorpTab={setCorpTab}
+                singleSection="team"
+              />
+            )}
+          </>
+        )}
+
+        {activeKey === "integrations" && workspace.integrations && (
+          <Integrations key={shop} api={workspace.integrations} />
+        )}
+
+        {activeKey === "data" && owner && (
+          <DataManagement
+            workspace={workspace}
+            customers={customers}
+            devices={devices}
+            loans={loans}
+            inventoryIntegrationEnabled={inventoryIntegrationEnabled}
+            onToggleInventoryIntegration={async (enabled) => {
+              if (workspace.dataManagement) {
+                const saved = await workspace.dataManagement.setInventoryIntegration(enabled);
+                writeInventoryIntegrationSetting(saved);
+                setInventoryIntegrationEnabled(saved);
+                await onReload();
+              } else {
+                writeInventoryIntegrationSetting(enabled);
+                setInventoryIntegrationEnabled(enabled);
+              }
+            }}
+            onOpenAgreement={onOpenAgreement}
+            onReload={onReload}
+          />
+        )}
+
+        {activeKey === "compliance" && owner && (
+          <>
+            <ComplianceSettings workspace={workspace} />
+            <CorporateWorkspaceSection
+              company={workspace.shop}
+              owner={owner}
+              corpTab={corpTab}
+              setCorpTab={setCorpTab}
+              singleSection="reports"
+            />
+          </>
+        )}
+
+        {activeKey === "support" && owner && (
+          <CorporateWorkspaceSection
+            company={workspace.shop}
+            owner={owner}
+            corpTab={corpTab}
+            setCorpTab={setCorpTab}
+            singleSection="support"
+          />
+        )}
+      </div>
+    </div>
   );
 }

@@ -1,10 +1,9 @@
 import {
-  LayoutGrid,
-  Rows3,
   SlidersHorizontal,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { ViewToggle, usePersistedViewMode } from "../../design-system";
 import type { Row } from "../types/model";
 import { useState } from "react";
 export function useDirectory(
@@ -12,7 +11,10 @@ export function useDirectory(
   customers: boolean,
   context: string,
 ) {
-  const [view, viewAs] = useState<"grid" | "list">(customers ? "list" : "grid");
+  const [view, viewAs] = usePersistedViewMode(
+    customers ? "directory-customers" : "directory-inventory",
+    "grid",
+  );
   const [choice, filter] = useState("All");
   const [order, sort] = useState("default");
   const [position, jump] = useState({ context, index: 0 });
@@ -34,16 +36,19 @@ export function useDirectory(
   const index =
     position.context === context ? Math.min(pages - 1, position.index) : 0;
   const move = (index: number) => jump({ index, context });
+  const unitLabel = customers
+    ? filtered.length === 1 ? "customer" : "customers"
+    : filtered.length === 1 ? "device" : "devices";
   return {
     items: filtered.slice(index * 12, index * 12 + 12),
     view,
     controls: (
       <div className="directory-tools">
         <div className="directory-title">
-          <SlidersHorizontal />
-          <strong>
-            {filtered.length} {customers ? "customers" : "devices"}
-          </strong>
+          <SlidersHorizontal size={15} aria-hidden="true" />
+          <span>
+            {filtered.length} {unitLabel}
+          </span>
         </div>
         <select
           aria-label="Filter by status"
@@ -74,36 +79,31 @@ export function useDirectory(
           <option value="za">Z to A</option>
           {customers && <option value="balance">Highest balance</option>}
         </select>
-        <div className="view-switch">
-          {(["grid", "list"] as const).map((mode) => (
-            <button
-              key={mode}
-              aria-label={mode === "grid" ? "Grid view" : "List view"}
-              aria-pressed={view === mode}
-              onClick={() => viewAs(mode)}
-            >
-              {mode === "grid" ? <LayoutGrid /> : <Rows3 />}
-            </button>
-          ))}
-        </div>
+        <ViewToggle
+          value={view}
+          onChange={viewAs}
+          label={customers ? "Customers view mode" : "Inventory view mode"}
+        />
       </div>
     ),
     footer: pages > 1 && (
       <div className="directory-pages">
         <button
+          className="outline"
           aria-label="Previous page"
           disabled={!index}
           onClick={() => move(index - 1)}
         >
-          <ChevronLeft />
+          <ChevronLeft size={15} />
         </button>
-        {index + 1} / {pages}
+        <span className="ds-numeric">{index + 1} / {pages}</span>
         <button
+          className="outline"
           aria-label="Next page"
           disabled={index + 1 === pages}
           onClick={() => move(index + 1)}
         >
-          <ChevronRight />
+          <ChevronRight size={15} />
         </button>
       </div>
     ),

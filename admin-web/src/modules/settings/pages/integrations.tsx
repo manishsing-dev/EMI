@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { StatusBadge } from "../../../design-system";
 import "../integrations.css";
 type Targets = { firebase: string; merchant: string };
 export type IntegrationApi = {
@@ -81,8 +82,14 @@ export function Integrations({ api }: { api: IntegrationApi }) {
         >
           <fieldset disabled={busy}>
             <div className="provider-list">
-              <article>
-                <h3>Firebase Cloud Messaging</h3>
+              <article className="provider-card">
+                <div className="provider-card-head">
+                  <h3>Firebase Cloud Messaging</h3>
+                  <StatusBadge
+                    status={result?.firebase ? "Active" : "Pending"}
+                    label={result?.firebase || "Unchecked"}
+                  />
+                </div>
                 <label>
                   Firebase project ID
                   <input
@@ -92,7 +99,7 @@ export function Integrations({ api }: { api: IntegrationApi }) {
                     maxLength={30}
                   />
                 </label>
-                <p>
+                <p className="provider-helper">
                   Open{" "}
                   <a
                     href="https://console.firebase.google.com/"
@@ -103,23 +110,37 @@ export function Integrations({ api }: { api: IntegrationApi }) {
                   </a>
                   . Configure the Android app, service account and push worker.
                 </p>
-                <strong>{result?.firebase || "OAuth unchecked"}</strong>
               </article>
-              <article><h3>Razorpay</h3><strong>Disabled</strong><p>Only the owner UPI QR is shown to customers.</p></article>
-              <article>
-                <h3>SMS & email</h3>
-                <p>
+              <article className="provider-card">
+                <div className="provider-card-head">
+                  <h3>Razorpay</h3>
+                  <StatusBadge status="Archived" label="Disabled" />
+                </div>
+                <p className="provider-helper">
+                  Only the owner UPI QR is shown to customers.
+                </p>
+              </article>
+              <article className="provider-card">
+                <div className="provider-card-head">
+                  <h3>SMS &amp; email</h3>
+                  <StatusBadge
+                    status={result?.auth ? "Active" : "Pending"}
+                    label={result?.auth || "Unchecked"}
+                  />
+                </div>
+                <p className="provider-helper">
                   In Supabase Authentication, configure Phone with your SMS
                   gateway and Email with custom SMTP. Verify your sender and
                   templates.
                 </p>
-                <strong>{result?.auth || "Auth settings unchecked"}</strong>
               </article>
             </div>
-            <button className="outline">Save identifiers</button>
-            <button className="primary" value="check">
-              Save & test connections
-            </button>
+            <div className="provider-actions">
+              <button className="outline">Save identifiers</button>
+              <button className="primary" value="check">
+                Save &amp; test connections
+              </button>
+            </div>
           </fieldset>
         </form>
       ) : (

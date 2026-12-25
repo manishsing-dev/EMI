@@ -521,21 +521,87 @@
   font-weight: var(--p-weight-semibold);
 }
 
+.app dialog.asset-allocation-drawer[open] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  background: var(--drawer-bg);
+  color: var(--text-primary);
+}
+
+.app dialog.asset-allocation-drawer > .row:first-child {
+  position: relative;
+  top: 0;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4) var(--space-5) var(--space-3);
+  border-bottom: var(--border-width) solid var(--border-subtle);
+  background: var(--drawer-bg);
+}
+
+.app dialog.asset-allocation-drawer > .row:first-child h2 {
+  margin: 0;
+  font-size: var(--type-section-title);
+  font-weight: var(--p-weight-semibold);
+  color: var(--text-primary);
+}
+
+.app dialog.asset-allocation-drawer > .row:first-child button[aria-label="Close"] {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  margin: 0;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+}
+
+.app dialog.asset-allocation-drawer > .row:first-child button[aria-label="Close"]:hover {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.app dialog.asset-allocation-drawer > .row:first-child + small {
+  flex: 0 0 auto;
+  display: block;
+  margin: 0;
+  padding: var(--space-2) var(--space-5) 0;
+  font-size: var(--type-caption);
+  color: var(--text-muted);
+}
+
+.app dialog.asset-allocation-drawer .wizard-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
 .app dialog.asset-allocation-drawer .sale-wizard-stepper {
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
   min-width: 0;
-  margin: 0;
-  padding: var(--space-2);
+  margin: var(--space-3) var(--space-5) 0;
+  padding: var(--space-3) var(--space-2);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--bg-surface-subtle);
-}
-
-.app dialog.asset-allocation-drawer[open] {
-  background: var(--drawer-bg);
-  color: var(--text-primary);
 }
 
 .app dialog.asset-allocation-drawer .sale-wizard-step {
@@ -546,12 +612,15 @@
   align-content: start;
   align-items: start;
   gap: var(--space-1);
+  width: 100%;
+  height: auto;
   min-width: 0;
-  min-height: var(--control-touch-height);
-  padding: 0 var(--space-1);
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-1);
   border: 0;
   border-radius: var(--radius-md);
-  background: none;
+  background: transparent;
   box-shadow: none;
   color: var(--text-muted);
   font-size: var(--type-caption);
@@ -562,12 +631,17 @@
   overflow: visible;
 }
 
+.app dialog.asset-allocation-drawer .sale-wizard-step:hover {
+  background: transparent;
+  color: var(--text-primary);
+}
+
 .app dialog.asset-allocation-drawer .sale-wizard-step:not(:last-child)::after {
   position: absolute;
   z-index: 0;
-  top: var(--space-4);
-  left: calc(50% + var(--space-4));
-  width: calc(100% - var(--space-8));
+  top: calc(var(--space-1) + var(--space-4));
+  left: calc(50% + var(--space-4) + var(--space-1));
+  width: calc(100% - var(--space-8) - var(--space-2));
   height: var(--border-width-strong);
   background: var(--border-default);
   content: "";
@@ -579,7 +653,7 @@
   display: block;
   justify-self: center;
   max-width: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-align: center;
 }
 
@@ -631,12 +705,79 @@
   outline-offset: var(--space-1);
 }
 
+.app dialog.asset-allocation-drawer .wizard-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  gap: var(--space-4);
+}
+
+.app dialog.asset-allocation-drawer .wizard-panel input:not([type="checkbox"], [type="radio"], [type="file"]),
+.app dialog.asset-allocation-drawer .wizard-panel select,
+.app dialog.asset-allocation-drawer .wizard-panel textarea {
+  min-height: var(--control-touch-height);
+  padding: var(--space-2) var(--input-px);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-sm);
+  line-height: var(--p-leading-normal);
+}
+
+.app dialog.asset-allocation-drawer .wizard-panel input[type="file"] {
+  display: block;
+  width: 100%;
+  min-height: var(--control-touch-height);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) dashed var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-sm);
+  line-height: var(--p-leading-normal);
+  cursor: pointer;
+}
+
+.app dialog.asset-allocation-drawer .wizard-panel input[type="file"]::file-selector-button {
+  min-height: 32px;
+  margin-inline-end: var(--space-2);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: var(--p-weight-medium);
+  cursor: pointer;
+}
+
+.app dialog.asset-allocation-drawer .wizard-panel .two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.app dialog.asset-allocation-drawer .wizard-footer {
+  position: relative;
+  bottom: 0;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-5);
+  border-top: var(--border-width) solid var(--border-subtle);
+  background: var(--drawer-bg);
+}
+
 @include bp.respond-up("md") {
   .app dialog.wizard-dialog.asset-allocation-drawer[open] {
     position: fixed;
     inset: var(--space-4) var(--space-4) var(--space-4) auto;
-    width: min(var(--dialog-width-md), calc(100vw - var(--space-8)));
-    max-width: min(var(--dialog-width-md), calc(100vw - var(--space-8)));
+    width: min(620px, calc(100vw - var(--space-8)));
+    max-width: min(620px, calc(100vw - var(--space-8)));
     height: calc(100dvh - var(--space-8));
     max-height: calc(100dvh - var(--space-8));
     margin: 0;

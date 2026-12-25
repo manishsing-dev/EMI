@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Building2 } from "lucide-react";
+import { DataView, EntityCard, StatCard, StatusBadge } from "../../../design-system";
 import type { connect } from "../../../shared/lib/hosted";
 
 const metrics = [
@@ -73,29 +75,117 @@ export function CorporatePlatform({ client, revision }: {
     } catch { setError("Could not allocate license seats."); }
     finally { setBusy(false); }
   }
+
+  function renderCompanyForms(company: Company) {
+    return (
+      <div className="sa-company-card-forms">
+        {company.state === "active" && (
+          <form className="sa-inline-form" onSubmit={event => void allocateSeats(event, company)}>
+            <label className="sa-field-compact">
+              Seats
+              <input name="seats" type="number" min={1} max={100000} defaultValue={10} required />
+            </label>
+            <label className="sa-field-compact">
+              Days
+              <input name="days" type="number" min={1} max={3650} defaultValue={365} required />
+            </label>
+            <label className="sa-field-reason">
+              Reason
+              <input name="reason" minLength={5} maxLength={500} defaultValue="Initial license allocation" required />
+            </label>
+            <button className="primary" disabled={busy}>Allocate seats</button>
+          </form>
+        )}
+        {company.state !== "pending" && (
+          <form className="sa-inline-form" onSubmit={event => void change(event, company)}>
+            <label className="sa-field-reason">
+              Access change reason
+              <input name="reason" minLength={5} maxLength={500} required />
+            </label>
+            <button className="outline" disabled={busy}>
+              {company.state === "active" ? "Suspend access" : "Reactivate access"}
+            </button>
+          </form>
+        )}
+      </div>
+    );
+  }
+
   if (!totals) return null;
-  return <section className="panel">
-    <h2>Platform overview</h2>
-    <dl className="corporate-metrics">{metrics.map(([key,label]) =>
-      <div key={key}><dt>{label}</dt><dd>{totals[key]}</dd></div>)}</dl>
-    {error && <p role="alert">{error}</p>}
-    <h2>Companies</h2>
-    <p>Administrative suspension blocks company workspace access and new enrollments. Existing device access stays in place.</p>
-    {companies.map(company => <article key={company.company_id + company.state}>
-      <h3>{company.name}</h3>
-      <p>{company.state}</p>
-      {company.state === "active" && <form onSubmit={event => void allocateSeats(event, company)} style={{ marginBottom: 8 }}>
-        <label>Seats <input name="seats" type="number" min={1} max={100000} defaultValue={10} required /></label>
-        <label>Days <input name="days" type="number" min={1} max={3650} defaultValue={365} required /></label>
-        <label>Reason <input name="reason" minLength={5} maxLength={500} defaultValue="Initial license allocation" required /></label>
-        <button className="primary" disabled={busy}>Allocate seats</button>
-      </form>}
-      {company.state !== "pending" && <form onSubmit={event => void change(event, company)}>
-        <label>Access change reason <input name="reason" minLength={5} maxLength={500} required /></label>
-        <button disabled={busy}>{company.state === "active" ? "Suspend company admin access" : "Reactivate company admin access"}</button>
-      </form>}
-    </article>)}
-    {cursor && <button onClick={() => setCursor(null)}>First page</button>}
-    {companies.length === 50 && <button onClick={() => setCursor(companies.at(-1)!.company_id)}>Next page</button>}
-  </section>;
+  return (
+    <section className="panel u-stack-md">
+      <div>
+        <h2>Platform overview</h2>
+        <dl className="sa-metrics-grid">
+          {metrics.map(([key, label]) => (
+            <StatCard key={key} label={label} value={totals[key]} />
+          ))}
+        </dl>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="u-stack-sm">
+        <div>
+          <h2>Companies</h2>
+          <p className="location-empty-note u-m-0">
+            Administrative suspension blocks company workspace access and new enrollments. Existing device access stays in place.
+          </p>
+        </div>
+        <DataView
+          items={companies}
+          storageKey="super-admin-companies"
+          defaultView="grid"
+          keyExtractor={company => company.company_id + company.state}
+          emptyTitle="No registered companies"
+          toolbar={
+            <span className="dm-row-subtitle">
+              {companies.length} {companies.length === 1 ? "company" : "companies"}
+            </span>
+          }
+          renderCard={company => (
+            <EntityCard
+              title={company.name}
+              subtitle={`ID · ${company.company_id.slice(0, 8)}`}
+              avatar={<Building2 size={18} aria-hidden="true" />}
+              status={company.state === "active" ? "Active" : company.state === "suspended" ? "Overdue" : "Pending"}
+              statusLabel={company.state}
+              body={renderCompanyForms(company)}
+            />
+          )}
+          renderTable={rows => (
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Company</th>
+                    <th>Status</th>
+                    <th>License &amp; access controls</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(company => (
+                    <tr key={company.company_id + company.state}>
+                      <td><strong>{company.name}</strong></td>
+                      <td>
+                        <StatusBadge
+                          status={company.state === "active" ? "Active" : company.state === "suspended" ? "Overdue" : "Pending"}
+                          label={company.state}
+                        />
+                      </td>
+                      <td>{renderCompanyForms(company)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        />
+      </div>
+      {(cursor || companies.length === 50) && (
+        <div className="provider-actions">
+          {cursor && <button className="outline" onClick={() => setCursor(null)}>First page</button>}
+          {companies.length === 50 && <button className="outline" onClick={() => setCursor(companies.at(-1)!.company_id)}>Next page</button>}
+        </div>
+      )}
+    </section>
+  );
 }

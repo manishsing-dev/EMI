@@ -158,4 +158,17 @@
   --color-avatar-3-fg: var(--p-pink-700);
   --color-avatar-4-bg: var(--p-amber-100);
   --color-avatar-4-fg: var(--p-amber-800);
+
+  /* ---- Entity Card (reference banner style) ---- */
+  --entity-card-banner-bg: linear-gradient(
+    135deg,
+    var(--p-brand-100) 0%,
+    var(--p-teal-50) 48%,
+    var(--p-amber-100) 100%
+  );
+  --entity-card-chip-bg: rgba(255, 255, 255, 0.88);
+  --entity-card-chip-fg: var(--p-neutral-900);
+  --entity-card-chip-border: var(--p-neutral-200);
+  --entity-card-avatar-ring: var(--p-neutral-0);
+  --entity-card-shadow: var(--p-shadow-sm);
 }

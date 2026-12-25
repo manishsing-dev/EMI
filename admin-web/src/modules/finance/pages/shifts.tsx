@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StatusBadge } from "../../../design-system";
 import { money } from "../../../shared/components/charts";
 import { parseHundredths } from "../../../shared/lib/money-input";
 
@@ -146,7 +147,7 @@ export function Shifts({
         separately. A refund entry records cash already paid out. It does not
         change an EMI balance or send money.
       </p>
-      <fieldset disabled={busy} className="shift-tools">
+      <fieldset disabled={busy} className="cash-toolbar">
         <label>
           Till branch
           <select
@@ -195,21 +196,26 @@ export function Shifts({
                 className="shift-statement"
                 data-print={printId === t.id}
               >
-                <h3>
-                  {branch} · {when(t.opened)} · {t.state}
-                </h3>
+                <div className="provider-card-head">
+                  <h3>
+                    {branch} · {when(t.opened)}
+                  </h3>
+                  <StatusBadge
+                    status={t.state === "approved" ? "Completed" : t.state === "open" ? "Active" : "Pending"}
+                    label={t.state}
+                  />
+                </div>
                 <small>
                   Operator {t.mine ? "(you) " : ""}
                   {t.operator} · Shift {t.id}
                 </small>
-                <p>
-                  Expected <strong>{money(expected)}</strong>
+                <p className="cash-summary-line">
+                  <span>Expected</span>
+                  <strong>{money(expected)}</strong>
                   {count && t.state !== "recount" && (
-                    <>
-                      {" "}
-                      · Counted {money(count.amount)} · Variance{" "}
-                      {money(count.amount - expected)}
-                    </>
+                    <span>
+                      · Counted {money(count.amount)} · Variance {money(count.amount - expected)}
+                    </span>
                   )}
                 </p>
                 <div className="pulse-table">
@@ -218,7 +224,7 @@ export function Shifts({
                       <tr>
                         <th>Time</th>
                         <th>Event</th>
-                        <th>Amount</th>
+                        <th className="ds-align-right">Amount</th>
                         <th>Note</th>
                       </tr>
                     </thead>
@@ -230,7 +236,7 @@ export function Shifts({
                             {e.kind}
                             <small>{e.actor.slice(0, 8)}</small>
                           </td>
-                          <td>
+                          <td className="ds-align-right ds-numeric">
                             {["approve", "reopen"].includes(e.kind)
                               ? "—"
                               : money(e.amount)}
