@@ -1867,3 +1867,61 @@
     margin: 0;
   }
 }
+
+/* ---- Light/Dark-safe polish for DataGrid, Segmented Tabs & Search ---- */
+.app .ds-tabs-segmented {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px;
+}
+
+.app .ds-tabs-segmented .ds-tab {
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+
+.app .ds-tabs-segmented .ds-tab.is-active {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.app .ds-datagrid-toolbar .ds-search {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.app .ds-datagrid-toolbar .ds-search input {
+  color: var(--ink);
+  background: transparent;
+}
+
+.app .ds-datagrid-list-view .ds-table tbody tr,
+.app .ds-datagrid-list-view .ds-table tbody tr td {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.app .ds-datagrid-list-view .ds-table tbody tr:hover,
+.app .ds-datagrid-list-view .ds-table tbody tr:hover td {
+  background: var(--bg);
+}
+
+.app .ds-datagrid-list-view .ds-sort-btn {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 4px 2px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.app .ds-datagrid-list-view .ds-sort-btn:hover {
+  color: var(--ink);
+  background: transparent;
+}
