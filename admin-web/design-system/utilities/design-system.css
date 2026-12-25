@@ -1105,6 +1105,14 @@
 }
 
 /* ---- DataGrid ---- */
+.ds-datagrid-list-view {
+  overflow: hidden;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+
 .ds-datagrid-toolbar {
   --dg-ctrl-h: 36px;
   display: flex;
@@ -1114,6 +1122,11 @@
   padding: 12px 16px;
   border-bottom: var(--border-width) solid var(--border-color);
   background: var(--color-surface);
+}
+
+.ds-datagrid-list-view .ds-datagrid-toolbar {
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface);
 }
 
 .ds-datagrid-toolbar .ds-search,
@@ -1717,7 +1730,7 @@
 .ds-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--grid-font-size);
+  font-size: var(--type-caption);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1726,13 +1739,13 @@
   top: 0;
   z-index: var(--z-sticky);
   height: var(--grid-header-h);
-  padding: 10px var(--grid-cell-px);
-  background: var(--color-surface);
-  color: var(--color-text-subtle);
-  font-size: 11px;
+  padding: var(--space-3) var(--grid-cell-px);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
   font-weight: var(--p-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  text-transform: none;
+  letter-spacing: normal;
   text-align: left;
   border-bottom: var(--border-width) solid var(--grid-border);
   white-space: nowrap;
@@ -1740,7 +1753,7 @@
 
 .ds-table td {
   height: var(--grid-row-h);
-  padding: 11px var(--grid-cell-px);
+  padding: var(--grid-cell-py) var(--grid-cell-px);
   border-bottom: var(--border-width) solid var(--color-border-subtle);
   color: var(--color-text-primary);
   vertical-align: middle;
@@ -1758,6 +1771,21 @@
 
 .ds-table tbody tr.is-selected {
   background: var(--grid-row-selected-bg);
+}
+
+.ds-datagrid-list-view .ds-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ds-datagrid-list-view .ds-sort-btn {
+  min-height: var(--control-touch-height);
+  color: inherit;
+  font-weight: inherit;
+  text-transform: none;
+}
+
+.ds-datagrid-list-view .ds-sort-btn:hover {
+  color: var(--accent-primary);
 }
 
 .ds-th-check,

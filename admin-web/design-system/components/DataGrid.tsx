@@ -245,7 +245,7 @@ export function DataGrid<T extends { id: string }>({
       <div className="grid-tools ds-datagrid-toolbar">
         <SearchInput
           label={`Filter ${name}`}
-          placeholder="Filter records…"
+          placeholder={`Search ${name.toLowerCase()}…`}
           value={query}
           onChange={(next) => {
             setQuery(next);

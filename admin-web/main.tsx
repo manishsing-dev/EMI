@@ -1586,7 +1586,7 @@ export function App({
                   name="Sales"
                   items={rows.map((sale) => ({ ...sale, id: sale.id }))}
                   allowExport={owner}
-                  defaultView="grid"
+                  defaultView="list"
                   className="sales-records-grid"
                   toolbarExtra={
                     <select

@@ -876,20 +876,13 @@
   .app {
     /* Record tokens inherited from design-system/tokens/_components.scss */
   }
-  .app table :is(th, td, th button, td button, td a, td strong, td small, td span, td .person) {
-    font-size: var(--record-text) !important;
+  .app table:not(.ds-table) :is(th, td, th button, td button, td a, td strong, td small, td span, td .person) {
+    font-size: var(--record-text);
     line-height: 1.45;
     font-variant-numeric: tabular-nums;
     letter-spacing: normal;
   }
   .app table th { font-weight: 600; text-transform: none; }
-  .app .records-grid table.ds-table thead :is(th, th button, th span) {
-    font-size: 11px !important;
-    font-weight: 650;
-    text-transform: uppercase;
-    letter-spacing: 0.05em !important;
-    color: var(--color-text-subtle);
-  }
   .app .records-grid .ds-datagrid-scroll {
     max-height: clamp(320px, calc(100dvh - 340px), var(--grid-max-height));
   }
