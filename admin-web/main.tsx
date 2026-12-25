@@ -1728,6 +1728,29 @@ export function App({
           )}
         </article>
       </main>
+      <nav className="mobile-bottom-nav" aria-label="Quick navigation">
+        {[
+          { idx: 0, label: "Home", Icon: LayoutDashboard },
+          { idx: 1, label: "Workers", Icon: Users },
+          { idx: 3, label: "Assets", Icon: Files },
+          { idx: 8, label: "Devices", Icon: Shield },
+          { idx: 7, label: "Settings", Icon: Settings },
+        ].map(({ idx, label, Icon }) => (
+          <button
+            key={idx}
+            type="button"
+            className={page === idx ? "mobile-nav-item is-active" : "mobile-nav-item"}
+            onClick={() => {
+              setPage(idx);
+              toggle(false);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            <Icon size={18} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
       <GuidedTour
         title={ADMIN_GUIDED_TOURS.overview.label}
         steps={ADMIN_GUIDED_TOURS.overview.steps}

@@ -1655,4 +1655,64 @@
     border-radius: 12px;
     min-height: 40px;
   }
+
+  .app > main {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Floating pill bottom navigation (mobile only, inspired by reference UI) */
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media screen and (max-width: 760px) {
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 50%;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface, #1c1c1f) 92%, transparent);
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    max-width: calc(100vw - 24px);
+  }
+
+  .mobile-bottom-nav .mobile-nav-item {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 58px;
+    min-height: 48px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted, #a1a1aa);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+  }
+
+  .mobile-bottom-nav .mobile-nav-item.is-active {
+    background: var(--accent, #e8643a);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(232, 100, 58, 0.35);
+  }
+
+  .mobile-bottom-nav .mobile-nav-item:active {
+    transform: scale(0.95);
+  }
 }
