@@ -52,7 +52,7 @@ import {
   type DensityMode,
   type ThemeMode,
   type ToastItem,
-} from "./design-system";
+} from "./src/design-system";
 
 type SampleRow = {
   id: string;

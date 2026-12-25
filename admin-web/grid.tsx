@@ -1,4 +1,4 @@
-import { DataGrid, type DataGridColumn } from "./design-system";
+import { DataGrid, type DataGridColumn } from "./src/design-system";
 import type { ReactNode } from "react";
 
 type Column<T> = DataGridColumn<T>;

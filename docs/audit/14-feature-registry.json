@@ -956,7 +956,7 @@
       "module": "Compliance & Dead Code",
       "feature": "Unused AppShell.tsx & One-Off Token Codemod Scripts",
       "status": "DEPRECATED",
-      "frontend": "admin-web/design-system/layouts/AppShell.tsx",
+      "frontend": "admin-web/src/design-system/layouts/AppShell.tsx",
       "backend": "scripts/fix-contrast-tokens.mjs, migrate-css-tokens.mjs, tokenize-learning-center.mjs",
       "android": "N/A",
       "test_evidence": "Unreferenced in app runtime",

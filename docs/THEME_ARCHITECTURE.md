@@ -15,7 +15,7 @@ Both `index.html` and `customer-web/index.html` execute an inline synchronous bo
 
 ## Instant Switching & Persistence
 
-`DesignSystemProvider` (`admin-web/design-system/providers/theme.tsx`) manages runtime state:
+`DesignSystemProvider` (`admin-web/src/design-system/providers/theme.tsx`) manages runtime state:
 - Quick toggle button (`Sun` / `Moon`) in the top header bar.
 - Full selector (`System default`, `Light theme`, `Dark theme`) + Display Density selector (`Compact`, `Comfortable`, `Spacious`) in **Settings** and the **Design system** preview page.
 - Zero page reload required. All charts, DataGrids, dialogs, badges, forms, and surfaces update instantly via CSS custom properties.

@@ -83,7 +83,7 @@ Every finding below is backed by direct source inspection, test execution, or li
 | `admin-web/main.tsx:2715` | `"Cancel agreement"` stub button | UI stub (wire to `#39`) |
 | `android-app/.../MainActivity.kt` | Unregistered offline JSON viewer | Deprecated dead code |
 | `android-app/.../DeviceCompatibilityEngine.kt` | Hardcoded 14-OEM rules (unused at runtime) | Dead runtime module |
-| `admin-web/design-system/layouts/AppShell.tsx` | Unused layout component | Deprecated dead code |
+| `admin-web/src/design-system/layouts/AppShell.tsx` | Unused layout component | Deprecated dead code |
 | `admin-web/design-system-preview.tsx` | Exposed to `owner` in prod (`main.tsx:833`) | Dev screen leaked to prod |
 | `admin-web/main.tsx:194-196` | Unused `voidOpen`, `voidReason`, `voidBusy` state | Dead state |
 | `scripts/fix-contrast-tokens.mjs`, `migrate-css-tokens.mjs`, `tokenize-learning-center.mjs` | One-off unconditional mutating codemods | Deprecated scripts |

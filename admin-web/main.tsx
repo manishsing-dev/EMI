@@ -7,7 +7,7 @@ import { PortfolioPulse } from "./portfolio-pulse";
 import { TeamPerformance, UpcomingEmis } from "./dashboard-widgets";
 import { useState, useEffect, useRef, lazy, Suspense, Fragment, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import "./design-system/tokens.scss";
+import "./src/design-system/tokens.scss";
 import { Staff } from "./staff";
 import { ComplianceSettings } from "./compliance-settings";
 import { DeviceFinancing } from "./device-financing";
@@ -36,8 +36,8 @@ import {
   useDesignSystem,
   type DensityMode,
   type ThemeMode,
-} from "./design-system";
-import { csvCell } from "./design-system/utilities/format";
+} from "./src/design-system";
+import { csvCell } from "./src/design-system/utilities/format";
 import { buildSaleTimeline } from "./sale-timeline";
 import { FinancialCopy, KycFiles } from "./documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
@@ -106,15 +106,15 @@ import {
   Check,
 } from "lucide-react";
 import "@fontsource-variable/inter";
-import "./design-system/utilities/design-system.css";
+import "./src/design-system/utilities/design-system.css";
 import "./style.css";
 import "./retail.css";
-import "./design-system/utilities/responsive.css";
-import "./design-system/utilities/shared-components.scss";
+import "./src/design-system/utilities/responsive.css";
+import "./src/design-system/utilities/shared-components.scss";
 import "./dashboard.scss";
 import {useDirectory} from "./directory";
 import "./learning-center.css";
-import "./design-system/utilities/application.scss";
+import "./src/design-system/utilities/application.scss";
 import { CashClose } from "./cash-close";
 import { Grid } from "./grid";
 import { SaleSecurityIncidents, SecurityIncidentIndex } from "./security-incidents";

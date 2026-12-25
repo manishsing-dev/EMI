@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import type { DeviceControlAction, DeviceFinancingRow, Workspace } from "./model";
 import { connect } from "./hosted";
-import { formatDateTimeIST } from "./design-system/utilities/format";
+import { formatDateTimeIST } from "./src/design-system/utilities/format";
 import { QrCodeSvg } from "./qr-code";
 import { CorporateOnboardingWizard } from "./corporate-onboarding-wizard";
 import "./corporate-mdm.css";

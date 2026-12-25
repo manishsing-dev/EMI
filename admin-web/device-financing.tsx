@@ -30,7 +30,7 @@ import type {
   Workspace,
 } from "./model";
 import { money } from "./charts";
-import { csvCell, formatDateTimeIST } from "./design-system/utilities/format";
+import { csvCell, formatDateTimeIST } from "./src/design-system/utilities/format";
 import { buildPdfBlob, downloadBlob } from "./pdf";
 import { QrCodeSvg } from "./qr-code";
 import {

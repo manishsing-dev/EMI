@@ -1,6 +1,6 @@
 # EMIGuard Design Tokens Reference
 
-## Layer 1 — Primitives (`admin-web/design-system/tokens/primitives.css`)
+## Layer 1 — Primitives (`admin-web/src/design-system/tokens/_primitives.scss`)
 
 Application components must **never** reference primitive color tokens (`--p-*`) directly.
 

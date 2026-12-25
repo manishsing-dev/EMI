@@ -1,4 +1,4 @@
-import { useDesignSystem, type ThemeMode } from "./design-system";
+import { useDesignSystem, type ThemeMode } from "./src/design-system";
 import { ShieldCheck, PanelLeft, LayoutDashboard, Users, Smartphone, Headphones, ClipboardCheck } from "lucide-react";
 import { AllocationEditor, ComplianceReport, AssetHistory, FleetArchive, SeatRequests } from "./corporate-reports";
 import { useEffect, useState, type FormEvent } from "react";

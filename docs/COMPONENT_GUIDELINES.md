@@ -1,6 +1,6 @@
 # EMIGuard Component Guidelines
 
-All shared UI components are exported from `admin-web/design-system/index.ts`. Do not recreate buttons, inputs, tables, badges, or modals inside individual feature pages.
+All shared UI components are exported from `admin-web/src/design-system/index.ts`. Do not recreate buttons, inputs, tables, badges, or modals inside individual feature pages.
 
 ## Buttons (`Button`, `IconButton`)
 
