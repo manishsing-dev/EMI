@@ -229,6 +229,16 @@ begin
   end if;
 
   if clean_state in ('EXECUTED', 'VERIFIED') then
+    if clean_state = 'EXECUTED' then
+      select * into caller from emilock_private.assert_device_caller(p_agreement, p_enrollment_token);
+      perform 1 from public.agreements a where a.shop = caller.shop and a.id = p_agreement for update;
+      select * into cmd_row from public.device_commands c
+        where c.shop = caller.shop and c.loan = p_agreement and c.device = caller.device and c.id = p_command_id
+        for update;
+      if cmd_row.lifecycle_state = 'VERIFIED' then
+        return jsonb_build_object('ok', true, 'lifecycle_state', 'VERIFIED');
+      end if;
+    end if;
     perform emilock_private.device_ack_command(p_agreement, p_command_id, 'ACKED', clean_detail, p_enrollment_token);
     update public.device_commands
     set lifecycle_state = clean_state,

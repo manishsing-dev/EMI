@@ -166,6 +166,7 @@ set demo.uid='${platformAdmin}';`,
         `select public.device_report_command_state($1, $2, 'VERIFIED', 'FULL_RESTRICTED confirmed', $3)`,
         [loanId, fullCmdId, deviceToken],
       );
+      await q(`select public.device_report_command_state($1, $2, 'EXECUTED', 'Late execution receipt', $3)`, [loanId, fullCmdId, deviceToken]);
       await q(
         `select public.device_report_command_state($1, $2, 'UNSUPPORTED', 'Notifications disabled on device', $3)`,
         [loanId, ringCmdId, deviceToken],

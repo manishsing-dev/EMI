@@ -4680,9 +4680,10 @@ Measure enrollment completions / attempts, device-confirmed push wakes / attempt
 | Android Kotlin, Debug APK and lint | `testDebugUnitTest assembleDebug lintDebug` passed for the corporate profile with real restrictions disabled. 54 Kotlin tests passed, 0 failed, 0 skipped. |
 | Supabase Edge integration health | One Deno test passed for the authorized provider probe and secret-safe output. |
 | Portal validation | TypeScript, token validation, secret scanning, formatting, root dependency audit and the Vite demo build passed locally. |
+| Playwright browser suites | Full browser acceptance remains open. The release workflow requires both hosted-auth fixtures and demo browser checks. |
 | Standalone backend prototype | TypeScript build, device command model validation and dependency audit passed after upgrading to Mongoose 9.13.6 and locking dependencies. A live MongoDB instance was unavailable for runtime tests. |
 | Signed APK/AAB | `assembleCorporateQaRelease bundleCorporateQaRelease` stopped at the authorized signing-key check. Version `0.24.0-corporate-qa` (25) is the configured candidate. |
-| Staging deployment and QR | HTTP 403 on the staging catalog. Stage Firebase worker delivery and staging hosting remain unverified. The new migration is local and the production QR metadata was not edited. |
+| Staging deployment and QR | HTTP 403 on the staging catalog. The first GitHub QA run stopped with a missing staging backend URL or publishable key. Stage Firebase worker delivery and staging hosting remain unverified. The new migration is branch-only and production QR metadata retains its prior configuration. |
 | Physical tests and performance | No ADB devices attached. All hardware rows are `BLOCKED_PHYSICAL_QA`. |
 
 The internal debug artifact is `dist-android/SafetyGuard-Corporate-Local-Debug.apk`, `in.emiguard.portal` version `0.20.0` (20), signed by the local Android Debug certificate, with `PUSH_CONFIGURED=true` and real restrictions disabled. It uses the local production-project configuration for compilation and package verification. Keep it out of staged provisioning. Its SHA-256 is `303b0b329d20979ea6569e0d0e79f4ffcae8fc729a9fee970ec4ab9c9327727f`. Its provisioning-format checksum is `MDsLMp0gl56mVp4NDnn0_8ro_HKan-6XDsSrnJMncn8`.

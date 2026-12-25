@@ -17,7 +17,7 @@ try {
     if (m.type() === "error") console.log(m.text().slice(0, 400));
   });
   page.setDefaultTimeout(45000);
-  await page.goto(server.resolvedUrls.local[0]);
+  await page.goto(server.resolvedUrls.local[0], { waitUntil: "domcontentloaded" });
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).first().click();
   await page.locator(".dashboard-page").waitFor();
@@ -28,7 +28,7 @@ try {
   assert.equal(await page.locator(".platform-admin-route").count(), 0);
   await page.getByRole("tab", { name: "Insights" }).click();
   assert.equal(new URL(page.url()).searchParams.get("dashboard"), "insights");
-  await page.getByRole("heading", { name: "Performance & collections" }).waitFor();
+  await page.getByRole("group", { name: "Insights filters" }).waitFor();
   assert.equal(await page.locator(".dashboard-insights-filters select").count(), 1);
   await page.getByLabel("Chart period").selectOption("7");
   await page.getByRole("tab", { name: "Overview" }).click();

@@ -39,6 +39,19 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - name: Validate staging environment and schema
+        run: |
+          set -euo pipefail
+          node tests/check-env.mjs --corporate-qa
+          node --input-type=module -e '
+            const response = await fetch(new URL("/rest/v1/", process.env.EMIGUARD_BACKEND_URL), {
+              headers: { apikey: process.env.EMIGUARD_PUBLISHABLE_KEY }, redirect: "error",
+              signal: AbortSignal.timeout(15_000),
+            });
+            if (!response.ok || !(await response.json()).paths?.["/rpc/device_submit_recovery_location"]) {
+              throw new Error("Staging recovery RPC unavailable. Reconcile and apply the staging migrations before QA distribution.");
+            }
+          '
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -50,7 +63,6 @@ jobs:
       - name: Validate and build portal
         run: |
           set -euo pipefail
-          node tests/check-env.mjs --corporate-qa
           npm ci
           npm run lint
           node scripts/generate-restriction-flags.mjs --check
@@ -62,15 +74,6 @@ jobs:
           npm run build --prefix backend
           npm audit --prefix backend --audit-level=high
           npm run build
-          node --input-type=module -e '
-            const response = await fetch(new URL("/rest/v1/", process.env.EMIGUARD_BACKEND_URL), {
-              headers: { apikey: process.env.EMIGUARD_PUBLISHABLE_KEY }, redirect: "error",
-              signal: AbortSignal.timeout(15_000),
-            });
-            if (!response.ok || !(await response.json()).paths?.["/rpc/device_submit_recovery_location"]) {
-              throw new Error("Staging recovery RPC unavailable. Reconcile and apply the staging migrations before QA distribution.");
-            }
-          '
       - name: Build and verify signed Android QA packages
         working-directory: android-app
         env:

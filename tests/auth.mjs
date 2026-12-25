@@ -242,6 +242,15 @@ try {
       ]);
       return send(result.data);
     }
+    if (path.endsWith("/upsert_customer_profile")) {
+      const d = request.postDataJSON();
+      const [result] = await rows(
+        "select public.upsert_customer_profile($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) as data",
+        [d.p_shop, d.p_customer_id, d.p_name, d.p_phone, d.p_alt_phone, d.p_email,
+          d.p_address, d.p_occupation, d.p_notes, d.p_photo_path, d.p_signature_path, d.p_status],
+      );
+      return send(result.data);
+    }
     if (path.endsWith("/check_device_identifiers")) {
       const { p_shop, p_serial, p_imei1, p_imei2 } = request.postDataJSON();
       const [result] = await rows(
@@ -525,12 +534,12 @@ try {
       await page.locator(".cash-summary-line").filter({ hasText: "Expected" }).getByText("₹123.45", { exact: true }).waitFor();
       await page.getByLabel("Amount (₹)", {exact:true}).fill("123.45");
       await click("Save operation");
-      await page.getByRole("heading", {name:/· submitted/}).waitFor();
+      await page.locator(".shift-statement").getByText("submitted", { exact: true }).waitFor();
       await click("Device Users");
       await click("Add customer");
       await page.getByLabel("Full name").fill("Test User");
       await page.getByLabel("Mobile number").fill("9000000000");
-      await page.getByRole("checkbox").check();
+      await page.getByRole("checkbox", { name: "Customer consented to contact" }).check();
       await click("Save customer");
       await page.getByText("Test User",{exact:true}).waitFor();
       assert.equal(reads, 2);
