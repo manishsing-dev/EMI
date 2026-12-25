@@ -10,6 +10,9 @@ export async function start() {
     await db.transaction(async (tx) => {
       await tx.exec(bootstrap + migration + seed);
     });
+  await db.exec(
+    "drop policy if exists resolve on cases; create policy resolve on cases for update to authenticated using(resolution is null and shop in(select shop from members where role='owner')) with check(shop in(select shop from members where role='owner'));",
+  );
   await db.exec(session);
 }
 import { derive, type Row, type Workspace } from "../../../shared/types/model";
