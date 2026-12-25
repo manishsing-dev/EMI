@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, QrCode, Smartphone, UserPlus, Eraser, ArrowLeft, ArrowRight } from "lucide-react";
-import type { Workspace } from "./src/shared/types/model";
-import { connect } from "./src/shared/lib/hosted";
-import { QrCodeSvg } from "./src/shared/components/qr-code";
+import type { Workspace } from "../../../shared/types/model";
+import { connect } from "../../../shared/lib/hosted";
+import { QrCodeSvg } from "../../../shared/components/qr-code";
 
 type Employee = {
   id: string;

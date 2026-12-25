@@ -13,12 +13,12 @@ import {
   FileCheck2,
   Settings2,
 } from "lucide-react";
-import type { DeviceControlAction, DeviceFinancingRow, Workspace } from "./src/shared/types/model";
-import { connect } from "./src/shared/lib/hosted";
-import { formatDateTimeIST } from "./src/design-system/utilities/format";
-import { QrCodeSvg } from "./src/shared/components/qr-code";
+import type { DeviceControlAction, DeviceFinancingRow, Workspace } from "../../../shared/types/model";
+import { connect } from "../../../shared/lib/hosted";
+import { formatDateTimeIST } from "../../../design-system/utilities/format";
+import { QrCodeSvg } from "../../../shared/components/qr-code";
 import { CorporateOnboardingWizard } from "./corporate-onboarding-wizard";
-import "./corporate-mdm.css";
+import "../corporate-mdm.css";
 
 type Employee = {
   id: string;

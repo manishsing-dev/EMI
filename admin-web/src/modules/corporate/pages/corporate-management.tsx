@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { connect } from "./src/shared/lib/hosted";
+import type { connect } from "../../../shared/lib/hosted";
 
 type Requests = {
   policy: {version: number; screen_capture_disabled: boolean; camera_disabled: boolean} | null;

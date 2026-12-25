@@ -7,7 +7,7 @@
 
 ## 1. Architecture Overview
 
-- **Admin Web Console (`admin-web/corporate-mdm.tsx`):** Shown automatically when built with `VITE_EMIGUARD_PROFILE=corporate_mdm`. Manages employees, device assignments & history, single-use enrollment QR codes, Partial/Full Kiosk Lock, Unlock, Permanent Release, Remote Wipe (with asset ID confirmation), and Managed Google Play app requests.
+- **Admin Web Console (`admin-web/src/modules/corporate/pages/corporate-mdm.tsx`):** Shown automatically when built with `VITE_EMIGUARD_PROFILE=corporate_mdm`. Manages employees, device assignments & history, single-use enrollment QR codes, Partial/Full Kiosk Lock, Unlock, Permanent Release, Remote Wipe (with asset ID confirmation), and Managed Google Play app requests.
 - **Android Agent (`android-app/`):** Built with `EMIGUARD_PROFILE=corporate_mdm` (all 9 Device Owner restriction flags enabled in `config/device-restriction-config.json`). No employee login ID/password required; the device auto-restores its provisioned credential and always displays Company, Employee, Employee ID, Department, Model, Serial, Asset ID, Management Mode, Last Sync, live OS policy state, and IT support phone on the home screen and lock screen (`setShowWhenLocked`).
 - **Supabase Backend (`supabase/migrations/20261224002700` & `20261224002800`):** Additive migrations adding `shops.management_mode`, `emilock_private.platform_admins` guard trigger, `public.corporate_employees`, `public.corporate_device_assignments`, `public.corporate_managed_apps`, and `public.issue_corporate_remote_wipe()`.
 

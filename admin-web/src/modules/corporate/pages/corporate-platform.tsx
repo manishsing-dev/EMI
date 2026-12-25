@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { connect } from "./src/shared/lib/hosted";
+import type { connect } from "../../../shared/lib/hosted";
 
 const metrics = [
   ["registered_companies", "Registered companies"], ["active_companies", "Active companies"],

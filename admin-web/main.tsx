@@ -20,14 +20,14 @@ import {OwnerPayments} from "./owner-qr";
 const PushConsole = lazy(()=>import("./push-console").then(m=>({default:m.PushConsole})));
 const LearningCenter = lazy(() => import("./learning-center"));
 const DesignSystemPreview = lazy(() => import("./design-system-preview"));
-const CorporateSetupLazy = lazy(() => import("./corporate-setup").then((m) => ({ default: m.CompanySetup })));
-const CorporateBrandingLazy = lazy(() => import("./corporate-branding").then((m) => ({ default: m.CorporateBranding })));
-const CorporatePlatformLazy = lazy(() => import("./corporate-platform").then((m) => ({ default: m.CorporatePlatform })));
-const CorporateManagementLazy = lazy(() => import("./corporate-management").then((m) => ({ default: m.CorporateManagement })));
-const CorporateApplicationsLazy = lazy(() => import("./corporate-applications").then((m) => ({ default: m.CorporateApplications })));
-const CorporateComplianceReportLazy = lazy(() => import("./corporate-reports").then((m) => ({ default: m.ComplianceReport })));
-const CorporateSupportCasesLazy = lazy(() => import("./corporate-support-cases").then((m) => ({ default: m.CorporateSupportCases })));
-import "./corporate-applications.css";
+const CorporateSetupLazy = lazy(() => import("./src/modules/corporate/pages/corporate-setup").then((m) => ({ default: m.CompanySetup })));
+const CorporateBrandingLazy = lazy(() => import("./src/modules/corporate/pages/corporate-branding").then((m) => ({ default: m.CorporateBranding })));
+const CorporatePlatformLazy = lazy(() => import("./src/modules/corporate/pages/corporate-platform").then((m) => ({ default: m.CorporatePlatform })));
+const CorporateManagementLazy = lazy(() => import("./src/modules/corporate/pages/corporate-management").then((m) => ({ default: m.CorporateManagement })));
+const CorporateApplicationsLazy = lazy(() => import("./src/modules/corporate/pages/corporate-applications").then((m) => ({ default: m.CorporateApplications })));
+const CorporateComplianceReportLazy = lazy(() => import("./src/modules/corporate/pages/corporate-reports").then((m) => ({ default: m.ComplianceReport })));
+const CorporateSupportCasesLazy = lazy(() => import("./src/modules/corporate/pages/corporate-support-cases").then((m) => ({ default: m.CorporateSupportCases })));
+import "./src/modules/corporate/corporate-applications.css";
 import { connect as connectHosted } from "./src/shared/lib/hosted";
 import {
   DesignSystemProvider,

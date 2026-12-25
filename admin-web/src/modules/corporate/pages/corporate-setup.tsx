@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { connect } from "./src/shared/lib/hosted";
+import type { connect } from "../../../shared/lib/hosted";
 
 const noticeLabels: Record<string,string> = {
   licenses_expiring: "License allocations expiring in 30 days",

@@ -59,7 +59,7 @@ test("corporate_mdm is wired across Android Gradle, PolicyEngine, FinancingProvi
   const vite = readFileSync("vite.config.ts", "utf8");
   assert.ok(vite.includes('"corporate_mdm"'));
 
-  const consolePath = "admin-web/corporate-mdm.tsx";
+  const consolePath = "admin-web/src/modules/corporate/pages/corporate-mdm.tsx";
   assert.ok(existsSync(consolePath));
   const webConsole = readFileSync(consolePath, "utf8");
   assert.ok(webConsole.includes("issue_corporate_remote_wipe"));
