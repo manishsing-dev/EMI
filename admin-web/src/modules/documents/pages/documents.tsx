@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import type { Row, Workspace } from "./src/shared/types/model";
-import { money } from "./src/shared/components/charts";
-import { buildPdfBlob, downloadBlob, sha256Hex } from "./src/shared/lib/pdf";
+import type { Row, Workspace } from "../../../shared/types/model";
+import { money } from "../../../shared/components/charts";
+import { buildPdfBlob, downloadBlob, sha256Hex } from "../../../shared/lib/pdf";
 
 type Documents = NonNullable<Workspace["documents"]>;
 

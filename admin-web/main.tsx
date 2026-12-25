@@ -39,7 +39,7 @@ import {
 } from "./src/design-system";
 import { csvCell } from "./src/design-system/utilities/format";
 import { buildSaleTimeline } from "./src/shared/lib/sale-timeline";
-import { FinancialCopy, KycFiles } from "./documents";
+import { FinancialCopy, KycFiles } from "./src/modules/documents/pages/documents";
 import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
 import { NewSaleWizard, type RegistrationPrefill } from "./new-sale-wizard";
 import { QrCodeSvg } from "./src/shared/components/qr-code";
