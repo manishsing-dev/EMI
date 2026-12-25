@@ -1106,8 +1106,8 @@ export function DeviceFinancing({
       {selected && (
         <section ref={detailRef} className={embedded ? "financing-detail is-embedded" : "panel financing-detail"}>
           {!embedded && (
-            <div className="row">
-              <div>
+            <div className="row financing-detail-head">
+              <div className="financing-detail-copy">
                 <h2>{selected.model} · {selected.customer_name}</h2>
                 <small>
                   {selected.branch} · Balance {money(selected.balance)} · {selected.dpd} DPD ·{" "}

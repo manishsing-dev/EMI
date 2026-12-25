@@ -171,4 +171,18 @@
   --entity-card-chip-border: var(--p-neutral-700);
   --entity-card-avatar-ring: var(--p-neutral-800);
   --entity-card-shadow: var(--p-shadow-dark-sm);
+
+  /* ---- Precision Frosted Surface & Canvas Atmosphere ---- */
+  --surface-canvas-glow:
+    radial-gradient(ellipse 80% 48% at 15% -5%, rgba(35, 107, 96, 0.24), transparent 62%),
+    radial-gradient(ellipse 68% 42% at 92% 8%, rgba(168, 132, 58, 0.14), transparent 58%),
+    radial-gradient(ellipse 60% 45% at 55% 100%, rgba(15, 76, 69, 0.2), transparent 64%);
+  --color-card-glass: rgba(32, 44, 53, 0.92);
+  --color-card-inset: rgba(16, 24, 32, 0.55);
+  --color-card-hairline: rgba(128, 181, 170, 0.14);
+  --color-nav-glass: rgba(23, 33, 43, 0.94);
+  --color-on-primary-soft: rgba(255, 255, 255, 0.2);
+  --shadow-soft-card: var(--p-shadow-soft-dark);
+  --shadow-pill-active: var(--p-shadow-pill-active);
+  --radius-card-soft: var(--p-radius-2xl);
 }

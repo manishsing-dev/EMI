@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Calendar, Receipt } from "lucide-react";
-import { DataView, EntityCard, StatCard, StatusBadge } from "../../../design-system";
+import { DataView, EntityCard, StatusBadge } from "../../../design-system";
 import { date, money } from "../../../shared/components/charts";
 import { Grid } from "../../../shared/components/grid";
 import { ENROLLMENT_LABELS, type EnrollmentStatus } from "../../../shared/lib/sale-utils";
@@ -102,29 +102,48 @@ export function SalesCollectionsPage({
       {(page === 4 || (page === 3 && saleView === "sales")) && (
         <section className="u-stack-md">
           {page === 3 && (
-            <div className="alloc-kpi-grid" aria-label="Allocation summary">
-              <StatCard label="All plans" value={list.length} />
-              <StatCard
-                label="Due or overdue"
-                value={
-                  list.filter(
-                    (l) =>
-                      matchesEmiFilter(l, "Due today", today, weekOut) ||
-                      matchesEmiFilter(l, "Overdue", today, weekOut),
-                  ).length
-                }
-                tone="warning"
-              />
-              <StatCard
-                label="Left to collect"
-                value={money(list.reduce((acc, l) => acc + Number(l.balance || 0), 0))}
-                tone="info"
-              />
-              <StatCard
-                label="Already paid"
-                value={money(list.reduce((acc, l) => acc + Number(l.paid || 0), 0))}
-                tone="success"
-              />
+            <div className="alloc-summary-strip" role="region" aria-label="Allocation summary">
+              <button
+                type="button"
+                className="alloc-summary-cell"
+                onClick={() => {
+                  select("");
+                  limit(12);
+                }}
+              >
+                <span className="alloc-summary-label">All plans</span>
+                <strong className="ds-numeric">{list.length}</strong>
+              </button>
+              <span className="alloc-summary-divider" aria-hidden="true" />
+              <button
+                type="button"
+                className="alloc-summary-cell"
+                data-tone="danger"
+                onClick={() => {
+                  select("Active");
+                  limit(12);
+                }}
+              >
+                <span className="alloc-summary-label">Left to collect</span>
+                <strong className="ds-numeric">
+                  {money(list.reduce((acc, l) => acc + Number(l.balance || 0), 0))}
+                </strong>
+              </button>
+              <span className="alloc-summary-divider" aria-hidden="true" />
+              <button
+                type="button"
+                className="alloc-summary-cell"
+                data-tone="success"
+                onClick={() => {
+                  select("Completed");
+                  limit(12);
+                }}
+              >
+                <span className="alloc-summary-label">Already paid</span>
+                <strong className="ds-numeric">
+                  {money(list.reduce((acc, l) => acc + Number(l.paid || 0), 0))}
+                </strong>
+              </button>
             </div>
           )}
           <div className="pad filter-header alloc-filter-bar">

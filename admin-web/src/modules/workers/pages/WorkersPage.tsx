@@ -133,57 +133,57 @@ export function WorkersPage({
                 return (
                   <article
                     key={c.id}
-                    className={`worker-card${checked ? " is-selected" : ""}`}
+                    className={`worker-card worker-card-rect${checked ? " is-selected" : ""}`}
                     data-status={status}
                   >
-                    <div className="worker-card-top">
-                      <label className="worker-card-check" aria-label={`Select ${c.name}`}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) => toggleSelect(c.id, e.target.checked)}
-                        />
-                      </label>
-                      <StatusBadge status={status} />
-                    </div>
-
-                    <div className="worker-card-identity">
-                      <div className="worker-avatar-wrap">
+                    <div className="worker-rect-main">
+                      <div className="worker-rect-thumb">
                         <span
                           aria-hidden="true"
-                          className={`worker-avatar avatar a${Number.isNaN(avatarTone) ? 0 : avatarTone}`}
+                          className={`worker-rect-avatar a${Number.isNaN(avatarTone) ? 0 : avatarTone}`}
                         >
                           {initials(c.name)}
                         </span>
-                        <span className="worker-status-dot" data-status={status} aria-hidden="true" />
+                        <label className="worker-rect-check" aria-label={`Select ${c.name}`}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => toggleSelect(c.id, e.target.checked)}
+                          />
+                        </label>
                       </div>
-                      <h3 className="worker-card-name">{c.name}</h3>
-                      <p className="worker-card-phone ds-mono">{mask(c.phone)}</p>
-                    </div>
 
-                    <div className="worker-card-stats">
-                      <div>
-                        <strong className="ds-numeric">{c.count}</strong>
-                        <span>{c.count === 1 ? "Sale" : "Sales"}</span>
-                      </div>
-                      <div>
-                        <strong
-                          className="ds-numeric worker-pending-val"
-                          data-has-due={c.outstanding > 0 ? "true" : "false"}
-                        >
-                          {money(c.outstanding)}
-                        </strong>
-                        <span>Left to pay</span>
-                      </div>
-                      <div>
-                        <strong>{c.branchName || "Main"}</strong>
-                        <span>Branch</span>
+                      <div className="worker-rect-body">
+                        <div className="worker-rect-top">
+                          <h3 className="worker-rect-name">{c.name}</h3>
+                          <strong
+                            className="worker-rect-amount ds-numeric"
+                            data-has-due={c.outstanding > 0 ? "true" : "false"}
+                          >
+                            {c.outstanding > 0 ? money(c.outstanding) : "Settled"}
+                          </strong>
+                        </div>
+                        <p className="worker-rect-contact">
+                          <span className="ds-mono">{mask(c.phone)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="ds-numeric">{c.count} {c.count === 1 ? "sale" : "sales"}</span>
+                          {c.branchName ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{c.branchName}</span>
+                            </>
+                          ) : null}
+                        </p>
+                        <div className="worker-rect-status">
+                          <StatusBadge status={status} />
+                          <span className="worker-rect-due">{dueLabel}</span>
+                        </div>
                       </div>
                     </div>
 
                     <div className="worker-progress-block">
                       <div className="worker-progress-label">
-                        <span>{dueLabel}</span>
+                        <span>Repayment progress</span>
                         <span className="ds-numeric">{pct}% paid</span>
                       </div>
                       <div className="worker-progress-track" aria-hidden="true">
