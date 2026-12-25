@@ -4,6 +4,7 @@ interface AppHeaderProps {
   compact: boolean;
   onToggleCompact: () => void;
   onOpenMobileMenu: () => void;
+  mobileMenuOpen: boolean;
   search: string;
   onSearchChange: (value: string) => void;
   branch: string;
@@ -21,6 +22,7 @@ export function AppHeader({
   compact,
   onToggleCompact,
   onOpenMobileMenu,
+  mobileMenuOpen,
   search,
   onSearchChange,
   branch,
@@ -43,14 +45,14 @@ export function AppHeader({
       >
         <Menu />
       </button>
-      <button className="mobile" aria-label="Navigation" onClick={onOpenMobileMenu}>
+      <button className="mobile" aria-label="Navigation" aria-expanded={mobileMenuOpen} aria-controls="workspace-sidebar" onClick={onOpenMobileMenu}>
         <Menu />
       </button>
       <div className="search" data-tour="global-search">
         <Search aria-hidden="true" />
         <input
           aria-label="Search records"
-          placeholder="Search customers, devices, IDs..."
+          placeholder="Search records…"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
         />

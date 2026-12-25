@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { TabPanel } from "../../../design-system";
 import {
   buildProvisioningPayload,
   computeFinancialBreakdown,
@@ -80,6 +81,7 @@ export interface AgreementDetailsViewProps {
 }
 
 export function AgreementDetailsView(p: AgreementDetailsViewProps) {
+  const tabsId = useId();
   const { current, today, owner, clerk, workspace, payments, saleTab, setSaleTab, setPaymentsView, show, pick, setReceipt, go, setLinkNotice, onReload, onDeviceChanged } = p;
   const breakdown = computeFinancialBreakdown(current);
   const lifecycle = deriveEnrollmentLifecycle({
@@ -102,6 +104,7 @@ export function AgreementDetailsView(p: AgreementDetailsViewProps) {
       <AgreementHero
         current={current} today={today} breakdown={breakdown} lifecycle={lifecycle}
         inventoryIntegrationEnabled={p.inventoryIntegrationEnabled} saleTab={saleTab}
+        tabsId={tabsId}
         releaseWizardOpen={p.releaseWizardOpen} linkNotice={p.linkNotice}
         onSelectTab={(key) => { setSaleTab(key); p.setReleaseWizardOpen(false); if (key === "device") p.setShowSaleDevice(true); }}
         onCollectPayment={() => show("Record payment")}
@@ -121,7 +124,7 @@ export function AgreementDetailsView(p: AgreementDetailsViewProps) {
           onVoided={async () => { await onReload(); onDeviceChanged(); }}
         />
       ) : (
-        <>
+        <TabPanel tabsId={tabsId} tabKey={saleTab} active className="agreement-section">
           {saleTab === "overview" && (
             <AgreementOverviewTab current={current} breakdown={breakdown} lifecycle={lifecycle} onOpenDevice={() => setSaleTab("device")} />
           )}
@@ -205,7 +208,7 @@ export function AgreementDetailsView(p: AgreementDetailsViewProps) {
           {saleTab === "activity" && (
             <AgreementActivityTab current={current} owner={owner} workspace={workspace} onResolveDispute={(caseId) => { setReceipt(caseId); show("Resolve dispute"); }} />
           )}
-        </>
+        </TabPanel>
       )}
     </div>
   );

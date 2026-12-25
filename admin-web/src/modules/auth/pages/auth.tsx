@@ -16,7 +16,7 @@ import {
 } from "../../../shell/constants";
 import { PlatformSuperAdminPage } from "../../corporate/pages/PlatformSuperAdminPage";
 import { GuarantorPortal } from "../../guarantors/pages/guarantor-portal";
-import "../auth.css";
+import { AccessLayout } from "../components/AccessLayout";
 type DashboardProps = {
   workspace: Workspace;
   initial: ReturnType<typeof derive>;
@@ -452,13 +452,10 @@ export function Auth({
     ready: "Opening workspace…",
   };
   return (
-    <main className="app auth">
-      <section>
-        <div className="brand">
-          <ShieldCheck />
-          EMI<span>Guard</span>
-        </div>
-        <h1>{client ? titles[step] : "Supabase setup required"}</h1>
+    <AccessLayout
+      title={client ? titles[step] : "Supabase setup required"}
+      description={step === "login" ? "Use your work email to open your company workspace." : undefined}
+    >
         {!client ? (
           <p>
             Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local
@@ -699,7 +696,6 @@ export function Auth({
             )}
           </>
         )}
-      </section>
-    </main>
+    </AccessLayout>
   );
 }

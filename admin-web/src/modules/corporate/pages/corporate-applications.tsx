@@ -1,4 +1,5 @@
-import { useDesignSystem, type ThemeMode } from "../../../design-system";
+import { Button, Field, Input } from "../../../design-system";
+import { AccessLayout, AppearanceSelect } from "../../auth/components/AccessLayout";
 import { ShieldCheck, PanelLeft, LayoutDashboard, Users, Smartphone, Headphones, ClipboardCheck } from "lucide-react";
 import { AllocationEditor, ComplianceReport, AssetHistory, FleetArchive, SeatRequests } from "./corporate-reports";
 import { useEffect, useState, type FormEvent } from "react";
@@ -48,7 +49,6 @@ export function CorporateApplications({
   workspace: boolean;
   embedded?: boolean;
 }) {
-  const {themeMode, setThemeMode} = useDesignSystem();
   const [client] = useState(() => connect());
   const [principal, setPrincipal] = useState("");
   const [initializing, setInitializing] = useState(true);
@@ -80,14 +80,19 @@ export function CorporateApplications({
       </div>
     );
   }
+  if (!principal) {
+    return initializing ? (
+      <AccessLayout title={workspace ? "Company workspace" : review ? "Company application review" : "Register your company"} company><p role="status">Checking your session…</p></AccessLayout>
+    ) : (
+      <ApplicationSession key={principal} client={client} principal={principal} review={review} workspace={workspace} embedded={false} />
+    );
+  }
   return (
     <main className="corporate-journey">
-      <header className="guard-header">
+      <div className="guard-header">
         <div><span className="guard-brand"><ShieldCheck aria-hidden size={18} /> Safety Guard</span><h1>{workspace ? "Company workspace" : review ? "Company application review" : "Register your company"}</h1></div>
-        <label>Appearance<select value={themeMode} onChange={e => setThemeMode(e.target.value as ThemeMode)}>
-          <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-        </select></label>
-      </header>
+        <AppearanceSelect />
+      </div>
       {initializing ? <p role="status">Opening Safety Guard…</p>
         : <ApplicationSession key={principal} client={client} principal={principal} review={review} workspace={workspace} embedded={false} />}
     </main>
@@ -114,6 +119,7 @@ function ApplicationSession({ client, principal, review, workspace, embedded }: 
   const [editingDetails, setEditingDetails] = useState<VerificationDetails | null>(null);
   const [reviewDetails, setReviewDetails] = useState<{id: string; details: VerificationDetails | null} | null>(null);
   const [signup, setSignup] = useState(false);
+  const [showNewApplication, setShowNewApplication] = useState(false);
 
   async function listApplications() {
     const result = await client.rpc("corporate_list_applications", { p_review_queue: review });
@@ -169,6 +175,44 @@ function ApplicationSession({ client, principal, review, workspace, embedded }: 
     return result.data as VerificationDetails | null;
   }
 
+  async function submitAccount(data: FormData) {
+    const email = String(data.get("email"));
+    const password = String(data.get("password"));
+    if (signup && password !== data.get("confirmation")) {
+      setError("The passwords must match.");
+      return;
+    }
+    const result = signup ? await client.auth.signUp({ email, password, options: { emailRedirectTo: location.href } })
+      : await client.auth.signInWithPassword({ email, password });
+    if (result.error) throw result.error;
+    if (signup && !result.data.session) setMessage("Check your work email for a verification link.");
+  }
+
+  if (!principal && !embedded) {
+    const canCreate = !review && (!workspace || new URLSearchParams(location.search).has("invite"));
+    return (
+      <AccessLayout company title={workspace ? "Company workspace" : review ? "Company application review" : "Register your company"}
+        description={signup ? "Create your administrator account to start the application." : "Sign in to start or continue your company application."}>
+        <form onSubmit={event => form(event, submitAccount)}>
+          <Field label="Work email" htmlFor="company-email"><Input id="company-email" name="email" type="email" autoComplete="email" required /></Field>
+          <Field label="Password" htmlFor="company-password" description={signup ? "Use at least 12 characters." : undefined}>
+            <Input id="company-password" name="password" type="password" minLength={signup ? 12 : 1} autoComplete={signup ? "new-password" : "current-password"} required />
+          </Field>
+          {signup && <Field label="Confirm password" htmlFor="company-confirmation"><Input id="company-confirmation" name="confirmation" type="password" minLength={12} autoComplete="new-password" required /></Field>}
+          {error && <p role="alert">{error}</p>}
+          {message && <p role="status">{message}</p>}
+          <Button type="submit" variant="brand" fullWidth loading={busy}>{signup ? "Create account" : "Sign in"}</Button>
+        </form>
+        {canCreate && <div className="access-alternative">
+          <p>{signup ? "Already have an account?" : "New to Safety Guard?"}</p>
+          <Button variant="outline" fullWidth disabled={busy} onClick={() => { setError(""); setMessage(""); setSignup(value => !value); }}>
+            {signup ? "Use an existing account" : "Create a company administrator account"}
+          </Button>
+        </div>}
+      </AccessLayout>
+    );
+  }
+
   return (
     <>
       {principal && !embedded && <button disabled={busy} onClick={() => void act(async () => {
@@ -178,17 +222,7 @@ function ApplicationSession({ client, principal, review, workspace, embedded }: 
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
       {!principal ? (
-        <form className="panel" onSubmit={event => form(event, async data => {
-          const email = String(data.get("email"));
-          const password = String(data.get("password"));
-          if (signup && password !== data.get("confirmation")) {
-            throw new Error("Passwords do not match");
-          }
-          const result = signup ? await client.auth.signUp({ email, password, options: { emailRedirectTo: location.href } })
-            : await client.auth.signInWithPassword({ email, password });
-          if (result.error) throw result.error;
-          if (signup && !result.data.session) setMessage("Check your email to verify your account.");
-        })}>
+        <form className="panel" onSubmit={event => form(event, submitAccount)}>
           <label>Work email <input name="email" type="email" autoComplete="email" required /></label>
           <label>Password <input name="password" type="password" minLength={signup ? 12 : 1}
             autoComplete={signup ? "new-password" : "current-password"} required /></label>
@@ -244,7 +278,7 @@ function ApplicationSession({ client, principal, review, workspace, embedded }: 
           {review && !embedded && <CorporatePlatform client={client} revision={applications.map(application => application.id + application.state).join(",")} />}
           {review && !embedded && <SeatRequests client={client} />}
           {review && !embedded && <CorporateSupportCases client={client} platform />}
-          {!review && <form className="panel" key={editing?.id ?? "new"} onSubmit={event => form(event, async data => {
+          {!review && (applications.length === 0 || editing || showNewApplication) && <form className="panel company-application-form" key={editing?.id ?? "new"} onSubmit={event => form(event, async data => {
             const result = await client.rpc("corporate_submit_verified_company", {
               p_application: editing?.id ?? null,
               p_display_name: data.get("display"),
@@ -264,27 +298,40 @@ function ApplicationSession({ client, principal, review, workspace, embedded }: 
             setApplications(await listApplications());
             setEditing(null);
             setEditingDetails(null);
+            setShowNewApplication(false);
             setMessage(`Application submitted. Reference ${result.data}`);
           })}>
             <h2>{editing ? "Update application" : "Company application"}</h2>
-            <label>Legal name <input name="legal" defaultValue={editing?.legal_name} minLength={2} maxLength={200} required /></label>
-            <label>Display name <input name="display" defaultValue={editing?.display_name} minLength={2} maxLength={120} required /></label>
-            <label>Requested seats <input name="seats" type="number" defaultValue={editing?.requested_seats} min={1} max={100000} required /></label>
-            <label>Industry <input name="industry" minLength={2} maxLength={100} defaultValue={editingDetails?.industry} required /></label>
-            <label>Business type <input name="businessType" minLength={2} maxLength={80} defaultValue={editingDetails?.business_type} required /></label>
-            <label>Business email <input name="businessEmail" type="email" maxLength={254} defaultValue={editingDetails?.business_email} required /></label>
-            <label>Business phone <input name="phone" type="tel" minLength={7} maxLength={32} defaultValue={editingDetails?.business_phone} required /></label>
-            <label>Registered business address <textarea name="address" minLength={8} maxLength={400} defaultValue={editingDetails?.business_address} required /></label>
-            <label>Registration number, if applicable <input name="registration" maxLength={80} defaultValue={editingDetails?.registration_number} /></label>
-            <label>Authorized representative <input name="representative" minLength={2} maxLength={120} defaultValue={editingDetails?.representative} required /></label>
-            <label>Intended business use <textarea name="useCase" minLength={10} maxLength={1000} defaultValue={editingDetails?.use_case} required /></label>
-            <label>Estimated employees <input name="employees" type="number" min={1} max={1000000} defaultValue={editingDetails?.estimated_employees} required /></label>
-            <label>Number of branches <input name="branches" type="number" min={1} max={10000} defaultValue={editingDetails?.branch_count} required /></label>
+            <fieldset className="company-application-fields">
+              <legend>Company identity</legend>
+              <label>Legal name <input name="legal" defaultValue={editing?.legal_name} minLength={2} maxLength={200} required /></label>
+              <label>Display name <input name="display" defaultValue={editing?.display_name} minLength={2} maxLength={120} required /></label>
+              <label>Industry <input name="industry" minLength={2} maxLength={100} defaultValue={editingDetails?.industry} required /></label>
+              <label>Business type <input name="businessType" minLength={2} maxLength={80} defaultValue={editingDetails?.business_type} required /></label>
+              <label>Registration number, if applicable <input name="registration" maxLength={80} defaultValue={editingDetails?.registration_number} /></label>
+              <label className="company-application-wide">Registered business address <textarea name="address" minLength={8} maxLength={400} defaultValue={editingDetails?.business_address} required /></label>
+            </fieldset>
+            <fieldset className="company-application-fields">
+              <legend>Business contact</legend>
+              <label>Authorized representative <input name="representative" minLength={2} maxLength={120} defaultValue={editingDetails?.representative} required /></label>
+              <label>Business email <input name="businessEmail" type="email" maxLength={254} defaultValue={editingDetails?.business_email} required /></label>
+              <label>Business phone <input name="phone" type="tel" minLength={7} maxLength={32} defaultValue={editingDetails?.business_phone} required /></label>
+            </fieldset>
+            <fieldset className="company-application-fields">
+              <legend>Device rollout</legend>
+              <label>Requested seats <input name="seats" type="number" defaultValue={editing?.requested_seats} min={1} max={100000} required /></label>
+              <label>Estimated employees <input name="employees" type="number" min={1} max={1000000} defaultValue={editingDetails?.estimated_employees} required /></label>
+              <label>Number of branches <input name="branches" type="number" min={1} max={10000} defaultValue={editingDetails?.branch_count} required /></label>
+              <label className="company-application-wide">Intended business use <textarea name="useCase" minLength={10} maxLength={1000} defaultValue={editingDetails?.use_case} required /></label>
+            </fieldset>
             <RegistrationDocuments client={client} />
-            <button disabled={busy}>{editing ? "Resubmit application" : "Submit application"}</button>
+            <Button type="submit" variant="brand" loading={busy}>{editing ? "Resubmit application" : "Submit application"}</Button>
           </form>}
-          <section className="panel">
+          <section className="panel company-application-list">
             <h2>{review ? "Review queue" : "Your applications"}</h2>
+            {!review && applications.length > 0 && !editing && !showNewApplication && (
+              <Button variant="outline" onClick={() => setShowNewApplication(true)}>Start a company application</Button>
+            )}
             {!applications.length && <p>No applications to display.</p>}
             {applications.map(application => (
               <article key={application.id}>

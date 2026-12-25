@@ -11,6 +11,8 @@ import { money, date } from "../admin-web/src/shared/components/charts";
 import { connect } from "../admin-web/src/shared/lib/hosted";
 import { OwnerQr } from "../admin-web/src/modules/finance/pages/owner-qr";
 import { isValidHttpsUrl } from "../admin-web/src/shared/lib/sale-utils";
+import { DesignSystemProvider, useDesignSystem } from "../admin-web/src/design-system";
+import { AppearanceSelect } from "../admin-web/src/modules/auth/components/AccessLayout";
 
 type Item = { day: string; amount: number; paid: number; number: string };
 type Statement = {
@@ -102,6 +104,7 @@ function read(raw: string): Statement {
 }
 
 function Portal() {
+  const { isDark } = useDesignSystem();
   const [mode, setMode] = useState<"live" | "offline">(supabase ? "live" : "offline");
   const [data, set] = useState<Statement>();
   const [error, fail] = useState(false);
@@ -152,11 +155,11 @@ function Portal() {
   }
 
   return (
-    <div className="app">
+    <main className={isDark ? "app borrower-portal dark" : "app borrower-portal"}>
       <article className="u-portal-container">
-        <div className="brand">
-          <ShieldCheck />
-          EMI<span>Guard</span>
+        <div className="borrower-portal-bar">
+          <div className="access-brand"><span className="access-mark"><ShieldCheck size={22} aria-hidden="true" /></span>EMIGuard</div>
+          <AppearanceSelect />
         </div>
 
         {!supabase && (
@@ -400,7 +403,7 @@ function Portal() {
           </>
         )}
       </article>
-    </div>
+    </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<Portal />);
+createRoot(document.getElementById("root")!).render(<DesignSystemProvider><Portal /></DesignSystemProvider>);

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { Badge, Button, DataGrid, ErrorState, LoadingIndicator, Tabs, TabPanel } from "../../../design-system";
 import { connect } from "../../../shared/lib/hosted";
 import { formatDateTimeIST } from "../../../design-system/utilities/format";
 import {
@@ -60,7 +61,20 @@ type AssetDetailsData = {
   } | null;
   recovery_incidents: Array<Record<string, any>>;
   assignments: Array<Record<string, any>>;
-  commands: Array<Record<string, any>>;
+  commands: Array<{
+    id: string;
+    status: string;
+    lifecycle_state: string | null;
+    command_type: string;
+    requested_by: string | null;
+    queued_at: string;
+    delivered_at: string | null;
+    executed_at: string | null;
+    verified_at: string | null;
+    expires_at: string | null;
+    failed_reason: string | null;
+    verification_detail: string | null;
+  }>;
   audit_history: Array<Record<string, any>>;
 };
 
@@ -85,6 +99,7 @@ export function CorporateAssetDetailsPanel({
   owner: boolean;
 }) {
   const client = connect();
+  const tabsId = useId();
   const [data, setData] = useState<AssetDetailsData | null>(null);
   const [tab, setTab] = useState<AssetTab>("overview");
   const [loading, setLoading] = useState(false);
@@ -138,8 +153,8 @@ export function CorporateAssetDetailsPanel({
 
   if (!client) return null;
   if (!data) return error
-    ? <div className="mdm-banner is-error" role="status">{error}</div>
-    : <p className="empty">Loading asset details…</p>;
+    ? <ErrorState title="Asset details unavailable" description={error} onRetry={() => void load()} />
+    : <LoadingIndicator label="Loading asset details…" />;
 
   const avail = deriveDeviceAvailability(data.availability.last_communication_at);
   const openIncident = data.recovery_incidents.find((r) => r.status === "open");
@@ -188,11 +203,11 @@ export function CorporateAssetDetailsPanel({
   }
 
   return (
-    <div className="mdm-card" style={{ padding: 16 }}>
+    <section className="mdm-card asset-recovery-panel" aria-label="Corporate asset details">
       <div className="mdm-card-head">
         <div>
           <h3>
-            Unified Asset · {data.device.brand ? `${data.device.brand} ` : ""}{data.device.model} ({data.asset_ref})
+            {data.device.brand ? `${data.device.brand} ` : ""}{data.device.model} ({data.asset_ref})
           </h3>
           <small>
             Device User: <strong>{data.device_user.name}</strong>
@@ -207,8 +222,8 @@ export function CorporateAssetDetailsPanel({
       </div>
       {error && <div className="mdm-banner is-error" role="status">{error} Last received details are shown.</div>}
       {owner && !released && (
-        <form className="mdm-stack" onSubmit={(event) => { event.preventDefault(); void requestRecovery(); }}>
-          <div className="mdm-row">
+        <form className="asset-recovery-form" onSubmit={(event) => { event.preventDefault(); void requestRecovery(); }}>
+          <div className="asset-recovery-fields">
             <label className="mdm-field">Recovery action
               <select value={recoveryAction} onChange={(event) => setRecoveryAction(event.target.value)}>
                 <option value="ring_phone">Ring device</option>
@@ -220,35 +235,29 @@ export function CorporateAssetDetailsPanel({
             <label className="mdm-field">Recovery reason
               <input value={reason} onChange={(event) => setReason(event.target.value)} minLength={3} maxLength={500} required />
             </label>
-            <button type="submit" className="mdm-btn is-primary" disabled={commandBusy || reason.trim().length < 3}>Request recovery</button>
-            <button type="button" className="mdm-btn" disabled={commandBusy || !caps?.fcm_token_registered} onClick={() => void requestRecovery(true)}>Request device check-in</button>
+          </div>
+          <div className="asset-recovery-actions">
+            <Button type="submit" variant="brand" disabled={commandBusy || reason.trim().length < 3}>Request recovery</Button>
+            <Button variant="outline" disabled={commandBusy || !caps?.fcm_token_registered} onClick={() => void requestRecovery(true)}>Request device check-in</Button>
           </div>
         </form>
       )}
       {feedback && <p role="status">{feedback}</p>}
 
-      <nav className="mdm-nav" aria-label="Asset detail tabs" style={{ marginTop: 10 }}>
-        {(
-          [
-            ["overview", "Overview"],
-            ["location", "Location & Recovery"],
-            ["device", "Device Health"],
-            ["assignments", `Assignments (${data.assignments.length})`],
-            ["capabilities", "Capabilities"],
-            ["commands", `Commands (${data.commands.length})`],
-            ["audit", `Audit (${data.audit_history.length})`],
-          ] as const
-        ).map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            className={`mdm-nav-btn${tab === k ? " is-active" : ""}`}
-            onClick={() => setTab(k)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+      <Tabs<AssetTab> id={tabsId} active={tab} onChange={setTab} label="Asset detail tabs" variant="underline" className="asset-recovery-tabs"
+        items={[
+          { key: "overview", label: "Overview" },
+          { key: "location", label: "Location" },
+          { key: "device", label: "Device health" },
+          { key: "assignments", label: "Assignments", count: data.assignments.length },
+          { key: "capabilities", label: "Capabilities" },
+          { key: "commands", label: "Commands", count: data.commands.length },
+          { key: "audit", label: "Audit", count: data.audit_history.length },
+        ]}
+      />
+
+      <TabPanel tabsId={tabsId} tabKey={tab} active>
+
 
       {tab === "overview" && (
         <div className="mdm-details-grid">
@@ -279,6 +288,7 @@ export function CorporateAssetDetailsPanel({
               <div className="mdm-detail-item"><span>Accuracy / Source</span><strong>{location.accuracy_m === null ? "Accuracy unavailable" : `±${Math.round(location.accuracy_m)}m`} · {location.source}</strong></div>
               <div className="mdm-detail-item"><span>Recorded</span><strong>{formatDateTimeIST(location.recorded_at)}</strong></div>
               <div className="mdm-detail-item"><span>Purpose / Audit</span><strong>{location.recovery_purpose || "Recovery check"}</strong></div>
+              <a className="outline asset-map-link" href={`https://maps.google.com/?q=${location.lat},${location.lng}`} target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
               {location.requested_by && <div className="mdm-detail-item"><span>Requester account ID</span><strong>{location.requested_by}</strong></div>}
             </div>
           ) : (
@@ -340,28 +350,33 @@ export function CorporateAssetDetailsPanel({
       )}
 
       {tab === "commands" && (
-        <div className="mdm-table-wrap">
-          <table className="mdm-table">
-            <thead><tr><th>Command</th><th>Status</th><th>Requester account ID</th><th>Queued</th><th>Delivered</th><th>Executed</th><th>Verified</th><th>Detail</th></tr></thead>
-            <tbody>
-              {data.commands.map((c) => {
-                const norm = normalizeCommandStatus(c.status, { lifecycleState: c.lifecycle_state });
-                return (
-                  <tr key={c.id}>
-                    <td><strong>{String(c.command_type).replaceAll("_", " ")}</strong></td>
-                    <td><span className="mdm-pill">{COMMAND_STATUS_LABELS[norm]}</span></td>
-                    <td>{c.requested_by || "—"}</td>
-                    <td>{formatDateTimeIST(c.queued_at)}</td>
-                    <td>{formatDateTimeIST(c.delivered_at)}</td>
-                    <td>{formatDateTimeIST(c.executed_at)}</td>
-                    <td>{formatDateTimeIST(c.verified_at)}</td>
-                    <td>{c.failed_reason || (norm === "expired" ? "Device did not complete the request before expiry" : c.verification_detail) || "—"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <DataGrid
+          name="Asset commands"
+          items={data.commands.map((command) => ({
+            ...command,
+            displayStatus: normalizeCommandStatus(command.status, { lifecycleState: command.lifecycle_state }),
+          }))}
+          emptyTitle="No commands recorded"
+          emptyDescription="Recovery and management requests for this asset will appear here."
+          columns={[
+            { label: "Command", value: (command) => command.command_type.replaceAll("_", " ") },
+            {
+              label: "Status",
+              value: (command) => COMMAND_STATUS_LABELS[command.displayStatus],
+              render: (command) => (
+                <Badge tone={command.displayStatus === "verified" ? "success" : ["failed", "expired"].includes(command.displayStatus) ? "danger" : "neutral"}>
+                  {COMMAND_STATUS_LABELS[command.displayStatus]}
+                </Badge>
+              ),
+            },
+            { label: "Queued", value: (command) => command.queued_at, render: (command) => formatDateTimeIST(command.queued_at) },
+            { label: "Delivered", value: (command) => command.delivered_at ?? "", render: (command) => formatDateTimeIST(command.delivered_at) },
+            { label: "Executed", value: (command) => command.executed_at ?? "", render: (command) => formatDateTimeIST(command.executed_at) },
+            { label: "Verified", value: (command) => command.verified_at ?? "", render: (command) => formatDateTimeIST(command.verified_at) },
+            { label: "Detail", value: (command) => command.failed_reason || (command.displayStatus === "expired" ? "Device did not complete the request before expiry" : command.verification_detail) || "—" },
+            { label: "Requester account ID", value: (command) => command.requested_by || "—" },
+          ]}
+        />
       )}
 
       {tab === "audit" && (
@@ -381,6 +396,7 @@ export function CorporateAssetDetailsPanel({
           </table>
         </div>
       )}
-    </div>
+      </TabPanel>
+    </section>
   );
 }

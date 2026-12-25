@@ -122,7 +122,7 @@ export function AppDialog({
               ← Back
             </button>
           )}
-          <h2 id="heading">{modal}</h2>
+          <h2 id="heading">{modal === "Add customer" ? "Add Device User" : modal}</h2>
         </div>
         <button aria-label="Close" disabled={working} onClick={onClose}>
           <X />

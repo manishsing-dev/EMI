@@ -1,5 +1,5 @@
 import { CalendarClock, CreditCard } from "lucide-react";
-import { StatusBadge } from "../../../design-system";
+import { StatusBadge, Tabs } from "../../../design-system";
 import { date, money } from "../../../shared/components/charts";
 import {
   FINANCIAL_STATE_LABELS,
@@ -30,6 +30,7 @@ interface AgreementHeroProps {
   lifecycle: ReturnType<typeof deriveEnrollmentLifecycle>;
   inventoryIntegrationEnabled: boolean;
   saleTab: SaleTab;
+  tabsId: string;
   releaseWizardOpen: boolean;
   linkNotice: string;
   onSelectTab: (tab: SaleTab) => void;
@@ -43,6 +44,7 @@ export function AgreementHero({
   lifecycle,
   inventoryIntegrationEnabled,
   saleTab,
+  tabsId,
   releaseWizardOpen,
   linkNotice,
   onSelectTab,
@@ -164,31 +166,24 @@ export function AgreementHero({
         </div>
       )}
 
-      <nav className="ds-tabs sale-workspace-tabs" role="tablist" aria-label="Agreement sections">
-        {(
-          [
-            ["overview", "Overview"],
-            ["customer", "Device User"],
-            ["device", "Device"],
-            ["guarantors", "Guarantors"],
-            ["payments", isCash ? "Payments" : "EMI & Payments"],
-            ["documents", "Documents"],
-            ["actions", "Actions"],
-            ["activity", "Activity"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={saleTab === key}
-            className={saleTab === key ? "ds-tab is-active" : "ds-tab"}
-            onClick={() => onSelectTab(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+      <Tabs<SaleTab>
+        id={tabsId}
+        label="Agreement sections"
+        variant="underline"
+        className="sale-workspace-tabs"
+        active={saleTab}
+        onChange={onSelectTab}
+        items={[
+          { key: "overview", label: "Overview" },
+          { key: "customer", label: "Device User" },
+          { key: "device", label: "Device" },
+          { key: "guarantors", label: "Guarantors" },
+          { key: "payments", label: isCash ? "Payments" : "EMI & Payments" },
+          { key: "documents", label: "Documents" },
+          { key: "actions", label: "Actions" },
+          { key: "activity", label: "Activity" },
+        ]}
+      />
 
       {linkNotice && (
         <p role="status" className="settings-alert ok u-m-0">

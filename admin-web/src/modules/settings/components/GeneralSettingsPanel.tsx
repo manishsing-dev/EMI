@@ -1,4 +1,4 @@
-import type { DensityMode, ThemeMode } from "../../../design-system";
+import { Field, Select, type DensityMode, type ThemeMode } from "../../../design-system";
 import type { Workspace } from "../../../shared/types/model";
 
 type GeneralSettingsPanelProps = {
@@ -9,8 +9,6 @@ type GeneralSettingsPanelProps = {
   setThemeMode: (mode: ThemeMode) => void;
   density: DensityMode;
   setDensity: (density: DensityMode) => void;
-  dark: boolean;
-  toggleTheme: () => void;
 };
 
 export function GeneralSettingsPanel({
@@ -21,8 +19,6 @@ export function GeneralSettingsPanel({
   setThemeMode,
   density,
   setDensity,
-  dark,
-  toggleTheme,
 }: GeneralSettingsPanelProps) {
   return (
     <section className="panel u-stack-md">
@@ -32,7 +28,7 @@ export function GeneralSettingsPanel({
           {workspace.user} · {role}
         </p>
         {hasSignOut ? (
-          <p className="settings-general-status">Connected to Supabase staging.</p>
+          <p className="settings-general-status">Connected workspace</p>
         ) : (
           <p className="settings-general-status">
             Local simulation only. Use fictional information. Records stay
@@ -46,35 +42,29 @@ export function GeneralSettingsPanel({
         </button>
       )}
       <div className="settings-grid">
-        <label>
-          Appearance theme
-          <select
-            aria-label="Appearance theme"
+        <Field label="Appearance theme" htmlFor="settings-appearance">
+          <Select
+            id="settings-appearance"
             value={themeMode}
             onChange={(e) => setThemeMode(e.target.value as ThemeMode)}
           >
             <option value="system">System default</option>
             <option value="light">Light theme</option>
             <option value="dark">Dark theme</option>
-          </select>
-        </label>
-        <label>
-          Display density
-          <select
-            aria-label="Display density"
+          </Select>
+        </Field>
+        <Field label="Display density" htmlFor="settings-density">
+          <Select
+            id="settings-density"
             value={density}
             onChange={(e) => setDensity(e.target.value as DensityMode)}
           >
             <option value="compact">Compact (default)</option>
             <option value="comfortable">Comfortable</option>
             <option value="spacious">Spacious</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
       </div>
-      <label className="check">
-        <input type="checkbox" checked={dark} onChange={toggleTheme} />
-        Dark theme
-      </label>
     </section>
   );
 }

@@ -1,50 +1,49 @@
-import type { ReactNode } from "react";
+import { useRef, type KeyboardEventHandler, type ReactNode } from "react";
 import { cn } from "../utilities/format";
 
 export interface AppShellProps {
   dark: boolean;
   compact: boolean;
   menuOpen: boolean;
-  onCloseMenu: () => void;
   sidebar: ReactNode;
   header: ReactNode;
+  navigation: ReactNode;
+  overlays?: ReactNode;
   pageKey: string | number;
+  pageClassName?: string;
+  onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
   children: ReactNode;
-  className?: string;
 }
 
 export function AppShell({
   dark,
   compact,
   menuOpen,
-  onCloseMenu,
   sidebar,
   header,
+  navigation,
+  overlays,
   pageKey,
+  pageClassName,
+  onKeyDown,
   children,
-  className,
 }: AppShellProps) {
+  const pageRef = useRef<HTMLElement>(null);
   return (
-    <div
-      className={cn("app", dark && "dark", className)}
-      data-compact={compact}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && menuOpen) onCloseMenu();
-      }}
-    >
-      {menuOpen && (
-        <button
-          type="button"
-          className="shade"
-          aria-label="Close navigation"
-          onClick={onCloseMenu}
-        />
-      )}
-      <aside className={menuOpen ? "visible" : ""}>{sidebar}</aside>
-      <main>
-        <header>{header}</header>
-        <article data-page={pageKey}>{children}</article>
+    <div className={cn("app", "workspace-shell", dark && "dark")} data-compact={compact} onKeyDown={onKeyDown}>
+      <a className="workspace-skip" href="#workspace-content" inert={menuOpen} onClick={(event) => {
+        event.preventDefault();
+        pageRef.current?.focus();
+      }}>Skip to content</a>
+      {sidebar}
+      <main inert={menuOpen}>
+        {header}
+        <article ref={pageRef} id="workspace-content" tabIndex={-1} data-page={pageKey} className={pageClassName}>
+          {children}
+        </article>
       </main>
+      <div className="workspace-mobile-navigation" inert={menuOpen}>{navigation}</div>
+      {overlays}
     </div>
   );
 }

@@ -46,6 +46,12 @@
   --corporate-nav-min-width: 160px;
   --corporate-nav-width: 208px;
   --corporate-nav-collapsed-width: 56px;
+  --access-max-width: 64rem;
+  --access-form-width: 28rem;
+  --access-rail-bg: var(--color-rail-bg);
+  --access-rail-text: var(--color-rail-text);
+  --access-rail-muted: var(--color-rail-text-muted);
+  --access-rail-rule: color-mix(in srgb, var(--access-rail-text) 20%, transparent);
 
   /* ---- Checkboxes, Radios & Switches ---- */
   --check-size: 16px;

@@ -1,7 +1,15 @@
 import { useState } from "react";
-import { ShieldCheck, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
+import {
+  Button,
+  DataGrid,
+  PageHeader,
+  StatusBadge,
+  useDesignSystem,
+} from "../../../design-system";
 import type { GuarantorDashboardShop } from "../../../shared/types/model";
 import { date, money } from "../../../shared/components/charts";
+import { AppearanceSelect } from "../../auth/components/AccessLayout";
 
 export function GuarantorPortal({
   shops,
@@ -12,146 +20,173 @@ export function GuarantorPortal({
   userEmail: string;
   onSignOut: () => void;
 }) {
-  const [filter, setFilter] = useState<"all" | "upcoming" | "today" | "overdue" | "completed">("all");
-  const allLoans = shops.flatMap((s) =>
-    s.loans.map((l) => ({ ...l, shopName: s.shop_name, guarantorName: s.guarantor_name })),
+  const [filter, setFilter] = useState("all");
+  const { isDark } = useDesignSystem();
+  const loans = shops.flatMap((shop) =>
+    shop.loans.map((loan) => ({
+      ...loan,
+      id: loan.loan,
+      shopName: shop.shop_name,
+    })),
   );
-  const filtered = allLoans.filter((l) => {
-    if (filter === "upcoming") return l.status === "On track";
-    if (filter === "today") return l.status === "Due today";
-    if (filter === "overdue") return l.status === "Overdue";
-    if (filter === "completed") return l.status === "Completed";
-    return true;
-  });
-  const totalBalance = allLoans.reduce((sum, l) => sum + Number(l.balance), 0);
-  const counts = {
-    all: allLoans.length,
-    upcoming: allLoans.filter((l) => l.status === "On track").length,
-    today: allLoans.filter((l) => l.status === "Due today").length,
-    overdue: allLoans.filter((l) => l.status === "Overdue").length,
-    completed: allLoans.filter((l) => l.status === "Completed").length,
-  };
+  const overdue = loans.filter((loan) => loan.status === "Overdue");
+  const filters = [
+    { key: "all", label: "All", items: loans },
+    {
+      key: "upcoming",
+      label: "Coming up",
+      items: loans.filter((loan) => loan.status === "On track"),
+    },
+    {
+      key: "today",
+      label: "Due today",
+      items: loans.filter((loan) => loan.status === "Due today"),
+    },
+    { key: "overdue", label: "Overdue", items: overdue },
+    {
+      key: "completed",
+      label: "Completed",
+      items: loans.filter((loan) => loan.status === "Completed"),
+    },
+  ];
+  const filtered =
+    filters.find((option) => option.key === filter)?.items ?? loans;
+  const totalBalance = loans.reduce(
+    (sum, loan) => sum + Number(loan.balance),
+    0,
+  );
 
   return (
-    <main className="app">
-      <div className="guarantor-shell">
-        <header className="guarantor-header">
-          <div className="brand">
-            <ShieldCheck />
-            EMI<span>Guard</span>
-          </div>
-          <div className="financing-hero-actions">
-            <small>{userEmail} · Guarantor (Read-only)</small>
-            <button type="button" className="outline" onClick={onSignOut}>
-              <LogOut size={15} />
-              Sign out
-            </button>
-          </div>
-        </header>
-
-        <section className="financing-hero">
-          <div>
-            <h2>Guarantor Dashboard</h2>
-            <p>
-              Read-only repayment tracker for every financed phone linked to your name. No phone numbers or device controls are exposed.
-            </p>
-          </div>
-          <span className="financing-status">{shops.map((s) => s.shop_name).join(" · ")}</span>
-        </section>
-
-        <div className="financing-kpis">
-          <div><span>Linked devices</span><strong>{counts.all}</strong></div>
-          <div><span>Total outstanding</span><strong>{money(totalBalance)}</strong></div>
-          <div><span>Paying / Coming up</span><strong>{counts.upcoming}</strong></div>
-          <div><span>Due today</span><strong>{counts.today}</strong></div>
-          <div>
-            <span>Date passed</span>
-            <strong className={counts.overdue ? "financing-breach" : ""}>{counts.overdue}</strong>
-          </div>
-          <div><span>Completed</span><strong>{counts.completed}</strong></div>
+    <main
+      className={`app platform-shell guarantor-workspace${isDark ? " dark" : ""}`}
+    >
+      <PageHeader
+        title="Guarantor dashboard"
+        meta="Read-only repayment tracker"
+        actions={
+          <>
+            <AppearanceSelect />
+            <Button variant="outline" onClick={onSignOut}>
+              <LogOut size={15} aria-hidden /> Sign out
+            </Button>
+          </>
+        }
+      />
+      <p className="guarantor-identity">
+        {userEmail} · {shops.map((shop) => shop.shop_name).join(" · ")}
+      </p>
+      <dl className="ds-card guarantor-summary">
+        <div className="platform-metric">
+          <dt>Linked devices</dt>
+          <dd>{loans.length}</dd>
         </div>
-
-        <section className="panel">
-          <div className="row pad">
-            <h2>Linked agreements ({filtered.length})</h2>
-            <div className="filter-pills" role="tablist" aria-label="EMI status filters">
-              {(
-                [
-                  ["all", `All (${counts.all})`],
-                  ["upcoming", `Coming up (${counts.upcoming})`],
-                  ["today", `Due today (${counts.today})`],
-                  ["overdue", `Date passed (${counts.overdue})`],
-                  ["completed", `Completed (${counts.completed})`],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={filter === key ? "filter-pill active" : "filter-pill"}
-                  onClick={() => setFilter(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Device</th>
-                  <th>Progress</th>
-                  <th>Balance</th>
-                  <th>Next due</th>
-                  <th>Last paid</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((l) => {
-                  const pct = l.total > 0 ? Math.min(100, Math.round((l.paid / l.total) * 100)) : 100;
-                  const pillClass =
-                    l.status === "Completed"
-                      ? "st-released"
-                      : l.status === "Overdue"
-                        ? "st-restricted"
-                        : l.status === "Due today"
-                          ? "st-reminder"
-                          : "st-active";
-                  return (
-                    <tr key={l.loan}>
-                      <td>
-                        <strong>{l.customer_name}</strong>
-                        <small>{l.shopName}</small>
-                      </td>
-                      <td>
-                        <strong>{l.model}</strong>
-                        <small>••••{l.serial_tail} · {l.branch}</small>
-                      </td>
-                      <td>
-                        <div className="progress-mini">
-                          <div style={{ width: `${pct}%` }} />
-                        </div>
-                        <small>{money(l.paid)} / {money(l.total)} ({pct}%)</small>
-                      </td>
-                      <td>{money(l.balance)}</td>
-                      <td>{l.next_due ? date(l.next_due, true) : "—"}</td>
-                      <td>{l.last_payment_date ? date(l.last_payment_date, true) : "Never"}</td>
-                      <td>
-                        <span className={`financing-state-pill ${pillClass}`}>
-                          {l.on_hold ? "Hold" : l.status}{l.dpd > 0 ? ` · ${l.dpd}d` : ""}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {!filtered.length && <p className="empty">No linked devices match this filter.</p>}
-          </div>
-        </section>
-      </div>
+        <div className="platform-metric">
+          <dt>Total outstanding</dt>
+          <dd>{money(totalBalance)}</dd>
+        </div>
+        <div className="platform-metric">
+          <dt>Overdue</dt>
+          <dd>{overdue.length}</dd>
+        </div>
+      </dl>
+      <section aria-labelledby="guarantor-agreements">
+        <h2 id="guarantor-agreements">Linked agreements</h2>
+        <div
+          className="guarantor-filters"
+          role="group"
+          aria-label="EMI status filters"
+        >
+          {filters.map((option) => (
+            <Button
+              key={option.key}
+              variant={filter === option.key ? "primary" : "outline"}
+              aria-pressed={filter === option.key}
+              onClick={() => setFilter(option.key)}
+            >
+              {option.label} ({option.items.length})
+            </Button>
+          ))}
+        </div>
+        <DataGrid
+          name="Linked agreements"
+          items={filtered}
+          emptyTitle="No linked devices match this filter"
+          columns={[
+            {
+              label: "Device User",
+              value: (loan) => loan.customer_name,
+              render: (loan) => (
+                <>
+                  {loan.customer_name}
+                  <small className="guarantor-record-note">
+                    {loan.shopName}
+                  </small>
+                </>
+              ),
+            },
+            {
+              label: "Device",
+              value: (loan) => loan.model,
+              render: (loan) => (
+                <>
+                  {loan.model}
+                  <small className="guarantor-record-note">
+                    ••••{loan.serial_tail} · {loan.branch}
+                  </small>
+                </>
+              ),
+            },
+            {
+              label: "Progress",
+              value: (loan) => Number(loan.paid),
+              render: (loan) => {
+                const progress =
+                  loan.total > 0
+                    ? Math.min(100, Math.round((loan.paid / loan.total) * 100))
+                    : 100;
+                return (
+                  <>
+                    {money(loan.paid)} of {money(loan.total)} ({progress}%)
+                  </>
+                );
+              },
+            },
+            {
+              label: "Balance",
+              value: (loan) => Number(loan.balance),
+              render: (loan) => money(loan.balance),
+              numeric: true,
+            },
+            {
+              label: "Next due",
+              value: (loan) => loan.next_due || "",
+              render: (loan) =>
+                loan.next_due ? date(loan.next_due, true) : "—",
+            },
+            {
+              label: "Last paid",
+              value: (loan) => loan.last_payment_date || "",
+              render: (loan) =>
+                loan.last_payment_date
+                  ? date(loan.last_payment_date, true)
+                  : "Never",
+            },
+            {
+              label: "Status",
+              value: (loan) => (loan.on_hold ? "Hold" : loan.status),
+              render: (loan) => {
+                const status = loan.on_hold ? "Hold" : loan.status;
+                return (
+                  <StatusBadge
+                    status={status}
+                    label={loan.dpd > 0 ? `${status} · ${loan.dpd}d` : status}
+                  />
+                );
+              },
+            },
+          ]}
+        />
+      </section>
     </main>
   );
 }

@@ -547,11 +547,11 @@ try {
       await click("Save operation");
       await page.locator(".shift-statement").getByText("submitted", { exact: true }).waitFor();
       await click("Device Users");
-      await click("Add customer");
+      await click("Add Device User");
       await page.getByLabel("Full name").fill("Test User");
       await page.getByLabel("Mobile number").fill("9000000000");
-      await page.getByRole("checkbox", { name: "Customer consented to contact" }).check();
-      await click("Save customer");
+      await page.getByRole("checkbox", { name: "Device User consented to contact" }).check();
+      await click("Save Device User");
       await page.getByText("Test User",{exact:true}).waitFor();
       assert.equal(reads, 2);
       for(const action of ["Archive","Restore"]){

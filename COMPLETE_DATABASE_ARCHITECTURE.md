@@ -31,6 +31,7 @@
 15. [15. Documentation Completeness Verification](#15-documentation-completeness-verification)
 16. [16. Ecosystem Simplification, P0 Corporate Reliability & Reconciliation Plan (`010500`–`010600`)](#16-ecosystem-simplification-p0-corporate-reliability-and-reconciliation-plan-010500010600)
 17. [17. Safety Guard functional integration and controlled QA](#17-safety-guard-functional-integration-and-controlled-qa)
+18. [18. Mobile-first product interface](#18-mobile-first-product-interface)
 
 ---
 
@@ -4687,4 +4688,33 @@ Measure enrollment completions / attempts, device-confirmed push wakes / attempt
 | Physical tests and performance | No ADB devices attached. All hardware rows are `BLOCKED_PHYSICAL_QA`. |
 
 The internal debug artifact is `dist-android/SafetyGuard-Corporate-Local-Debug.apk`, `in.emiguard.portal` version `0.20.0` (20), signed by the local Android Debug certificate, with `PUSH_CONFIGURED=true` and real restrictions disabled. It uses the local production-project configuration for compilation and package verification. Keep it out of staged provisioning. Its SHA-256 is `303b0b329d20979ea6569e0d0e79f4ffcae8fc729a9fee970ec4ab9c9327727f`. Its provisioning-format checksum is `MDsLMp0gl56mVp4NDnn0_8ro_HKan-6XDsSrnJMncn8`.
+
+## 18. Mobile-first product interface
+
+The design branch uses the existing three token layers under `admin-web/src/design-system/`. Primitive colors and dimensions feed light and dark semantic roles. Component aliases cover controls, surfaces, navigation, and the new access layout. `DesignSystemProvider` controls theme and density. Both web entry points read the same persisted theme key before React mounts. The native app uses the existing Compose theme and `EmiGeneratedTokens`. The token lint checks colors across web source and raw spacing, radius, and typography in the new access and workspace styles.
+
+The authenticated portal uses the shared `AppShell` for the sidebar, header, mobile dock, page landmark and overlays. The mobile menu takes focus and temporarily inerts the workspace. The dock retains the clerk navigation boundary. The separate AccessLayout shares the company-registration and staff access presentation. Both use existing button, field, select and feedback primitives. Corporate asset history reuses DataGrid for command records. The public routes load the main workspace bundle only when needed, and the web entries use the existing self-hosted Inter font.
+
+### 18.1 Page inventory and scope
+
+| Surface | Change and validation scope |
+|---|---|
+| Staff login, signup, email verification, password reset, MFA, organization selection and access errors | Shared access layout and theme control. Simulated Auth and database integration covers account, MFA, owner and clerk flows. |
+| Company application and review | Compact entry flow, separate company identity/contact/rollout fieldsets, document and application handling through existing RPCs. |
+| Platform Super Admin overview, companies, registration requests, key and seat requests, support | Shared theme and headers, backend-owned totals, meaningful loading and retry UI. Test fixtures exercise the existing standalone route. |
+| Company workspace, branding, setup, disclosures, team, invitations, employees, branch administration, licenses, support and reports | Shared shell and form styles with mobile settings navigation. Full staged tenant workflows and individual visual acceptance remain open. |
+| Device Users, inventory and device controls | Shared responsive shell, mobile directory controls, Device User labels and existing device records and actions. |
+| Corporate asset overview, location, health, assignments, capabilities, commands and audit | Asset detail tabs, responsive recovery fields, command grid, help and location freshness. Map handoff opens only after a user selects the link. Live managed-device visual acceptance remains open. |
+| Cash and EMI sales, SalesTeam wizard, agreement, terms, receipts, documents and Device Guarantors | Shared shell, keyboard-operable agreement tabs, mobile agreement navigation, existing stepper, QR and responsive dialogs. The demo regression covers sale creation, payment, reversal and dispute handling. Some detail tabs still use their existing module layouts. |
+| Payments, reports, shifts, returns, refunds, branches, integrations, compatibility and diagnostics | Shared shell and existing tokenized components. Core routes are covered by local browser checks. Some secondary workflows retain legacy tables and forms. |
+| Borrower and guarantor portals | Shared persisted appearance and branding. The read-only Guarantor view uses shared metrics, filters and a responsive DataGrid without export controls. |
+| Android corporate, retail, enrollment, lock, lost-device and QA screens | Corporate home adopts the existing Compose typography, spacing, inset and surface tokens. Other Android screens remain on their existing theme. APK compilation and lint were run locally. There are no physical Android screenshots or acceptance results. |
+
+The branch changes presentation and navigation using existing authorization results. Database policies, payment calculations, enrollment security, required disclosures, emergency access, and device management policy remain governed by the existing implementations. The local visual matrix uses demo data and mocked hosted authentication and data responses. It gives no evidence of a production deployment or WCAG conformance certification.
+
+### 18.2 Verification
+
+- `npm run lint` passed secret scanning, the scoped token audit, TypeScript and the repository formatting check. `npm test` passed 143 tests including local PostgreSQL migrations. Both Playwright functional suites passed with simulated Auth and PGlite or the demo workspace.
+- `npm run test:ui` checks both themes from 320px through 2560px, page and dialog overflow, workspace header containment, theme persistence and keyboard navigation. Run `npx playwright install msedge` to install its browser. Set `EMIGUARD_UI_SCREENSHOTS` to a local directory to capture the mobile, tablet and desktop matrix. The CI workflow runs the same suite.
+- Android `testDebugUnitTest assembleDebug lintDebug` passed with 54 unit tests. Android device screenshots, physical enrollment and staging acceptance remain open.
 

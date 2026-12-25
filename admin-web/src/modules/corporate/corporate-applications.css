@@ -1,6 +1,7 @@
 .corporate-journey {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--space-4);
   max-inline-size: var(--layout-max-width);
   margin-inline: auto;
@@ -176,8 +177,10 @@
 .guard-header {
   justify-content: space-between;
   flex-wrap: wrap;
-  padding-block-end: var(--space-4);
-  border-block-end: var(--border-width) solid var(--border-default);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
 }
 
 .guard-brand {
@@ -218,6 +221,37 @@
 
 .corporate-journey form {
   margin-block: var(--space-3);
+}
+
+.corporate-journey :is(.company-application-form, .company-application-list) {
+  inline-size: 100%;
+  max-inline-size: var(--access-max-width);
+  justify-self: center;
+}
+
+.corporate-journey .company-application-form {
+  gap: var(--space-5);
+}
+
+.company-application-fields {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-3) 0 0;
+  border: 0;
+  border-block-start: var(--border-width) solid var(--border-subtle);
+}
+
+.company-application-fields legend {
+  padding-inline: 0 var(--space-2);
+  font-size: var(--type-section-title);
+  font-weight: var(--p-weight-semibold);
+}
+
+@media (min-width: 48rem) {
+  .company-application-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .company-application-wide { grid-column: 1 / -1; }
 }
 
 .corporate-journey button:disabled {

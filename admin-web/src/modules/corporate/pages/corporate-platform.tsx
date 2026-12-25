@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Building2 } from "lucide-react";
-import { DataView, EntityCard, StatCard, StatusBadge } from "../../../design-system";
+import { DataView, EntityCard, ErrorState, LoadingIndicator, SectionHeader, StatusBadge } from "../../../design-system";
 import type { connect } from "../../../shared/lib/hosted";
 
 const metrics = [
@@ -19,25 +19,27 @@ export function CorporatePlatform({ client, revision }: {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [readError, setReadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
-    let current = true;
+    const controller = new AbortController();
     void (async () => {
-      const [summary, rows] = await Promise.all([
-        client.rpc("corporate_platform_overview"),
-        client.rpc("corporate_platform_companies", { p_after: cursor }),
-      ]);
-      if (!current) return;
-      if (summary.error || rows.error) {
-        setTotals(null);
-        setCompanies([]);
-      } else {
+      setReadError(false);
+      try {
+        const [summary, rows] = await Promise.all([
+          client.rpc("corporate_platform_overview").abortSignal(controller.signal),
+          client.rpc("corporate_platform_companies", { p_after: cursor }).abortSignal(controller.signal),
+        ]);
+        if (controller.signal.aborted) return;
+        if (summary.error || rows.error) throw Error("Platform data unavailable");
         setTotals(summary.data);
-        setCompanies(rows.data);
+        setCompanies(rows.data ?? []);
+      } catch {
+        if (!controller.signal.aborted) setReadError(true);
       }
     })();
-    return () => { current = false; };
+    return () => controller.abort();
   }, [client, revision, cursor, refresh]);
 
   async function change(event: FormEvent<HTMLFormElement>, company: Company) {
@@ -141,25 +143,24 @@ export function CorporatePlatform({ client, revision }: {
     );
   }
 
-  if (!totals) return null;
+  if (readError) return <ErrorState title="Could not load platform data" description="Check your connection and platform access." onRetry={() => setRefresh(value => value + 1)} />;
+  if (!totals) return <LoadingIndicator label="Loading platform overview…" />;
   return (
-    <section className="panel u-stack-md">
+    <section className="platform-overview u-stack-md">
       <div>
-        <h2>Platform overview</h2>
+        <SectionHeader title="Platform overview" />
         <dl className="sa-metrics-grid">
           {metrics.map(([key, label]) => (
-            <StatCard key={key} label={label} value={totals[key]} />
+            <div className="platform-metric" key={key}>
+              <dt>{label}</dt>
+              <dd className="ds-numeric">{totals[key]}</dd>
+            </div>
           ))}
         </dl>
       </div>
       {error && <p role="alert">{error}</p>}
       <div className="u-stack-sm">
-        <div>
-          <h2>Companies</h2>
-          <p className="location-empty-note u-m-0">
-            Administrative suspension blocks company workspace access and new enrollments. Existing device access stays in place.
-          </p>
-        </div>
+        <SectionHeader title="Companies" description="Suspension blocks workspace access and new enrollments. Existing device access stays in place." />
         <DataView
           items={companies}
           storageKey="super-admin-companies"

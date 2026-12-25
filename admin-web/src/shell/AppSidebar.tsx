@@ -1,4 +1,5 @@
-import { ChevronRight, ShieldCheck, Store, UserCheck } from "lucide-react";
+import { ChevronRight, ShieldCheck, Store, UserCheck, X } from "lucide-react";
+import { useEffect, useRef } from "react";
 import type { Workspace } from "../shared/types/model";
 import { formatDisplayName, icons, initials, pages } from "./constants";
 
@@ -39,6 +40,16 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const { signOut } = workspace;
   const displayName = formatDisplayName(workspace.user);
+  const closeButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const trigger = document.activeElement;
+    closeButton.current?.focus();
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+    };
+  }, [menu]);
 
   const canShow = (i: number) => {
     if (i === 2 && !inventoryIntegrationEnabled) return false;
@@ -91,13 +102,15 @@ export function AppSidebar({
           type="button"
           className="shade"
           aria-label="Close navigation"
+          tabIndex={-1}
           onClick={onCloseMenu}
         />
       )}
-      <aside className={menu ? "visible" : ""}>
+      <aside className={menu ? "visible" : ""} id="workspace-sidebar" aria-label="Workspace sidebar">
         <div className="brand">
           <ShieldCheck aria-hidden="true" />
-          Safety<span>Guard</span>
+          <span>EMIGuard</span>
+          {menu && <button ref={closeButton} className="workspace-menu-close" type="button" aria-label="Close workspace menu" onClick={onCloseMenu}><X size={18} aria-hidden="true" /></button>}
         </div>
         <div className="shop">
           <Store aria-hidden="true" />

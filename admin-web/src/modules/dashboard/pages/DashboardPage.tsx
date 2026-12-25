@@ -106,7 +106,7 @@ export function DashboardPage({
       onClick: () => go(3),
     },
     {
-      label: "Customers",
+      label: "Device Users",
       sub: "Profiles & KYC",
       Icon: Users,
       tone: "info",

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from "react";
 import { LogOut, ShieldCheck } from "lucide-react";
-import { Tabs } from "../../../design-system";
+import { Button, PageHeader, Tabs, useDesignSystem } from "../../../design-system";
+import { AppearanceSelect } from "../../auth/components/AccessLayout";
 import { connect as connectHosted } from "../../../shared/lib/hosted";
 import { SUPER_ADMIN_EMAIL } from "../../../shell/constants";
 
@@ -37,6 +38,7 @@ export function PlatformSuperAdminPage({
   onSignOut,
 }: PlatformSuperAdminPageProps) {
   const [localTab, setLocalTab] = useState<PlatformTab>("overview");
+  const { isDark } = useDesignSystem();
   const platformTab = controlledTab ?? localTab;
   const setPlatformTab = setControlledTab ?? setLocalTab;
 
@@ -72,21 +74,21 @@ export function PlatformSuperAdminPage({
           <div>
             <span className="dashboard-eyebrow">
               <ShieldCheck size={13} aria-hidden="true" style={{ verticalAlign: "middle", marginRight: 4 }} />
-              PLATFORM SUPER ADMIN · {SUPER_ADMIN_EMAIL}
+              Platform administration
             </span>
             <h2>Super Admin Console</h2>
             <p>Review company registrations, assign license keys/seats, manage company access, and handle escalations.</p>
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <div className="platform-admin-actions">
             {onOpenCorporateWorkspace && (
-              <button type="button" className="outline" onClick={onOpenCorporateWorkspace}>
+              <Button variant="outline" onClick={onOpenCorporateWorkspace}>
                 Company SaaS Workspace
-              </button>
+              </Button>
             )}
             {onSignOut && (
-              <button type="button" className="outline" onClick={onSignOut}>
+              <Button variant="outline" onClick={onSignOut}>
                 <LogOut size={15} aria-hidden="true" /> Sign out
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -119,7 +121,8 @@ export function PlatformSuperAdminPage({
 
   if (standalone) {
     return (
-      <main className="app" style={{ maxWidth: 1280, margin: "0 auto", padding: "24px 16px" }}>
+      <main className={isDark ? "app platform-shell dark" : "app platform-shell"}>
+        <PageHeader title="EMIGuard" actions={<AppearanceSelect />} />
         {body}
       </main>
     );

@@ -1981,34 +1981,6 @@
   }
 }
 
-.app nav.sale-workspace-tabs button.ds-tab {
-  width: auto;
-  flex: 0 0 auto;
-  justify-content: center;
-  height: var(--tab-h);
-  min-height: var(--tab-h);
-  padding: 0 var(--tab-px);
-  margin: 0;
-  border-radius: var(--radius-full);
-  border: var(--border-width) solid var(--border-color);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  font-size: var(--type-caption);
-  white-space: nowrap;
-}
-
-.app nav.sale-workspace-tabs button.ds-tab:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text-primary);
-}
-
-.app nav.sale-workspace-tabs button.ds-tab.is-active {
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent-border);
-  color: var(--color-accent);
-  font-weight: var(--p-weight-semibold);
-}
-
 /* Crisp dark ink on amber primary buttons inside dialogs */
 .app dialog .primary,
 .app.dark .primary {

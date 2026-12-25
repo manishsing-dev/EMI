@@ -37,7 +37,7 @@ export function useDirectory(
     position.context === context ? Math.min(pages - 1, position.index) : 0;
   const move = (index: number) => jump({ index, context });
   const unitLabel = customers
-    ? filtered.length === 1 ? "customer" : "customers"
+    ? filtered.length === 1 ? "Device User" : "Device Users"
     : filtered.length === 1 ? "device" : "devices";
   return {
     items: filtered.slice(index * 12, index * 12 + 12),

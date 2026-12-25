@@ -1,11 +1,10 @@
 {
-  "name": "Family Guard — Parental Safety & Family Location",
-  "short_name": "Family Guard",
-  "description": "Standalone parental safety, transparent family location sharing, smart schedules, and Android family device management.",
+  "name": "EMIGuard — Company Workspace",
+  "short_name": "EMIGuard",
+  "description": "Company device management, asset recovery, device sales and payments.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
   "background_color": "#0b0c0e",
   "theme_color": "#0b0c0e",
   "icons": [

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { ShieldCheck } from "lucide-react";
 import "../design-system/tokens.scss";
 import "../modules/corporate/corporate-applications.css";
-import { DesignSystemProvider } from "../design-system";
+import { DesignSystemProvider, LoadingIndicator } from "../design-system";
 import "@fontsource-variable/inter";
 import "../design-system/utilities/design-system.css";
 import "../styles/style.css";
@@ -13,7 +13,9 @@ import "../design-system/utilities/shared-components.scss";
 import "../modules/dashboard/dashboard.scss";
 import "../modules/learning/learning-center.css";
 import "../design-system/utilities/application.scss";
-import { App } from "./App";
+import "../design-system/utilities/workspace.scss";
+
+const App = lazy(() => import("./App").then((module) => ({ default: module.App })));
 
 const CorporateApplicationsLazy = lazy(() =>
   import("../modules/corporate/pages/corporate-applications").then((m) => ({
@@ -57,12 +59,12 @@ if (window.location.hash === "#/apply" && hasSupabaseConfig) {
     </DesignSystemProvider>,
   );
 } else if (useDemo) {
-  import("../modules/data/lib/db")
-    .then(async ({ demoWorkspace }) => {
+  Promise.all([import("../modules/data/lib/db"), import("./App")])
+    .then(async ([{ demoWorkspace }, { App: DemoApp }]) => {
       const workspace = await demoWorkspace();
       root.render(
         <DesignSystemProvider>
-          <App initial={await workspace.snapshot()} workspace={workspace} />
+          <DemoApp initial={await workspace.snapshot()} workspace={workspace} />
         </DesignSystemProvider>,
       );
     })
@@ -89,7 +91,9 @@ if (window.location.hash === "#/apply" && hasSupabaseConfig) {
     .then(({ Auth }) =>
       root.render(
         <DesignSystemProvider>
-          <Auth Dashboard={App} />
+          <Suspense fallback={<LoadingIndicator className="loading" label="Opening workspace…" />}>
+            <Auth Dashboard={App} />
+          </Suspense>
         </DesignSystemProvider>,
       ),
     )

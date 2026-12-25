@@ -53,8 +53,6 @@ interface SettingsPageProps {
   setThemeMode: (mode: ThemeMode) => void;
   density: DensityMode;
   setDensity: (density: DensityMode) => void;
-  dark: boolean;
-  toggleTheme: () => void;
   onOpenAgreement: (loan: Row) => void;
   onReload: () => Promise<void>;
   onGoInventory: () => void;
@@ -83,8 +81,6 @@ export function SettingsPage({
   setThemeMode,
   density,
   setDensity,
-  dark,
-  toggleTheme,
   onOpenAgreement,
   onReload,
   onGoInventory,
@@ -175,8 +171,6 @@ export function SettingsPage({
               setThemeMode={setThemeMode}
               density={density}
               setDensity={setDensity}
-              dark={dark}
-              toggleTheme={toggleTheme}
             />
             {owner && (
               <CorporateWorkspaceSection
