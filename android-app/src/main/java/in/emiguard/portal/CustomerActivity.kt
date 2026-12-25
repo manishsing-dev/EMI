@@ -57,6 +57,7 @@ import `in`.emiguard.portal.ui.EmiguardTheme
 import `in`.emiguard.portal.ui.TheftModeScreen
 import `in`.emiguard.portal.ui.emiTokens
 import `in`.emiguard.portal.ui.EmiPrimaryButton
+import `in`.emiguard.portal.ui.EmiSpacing
 import `in`.emiguard.portal.ui.EmiTextField
 import `in`.emiguard.portal.ui.QrScannerOverlay
 import androidx.lifecycle.AndroidViewModel
@@ -766,28 +767,35 @@ private fun Portal(
                         val deviceUser = firstAgreement?.optString("customer").orEmpty()
                         val corporateEnrollment = firstPolicy?.optString("management_mode") == "corporate_mdm"
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-                            contentPadding = PaddingValues(24.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
+                            contentPadding = PaddingValues(EmiSpacing.xl),
+                            verticalArrangement = Arrangement.spacedBy(EmiSpacing.xl),
                         ) {
                             item {
-                                Text("Safety Guard", style = MaterialTheme.typography.labelLarge)
-                                Text(firstPolicy?.optString("shop_name").orEmpty().ifBlank { "Company device" },
-                                    style = MaterialTheme.typography.headlineMedium)
-                            }
-                            item {
-                                Text("Asset ${dpcPrefs.getString("asset_ref", null) ?: firstId.take(8).uppercase()}")
-                                firstAgreement?.optString("device")?.takeIf(String::isNotBlank)?.let { Text(it) }
-                                if (deviceUser.isNotBlank()) Text("Device User · $deviceUser")
+                                Card(Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(EmiSpacing.xl), verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                                        Text("Safety Guard", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                        Text(firstPolicy?.optString("shop_name").orEmpty().ifBlank { "Company device" },
+                                            style = MaterialTheme.typography.headlineSmall)
+                                        Text("Asset ${dpcPrefs.getString("asset_ref", null) ?: firstId.take(8).uppercase()}",
+                                            style = MaterialTheme.typography.labelLarge)
+                                        firstAgreement?.optString("device")?.takeIf(String::isNotBlank)?.let { Text(it) }
+                                        if (deviceUser.isNotBlank()) Text("Device User · $deviceUser")
+                                    }
+                                }
                             }
                             item {
                                 Text("Enrollment and management", style = MaterialTheme.typography.titleMedium)
-                                Text(if (corporateEnrollment) "Company registration confirmed" else "Waiting for company registration confirmation")
-                                Text(if (state.deviceOwner) "Android Device Owner active" else "Android Device Owner unavailable")
-                                Text(if (state.offline) "Device communication unavailable" else if (state.lastSync != null) "Server communication confirmed" else "Waiting for first check-in")
-                                Text(if (BuildConfig.PUSH_CONFIGURED) "Push client configured · delivery check pending" else "Push client configuration missing")
-                                Text(if (isFullLock) "Company restriction requested" else "Company recovery readiness requires IT verification")
-                                TextButton(onClick = model::refresh, enabled = !state.busy) { Text("Refresh status") }
+                                ManagedDeviceStatus("Company registration", if (corporateEnrollment) "Confirmed" else "Waiting for confirmation")
+                                ManagedDeviceStatus("Android Device Owner", if (state.deviceOwner) "Active" else "Unavailable")
+                                ManagedDeviceStatus("Server communication", when {
+                                    state.offline -> "Unavailable"
+                                    state.lastSync != null -> "Confirmed"
+                                    else -> "Waiting for first check-in"
+                                })
+                                ManagedDeviceStatus("Push delivery", if (BuildConfig.PUSH_CONFIGURED) "Client configured · delivery check pending" else "Client configuration missing")
+                                ManagedDeviceStatus("Recovery", if (isFullLock) "Company restriction requested" else "IT verification required")
+                                OutlinedButton(onClick = model::refresh, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Refresh status") }
                             }
                             item {
                                 Text("Management disclosure", style = MaterialTheme.typography.titleMedium)
@@ -1096,4 +1104,13 @@ private fun Portal(
             }
         }
     }
+}
+
+@Composable
+private fun ManagedDeviceStatus(label: String, status: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = EmiSpacing.sm)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(status, style = MaterialTheme.typography.bodyMedium)
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }

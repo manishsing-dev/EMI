@@ -1,14 +1,15 @@
 /* ==========================================================================
    EMIGuard Design System — Dark Theme (Layer 2: Semantic Mapping)
-   Applied on [data-theme="dark"] or .app.dark
+   Applied on [data-theme="dark"], .dark, or .app.dark
    ========================================================================== */
 
 [data-theme="dark"],
+[data-theme="dark"] .app,
 .dark,
 .app.dark {
   color-scheme: dark;
 
-  /* ---- Backgrounds & Surfaces ---- */
+  /* ---- Backgrounds & Surfaces (Layered Slate Depth) ---- */
   --color-bg-primary: var(--p-neutral-950);
   --color-bg-secondary: var(--p-neutral-900);
   --color-bg-tertiary: var(--p-neutral-850);
@@ -16,11 +17,11 @@
 
   --color-surface: var(--p-neutral-850);
   --color-surface-subtle: var(--p-neutral-900);
-  --color-surface-sunken: var(--p-neutral-950);
+  --color-surface-sunken: var(--p-neutral-900);
   --color-surface-elevated: var(--p-neutral-800);
   --color-surface-hover: var(--p-neutral-800);
   --color-surface-active: var(--p-neutral-750);
-  --color-surface-selected: var(--p-amber-900);
+  --color-surface-selected: var(--p-brand-900);
 
   /* ---- Navigation Rail ---- */
   --color-rail-bg: var(--p-rail-950);
@@ -31,40 +32,40 @@
   --color-rail-text: var(--p-rail-50);
   --color-rail-text-muted: var(--p-rail-300);
   --color-rail-text-subtle: var(--p-rail-400);
-  --color-rail-accent: var(--p-amber-400);
+  --color-rail-accent: var(--p-amber-300);
   --color-rail-scrollbar: var(--p-rail-600);
 
-  /* ---- Text ---- */
+  /* ---- Text (Clear 4-Tier Contrast Hierarchy) ---- */
   --color-text-primary: var(--p-neutral-50);
   --color-text-secondary: var(--p-neutral-200);
   --color-text-muted: var(--p-neutral-300);
-  --color-text-subtle: var(--p-neutral-300);
+  --color-text-subtle: var(--p-neutral-400);
   --color-text-disabled: var(--p-neutral-500);
   --color-text-inverse: var(--p-neutral-900);
-  --color-text-on-accent: var(--p-amber-950);
+  --color-text-on-accent: var(--p-brand-950);
   --color-text-on-hero: var(--p-neutral-50);
-  --color-text-on-hero-muted: var(--p-neutral-300);
-  --color-text-link: var(--p-brand-200);
+  --color-text-on-hero-muted: var(--p-rail-300);
+  --color-text-link: var(--p-brand-300);
 
   /* ---- Actions & Brand ---- */
   --color-accent: var(--p-brand-300);
   --color-accent-bright: var(--p-brand-200);
   --color-accent-hover: var(--p-brand-200);
   --color-accent-soft: var(--p-brand-900);
-  --color-accent-border: var(--p-brand-800);
+  --color-accent-border: var(--p-brand-700);
 
   --color-action-primary-bg: var(--p-brand-600);
-  --color-action-primary-hover: var(--p-brand-800);
+  --color-action-primary-hover: var(--p-brand-500);
   --color-action-primary-fg: var(--p-neutral-0);
-  --color-action-primary-border: var(--p-brand-600);
+  --color-action-primary-border: var(--p-brand-500);
   --color-action-primary-icon: var(--p-neutral-0);
 
   --color-action-brand-bg: var(--p-brand-600);
-  --color-action-brand-hover: var(--p-brand-800);
+  --color-action-brand-hover: var(--p-brand-500);
   --color-action-brand-fg: var(--p-neutral-0);
 
-  --color-action-secondary-bg: var(--p-neutral-750);
-  --color-action-secondary-hover: var(--p-neutral-700);
+  --color-action-secondary-bg: var(--p-neutral-800);
+  --color-action-secondary-hover: var(--p-neutral-750);
   --color-action-secondary-fg: var(--p-neutral-50);
   --color-action-secondary-border: var(--p-neutral-700);
 
@@ -81,57 +82,59 @@
   --color-focus-ring: var(--p-brand-300);
   --color-focus-halo: var(--p-brand-focus-halo-dark);
 
-  /* ---- Inputs ---- */
-  --color-input-bg: var(--p-neutral-850);
-  --color-input-bg-alt: var(--p-neutral-900);
+  /* ---- Inputs (Slightly Recessed Below Card Surface) ---- */
+  --color-input-bg: var(--p-neutral-900);
+  --color-input-bg-alt: var(--p-neutral-850);
   --color-input-border: var(--p-neutral-700);
   --color-input-border-hover: var(--p-neutral-600);
   --color-input-border-focus: var(--p-brand-300);
-  --color-input-placeholder: var(--p-neutral-300);
+  --color-input-placeholder: var(--p-neutral-400);
   --color-input-disabled-bg: var(--p-neutral-850);
 
   /* ---- Status: Success ---- */
   --color-success-fg: var(--p-emerald-300);
   --color-success-bg: var(--p-emerald-900);
   --color-success-border: var(--p-emerald-800);
-  --color-success-solid: var(--p-emerald-700);
+  --color-success-solid: var(--p-emerald-500);
 
   /* ---- Status: Warning ---- */
   --color-warning-fg: var(--p-amber-200);
   --color-warning-bg: var(--p-amber-900);
   --color-warning-border: var(--p-amber-800);
-  --color-warning-solid: var(--p-amber-800);
+  --color-warning-solid: var(--p-amber-300);
 
   /* ---- Status: Danger ---- */
   --color-danger-fg: var(--p-rose-300);
   --color-danger-bg: var(--p-rose-900);
   --color-danger-border: var(--p-rose-700);
-  --color-danger-solid: var(--p-rose-600);
+  --color-danger-solid: var(--p-rose-400);
 
   /* ---- Status: Info ---- */
   --color-info-fg: var(--p-blue-300);
   --color-info-bg: var(--p-blue-900);
   --color-info-border: var(--p-blue-700);
-  --color-info-solid: var(--p-blue-700);
+  --color-info-solid: var(--p-blue-400);
 
   /* ---- Status: Neutral ---- */
   --color-neutral-fg: var(--p-neutral-300);
-  --color-neutral-bg: var(--p-neutral-750);
+  --color-neutral-bg: var(--p-neutral-800);
   --color-neutral-border: var(--p-neutral-700);
 
-  /* ---- Overlays & Shadows ---- */
+  /* ---- Overlays, Hero & Shadows ---- */
   --color-backdrop: rgba(4, 7, 12, 0.72);
-  --color-tooltip-bg: var(--p-neutral-700);
+  --color-tooltip-bg: var(--p-neutral-750);
   --color-tooltip-fg: var(--p-neutral-50);
-  --color-skeleton-base: var(--p-neutral-750);
+  --color-skeleton-base: var(--p-neutral-800);
   --color-skeleton-shine: var(--p-neutral-700);
 
   --color-hero-bg: var(--p-rail-800);
+  --color-hero-fg: var(--color-text-on-hero);
+  --color-hero-muted: var(--color-text-on-hero-muted);
   --color-hero-border: var(--p-rail-700);
   --color-hero-track: var(--p-rail-700);
   --color-hero-glow: rgba(255, 189, 82, 0.22);
 
-  --color-card-hover-border: var(--p-brand-300);
+  --color-card-hover-border: var(--p-brand-400);
   --shadow-card: var(--p-shadow-dark-sm);
   --shadow-elevated: var(--p-shadow-dark-md);
   --shadow-popover: var(--p-shadow-dark-lg);
@@ -145,7 +148,7 @@
   --color-chart-5: var(--p-blue-400);
   --color-chart-6: var(--p-violet-300);
   --color-chart-area: var(--p-amber-400);
-  --color-chart-grid: var(--p-neutral-700);
+  --color-chart-grid: var(--p-neutral-750);
 
   /* ---- Avatars ---- */
   --color-avatar-0-bg: var(--p-violet-900);
@@ -159,28 +162,26 @@
   --color-avatar-4-bg: var(--p-amber-900);
   --color-avatar-4-fg: var(--p-amber-200);
 
-  /* ---- Entity Card (reference banner style) ---- */
-  --entity-card-banner-bg: linear-gradient(
-    135deg,
-    var(--p-rail-800) 0%,
-    var(--p-brand-900) 52%,
-    var(--p-teal-900) 100%
-  );
-  --entity-card-chip-bg: rgba(15, 23, 42, 0.72);
+  /* ---- Entity Card Banner ---- */
+  --entity-card-banner-bg: linear-gradient(135deg,
+      var(--p-rail-800) 0%,
+      var(--p-brand-900) 52%,
+      var(--p-teal-900) 100%);
+  --entity-card-chip-bg: rgba(16, 24, 32, 0.78);
   --entity-card-chip-fg: var(--p-neutral-50);
   --entity-card-chip-border: var(--p-neutral-700);
-  --entity-card-avatar-ring: var(--p-neutral-800);
+  --entity-card-avatar-ring: var(--p-neutral-850);
   --entity-card-shadow: var(--p-shadow-dark-sm);
 
-  /* ---- Precision Frosted Surface & Canvas Atmosphere ---- */
+  /* ---- Glass & Atmosphere Compatibility Tokens ---- */
   --surface-canvas-glow:
-    radial-gradient(ellipse 80% 48% at 15% -5%, rgba(35, 107, 96, 0.24), transparent 62%),
-    radial-gradient(ellipse 68% 42% at 92% 8%, rgba(168, 132, 58, 0.14), transparent 58%),
-    radial-gradient(ellipse 60% 45% at 55% 100%, rgba(15, 76, 69, 0.2), transparent 64%);
-  --color-card-glass: rgba(32, 44, 53, 0.92);
+    radial-gradient(ellipse 80% 48% at 15% -5%, rgba(35, 107, 96, 0.22), transparent 62%),
+    radial-gradient(ellipse 68% 42% at 92% 8%, rgba(168, 132, 58, 0.12), transparent 58%),
+    radial-gradient(ellipse 60% 45% at 55% 100%, rgba(15, 76, 69, 0.18), transparent 64%);
+  --color-card-glass: rgba(32, 44, 53, 0.94);
   --color-card-inset: rgba(16, 24, 32, 0.55);
   --color-card-hairline: rgba(128, 181, 170, 0.14);
-  --color-nav-glass: rgba(23, 33, 43, 0.94);
+  --color-nav-glass: rgba(23, 33, 43, 0.96);
   --color-on-primary-soft: rgba(255, 255, 255, 0.2);
   --shadow-soft-card: var(--p-shadow-soft-dark);
   --shadow-pill-active: var(--p-shadow-pill-active);

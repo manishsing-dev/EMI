@@ -5,35 +5,32 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0b0c0e" />
-    <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Family Guard" />
+    <meta name="apple-mobile-web-app-title" content="EMIGuard" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <title>Family Guard — Parental Safety &amp; Family Location</title>
-    <meta name="description" content="Standalone parental safety, transparent family location sharing, smart device schedules, and Android family device management platform." />
-    <meta property="og:title" content="Family Guard — Parental Safety &amp; Family Location" />
-    <meta property="og:description" content="Standalone parental safety, transparent family location sharing, smart device schedules, and Android family device management platform." />
+    <title>EMIGuard — Company Workspace</title>
+    <meta name="description" content="Manage company devices, asset recovery, device sales and payments." />
+    <meta property="og:title" content="EMIGuard — Company Workspace" />
+    <meta property="og:description" content="Manage company devices, asset recovery, device sales and payments." />
     <script>
       (function () {
         try {
-          var t = localStorage.getItem("fg-theme");
+          var t = localStorage.getItem("theme");
           var sys = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-          var resolved = t === "dark" ? "dark" : t === "light" ? "light" : (sys ? "dark" : "light");
+          var mode = t === "dark" || t === "true" ? "dark" : t === "light" || t === "false" ? "light" : "system";
+          var resolved = mode === "system" ? (sys ? "dark" : "light") : mode;
           document.documentElement.setAttribute("data-theme", resolved);
           document.documentElement.style.colorScheme = resolved;
-          if (resolved === "dark") document.documentElement.classList.add("dark");
+          document.documentElement.setAttribute("data-theme-mode", mode);
         } catch (e) {}
       })();
     </script>
   </head>
   <body>
-    <div id="root">Opening Family Guard…</div>
+    <div id="root">Opening EMIGuard…</div>
     <script type="module" src="/admin-web/main.tsx"></script>
   </body>
 </html>

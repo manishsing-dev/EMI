@@ -1,3 +1,5 @@
+import { FileText, ShieldCheck, User, Users } from "lucide-react";
+import { Button } from "../../../design-system";
 import type { Row, Workspace } from "../../../shared/types/model";
 import { mask } from "../../../shell/constants";
 import { FinancialCopy, KycFiles } from "../../documents/pages/documents";
@@ -17,10 +19,36 @@ export function AgreementCustomerTab({
   workspace,
   onManageGuarantor,
 }: AgreementCustomerTabProps) {
+  const guarantorCount = Array.isArray(current.guarantors)
+    ? current.guarantors.length
+    : 0;
+
   return (
     <div className="sale-module-stack">
-      <div className="agreement-enroll-bar">
-        <h3>Device User &amp; verification</h3>
+      <section className="agreement-card" aria-label="Device user verification">
+        <div className="agreement-card-head">
+          <div className="agreement-card-title-group">
+            <h3>
+              <User size={16} aria-hidden="true" /> Device User &amp; verification
+            </h3>
+            <p className="ds-caption">
+              Verified account holder and branch signatory on record.
+            </p>
+          </div>
+          {!clerk && (
+            <div className="agreement-card-actions">
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<Users size={14} />}
+                onClick={onManageGuarantor}
+              >
+                Guarantors &amp; references ({guarantorCount})
+              </Button>
+            </div>
+          )}
+        </div>
+
         <div className="terms-grid">
           <div>
             <small>Name</small>
@@ -28,7 +56,7 @@ export function AgreementCustomerTab({
           </div>
           <div>
             <small>Mobile</small>
-            <span>{mask(current.phone)}</span>
+            <span className="ds-mono">{mask(current.phone)}</span>
           </div>
           <div>
             <small>Branch</small>
@@ -39,29 +67,40 @@ export function AgreementCustomerTab({
             <span>{current.signer}</span>
           </div>
         </div>
-        {!clerk && (
-          <button type="button" className="outline" onClick={onManageGuarantor}>
-            Manage guarantors &amp; references ({Array.isArray(current.guarantors) ? current.guarantors.length : 0})
-          </button>
-        )}
-      </div>
+      </section>
 
       {workspace.documents && (
-        <div className="agreement-enroll-bar">
-          <h3>Agreement copy</h3>
+        <section className="agreement-card" aria-label="Agreement copy">
+          <div className="agreement-card-head">
+            <div className="agreement-card-title-group">
+              <h3>
+                <FileText size={16} aria-hidden="true" /> Agreement copy
+              </h3>
+            </div>
+          </div>
           <FinancialCopy
             api={workspace.documents}
             kind="agreement"
             source={current.id}
           />
-        </div>
+        </section>
       )}
 
       {owner && workspace.documents && (
-        <div className="agreement-enroll-bar">
-          <h3>KYC documents</h3>
-          <KycFiles key={current.customer} customer={current.customer} api={workspace.documents} />
-        </div>
+        <section className="agreement-card" aria-label="KYC documents">
+          <div className="agreement-card-head">
+            <div className="agreement-card-title-group">
+              <h3>
+                <ShieldCheck size={16} aria-hidden="true" /> KYC documents
+              </h3>
+            </div>
+          </div>
+          <KycFiles
+            key={current.customer}
+            customer={current.customer}
+            api={workspace.documents}
+          />
+        </section>
       )}
     </div>
   );

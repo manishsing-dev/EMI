@@ -11,7 +11,7 @@
 
 $type-scale: (
   "page-title": var(--p-text-xl),
-  "section-title": var(--p-text-base),
+  "section-title": var(--p-text-md),
   "card-title": var(--p-text-sm),
   "body": var(--p-text-sm),
   "body-sm": var(--p-text-sm),
@@ -19,7 +19,8 @@ $type-scale: (
   "table-cell": var(--density-table-font, var(--p-text-sm)),
   "label": var(--p-text-xs),
   "caption": var(--p-text-xs),
-  "micro": var(--p-text-xs),
+  "micro": var(--p-text-2xs),
+  "stat": var(--p-text-2xl),
   "amount-lg": var(--p-text-2xl),
   "amount-md": var(--p-text-xl),
   "amount-sm": var(--p-text-base),
@@ -28,55 +29,46 @@ $type-scale: (
 :root {
   --font-sans: var(--p-font-sans);
   --font-mono: var(--p-font-mono);
+
   @each $name, $size in $type-scale {
     --type-#{$name}: #{$size};
   }
 }
 
 .ds-page-title {
-  @include type-style(
-    var(--type-page-title),
+  @include type-style(var(--type-page-title),
     var(--p-weight-bold),
-    var(--p-leading-tight)
-  );
+    var(--p-leading-tight));
   letter-spacing: var(--p-tracking-tight);
   margin: 0;
 }
 
 .ds-section-title {
-  @include type-style(
-    var(--type-section-title),
+  @include type-style(var(--type-section-title),
     var(--p-weight-semibold),
-    var(--p-leading-snug)
-  );
+    var(--p-leading-snug));
   letter-spacing: var(--p-tracking-snug);
   margin: 0;
 }
 
 .ds-card-title {
-  @include type-style(
-    var(--type-card-title),
+  @include type-style(var(--type-card-title),
     var(--p-weight-semibold),
-    var(--p-leading-snug)
-  );
+    var(--p-leading-snug));
   margin: 0;
 }
 
 .ds-body {
-  @include type-style(
-    var(--type-body),
+  @include type-style(var(--type-body),
     var(--p-weight-regular),
-    var(--p-leading-normal)
-  );
+    var(--p-leading-normal));
   color: var(--color-text-primary);
 }
 
 .ds-description {
-  @include type-style(
-    var(--type-body-sm),
+  @include type-style(var(--type-body-sm),
     var(--p-weight-regular),
-    var(--p-leading-relaxed)
-  );
+    var(--p-leading-relaxed));
   color: var(--color-text-muted);
 }
 
@@ -97,7 +89,9 @@ $type-scale: (
 }
 
 .ds-amount-lg {
-  @include type-style(var(--type-amount-lg), var(--p-weight-bold));
+  @include type-style(var(--type-amount-lg),
+    var(--p-weight-bold),
+    var(--p-leading-tight));
   letter-spacing: var(--p-tracking-tight);
   font-variant-numeric: tabular-nums;
 }

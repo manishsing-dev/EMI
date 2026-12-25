@@ -5,27 +5,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0b0c0e" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <title>Family Guard Companion — My Device &amp; Safety</title>
-    <meta name="description" content="Transparent child and family companion view for schedules, time requests, location sharing preferences, and Emergency SOS." />
+        <title>EMIGuard — Device User Portal</title>
+    <meta name="description" content="Access your device agreement, payment schedule and receipts." />
     <script>
       (function () {
         try {
-          var t = localStorage.getItem("fg-theme");
+          var t = localStorage.getItem("theme");
           var sys = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-          var resolved = t === "dark" ? "dark" : t === "light" ? "light" : (sys ? "dark" : "light");
+          var mode = t === "dark" || t === "true" ? "dark" : t === "light" || t === "false" ? "light" : "system";
+          var resolved = mode === "system" ? (sys ? "dark" : "light") : mode;
           document.documentElement.setAttribute("data-theme", resolved);
           document.documentElement.style.colorScheme = resolved;
-          if (resolved === "dark") document.documentElement.classList.add("dark");
+          document.documentElement.setAttribute("data-theme-mode", mode);
         } catch (e) {}
       })();
     </script>
   </head>
   <body>
-    <div id="root">Opening Family Guard Companion…</div>
+    <div id="root">Opening your device portal…</div>
     <script type="module" src="./portal.tsx"></script>
   </body>
 </html>

@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
+import { AlertBanner, Button } from "../../../design-system";
 import { QrCodeSvg } from "../../../shared/components/qr-code";
 import {
   buildCustomerLinkUrl,
@@ -36,7 +37,9 @@ interface AgreementQrPairingProps {
   enrollmentBusy: boolean;
   setEnrollmentBusy: (v: boolean) => void;
   customerQr: { loan: string; code: string; expires: string } | null;
-  setCustomerQr: (qr: { loan: string; code: string; expires: string } | null) => void;
+  setCustomerQr: (
+    qr: { loan: string; code: string; expires: string } | null,
+  ) => void;
   portalLink: string;
   setPortalLink: (link: string) => void;
   setIssuedToken: (tok: string) => void;
@@ -47,7 +50,10 @@ interface AgreementQrPairingProps {
 
 type QrMode = "device" | "customer" | "statement";
 
-function downloadSvgFromContainer(container: HTMLElement | null, filename: string): boolean {
+function downloadSvgFromContainer(
+  container: HTMLElement | null,
+  filename: string,
+): boolean {
   const svg = container?.querySelector("svg");
   if (!svg) return false;
   const serialized = new XMLSerializer().serializeToString(svg);
@@ -94,7 +100,8 @@ export function AgreementQrPairing({
   const customerQrRef = useRef<HTMLDivElement>(null);
   const statementQrRef = useRef<HTMLDivElement>(null);
 
-  const activeCustomerQr = customerQr && customerQr.loan === current.id ? customerQr : null;
+  const activeCustomerQr =
+    customerQr && customerQr.loan === current.id ? customerQr : null;
   const shortId = current.id.slice(0, 8);
 
   async function copyText(id: string, value: string, successMessage: string) {
@@ -102,7 +109,10 @@ export function AgreementQrPairing({
       await navigator.clipboard.writeText(value);
       setCopiedId(id);
       setLinkNotice(successMessage);
-      window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+      window.setTimeout(
+        () => setCopiedId((prev) => (prev === id ? null : prev)),
+        1800,
+      );
     } catch {
       setLinkNotice("Select and copy the code manually.");
     }
@@ -114,15 +124,21 @@ export function AgreementQrPairing({
     fail("");
     try {
       if (!workspace.deviceFinancing) {
-        throw new Error("Device enrollment backend is unavailable in this environment.");
+        throw new Error(
+          "Device enrollment backend is unavailable in this environment.",
+        );
       }
-      const tok = await workspace.deviceFinancing.issueEnrollmentToken(current.id);
+      const tok = await workspace.deviceFinancing.issueEnrollmentToken(
+        current.id,
+      );
       setIssuedToken(tok);
       setRevealToken(() => false);
       setLinkNotice("Enrollment QR generated. Ready to scan on the device.");
       await onReload();
     } catch (err) {
-      fail(err instanceof Error ? err.message : "Could not issue enrollment token.");
+      fail(
+        err instanceof Error ? err.message : "Could not issue enrollment token.",
+      );
     } finally {
       setEnrollmentBusy(false);
     }
@@ -133,13 +149,22 @@ export function AgreementQrPairing({
     setCustomerQr(null);
     fail("");
     try {
-      const qr = await workspace.deviceRegistry!.issueQrSession!(current.id, "customer_link", 15);
-      if (qr.qr_kind !== "customer_link" || !(Date.parse(qr.expires_at) > Date.now())) {
+      const qr = await workspace.deviceRegistry!.issueQrSession!(
+        current.id,
+        "customer_link",
+        15,
+      );
+      if (
+        qr.qr_kind !== "customer_link" ||
+        !(Date.parse(qr.expires_at) > Date.now())
+      ) {
         throw new Error("Invalid invitation response");
       }
       customerInvitationPayload(qr.code);
       setCustomerQr({ loan: current.id, code: qr.code, expires: qr.expires_at });
-      setLinkNotice("Customer agreement QR ready (single-use, valid 15 minutes).");
+      setLinkNotice(
+        "Customer agreement QR ready (single-use, valid 15 minutes).",
+      );
     } catch {
       fail("Could not create the app agreement QR.");
     } finally {
@@ -156,10 +181,17 @@ export function AgreementQrPairing({
       const code = await workspace.manageBorrowerLink!(current.id, revoke);
       if (code) {
         setPortalLink(
-          buildCustomerLinkUrl(location.origin, import.meta.env.BASE_URL, current.id, code),
+          buildCustomerLinkUrl(
+            location.origin,
+            import.meta.env.BASE_URL,
+            current.id,
+            code,
+          ),
         );
       }
-      setLinkNotice(revoke ? "Statement link revoked." : "24-hour statement link ready.");
+      setLinkNotice(
+        revoke ? "Statement link revoked." : "24-hour statement link ready.",
+      );
     } catch {
       fail("Could not update statement link. Retry.");
     } finally {
@@ -174,7 +206,7 @@ export function AgreementQrPairing({
           <h3 className="qr-hub-title u-m-0">
             {isAlreadyEnrolled ? "Re-pair & share links" : "Enrollment QR & pairing"}
           </h3>
-          <p className="location-empty-note u-m-0">
+          <p className="ds-caption u-m-0">
             Keep device enrollment separate from customer account linking and read-only statement links.
           </p>
         </div>
@@ -234,9 +266,11 @@ export function AgreementQrPairing({
                   }
                 />
                 <span className="qr-hub-caption">
-                  {provPayload ? "Android Enterprise Device Owner QR" : "Installed app activation QR"}
+                  {provPayload
+                    ? "Android Enterprise Device Owner QR"
+                    : "Installed app activation QR"}
                 </span>
-                <small className="location-empty-note">
+                <small className="ds-caption">
                   {current.model} · #{shortId}
                 </small>
               </div>
@@ -244,9 +278,11 @@ export function AgreementQrPairing({
               <div className="qr-hub-empty">
                 <QrCode size={28} aria-hidden="true" />
                 <strong>
-                  {current.has_active_token ? "Invitation already active" : "Enrollment not started"}
+                  {current.has_active_token
+                    ? "Invitation already active"
+                    : "Enrollment not started"}
                 </strong>
-                <small className="location-empty-note">
+                <small className="ds-caption">
                   {current.has_active_token && current.enrollment_token_expires_at
                     ? `Current invitation expires ${new Date(current.enrollment_token_expires_at).toLocaleDateString("en-IN")}.`
                     : "Issue a one-time QR code to enroll this smartphone."}
@@ -258,10 +294,14 @@ export function AgreementQrPairing({
           <div className="qr-hub-side">
             <ol className="qr-steps">
               <li>
-                <strong>Generate the QR</strong> using the button below to create a unique, expiring enrollment credential.
+                <strong>Generate the QR</strong> to create a unique, expiring enrollment credential.
               </li>
               <li>
-                <strong>Scan on the customer device</strong> from the {provPayload ? "factory-reset Welcome screen (tap 6 times)" : "EMIGuard Android app setup screen"}.
+                <strong>Scan on the customer device</strong> from the{" "}
+                {provPayload
+                  ? "factory-reset Welcome screen (tap 6 times)"
+                  : "EMIGuard Android app setup screen"}
+                .
               </li>
               <li>
                 <strong>Wait for verification</strong> — enrollment status updates only after the device confirms back to the backend.
@@ -272,14 +312,14 @@ export function AgreementQrPairing({
               <div className="qr-credential-box">
                 <div className="qr-credential-head">
                   <span>Activation code (masked)</span>
-                  <button
-                    type="button"
-                    className="link"
+                  <Button
+                    variant="link"
+                    size="sm"
+                    leftIcon={revealToken ? <EyeOff size={13} /> : <Eye size={13} />}
                     onClick={() => setRevealToken((v) => !v)}
                   >
-                    {revealToken ? <EyeOff size={13} /> : <Eye size={13} />}
                     {revealToken ? "Hide" : "Reveal"}
-                  </button>
+                  </Button>
                 </div>
                 <code className="qr-credential-value">
                   {revealToken
@@ -287,21 +327,22 @@ export function AgreementQrPairing({
                     : `${shortId}:${maskCredential(issuedToken, 4)}`}
                 </code>
                 <div className="qr-action-row">
-                  <button
-                    type="button"
-                    className="outline"
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={copiedId === "device-code" ? <Check size={14} /> : <Copy size={14} />}
                     onClick={() =>
                       void copyText("device-code", activationCode, "Activation code copied.")
                     }
                   >
-                    {copiedId === "device-code" ? <Check size={14} /> : <Copy size={14} />}
                     {copiedId === "device-code" ? "Copied" : "Copy code"}
-                  </button>
+                  </Button>
                   {primaryQrValue && (
                     <>
-                      <button
-                        type="button"
-                        className="outline"
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        leftIcon={<Download size={14} />}
                         onClick={() => {
                           if (
                             downloadSvgFromContainer(
@@ -313,17 +354,16 @@ export function AgreementQrPairing({
                           }
                         }}
                       >
-                        <Download size={14} />
                         Download
-                      </button>
-                      <button
-                        type="button"
-                        className="outline"
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        leftIcon={<Printer size={14} />}
                         onClick={() => window.print()}
                       >
-                        <Printer size={14} />
                         Print
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
@@ -332,9 +372,10 @@ export function AgreementQrPairing({
 
             {owner && !issuedToken && primaryQrValue && (
               <div className="qr-action-row">
-                <button
-                  type="button"
-                  className="outline"
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Download size={14} />}
                   onClick={() => {
                     if (
                       downloadSvgFromContainer(
@@ -346,62 +387,68 @@ export function AgreementQrPairing({
                     }
                   }}
                 >
-                  <Download size={14} />
                   Download
-                </button>
-                <button type="button" className="outline" onClick={() => window.print()}>
-                  <Printer size={14} />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Printer size={14} />}
+                  onClick={() => window.print()}
+                >
                   Print
-                </button>
+                </Button>
               </div>
             )}
 
             {owner && (
               <div className="qr-regen-area">
                 {current.has_active_token && !confirmRegen ? (
-                  <button
-                    type="button"
-                    className="outline"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     disabled={enrollmentBusy}
+                    leftIcon={<RefreshCw size={14} />}
                     onClick={() => setConfirmRegen(true)}
                   >
-                    <RefreshCw size={14} />
                     Regenerate pairing QR
-                  </button>
+                  </Button>
                 ) : current.has_active_token && confirmRegen ? (
-                  <div className="qr-confirm-box" role="alert">
-                    <small>
-                      Regenerating issues a new one-time pairing credential. Previous unused invitations may stop working immediately.
-                    </small>
-                    <div className="qr-action-row">
-                      <button
-                        type="button"
-                        className="primary"
-                        disabled={enrollmentBusy}
-                        onClick={() => void issueDeviceToken()}
-                      >
-                        {enrollmentBusy ? "Generating…" : "Confirm regenerate"}
-                      </button>
-                      <button
-                        type="button"
-                        className="outline"
-                        disabled={enrollmentBusy}
-                        onClick={() => setConfirmRegen(false)}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
+                  <AlertBanner
+                    tone="warning"
+                    title="Replace active pairing credential?"
+                    actions={
+                      <>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          loading={enrollmentBusy}
+                          onClick={() => void issueDeviceToken()}
+                        >
+                          Confirm regenerate
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={enrollmentBusy}
+                          onClick={() => setConfirmRegen(false)}
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    }
+                  >
+                    Regenerating issues a new one-time pairing credential. Previous unused invitations may stop working immediately.
+                  </AlertBanner>
                 ) : (
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={enrollmentBusy}
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    loading={enrollmentBusy}
+                    leftIcon={<QrCode size={15} />}
                     onClick={() => void issueDeviceToken()}
                   >
-                    <QrCode size={15} />
-                    {enrollmentBusy ? "Generating…" : "Generate enrollment QR"}
-                  </button>
+                    Generate enrollment QR
+                  </Button>
                 )}
               </div>
             )}
@@ -420,15 +467,16 @@ export function AgreementQrPairing({
                   label="In-app customer agreement QR"
                 />
                 <span className="qr-hub-caption">Customer account link QR</span>
-                <small className="location-empty-note">
-                  Single-use · Expires {new Date(activeCustomerQr.expires).toLocaleString("en-IN")}
+                <small className="ds-caption">
+                  Single-use · Expires{" "}
+                  {new Date(activeCustomerQr.expires).toLocaleString("en-IN")}
                 </small>
               </div>
             ) : (
               <div className="qr-hub-empty">
                 <ShieldCheck size={28} aria-hidden="true" />
                 <strong>No active customer QR</strong>
-                <small className="location-empty-note">
+                <small className="ds-caption">
                   Create a single-use 15-minute invitation to link the customer app to this agreement.
                 </small>
               </div>
@@ -449,20 +497,21 @@ export function AgreementQrPairing({
             </ol>
 
             <div className="qr-action-row">
-              <button
-                type="button"
-                className="primary"
-                disabled={enrollmentBusy}
+              <Button
+                variant="primary"
+                size="sm"
+                loading={enrollmentBusy}
+                leftIcon={<QrCode size={15} />}
                 onClick={() => void issueCustomerAppQr()}
               >
-                <QrCode size={15} />
-                {enrollmentBusy ? "Creating…" : activeCustomerQr ? "Issue new QR" : "Create customer QR"}
-              </button>
+                {activeCustomerQr ? "Issue new QR" : "Create customer QR"}
+              </Button>
               {activeCustomerQr && (
                 <>
-                  <button
-                    type="button"
-                    className="outline"
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<Download size={14} />}
                     onClick={() => {
                       if (
                         downloadSvgFromContainer(
@@ -474,13 +523,16 @@ export function AgreementQrPairing({
                       }
                     }}
                   >
-                    <Download size={14} />
                     Download
-                  </button>
-                  <button type="button" className="outline" onClick={() => window.print()}>
-                    <Printer size={14} />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<Printer size={14} />}
+                    onClick={() => window.print()}
+                  >
                     Print
-                  </button>
+                  </Button>
                 </>
               )}
             </div>
@@ -489,9 +541,10 @@ export function AgreementQrPairing({
               <div className="qr-credential-box">
                 <div className="qr-credential-head">
                   <span>Manual entry code</span>
-                  <button
-                    type="button"
-                    className="link"
+                  <Button
+                    variant="link"
+                    size="sm"
+                    leftIcon={copiedId === "customer-code" ? <Check size={13} /> : <Copy size={13} />}
                     onClick={() =>
                       void copyText(
                         "customer-code",
@@ -500,12 +553,12 @@ export function AgreementQrPairing({
                       )
                     }
                   >
-                    {copiedId === "customer-code" ? <Check size={13} /> : <Copy size={13} />}
                     {copiedId === "customer-code" ? "Copied" : "Copy"}
-                  </button>
+                  </Button>
                 </div>
                 <input
                   readOnly
+                  className="ds-input ds-mono"
                   aria-label="Customer agreement code"
                   value={activeCustomerQr.code}
                   onFocus={(event) => event.target.select()}
@@ -521,15 +574,19 @@ export function AgreementQrPairing({
           <div className="qr-hub-stage" ref={statementQrRef}>
             {portalLink ? (
               <div className="qr-hub-frame qr-printable">
-                <QrCodeSvg value={portalLink} size={180} label="Read-only borrower link" />
+                <QrCodeSvg
+                  value={portalLink}
+                  size={180}
+                  label="Read-only borrower link"
+                />
                 <span className="qr-hub-caption">24-hour statement QR</span>
-                <small className="location-empty-note">Read-only payment summary</small>
+                <small className="ds-caption">Read-only payment summary</small>
               </div>
             ) : (
               <div className="qr-hub-empty">
                 <Link2 size={28} aria-hidden="true" />
                 <strong>No statement link created</strong>
-                <small className="location-empty-note">
+                <small className="ds-caption">
                   Share a temporary read-only link for balance and schedule checks.
                 </small>
               </div>
@@ -550,42 +607,43 @@ export function AgreementQrPairing({
             </ol>
 
             <div className="qr-action-row">
-              <button
-                type="button"
-                className="primary"
-                disabled={enrollmentBusy}
+              <Button
+                variant="primary"
+                size="sm"
+                loading={enrollmentBusy}
+                leftIcon={<Link2 size={14} />}
                 onClick={() => void updateStatementLink(false)}
               >
-                <Link2 size={14} />
                 Create 24h link
-              </button>
-              <button
-                type="button"
-                className="outline"
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 disabled={enrollmentBusy}
                 onClick={() => void updateStatementLink(true)}
               >
                 Revoke link
-              </button>
+              </Button>
             </div>
 
             {portalLink && (
               <div className="qr-credential-box">
                 <div className="qr-credential-head">
                   <span>Shareable read-only URL</span>
-                  <button
-                    type="button"
-                    className="link"
+                  <Button
+                    variant="link"
+                    size="sm"
+                    leftIcon={copiedId === "statement-url" ? <Check size={13} /> : <Copy size={13} />}
                     onClick={() =>
                       void copyText("statement-url", portalLink, "Statement link copied.")
                     }
                   >
-                    {copiedId === "statement-url" ? <Check size={13} /> : <Copy size={13} />}
                     {copiedId === "statement-url" ? "Copied" : "Copy URL"}
-                  </button>
+                  </Button>
                 </div>
                 <input
                   readOnly
+                  className="ds-input ds-mono"
                   aria-label="Read-only borrower link"
                   value={portalLink}
                   onFocus={(e) => e.target.select()}
@@ -600,10 +658,13 @@ export function AgreementQrPairing({
         <summary>Diagnostics</summary>
         <div className="qr-diagnostics-grid">
           <span>
-            Sale ref: <code>{persistedRef}</code>
+            Sale ref: <code className="ds-mono">{persistedRef}</code>
           </span>
           <span>
-            Internal code: <code>{maskCredential(buildEnrollmentReferenceCode(persistedRef), 6)}</code>
+            Internal code:{" "}
+            <code className="ds-mono">
+              {maskCredential(buildEnrollmentReferenceCode(persistedRef), 6)}
+            </code>
           </span>
         </div>
       </details>

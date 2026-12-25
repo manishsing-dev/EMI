@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useDesignSystem } from "../design-system";
+import { AppShell, useDesignSystem } from "../design-system";
 import { useDirectory } from "../shared/hooks/directory";
 import { readInventoryIntegrationSetting, type EnrollmentStatus } from "../shared/lib/sale-utils";
 import { renderAccounts, renderEmiPlan, renderHistory, renderPerson, renderTable } from "../shared/components/RecordTables";
@@ -217,114 +217,127 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
   }
 
   return (
-    <div className={dark ? "app dark" : "app"} data-compact={compact} onKeyDown={(e) => handleAppKeyDown(e, menu, () => toggle(false))}>
-      <AppSidebar
-        menu={menu} page={page} workspace={workspace} owner={owner} clerk={clerk} role={role}
-        inventoryIntegrationEnabled={inventoryIntegrationEnabled}
-        platformAdminChecked={platformAdminChecked} isPlatformAdmin={isPlatformAdmin} go={go}
-        onOpenStaffBranches={() => { setSettingsTab(workspace.staff ? "staff" : workspace.branchAdmin ? "branches" : "general"); go(7); }}
-        onCloseMenu={() => toggle(false)}
-      />
-      <main>
+    <AppShell
+      dark={dark}
+      compact={compact}
+      menuOpen={menu}
+      pageKey={page}
+      pageClassName={page === 0 ? "dashboard-page" : undefined}
+      onKeyDown={(e) => handleAppKeyDown(e, menu, () => toggle(false))}
+      sidebar={
+        <AppSidebar
+          menu={menu} page={page} workspace={workspace} owner={owner} clerk={clerk} role={role}
+          inventoryIntegrationEnabled={inventoryIntegrationEnabled}
+          platformAdminChecked={platformAdminChecked} isPlatformAdmin={isPlatformAdmin} go={go}
+          onOpenStaffBranches={() => { setSettingsTab(workspace.staff ? "staff" : workspace.branchAdmin ? "branches" : "general"); go(7); }}
+          onCloseMenu={() => toggle(false)}
+        />
+      }
+      header={
         <AppHeader
           compact={compact}
           onToggleCompact={() => { localStorage.navCompact = compact ? "no" : "yes"; setCompact(!compact); }}
-          onOpenMobileMenu={() => toggle(true)} search={search}
+          onOpenMobileMenu={() => toggle(true)} mobileMenuOpen={menu} search={search}
           onSearchChange={(val) => { find(val); limit(12); if (![1, 2, 3, 4, 8].includes(page)) { setPage(clerk ? 2 : 3); select(""); } }}
           branch={branch} branches={branches} onBranchChange={setBranch} page={page}
           onHelpClick={() => (page === 11 ? setTourOpen(true) : go(11))}
           dark={dark} toggleTheme={toggleTheme} hasAlerts={Boolean(alerts.length)} onOpenAlerts={() => show("Collection alerts")}
         />
-        <article className={page === 0 ? "dashboard-page" : undefined} data-page={page}>
-          <AppTitleBar
-            page={page} userName={workspace.user} hasWatch={Boolean(workspace.watch)} connection={connection}
-            syncError={syncError} today={today} owner={owner} clerk={clerk} action={action} onLaunch={launch}
+      }
+      navigation={
+        <MobileBottomNav page={page} clerk={clerk} inventoryEnabled={inventoryIntegrationEnabled} onSelectPage={go} />
+      }
+      overlays={
+        <>
+          <GuidedTour title={ADMIN_GUIDED_TOURS.overview.label} steps={ADMIN_GUIDED_TOURS.overview.steps} active={tourOpen} onClose={() => setTourOpen(false)} />
+          <AppDialog
+            dialogRef={dialog} modal={modal} id={id} receipt={receipt} working={working} busy={busy} error={error}
+            owner={owner} branch={branch} branches={branches} today={today} workspace={workspace}
+            customers={customers} devices={devices} loans={loans} stock={stock} list={list} payments={payments}
+            alerts={alerts} current={current} entry={entry} deviceRevision={deviceRevision}
+            registrationPrefill={registrationPrefill} setRegistrationPrefill={setRegistrationPrefill}
+            setSavingSale={setSavingSale} setIssuedToken={setIssuedToken} setLinkNotice={setLinkNotice}
+            setEnrollmentEdit={setEnrollmentEdit} setShowSaleDevice={setShowSaleDevice} setSaleTab={setSaleTab}
+            printButton={print} pick={pick} show={show} go={go} open={open} submit={submit} onClose={closeDialog} onReload={reload}
+            agreementProps={{
+              today, owner, clerk, hasSignOut: Boolean(signOut), workspace, payments, inventoryIntegrationEnabled,
+              deviceRevision, releaseShortcut, showSaleDevice, setShowSaleDevice, saleTab, setSaleTab, paymentsView,
+              setPaymentsView, releaseWizardOpen, setReleaseWizardOpen, voidWizardOpen, setVoidWizardOpen,
+              linkNotice, setLinkNotice, issuedToken, setIssuedToken, shopProv, revealToken, setRevealToken,
+              enrollmentEdit, setEnrollmentEdit, enrollmentStatusEdit, setEnrollmentStatusEdit, enrollmentNoteEdit,
+              setEnrollmentNoteEdit, enrollmentBusy, setEnrollmentBusy, customerQr, setCustomerQr, portalLink,
+              setPortalLink, busy, setBusy, cancelOpen, setCancelOpen, cancelReason, setCancelReason, plan,
+              printButton: print, pick, setReceipt, show, fail, go,
+              onSetSettingsTabData: () => { setSettingsTab("data"); go(7); },
+              onReload: reload, onDeviceChanged: () => deviceChanged((v) => v + 1), onOpenAgreement: open,
+            }}
           />
-          {page === 0 && (
-            <DashboardPage
-              metrics={metrics} owner={owner} workspace={workspace} dashboardTab={dashboardTab} changeDashboardTab={changeDashboardTab}
-              list={list} rows={rows} ledger={ledger} today={today}
-              customersCount={branch ? new Set(list.map((l) => l.customer)).size : customers.length}
-              branch={branch} branches={branches} setBranch={setBranch} portfolioDate={portfolioDate} setPortfolioDate={setPortfolioDate}
-              insightsPeriod={insightsPeriod} setInsightsPeriod={setInsightsPeriod} deviceRevision={deviceRevision} cashRevision={cashRevision}
-              go={go} open={open} onManageStaff={() => { setSettingsTab("staff"); go(7); }}
-            />
-          )}
-          {page === 1 && (
-            <WorkersPage
-              customerDirectory={customerDirectory} selectedCustomers={selectedCustomers} setSelectedCustomers={setSelectedCustomers}
-              owner={owner} workspace={workspace} unlinkedCustomers={data.customers.filter((c) => !loans.some((l) => l.customer === c.id))}
-              onReload={reload} onOpenSalesForCustomer={(name) => { go(3); find(name); }}
-              onOpenAction={(customerId, nextModal) => { pick(customerId); show(nextModal); }}
-            />
-          )}
-          {page === 2 && (
-            <InventoryPage
-              inventoryDirectory={inventoryDirectory} owner={owner} workspace={workspace}
-              archivableDevices={data.devices.filter((d) => !d.sold && (!branch || d.branch === branch))}
-              onReload={reload} onOpenRegistration={() => { setRegistrationPrefill(undefined); show("Open Android registration"); }}
-              renderTable={renderTable}
-            />
-          )}
-          <SalesCollectionsPage
-            page={page} saleView={saleView} setSaleView={setSaleView} workspace={workspace} rows={rows} list={list} today={today}
-            weekOut={weekOut} filter={filter} select={select} count={count} limit={limit} owner={owner} clerk={clerk}
-            enrollFilter={enrollFilter} setEnrollFilter={setEnrollFilter} currentMonthOnly={currentMonthOnly}
-            setCurrentMonthOnly={setCurrentMonthOnly} visibleLedger={visibleLedger} person={person} accounts={accounts}
-            history={history} open={open} onShowSaleDevice={() => setShowSaleDevice(true)}
-          />
-          {page === 5 && <DisputesPage cases={cases} list={list} renderTable={renderTable} renderPerson={person} />}
-          <SecondaryRoutePanels
-            page={page} saleView={saleView} workspace={workspace} shop={shop} owner={owner} clerk={clerk}
-            branch={branch} branches={branches} search={search} today={today} list={list} rows={rows} stock={stock}
-            deviceRevision={deviceRevision} cashRevision={cashRevision} go={go} setPage={setPage} open={open}
-            onReload={reload} onLaunchTour={() => setTourOpen(true)}
-          />
-          {page === 6 && <ReportsPage branch={branch} list={list} ledger={ledger} />}
-          {page === 7 && (
-            <SettingsPage
-              workspace={workspace} shop={shop} branch={branch} branches={branches} owner={owner} role={role}
-              hasSignOut={Boolean(signOut)} staffRevision={staffRevision} settingsTab={settingsTab} setSettingsTab={setSettingsTab}
-              corpTab={corpTab} setCorpTab={setCorpTab} list={list} customers={data.customers} devices={data.devices} loans={data.loans}
-              inventoryIntegrationEnabled={inventoryIntegrationEnabled} setInventoryIntegrationEnabled={setInventoryIntegrationEnabled}
-              themeMode={themeMode} setThemeMode={setThemeMode} density={density} setDensity={setDensity} dark={dark} toggleTheme={toggleTheme}
-              onOpenAgreement={(loan) => open(loan)} onReload={reload} onGoInventory={() => { find(""); setPage(2); }}
-            />
-          )}
-          {page === 17 && platformAdminChecked && isPlatformAdmin && (
-            <PlatformSuperAdminPage
-              platformTab={platformTab}
-              setPlatformTab={setPlatformTab}
-              userEmail={workspace.user}
-              onOpenCorporateWorkspace={() => go(7)}
-            />
-          )}
-        </article>
-      </main>
-      <MobileBottomNav page={page} onSelectPage={(idx) => { setPage(idx); toggle(false); }} />
-      <GuidedTour title={ADMIN_GUIDED_TOURS.overview.label} steps={ADMIN_GUIDED_TOURS.overview.steps} active={tourOpen} onClose={() => setTourOpen(false)} />
-      <AppDialog
-        dialogRef={dialog} modal={modal} id={id} receipt={receipt} working={working} busy={busy} error={error}
-        owner={owner} branch={branch} branches={branches} today={today} workspace={workspace}
-        customers={customers} devices={devices} loans={loans} stock={stock} list={list} payments={payments}
-        alerts={alerts} current={current} entry={entry} deviceRevision={deviceRevision}
-        registrationPrefill={registrationPrefill} setRegistrationPrefill={setRegistrationPrefill}
-        setSavingSale={setSavingSale} setIssuedToken={setIssuedToken} setLinkNotice={setLinkNotice}
-        setEnrollmentEdit={setEnrollmentEdit} setShowSaleDevice={setShowSaleDevice} setSaleTab={setSaleTab}
-        printButton={print} pick={pick} show={show} go={go} open={open} submit={submit} onClose={closeDialog} onReload={reload}
-        agreementProps={{
-          today, owner, clerk, hasSignOut: Boolean(signOut), workspace, payments, inventoryIntegrationEnabled,
-          deviceRevision, releaseShortcut, showSaleDevice, setShowSaleDevice, saleTab, setSaleTab, paymentsView,
-          setPaymentsView, releaseWizardOpen, setReleaseWizardOpen, voidWizardOpen, setVoidWizardOpen,
-          linkNotice, setLinkNotice, issuedToken, setIssuedToken, shopProv, revealToken, setRevealToken,
-          enrollmentEdit, setEnrollmentEdit, enrollmentStatusEdit, setEnrollmentStatusEdit, enrollmentNoteEdit,
-          setEnrollmentNoteEdit, enrollmentBusy, setEnrollmentBusy, customerQr, setCustomerQr, portalLink,
-          setPortalLink, busy, setBusy, cancelOpen, setCancelOpen, cancelReason, setCancelReason, plan,
-          printButton: print, pick, setReceipt, show, fail, go,
-          onSetSettingsTabData: () => { setSettingsTab("data"); go(7); },
-          onReload: reload, onDeviceChanged: () => deviceChanged((v) => v + 1), onOpenAgreement: open,
-        }}
+        </>
+      }
+    >
+      <AppTitleBar
+        page={page} userName={workspace.user} hasWatch={Boolean(workspace.watch)} connection={connection}
+        syncError={syncError} today={today} owner={owner} clerk={clerk} action={action} onLaunch={launch}
       />
-    </div>
+      {page === 0 && (
+        <DashboardPage
+          metrics={metrics} owner={owner} workspace={workspace} dashboardTab={dashboardTab} changeDashboardTab={changeDashboardTab}
+          list={list} rows={rows} ledger={ledger} today={today}
+          customersCount={branch ? new Set(list.map((l) => l.customer)).size : customers.length}
+          branch={branch} branches={branches} setBranch={setBranch} portfolioDate={portfolioDate} setPortfolioDate={setPortfolioDate}
+          insightsPeriod={insightsPeriod} setInsightsPeriod={setInsightsPeriod} deviceRevision={deviceRevision} cashRevision={cashRevision}
+          go={go} open={open} onManageStaff={() => { setSettingsTab("staff"); go(7); }}
+        />
+      )}
+      {page === 1 && (
+        <WorkersPage
+          customerDirectory={customerDirectory} selectedCustomers={selectedCustomers} setSelectedCustomers={setSelectedCustomers}
+          owner={owner} workspace={workspace} unlinkedCustomers={data.customers.filter((c) => !loans.some((l) => l.customer === c.id))}
+          onReload={reload} onOpenSalesForCustomer={(name) => { go(3); find(name); }}
+          onOpenAction={(customerId, nextModal) => { pick(customerId); show(nextModal); }}
+        />
+      )}
+      {page === 2 && (
+        <InventoryPage
+          inventoryDirectory={inventoryDirectory} owner={owner} workspace={workspace}
+          archivableDevices={data.devices.filter((d) => !d.sold && (!branch || d.branch === branch))}
+          onReload={reload} onOpenRegistration={() => { setRegistrationPrefill(undefined); show("Open Android registration"); }}
+          renderTable={renderTable}
+        />
+      )}
+      <SalesCollectionsPage
+        page={page} saleView={saleView} setSaleView={setSaleView} workspace={workspace} rows={rows} list={list} today={today}
+        weekOut={weekOut} filter={filter} select={select} count={count} limit={limit} owner={owner} clerk={clerk}
+        enrollFilter={enrollFilter} setEnrollFilter={setEnrollFilter} currentMonthOnly={currentMonthOnly}
+        setCurrentMonthOnly={setCurrentMonthOnly} visibleLedger={visibleLedger} person={person} accounts={accounts}
+        history={history} open={open} onShowSaleDevice={() => setShowSaleDevice(true)}
+      />
+      {page === 5 && <DisputesPage cases={cases} list={list} renderTable={renderTable} renderPerson={person} />}
+      <SecondaryRoutePanels
+        page={page} saleView={saleView} workspace={workspace} shop={shop} owner={owner} clerk={clerk}
+        branch={branch} branches={branches} search={search} today={today} list={list} rows={rows} stock={stock}
+        deviceRevision={deviceRevision} cashRevision={cashRevision} go={go} setPage={setPage} open={open}
+        onReload={reload} onLaunchTour={() => setTourOpen(true)}
+      />
+      {page === 6 && <ReportsPage branch={branch} list={list} ledger={ledger} />}
+      {page === 7 && (
+        <SettingsPage
+          workspace={workspace} shop={shop} branch={branch} branches={branches} owner={owner} role={role}
+          hasSignOut={Boolean(signOut)} staffRevision={staffRevision} settingsTab={settingsTab} setSettingsTab={setSettingsTab}
+          corpTab={corpTab} setCorpTab={setCorpTab} list={list} customers={data.customers} devices={data.devices} loans={data.loans}
+          inventoryIntegrationEnabled={inventoryIntegrationEnabled} setInventoryIntegrationEnabled={setInventoryIntegrationEnabled}
+          themeMode={themeMode} setThemeMode={setThemeMode} density={density} setDensity={setDensity}
+          onOpenAgreement={(loan) => open(loan)} onReload={reload} onGoInventory={() => { find(""); setPage(2); }}
+        />
+      )}
+      {page === 17 && platformAdminChecked && isPlatformAdmin && (
+        <PlatformSuperAdminPage
+          platformTab={platformTab}
+          setPlatformTab={setPlatformTab}
+          userEmail={workspace.user}
+          onOpenCorporateWorkspace={() => go(7)}
+        />
+      )}
+    </AppShell>
   );
 }

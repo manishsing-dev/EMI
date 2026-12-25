@@ -911,7 +911,7 @@ export function NewSaleWizard({
       </nav>
 
       {step === 1 && (
-        <section className="wizard-panel" aria-label="Customer lookup and entry">
+        <section className="wizard-panel" aria-label="Device User lookup and entry">
           {registration ? (
             <div className="returning-card">
               <div className="row">
@@ -1067,7 +1067,7 @@ export function NewSaleWizard({
                     onChange={(e) => setCustomerName(e.target.value)}
                     disabled={customerMode !== "new"}
                     maxLength={120}
-                    placeholder="Customer legal name"
+                    placeholder="Legal name"
                   />
                 </label>
                 <label>
@@ -1079,7 +1079,7 @@ export function NewSaleWizard({
                     onChange={(e) => setCustomerEmail(e.target.value)}
                     disabled={customerMode === "existing"}
                     maxLength={160}
-                    placeholder="customer@example.com"
+                    placeholder="name@example.com"
                   />
                 </label>
               </div>
@@ -1117,7 +1117,7 @@ export function NewSaleWizard({
               </label>
               <div className="two">
                 <label>
-                  Employee photo (camera / upload)
+                  Device User photo (camera or upload)
                   <input
                     type="file"
                     accept="image/*"
@@ -1884,7 +1884,7 @@ export function NewSaleWizard({
               checked={acceptSchedule}
               onChange={(e) => setAcceptSchedule(e.target.checked)}
             />
-            Customer accepts this schedule and terms
+            Device User accepts this schedule and terms
           </label>
           <label className="check">
             <input

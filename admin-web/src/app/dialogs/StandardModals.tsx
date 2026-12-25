@@ -110,8 +110,8 @@ export function StandardModals({
               </>
             )}
           </div>
-          {formConfirm("Customer consented to contact data storage")}
-          {button("Save customer")}
+          {formConfirm("Device User consented to contact data storage")}
+          {button("Save Device User")}
         </>
       )}
       {modal === "Add device" && (

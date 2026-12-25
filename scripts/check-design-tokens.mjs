@@ -18,6 +18,11 @@ const EXCLUDE_FILES = new Set([
 
 const HEX_RE = /#[0-9a-fA-F]{3,8}\b/g;
 const RGB_RE = /rgba?\([^)]+\)/gi;
+const TOKEN_LAYOUTS = new Set([
+  path.normalize("admin-web/src/design-system/utilities/workspace.scss"),
+  path.normalize("admin-web/src/modules/auth/auth.css"),
+]);
+const RAW_LAYOUT_VALUE = /(?:^|[;{])\s*(?:gap|row-gap|column-gap|(?:margin|padding)(?:-[a-z-]+)?|border-radius|font-size|font-weight|line-height)\s*:\s*(-?\d*\.?\d+(?:px|r?em|pt|ch|%)?)(?=\s|;|}|$)/g;
 
 function walk(dir) {
   const out = [];
@@ -43,6 +48,12 @@ for (const root of ROOTS) {
       // Skip comments & non-color references like "ref #1042"
       if (/^\s*(\/\*|\*|\/\/)/.test(line)) continue;
       if (/\.(css|scss)$/.test(file)) {
+        if (TOKEN_LAYOUTS.has(file)) {
+          for (const match of line.matchAll(RAW_LAYOUT_VALUE)) {
+            const value = match[1];
+            if (value !== "0") violations.push({ file, line: i + 1, kind: "layout token", value, text: line.trim() });
+          }
+        }
         const hexMatches = line.match(HEX_RE) || [];
         for (const h of hexMatches) {
           violations.push({ file, line: i + 1, kind: "hex", value: h, text: line.trim() });
@@ -74,10 +85,10 @@ for (const root of ROOTS) {
 
 console.log(`Design token audit scanned ${checked} files (excluded ${EXCLUDE_FILES.size} documented exceptions).`);
 if (violations.length) {
-  console.error(`Found ${violations.length} hardcoded color violation(s):`);
+  console.error(`Found ${violations.length} design token violation(s):`);
   for (const v of violations.slice(0, 40)) {
     console.error(`  ${v.file}:${v.line} [${v.kind}: ${v.value}] ${v.text}`);
   }
   process.exit(1);
 }
-console.log("PASS: 0 hardcoded color violations across application CSS and components.");
+console.log("PASS: No hardcoded color violations or raw spacing, radius, and typography values in checked layouts.");

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { ShieldCheck, Trash2, UserCheck, UserPlus } from "lucide-react";
+import { ShieldCheck, Trash2, UserCheck, UserPlus, Users } from "lucide-react";
+import { Badge, Button, EmptyState, Tabs } from "../../../design-system";
 import type { Row, SaleGuarantorLink, Workspace } from "../../../shared/types/model";
 import { mask } from "../../../shell/constants";
 
@@ -110,88 +111,123 @@ export function AgreementGuarantorsTab({
 
   return (
     <div className="sale-module-stack">
-      <div className="agreement-enroll-bar">
-        <h3>Guarantors &amp; reference contacts ({links.length})</h3>
-        <p className="location-empty-note u-m-0">
-          Guarantors are canonical customers linked to this sale. Reference contacts carry zero
-          financial obligation unless explicit legal guarantor acceptance is recorded.
-        </p>
+      <section className="agreement-card" aria-label="Linked guarantors and references">
+        <div className="agreement-card-head">
+          <div className="agreement-card-title-group">
+            <h3>
+              <Users size={16} aria-hidden="true" />
+              Guarantors &amp; references ({links.length})
+            </h3>
+            <p className="ds-caption">
+              Guarantors are canonical customers linked to this sale. Reference contacts carry zero financial obligation unless explicit legal guarantor acceptance is recorded.
+            </p>
+          </div>
+        </div>
 
         {links.length === 0 ? (
-          <p className="empty">No guarantors or references linked to this sale yet.</p>
+          <EmptyState
+            icon={<Users size={20} />}
+            title="No guarantors or references linked"
+            description="Link an existing customer or create a minimal record below."
+          />
         ) : (
-          <div className="u-stack-sm">
+          <div className="agreement-list">
             {links.map((link) => (
-              <div key={link.id} className="agreement-case-row">
-                <div>
-                  <strong>{link.guarantor_name}</strong> ·{" "}
-                  <span className="ds-mono">{mask(link.guarantor_phone || "")}</span> ·{" "}
-                  <span>{link.relationship_type}</span>
-                  <div>
-                    <small>
-                      {link.role_kind === "guarantor" ? (
-                        <>
-                          <ShieldCheck size={12} aria-hidden="true" /> Legal guarantor (accepted{" "}
-                          {link.accepted_at ? new Date(link.accepted_at).toLocaleDateString("en-IN") : "—"})
-                        </>
-                      ) : (
-                        <>
-                          <UserCheck size={12} aria-hidden="true" /> Reference contact only (no
-                          financial liability)
-                        </>
-                      )}
-                    </small>
+              <div key={link.id} className="agreement-list-row">
+                <div className="agreement-list-row-main">
+                  <div className="agreement-list-row-title">
+                    <span>{link.guarantor_name}</span>
+                    <Badge
+                      tone={link.role_kind === "guarantor" ? "success" : "neutral"}
+                      icon={
+                        link.role_kind === "guarantor" ? (
+                          <ShieldCheck size={12} aria-hidden="true" />
+                        ) : (
+                          <UserCheck size={12} aria-hidden="true" />
+                        )
+                      }
+                    >
+                      {link.role_kind === "guarantor"
+                        ? "Legal guarantor"
+                        : "Reference only"}
+                    </Badge>
+                  </div>
+                  <div className="agreement-list-row-meta">
+                    <span className="ds-mono">{mask(link.guarantor_phone || "")}</span>
+                    <span>·</span>
+                    <span>{link.relationship_type}</span>
+                    <span>·</span>
+                    <span>
+                      {link.role_kind === "guarantor"
+                        ? `Accepted ${link.accepted_at ? new Date(link.accepted_at).toLocaleDateString("en-IN") : "—"}`
+                        : "No financial liability"}
+                    </span>
                   </div>
                 </div>
                 {owner && workspace.retail?.revokeSaleGuarantor && (
-                  <button
-                    type="button"
-                    className="outline"
-                    disabled={busy}
-                    onClick={() => void handleRevoke(link.id)}
-                  >
-                    <Trash2 size={14} aria-hidden="true" /> Remove
-                  </button>
+                  <div className="agreement-list-row-end">
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      disabled={busy}
+                      leftIcon={<Trash2 size={14} />}
+                      onClick={() => void handleRevoke(link.id)}
+                    >
+                      Remove
+                    </Button>
+                  </div>
                 )}
               </div>
             ))}
           </div>
         )}
-      </div>
+      </section>
 
       {!clerk && workspace.retail?.linkSaleGuarantor && (
-        <form className="agreement-enroll-bar u-stack-sm" onSubmit={handleAdd}>
-          <h3>Link customer as guarantor or reference</h3>
-          <div className="ds-tabs ds-tabs-segmented" role="group" aria-label="Guarantor source">
-            <button
-              type="button"
-              className={mode === "existing" ? "ds-tab is-active" : "ds-tab"}
-              onClick={() => setMode("existing")}
-            >
-              <UserCheck size={14} aria-hidden="true" /> Existing customer
-            </button>
-            <button
-              type="button"
-              className={mode === "new" ? "ds-tab is-active" : "ds-tab"}
-              onClick={() => setMode("new")}
-            >
-              <UserPlus size={14} aria-hidden="true" /> Create minimal customer
-            </button>
+        <form className="agreement-card" onSubmit={handleAdd}>
+          <div className="agreement-card-head">
+            <div className="agreement-card-title-group">
+              <h3>Link customer as guarantor or reference</h3>
+              <p className="ds-caption">
+                Choose an existing customer record or register a minimal contact profile.
+              </p>
+            </div>
           </div>
 
+          <Tabs<"existing" | "new">
+            label="Guarantor source"
+            variant="segmented"
+            active={mode}
+            onChange={setMode}
+            items={[
+              {
+                key: "existing",
+                label: "Existing customer",
+                icon: <UserCheck size={14} aria-hidden="true" />,
+              },
+              {
+                key: "new",
+                label: "Create minimal customer",
+                icon: <UserPlus size={14} aria-hidden="true" />,
+              },
+            ]}
+          />
+
           {mode === "existing" ? (
-            <>
-              <label>
-                Filter customers (name or mobile tail)
+            <div className="ds-form-grid">
+              <label className="ds-field">
+                <span className="ds-label">Filter customers (name or mobile tail)</span>
                 <input
+                  className="ds-input"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search customer..."
                 />
               </label>
-              <label>
-                Select customer
+              <label className="ds-field">
+                <span className="ds-label">Select customer</span>
                 <select
+                  className="ds-select"
                   required
                   value={selectedCustomerId}
                   onChange={(e) => setSelectedCustomerId(e.target.value)}
@@ -204,21 +240,23 @@ export function AgreementGuarantorsTab({
                   ))}
                 </select>
               </label>
-            </>
+            </div>
           ) : (
-            <div className="fields">
-              <label>
-                Full name
+            <div className="ds-form-grid">
+              <label className="ds-field">
+                <span className="ds-label">Full name</span>
                 <input
+                  className="ds-input"
                   required
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Full legal name"
                 />
               </label>
-              <label>
-                10-digit mobile number
+              <label className="ds-field">
+                <span className="ds-label">10-digit mobile number</span>
                 <input
+                  className="ds-input ds-numeric"
                   required
                   pattern="[0-9]{10}"
                   maxLength={10}
@@ -230,10 +268,11 @@ export function AgreementGuarantorsTab({
             </div>
           )}
 
-          <div className="fields">
-            <label>
-              Relationship type
+          <div className="ds-form-grid">
+            <label className="ds-field">
+              <span className="ds-label">Relationship type</span>
               <select
+                className="ds-select"
                 value={relationshipType}
                 onChange={(e) => setRelationshipType(e.target.value)}
               >
@@ -244,12 +283,15 @@ export function AgreementGuarantorsTab({
                 ))}
               </select>
             </label>
-            <label>
-              Role kind
+            <label className="ds-field">
+              <span className="ds-label">Role kind</span>
               <select
+                className="ds-select"
                 value={roleKind}
                 onChange={(e) =>
-                  setRoleKind(e.target.value === "reference" ? "reference" : "guarantor")
+                  setRoleKind(
+                    e.target.value === "reference" ? "reference" : "guarantor",
+                  )
                 }
               >
                 <option value="guarantor">Legal guarantor (requires acceptance)</option>
@@ -259,34 +301,37 @@ export function AgreementGuarantorsTab({
           </div>
 
           {roleKind === "guarantor" && (
-            <>
-              <label>
-                Acceptance note (optional)
+            <div className="u-stack-md">
+              <label className="ds-field">
+                <span className="ds-label">Acceptance note (optional)</span>
                 <input
+                  className="ds-input"
                   value={acceptanceNote}
                   onChange={(e) => setAcceptanceNote(e.target.value)}
                   maxLength={500}
                   placeholder="Consent & verification reference"
                 />
               </label>
-              <label className="check">
+              <label className="ds-check">
                 <input
                   type="checkbox"
                   checked={accepted}
                   onChange={(e) => setAccepted(e.target.checked)}
                 />
-                Guarantor explicitly accepts financial guarantee responsibility for this sale
+                <span>
+                  Guarantor explicitly accepts financial guarantee responsibility for this sale
+                </span>
               </label>
-            </>
+            </div>
           )}
 
-          <button type="submit" className="primary" disabled={busy}>
-            {busy
-              ? "Saving…"
-              : roleKind === "guarantor"
+          <div className="ds-form-actions">
+            <Button type="submit" variant="primary" loading={busy}>
+              {roleKind === "guarantor"
                 ? "Link legal guarantor"
                 : "Add reference contact"}
-          </button>
+            </Button>
+          </div>
         </form>
       )}
     </div>

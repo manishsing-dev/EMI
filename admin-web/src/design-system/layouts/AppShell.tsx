@@ -1,50 +1,98 @@
-import type { ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type KeyboardEventHandler,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { cn } from "../utilities/format";
+import { DensityMode } from "../providers/theme";
 
 export interface AppShellProps {
   dark: boolean;
   compact: boolean;
+  density?: DensityMode;
   menuOpen: boolean;
-  onCloseMenu: () => void;
   sidebar: ReactNode;
   header: ReactNode;
+  navigation: ReactNode;
+  overlays?: ReactNode;
   pageKey: string | number;
+  pageClassName?: string;
+  onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
   children: ReactNode;
-  className?: string;
 }
 
 export function AppShell({
   dark,
   compact,
+  density,
   menuOpen,
-  onCloseMenu,
   sidebar,
   header,
+  navigation,
+  overlays,
   pageKey,
+  pageClassName,
+  onKeyDown,
   children,
-  className,
 }: AppShellProps) {
+  const pageRef = useRef<HTMLElement>(null);
+
+  // Lock background scroll while the mobile navigation drawer is open
+  useEffect(() => {
+    if (!menuOpen || typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [menuOpen]);
+
+  const handleSkipToContent = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    pageRef.current?.focus();
+  }, []);
+
   return (
     <div
-      className={cn("app", dark && "dark", className)}
+      className={cn("app", "workspace-shell", dark && "dark")}
+      data-theme={dark ? "dark" : "light"}
       data-compact={compact}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && menuOpen) onCloseMenu();
-      }}
+      data-density={density}
+      data-menu-open={menuOpen ? "true" : "false"}
+      onKeyDown={onKeyDown}
     >
-      {menuOpen && (
-        <button
-          type="button"
-          className="shade"
-          aria-label="Close navigation"
-          onClick={onCloseMenu}
-        />
-      )}
-      <aside className={menuOpen ? "visible" : ""}>{sidebar}</aside>
-      <main>
-        <header>{header}</header>
-        <article data-page={pageKey}>{children}</article>
+      <a
+        className="workspace-skip"
+        href="#workspace-content"
+        inert={menuOpen}
+        onClick={handleSkipToContent}
+      >
+        Skip to content
+      </a>
+
+      {sidebar}
+
+      <main className="workspace-main" inert={menuOpen}>
+        {header}
+        <article
+          ref={pageRef}
+          id="workspace-content"
+          tabIndex={-1}
+          data-page={pageKey}
+          className={cn("workspace-page", pageClassName)}
+        >
+          {children}
+        </article>
       </main>
+
+      <div className="workspace-mobile-navigation" inert={menuOpen}>
+        {navigation}
+      </div>
+
+      {overlays}
     </div>
   );
 }

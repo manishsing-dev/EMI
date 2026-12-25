@@ -42,24 +42,10 @@ export function AppTitleBar({
     year: "numeric",
   });
 
-  if (page === 1) {
-    return owner ? (
-      <div className="row title title-compact">
-        <button type="button" className="primary" data-tour="primary-action" onClick={onLaunch}>
-          <Plus aria-hidden="true" />
-          {action}
-        </button>
-      </div>
-    ) : null;
-  }
-
   return (
     <div className="row title">
       <div className="title-heading-block">
         <h1>{heading}</h1>
-        {page === 0 && (
-          <p className="dashboard-subtitle">Today&apos;s payments, dues, and phone sales at a glance.</p>
-        )}
         <div className="title-meta-row">
           {hasWatch && (
             <small
@@ -84,7 +70,7 @@ export function AppTitleBar({
       {page < 5 && (owner || page === 4 || (clerk && page === 2)) && (
         <button type="button" className="primary" data-tour="primary-action" onClick={onLaunch}>
           <Plus aria-hidden="true" />
-          {action}
+          {action === "Add customer" ? "Add Device User" : action}
         </button>
       )}
     </div>

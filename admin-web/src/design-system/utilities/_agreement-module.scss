@@ -1,0 +1,506 @@
+@use "../tokens/breakpoint-tools" as bp;
+
+/* ==========================================================================
+   EMIGuard — Agreement Workspace Module Styles
+   100% semantic & component tokens (light/dark + density aware).
+   ========================================================================== */
+
+.sale-module-stack {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+/* ---- Standard Section Card ---- */
+.agreement-card,
+.agreement-enroll-bar {
+    display: grid;
+    gap: var(--space-3-5);
+    min-width: 0;
+    padding: var(--space-4);
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    box-shadow: var(--p-shadow-xs);
+}
+
+.agreement-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block-end: var(--space-3);
+    border-block-end: var(--border-width) solid var(--border-subtle);
+}
+
+.agreement-card-title-group {
+    display: grid;
+    gap: var(--p-space-0-5);
+    min-width: 0;
+    flex: 1 1 200px;
+
+    h3 {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        margin: 0;
+        color: var(--text-primary);
+        font-size: var(--type-section-title);
+        font-weight: var(--p-weight-semibold);
+        line-height: var(--p-leading-snug);
+    }
+
+    p {
+        margin: 0;
+    }
+}
+
+.agreement-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    flex-shrink: 0;
+}
+
+.agreement-meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-3-5);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-subtle);
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+    line-height: var(--p-leading-normal);
+}
+
+/* ---- Repayment Progress Bar (Agreement Hero) ---- */
+.agreement-progress-track,
+.progress-mini.lg {
+    width: 100%;
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: var(--color-hero-track, var(--bg-surface-subtle));
+    overflow: hidden;
+
+    >div {
+        height: 100%;
+        border-radius: var(--radius-full);
+        background: var(--accent-primary);
+        transition: width var(--motion-base);
+    }
+}
+
+/* ---- Financial & Identity Key-Value Grid ---- */
+.terms-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+    gap: var(--space-2-5);
+    min-width: 0;
+
+    >div {
+        display: grid;
+        gap: var(--p-space-1);
+        min-width: 0;
+        padding: var(--space-3);
+        border: var(--border-width) solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        background: var(--bg-surface-subtle);
+    }
+
+    >div.is-featured {
+        border-color: var(--color-accent-border, var(--border-default));
+        background: var(--accent-soft);
+
+        span {
+            color: var(--accent-primary);
+        }
+    }
+
+    >div.is-danger {
+        border-color: var(--status-danger-border);
+        background: var(--status-danger-bg);
+
+        span {
+            color: var(--status-danger-text);
+        }
+    }
+
+    small {
+        color: var(--text-muted);
+        font-size: var(--p-text-2xs);
+        font-weight: var(--p-weight-semibold);
+        letter-spacing: var(--p-tracking-wide);
+        text-transform: uppercase;
+        line-height: 1.25;
+    }
+
+    span {
+        color: var(--text-primary);
+        font-size: var(--type-section-title);
+        font-weight: var(--p-weight-bold);
+        font-variant-numeric: tabular-nums;
+        line-height: var(--p-leading-snug);
+        overflow-wrap: break-word;
+    }
+}
+
+/* ---- 3-Step Enrollment Progress Stepper ---- */
+.enrollment-stepper,
+.wizard-steps.wizard-steps-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+.wizard-step {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-subtle);
+    color: var(--text-muted);
+    font-size: var(--type-label);
+    font-weight: var(--p-weight-medium);
+
+    &.done {
+        border-color: var(--status-success-border);
+        background: var(--status-success-bg);
+        color: var(--status-success-text);
+        font-weight: var(--p-weight-semibold);
+
+        .wizard-step-num {
+            background: var(--status-success);
+            border-color: var(--status-success);
+            color: var(--p-neutral-0);
+        }
+    }
+
+    &.active {
+        border-color: var(--accent-primary);
+        background: var(--accent-soft);
+        color: var(--accent-primary);
+        font-weight: var(--p-weight-semibold);
+
+        .wizard-step-num {
+            background: var(--accent-primary);
+            border-color: var(--accent-primary);
+            color: var(--accent-text);
+        }
+    }
+}
+
+.wizard-step-num {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-full);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: var(--p-text-2xs);
+    font-weight: var(--p-weight-bold);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---- Structured List Rows (Receipts, Guarantors, Disputes) ---- */
+.agreement-list {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.agreement-list-row,
+.agreement-case-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-3-5);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-subtle);
+    transition: border-color var(--motion-fast), background-color var(--motion-fast);
+
+    &:hover {
+        border-color: var(--border-default);
+    }
+}
+
+.agreement-list-row-main {
+    display: grid;
+    gap: var(--p-space-1);
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.agreement-list-row-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-primary);
+    font-size: var(--type-body-sm);
+    font-weight: var(--p-weight-semibold);
+}
+
+.agreement-list-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1-5);
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+    line-height: var(--p-leading-snug);
+}
+
+.agreement-list-row-end {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-shrink: 0;
+}
+
+/* ---- Enrollment Status Inline Editor ---- */
+.agreement-enroll-edit {
+    display: grid;
+    grid-template-columns: minmax(180px, 240px) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2-5);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-subtle);
+}
+
+/* ---- Action Centre Tiles ---- */
+.action-centre {
+    display: grid;
+    gap: var(--space-5);
+}
+
+.action-centre-group {
+    display: grid;
+    gap: var(--space-3);
+
+    >h3 {
+        margin: 0;
+        color: var(--text-muted);
+        font-size: var(--p-text-2xs);
+        font-weight: var(--p-weight-semibold);
+        letter-spacing: var(--p-tracking-wider);
+        text-transform: uppercase;
+    }
+}
+
+.action-centre-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+    gap: var(--space-2-5);
+}
+
+.action-centre-item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--space-3-5);
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    text-align: start;
+    font-family: var(--font-sans);
+    box-shadow: var(--p-shadow-xs);
+    cursor: pointer;
+    transition:
+        transform var(--motion-fast),
+        border-color var(--motion-fast),
+        background-color var(--motion-fast),
+        box-shadow var(--motion-fast);
+
+    &:hover:not(:disabled) {
+        transform: translateY(-1px);
+        border-color: var(--color-card-hover-border, var(--border-strong));
+        box-shadow: var(--shadow-card);
+    }
+
+    &:active:not(:disabled) {
+        transform: scale(0.99);
+    }
+
+    &:disabled {
+        opacity: var(--opacity-disabled);
+        cursor: not-allowed;
+        box-shadow: none;
+    }
+
+    &.is-primary {
+        border-color: var(--color-accent-border, var(--accent-primary));
+        background: var(--accent-soft);
+
+        .action-centre-icon {
+            background: var(--accent-primary);
+            color: var(--accent-text);
+            border-color: var(--accent-primary);
+        }
+
+        strong {
+            color: var(--accent-primary);
+        }
+    }
+}
+
+.action-centre-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-subtle);
+    color: var(--text-secondary);
+}
+
+.action-centre-copy {
+    display: grid;
+    gap: var(--p-space-0-5);
+    min-width: 0;
+    flex: 1 1 auto;
+
+    strong {
+        color: var(--text-primary);
+        font-size: var(--type-body-sm);
+        font-weight: var(--p-weight-semibold);
+        line-height: var(--p-leading-snug);
+    }
+
+    span {
+        color: var(--text-muted);
+        font-size: var(--type-caption);
+        line-height: var(--p-leading-snug);
+    }
+}
+
+.action-centre-print {
+    cursor: default;
+    flex-direction: column;
+    gap: var(--space-2);
+
+    &:hover {
+        transform: none;
+    }
+}
+
+/* ---- Inline Confirmation Panels (Cash Return / Agreement Cancellation) ---- */
+.agreement-inline-panel,
+.release-notice-box {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: var(--border-width) solid var(--status-warning-border);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+.release-field {
+    display: grid;
+    gap: var(--p-space-1-5);
+    color: var(--text-secondary);
+    font-size: var(--type-label);
+    font-weight: var(--p-weight-semibold);
+}
+
+/* ---- Administrative Danger Zone ---- */
+.agreement-void-panel {
+    display: grid;
+    gap: var(--space-3-5);
+    padding: var(--space-4);
+    border: var(--border-width) solid var(--status-danger-border);
+    border-radius: var(--radius-lg);
+    background: var(--status-danger-bg);
+    color: var(--status-danger-text);
+}
+
+.agreement-danger-head {
+    display: grid;
+    gap: var(--p-space-1);
+
+    strong {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1-5);
+        color: var(--status-danger-text);
+        font-size: var(--type-body-sm);
+        font-weight: var(--p-weight-semibold);
+    }
+
+    p {
+        margin: 0;
+        color: var(--text-secondary);
+        font-size: var(--type-caption);
+        line-height: var(--p-leading-relaxed);
+    }
+}
+
+.agreement-danger-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* ---- Responsive Adjustments ---- */
+@include bp.respond-down("md") {
+    .agreement-enroll-edit {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .enrollment-stepper,
+    .wizard-steps.wizard-steps-3 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@include bp.respond-down("sm") {
+
+    .agreement-card,
+    .agreement-enroll-bar,
+    .agreement-void-panel {
+        padding: var(--space-3-5);
+    }
+
+    .terms-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .action-centre-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .agreement-danger-actions {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+
+        >button {
+            width: 100%;
+        }
+    }
+}
+
+@media (max-width: 359px) {
+    .terms-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
