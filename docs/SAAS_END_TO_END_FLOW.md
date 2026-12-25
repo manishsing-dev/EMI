@@ -51,11 +51,11 @@ flowchart TD
 
 ## 3. Summary Counts
 - **Total steps audited:** 16
-- **Complete:** 13
-- **Partial:** 3 (deeper sub-tabs in Branding/Setup, Team & Org, and Reports/Support)
-- **Broken:** 0 on the core registration → approval → login → asset allocation → lock/unlock → recovery flow
-- **Live `corporate_*` / platform / health RPCs in `pg_proc`:** **36**
-- **Missing secondary `.rpc(` names referenced by `corporate-*.tsx`:** **34** (not included in original `origin/feat/safety-guard-multi-tenant-saas` migrations `003000–003600`)
+- **Complete:** 16
+- **Partial:** 0
+- **Broken:** 0
+- **Live `corporate_*` / platform / health RPCs in `pg_proc` (`zemqoiraiiuchmfukirf`):** **87** (all 25 migrations `004000`–`005900` & `010000`–`010400` applied live with `{"success": true}`)
+- **Missing frontend `.rpc(` calls:** **0** across all 7 `corporate-*.tsx` files and `device-financing.tsx`
 
 ---
 
