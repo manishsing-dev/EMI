@@ -121,56 +121,7 @@ import { SaleSecurityIncidents, SecurityIncidentIndex } from "./src/modules/devi
 import { sum, type Row, type Workspace, derive } from "./src/shared/types/model";
 import { money, date, statuses } from "./src/shared/components/charts";
 type Data = ReturnType<typeof derive>;
-const pages = [
-  "Dashboard",
-  "Workers",
-  "Inventory",
-  "Allocating Assets",
-  "Collections",
-  "Disputes",
-  "Reports",
-  "Settings",
-  "Device Controls",
-  "Guarantors",
-  "Compatibility",
-  "Learning Center",
-  "Cash management",
-  "Push diagnostics",
-  "Payments",
-  "Returns & refunds",
-  "Design system",
-  "Platform Super Admin",
-];
-const icons = [
-  LayoutDashboard,
-  Users,
-  Smartphone,
-  Files,
-  Wallet,
-  MessagesSquare,
-  ChartNoAxesCombined,
-  Settings,
-  Shield,
-  UserCheck,
-  Smartphone,
-  BookOpen,
-  Wallet,
-  Bell,
-  HandCoins,
-  Files,
-  Palette,
-  ShieldCheck,
-];
-
-const PLATFORM_ADMIN_HASH = "#/platform-admin";
-type DashboardSection = "overview" | "staff" | "emis" | "devices" | "insights";
-const mask = (s: string) => "•••• " + s.slice(-4);
-const initials = (s: string) =>
-  s
-    .split(" ")
-    .map((x) => x[0])
-    .join("")
-    .slice(0, 2);
+import { pages, icons, PLATFORM_ADMIN_HASH, type DashboardSection, mask, initials } from "./src/shell/constants";
 export function App({
   initial,
   workspace,
