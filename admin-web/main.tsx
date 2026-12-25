@@ -127,6 +127,7 @@ import { InventoryPage } from "./src/modules/inventory/pages/InventoryPage";
 import { ReportsPage } from "./src/modules/reports/pages/ReportsPage";
 import { DisputesPage } from "./src/modules/disputes/pages/DisputesPage";
 import { PlatformSuperAdminPage } from "./src/modules/corporate/pages/PlatformSuperAdminPage";
+import { MobileBottomNav } from "./src/shell/MobileBottomNav";
 export function App({
   initial,
   workspace,
@@ -1654,36 +1655,13 @@ export function App({
           )}
         </article>
       </main>
-      <nav className="mobile-bottom-nav" aria-label="Quick navigation">
-        {[
-          { idx: 0, label: "Home", Icon: LayoutDashboard },
-          { idx: 1, label: "Workers", Icon: Users },
-          { idx: 3, label: "Assets", Icon: Files },
-          { idx: 8, label: "Devices", Icon: Shield },
-          { idx: 7, label: "Settings", Icon: Settings },
-        ].map(({ idx, label, Icon }) => (
-          <button
-            key={idx}
-            type="button"
-            className={page === idx ? "mobile-nav-item is-active" : "mobile-nav-item"}
-            onClick={() => {
-              if (window.location.hash === PLATFORM_ADMIN_HASH) {
-                window.history.replaceState(
-                  null,
-                  "",
-                  window.location.pathname + window.location.search,
-                );
-              }
-              setPage(idx);
-              toggle(false);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-          >
-            <Icon size={18} aria-hidden="true" />
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
+      <MobileBottomNav
+        page={page}
+        onSelectPage={(idx) => {
+          setPage(idx);
+          toggle(false);
+        }}
+      />
       <GuidedTour
         title={ADMIN_GUIDED_TOURS.overview.label}
         steps={ADMIN_GUIDED_TOURS.overview.steps}
