@@ -2,14 +2,28 @@ package `in`.emiguard.portal.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /**
@@ -28,69 +42,147 @@ internal fun TheftModeScreen(
     recoveryMessage: String = "This device is a registered company-owned asset and has been reported lost or stolen. Please contact the company using the information below to arrange its safe return.",
 ) {
     val context = LocalContext.current
-    Surface(
-        color = MaterialTheme.colorScheme.background,
-        modifier = Modifier.fillMaxSize(),
-    ) {
+    val pulse by rememberInfiniteTransition(label = "theft-pulse").animateFloat(
+        initialValue = 0.20f,
+        targetValue = 0.45f,
+        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+        label = "pulse-alpha",
+    )
+
+    val obsidianBg = Color(0xFF0B0E14)
+    val cardBg = Color(0xFF151A24)
+    val cardBorder = Color(0xFF283040)
+    val crimson = Color(0xFFEF4444)
+    val crimsonSoft = Color(0xFF3B1219)
+    val mutedText = Color(0xFF9CA3AF)
+
+    Surface(color = obsidianBg, modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Safety Guard", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Text(companyName.ifBlank { "Company Asset" }, style = MaterialTheme.typography.headlineSmall)
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
+            Box(
+                modifier = Modifier
+                    .size(76.dp)
+                    .clip(CircleShape)
+                    .background(crimson.copy(alpha = pulse)),
+                contentAlignment = Alignment.Center,
             ) {
+                Box(
+                    modifier = Modifier.size(56.dp).clip(CircleShape).background(crimsonSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EmiIcon(EmiIconKind.SHIELD, crimson, 28.dp, filled = true)
+                }
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    recoveryStatus,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    style = MaterialTheme.typography.labelMedium,
+                    "SAFETY GUARD · ASSET RECOVERY",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = mutedText,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    companyName.ifBlank { "Company Asset" },
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
                 )
             }
+
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(999.dp),
+                color = crimsonSoft,
+                border = BorderStroke(1.dp, crimson.copy(alpha = 0.55f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(crimson))
+                    Text(
+                        recoveryStatus,
+                        color = Color(0xFFFCA5A5),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = cardBg,
+                border = BorderStroke(1.dp, cardBorder),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(recoveryMessage, style = MaterialTheme.typography.bodyMedium)
-                    HorizontalDivider()
-                    Text("Asset ID: $assetId", style = MaterialTheme.typography.titleSmall)
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(recoveryMessage, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE5E7EB))
+                    HorizontalDivider(color = cardBorder)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Asset ID", style = MaterialTheme.typography.labelMedium, color = mutedText)
+                        Text(assetId, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                    }
                     if (companyAddress.isNotBlank()) {
-                        Text("Address: $companyAddress", style = MaterialTheme.typography.bodySmall)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Return address", style = MaterialTheme.typography.labelMedium, color = mutedText)
+                            Spacer(Modifier.width(16.dp))
+                            Text(companyAddress, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE5E7EB), textAlign = TextAlign.End)
+                        }
                     }
                     if (supportPhone.isNotBlank()) {
-                        Text("IT Support: $supportPhone", style = MaterialTheme.typography.bodySmall)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("IT Support", style = MaterialTheme.typography.labelMedium, color = mutedText)
+                            Text(supportPhone, style = MaterialTheme.typography.titleSmall, color = Color(0xFFFCA5A5))
+                        }
                     }
                 }
             }
+
             if (supportPhone.isNotBlank()) {
                 Button(
                     onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$supportPhone")))
-                        }
+                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$supportPhone"))) }
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
-                    Text("Call Company Support ($supportPhone)")
+                    EmiIcon(EmiIconKind.PHONE, Color.White, 18.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Call Company Support ($supportPhone)", style = MaterialTheme.typography.labelLarge)
                 }
             }
-            OutlinedButton(
-                onClick = {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")))
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Emergency Call (112 / 100 / 108)")
+                Text("Emergency services always available", style = MaterialTheme.typography.labelSmall, color = mutedText)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf("112" to "Emergency", "100" to "Police", "108" to "Ambulance").forEach { (num, label) ->
+                        OutlinedButton(
+                            onClick = {
+                                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$num"))) }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, cardBorder),
+                            contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 50.dp),
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(num, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                Text(label, style = MaterialTheme.typography.labelSmall, color = mutedText)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
