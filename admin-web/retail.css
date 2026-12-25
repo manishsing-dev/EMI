@@ -266,16 +266,14 @@
     isolation: isolate;
   }
   .app .metrics button:first-child {
-    background:
-      radial-gradient(ellipse at 112% 115%, var(--color-hero-glow) 0%, transparent 52%),
-      var(--color-hero-bg);
-    color: white;
+    background: var(--color-hero-bg);
+    color: var(--color-text-on-hero);
     --muted: var(--color-text-on-hero-muted);
     border-color: var(--color-hero-bg);
   }
   .app .metrics button:first-child em {
     color: var(--amber);
-    background: color-mix(in srgb, var(--p-neutral-0) 9%, transparent);
+    background: var(--color-rail-elevated);
   }
   .app .metrics strong {
     display: block;
@@ -866,7 +864,7 @@
 
 @media screen {
   .app {
-    /* Record tokens inherited from design-system/tokens/components.css */
+    /* Record tokens inherited from design-system/tokens/_components.scss */
   }
   .app table :is(th, td, th button, td button, td a, td strong, td small, td span, td .person) {
     font-size: var(--record-text) !important;
@@ -1045,7 +1043,7 @@
 
 @media screen {
   .app {
-    /* Density tokens inherited from design-system/tokens/density.css & components.css */
+    /* Density tokens inherited from design-system/tokens/_density.scss & _components.scss */
   }
   .app main h1 { font-size: var(--page-heading-size); }
   .app main :is(section h2, dialog h3) { font-size: var(--section-heading-size); }
@@ -1683,14 +1681,14 @@
 /* Light-mode form controls: keep inputs & selects bright and readable on light cards */
 :root[data-theme="light"] .app :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
 .app[data-theme="light"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-  background: #f5f3ef;
-  color: #18181b;
-  border: 1px solid #dedad2;
+  background: var(--color-input-bg-alt);
+  color: var(--text-primary);
+  border: var(--border-width) solid var(--border-default);
 }
 
 :root[data-theme="light"] .app :is(input, textarea)::placeholder,
 .app[data-theme="light"] :is(input, textarea)::placeholder {
-  color: #71717a;
+  color: var(--color-input-placeholder);
 }
 
 /* Floating pill bottom navigation (mobile only, inspired by reference UI) */
@@ -1702,20 +1700,20 @@
   .mobile-bottom-nav {
     position: fixed;
     left: 50%;
-    bottom: calc(12px + env(safe-area-inset-bottom));
+    bottom: calc(var(--space-3) + var(--safe-bottom));
     transform: translateX(-50%);
-    z-index: 40;
+    z-index: var(--z-nav);
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 6px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--surface, #1c1c1f) 92%, transparent);
-    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    max-width: calc(100vw - 24px);
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface-elevated);
+    border: var(--border-width) solid var(--border-default);
+    box-shadow: var(--shadow-elevated);
+    backdrop-filter: blur(var(--mobile-nav-blur));
+    -webkit-backdrop-filter: blur(var(--mobile-nav-blur));
+    max-width: calc(100vw - var(--space-6));
   }
 
   .mobile-bottom-nav .mobile-nav-item {
@@ -1723,28 +1721,28 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    min-width: 58px;
-    min-height: 48px;
-    padding: 6px 10px;
+    gap: var(--p-space-0-5);
+    min-width: var(--mobile-nav-item-width);
+    min-height: var(--mobile-nav-item-height);
+    padding: var(--space-1-5) var(--space-2-5);
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: var(--muted, #a1a1aa);
-    font-size: 10px;
+    color: var(--text-secondary);
+    font-size: var(--type-micro);
     font-weight: 600;
     line-height: 1;
     cursor: pointer;
-    transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+    transition: background var(--motion-base), color var(--motion-base), transform var(--motion-fast);
   }
 
   .mobile-bottom-nav .mobile-nav-item.is-active {
-    background: var(--accent, #e8643a);
-    color: #fff;
-    box-shadow: 0 4px 12px rgba(232, 100, 58, 0.35);
+    background: var(--accent-primary);
+    color: var(--color-text-on-accent);
+    box-shadow: var(--shadow-elevated);
   }
 
   .mobile-bottom-nav .mobile-nav-item:active {
-    transform: scale(0.95);
+    transform: scale(var(--motion-press-scale));
   }
 }

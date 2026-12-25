@@ -47,11 +47,11 @@ r = r.replace(/(\.app \.metrics button:first-child\s*\{[^}]*?)color:\s*var\(--co
 r = r.replace(/(\.app \.agreement-hero\s*\{[^}]*?)color:\s*var\(--color-surface\);/g, "$1color: var(--color-text-on-hero);");
 r = r.replace(
   /--control-height:\s*36px;[\s\S]*?--record-gap:\s*16px;/,
-  "/* Density tokens inherited from design-system/tokens/density.css & components.css */",
+  "/* Density tokens inherited from design-system/tokens/_density.scss & _components.scss */",
 );
 r = r.replace(
   /\.app\s*\{\s*--record-text:\s*14px;[\s\S]*?--record-gap:\s*16px;\s*\}/,
-  ".app {\n    /* Record tokens inherited from design-system/tokens/components.css */\n  }",
+  ".app {\n    /* Record tokens inherited from design-system/tokens/_components.scss */\n  }",
 );
 fs.writeFileSync("admin-web/retail.css", r, "utf8");
 

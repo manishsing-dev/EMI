@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * EMIGuard Design Token Enforcement Check
- * Flags hardcoded hex colors and raw rgb/rgba() literals outside Layer 1 primitives
- * and documented exceptions (QR SVG encoder & training curriculum metadata).
+ * Flags hardcoded hex colors and raw rgb/rgba() literals outside central design tokens
+ * and non-style training metadata.
  *
  * Usage: node scripts/check-design-tokens.mjs
  */
@@ -11,14 +11,10 @@ import path from "node:path";
 
 const ROOTS = ["admin-web", "customer-web"];
 const EXCLUDE_FILES = new Set([
-  path.normalize("admin-web/design-system/tokens/primitives.css"),
-  path.normalize("admin-web/qr-code.tsx"), // QR SVG requires pure #fff/#111827 for scanner contrast
+  path.normalize("admin-web/design-system/tokens/_primitives.scss"),
   path.normalize("admin-web/qr-encoder.ts"),
   path.normalize("admin-web/learning-data.ts"), // Text references only
 ]);
-
-// Allow-listed transparent / pure-black reset helpers in CSS
-const ALLOWED_RGB = new Set(["rgba(0, 0, 0, 0)", "rgba(0,0,0,0)"]);
 
 const HEX_RE = /#[0-9a-fA-F]{3,8}\b/g;
 const RGB_RE = /rgba?\([^)]+\)/gi;
@@ -29,7 +25,7 @@ function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) out.push(...walk(full));
-    else if (/\.(css|tsx|ts)$/.test(entry.name)) out.push(path.normalize(full));
+    else if (/\.(css|scss|tsx|ts)$/.test(entry.name)) out.push(path.normalize(full));
   }
   return out;
 }
@@ -46,14 +42,15 @@ for (const root of ROOTS) {
       const line = lines[i];
       // Skip comments & non-color references like "ref #1042"
       if (/^\s*(\/\*|\*|\/\/)/.test(line)) continue;
-      if (file.endsWith(".css")) {
+      if (/\.(css|scss)$/.test(file)) {
         const hexMatches = line.match(HEX_RE) || [];
         for (const h of hexMatches) {
           violations.push({ file, line: i + 1, kind: "hex", value: h, text: line.trim() });
         }
-        const rgbMatches = (line.match(RGB_RE) || []).filter((r) => !ALLOWED_RGB.has(r.replace(/\s+/g, "")));
-        // Ignore semantic theme rgba declarations inside light.css / dark.css
-        if (!file.includes(path.join("design-system", "themes"))) {
+        const rgbMatches = line.match(RGB_RE) || [];
+        // Color literals belong only to the central token definitions.
+        if (!file.includes(path.join("design-system", "themes")) &&
+            !file.includes(path.join("design-system", "tokens"))) {
           for (const r of rgbMatches) {
             violations.push({ file, line: i + 1, kind: "rgb", value: r, text: line.trim() });
           }

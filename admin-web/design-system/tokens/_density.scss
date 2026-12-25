@@ -7,9 +7,9 @@
 
 :root,
 [data-density="compact"] {
-  --density-control-h: 34px;
-  --density-control-h-sm: 30px;
-  --density-control-h-lg: 40px;
+  --density-control-h: 40px;
+  --density-control-h-sm: 36px;
+  --density-control-h-lg: 44px;
   --density-control-px: var(--p-space-3);
   --density-card-pad: var(--p-space-4);
   --density-card-pad-sm: var(--p-space-3);
@@ -26,8 +26,8 @@
 }
 
 [data-density="comfortable"] {
-  --density-control-h: 38px;
-  --density-control-h-sm: 32px;
+  --density-control-h: 40px;
+  --density-control-h-sm: 36px;
   --density-control-h-lg: 44px;
   --density-control-px: var(--p-space-3-5);
   --density-card-pad: var(--p-space-5);
@@ -70,7 +70,7 @@
   [data-density="comfortable"],
   [data-density="spacious"] {
     --density-control-h: 44px;
-    --density-control-h-sm: 40px;
+    --density-control-h-sm: 44px;
     --density-control-h-lg: 48px;
     --density-nav-item-h: 44px;
     --density-table-row-h: 48px;

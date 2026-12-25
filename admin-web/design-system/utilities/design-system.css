@@ -1,19 +1,8 @@
 /* ==========================================================================
-   EMIGuard Design System — Master Entry Stylesheet & Component Styles
-   Imports Layer 1 -> Layer 2 -> Themes -> Layer 3 -> Reusable Components.
-   All values strictly reference design tokens.
+   EMIGuard Design System — Shared Component Styles
+   Theme and token layers are loaded from design-system/tokens.scss.
+   Component values reference semantic or component tokens.
    ========================================================================== */
-
-@import "../tokens/primitives.css";
-@import "../themes/light.css";
-@import "../themes/dark.css";
-@import "../tokens/semantic.css";
-@import "../tokens/spacing.css";
-@import "../tokens/typography.css";
-@import "../tokens/density.css";
-@import "../tokens/breakpoints.css";
-@import "../tokens/motion.css";
-@import "../tokens/components.css";
 
 /* ---- Accessibility helpers ---- */
 .ds-sr-only {
@@ -161,12 +150,12 @@
 }
 
 .ds-spinner {
-  width: 14px;
-  height: 14px;
+  width: var(--spinner-size);
+  height: var(--spinner-size);
   border-radius: var(--radius-full);
   border: var(--border-width-strong) solid currentColor;
   border-top-color: transparent;
-  animation: ds-spin 0.65s linear infinite;
+  animation: ds-spin var(--p-duration-slow) linear infinite;
   flex-shrink: 0;
 }
 
@@ -425,7 +414,8 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: var(--border-width) dashed var(--color-border-strong);
-  border-radius: var(--radius-lg);
+  min-height: var(--control-touch-height);
+  border-radius: var(--input-radius);
   background: var(--color-surface-sunken);
   cursor: pointer;
   transition: border-color var(--motion-fast), background-color var(--motion-fast);
@@ -538,8 +528,8 @@
 .ds-state-icon {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--state-icon-size);
+  height: var(--state-icon-size);
   border-radius: var(--radius-full);
   background: var(--color-surface-sunken);
   color: var(--color-text-muted);
@@ -572,16 +562,9 @@
 
 .ds-skeleton {
   display: block;
-  height: 16px;
+  height: var(--skeleton-height);
   border-radius: var(--skeleton-radius);
-  background: linear-gradient(
-    90deg,
-    var(--skeleton-bg) 25%,
-    var(--skeleton-shine) 50%,
-    var(--skeleton-bg) 75%
-  );
-  background-size: 200% 100%;
-  animation: ds-shimmer 1.4s ease-in-out infinite;
+  background: var(--skeleton-bg);
 }
 
 .ds-loading-inline {
@@ -636,7 +619,6 @@
   box-shadow: var(--toast-shadow);
   color: var(--color-text-primary);
   font-size: var(--type-body-sm);
-  animation: ds-fade-in var(--motion-base);
 }
 
 .ds-toast-close {
@@ -687,9 +669,7 @@
 }
 
 .ds-stat-featured {
-  background:
-    radial-gradient(ellipse at 112% 115%, var(--color-hero-glow) 0%, transparent 52%),
-    var(--color-hero-bg);
+  background: var(--color-hero-bg);
   border-color: var(--color-hero-border);
   color: var(--color-text-on-hero);
 }
@@ -1851,6 +1831,7 @@
 .ds-swatch-chip {
   height: 44px;
   border-bottom: var(--border-width) solid var(--border-color);
+  background: var(--swatch-color);
 }
 
 .ds-swatch-meta {
@@ -1945,8 +1926,8 @@
   scroll-margin-top: 64px;
 }
 
-.wizard-steps-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+.wizard-steps.wizard-steps-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 /* ---- Utility classes for migrated modules ---- */

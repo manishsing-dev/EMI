@@ -6,6 +6,7 @@ import { Shifts } from "./shifts";
 import { PortfolioPulse } from "./portfolio-pulse";
 import { useState, useEffect, useRef, lazy, Suspense, Fragment, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
+import "./design-system/tokens.scss";
 import { Staff } from "./staff";
 import { ComplianceSettings } from "./compliance-settings";
 import { DeviceFinancing } from "./device-financing";
@@ -107,8 +108,12 @@ import "@fontsource-variable/inter";
 import "./design-system/utilities/design-system.css";
 import "./style.css";
 import "./retail.css";
+import "./design-system/utilities/responsive.css";
+import "./design-system/utilities/shared-components.scss";
+import "./dashboard.css";
 import {useDirectory} from "./directory";
 import "./learning-center.css";
+import "./design-system/utilities/application.scss";
 import { CashClose } from "./cash-close";
 import { Grid } from "./grid";
 import { SaleSecurityIncidents, SecurityIncidentIndex } from "./security-incidents";
@@ -871,7 +876,24 @@ export function App({
       </div>
     );
   return (
-    <div className={dark ? "app dark" : "app"} data-compact={compact} onKeyDown={e => { if (e.key === "Escape" && menu) toggle(false); }}>
+    <div className={dark ? "app dark" : "app"} data-compact={compact} onKeyDown={e => {
+      if (e.key === "Escape" && menu) toggle(false);
+      if (e.defaultPrevented || !(e.target instanceof HTMLButtonElement) || e.target.getAttribute("role") !== "tab") return;
+      const tabGroup = e.target.closest('[role="tablist"], nav[aria-label]');
+      if (!tabGroup) return;
+      const tabs = Array.from(tabGroup.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+      const index = tabs.indexOf(e.target);
+      let nextIndex: number | undefined;
+      if (e.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+      if (e.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+      if (e.key === "Home") nextIndex = 0;
+      if (e.key === "End") nextIndex = tabs.length - 1;
+      if (nextIndex !== undefined) {
+        e.preventDefault();
+        tabs[nextIndex]?.click();
+        tabs[nextIndex]?.focus();
+      }
+    }}>
       {menu && (
         <button
           className="shade"
@@ -1044,10 +1066,21 @@ export function App({
             {!!alerts.length && <i />}
           </button>
         </header>
-        <article data-page={page}>
+        <article className={page === 0 ? "dashboard-page" : undefined} data-page={page}>
           <div className="row title">
             <div>
-              <h1>{page === 3 ? "Allocating Assets & Gift Release" : pages[page]}</h1>
+              <h1>
+                {page === 0
+                  ? `Welcome back, ${workspace.user.split(/\s+/)[0]}`
+                  : page === 3
+                    ? "Allocating Assets & Gift Release"
+                    : pages[page]}
+              </h1>
+              {page === 0 && (
+                <p className="dashboard-subtitle">
+                  Your portfolio overview for today.
+                </p>
+              )}
               {workspace.watch && <small className="sync-state" role="status" data-live={connection==="Live"&&!syncError}>
                 {syncError ? "Refresh failed · Retrying" : connection}
               </small>}
@@ -1070,7 +1103,7 @@ export function App({
           </div>
           {page === 0 && (
             <>
-              <div className="metrics">
+              <div className="metrics dashboard-metrics">
                 {metrics.map(([label, value, Icon, color, sub, i, f]) => (
                   <button
                     key={label}
@@ -1090,7 +1123,7 @@ export function App({
 
               <PortfolioPulse loans={list} ledger={ledger} today={today} customers={branch ? new Set(list.map(l=>l.customer)).size : customers.length} go={go} />
               {owner && workspace.summary && <Operations key={branch} branch={branch} revision={deviceRevision+"-"+cashRevision} load={workspace.summary} go={go} />}
-              <div className="charts">
+              <div className="charts dashboard-charts">
                 <Trend entries={ledger} today={today} />
                 <Breakdown loans={list} open={(s) => go(3, s)} />
               </div>
@@ -2327,7 +2360,7 @@ export function App({
                 </div>
               )}
 
-              <nav className="ds-tabs ds-tabs-pills sale-workspace-tabs" aria-label="Agreement sections">
+              <nav className="ds-tabs ds-tabs-pills sale-workspace-tabs" role="tablist" aria-label="Agreement sections">
                 {([
                   ["overview", "Overview"],
                   ["payments", "Payments"],

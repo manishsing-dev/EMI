@@ -1041,7 +1041,7 @@ export function NewSaleWizard({
                     <img
                       src={photoPreview}
                       alt="Employee preview"
-                      style={{ marginTop: 8, width: 72, height: 72, objectFit: "cover", borderRadius: 12 }}
+                      className="sale-photo-preview"
                     />
                   )}
                 </label>
@@ -1053,14 +1053,7 @@ export function NewSaleWizard({
                     ref={sigCanvasRef}
                     width={320}
                     height={110}
-                    style={{
-                      width: "100%",
-                      height: 110,
-                      borderRadius: 12,
-                      border: "1px solid var(--border, #333)",
-                      background: "var(--surface, #1c1c1f)",
-                      touchAction: "none",
-                    }}
+                    className="sale-signature-canvas"
                     onPointerDown={(e) => {
                       const canvas = sigCanvasRef.current;
                       if (!canvas) return;
@@ -1068,7 +1061,7 @@ export function NewSaleWizard({
                       const ctx = canvas.getContext("2d");
                       if (!ctx) return;
                       isDrawingSigRef.current = true;
-                      ctx.strokeStyle = "#e8643a";
+                      ctx.strokeStyle = getComputedStyle(canvas).getPropertyValue("--accent-primary").trim();
                       ctx.lineWidth = 2.5;
                       ctx.lineCap = "round";
                       ctx.beginPath();

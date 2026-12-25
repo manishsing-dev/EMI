@@ -33,7 +33,7 @@ export function QrCodeSvg({
       shapeRendering="crispEdges"
       className="qr-svg"
     >
-      <rect width={dim} height={dim} fill="#ffffff" />
+      <rect width={dim} height={dim} fill="var(--qr-bg)" />
       {matrix.map((row, r) =>
         row.map((dark, c) =>
           dark ? (
@@ -43,7 +43,7 @@ export function QrCodeSvg({
               y={r + quiet}
               width={1}
               height={1}
-              fill="#111827"
+              fill="var(--qr-fg)"
             />
           ) : null,
         ),

@@ -1,0 +1,332 @@
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+:where(.app, .corporate-journey, .auth, .mdm-shell) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.app {
+  overflow-x: clip;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.app main,
+.app main > article,
+.app main > header,
+.app :is(section, article, form, dialog) {
+  min-width: 0;
+}
+
+.app main > article {
+  width: min(100%, var(--layout-max-width));
+  margin-inline: auto;
+  padding-bottom: var(--space-6);
+}
+
+.app :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]),
+  select,
+  textarea),
+.corporate-journey :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]),
+  select,
+  textarea),
+.mdm-shell :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]),
+  select,
+  textarea),
+.auth :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]),
+  select,
+  textarea) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control-field-height);
+  padding: var(--space-2) var(--input-px);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: var(--type-body) var(--font-sans);
+}
+
+.app textarea,
+.corporate-journey textarea,
+.mdm-shell textarea,
+.auth textarea {
+  min-height: calc(var(--control-field-height) * 2);
+}
+
+:is(.app, .corporate-journey, .mdm-shell, .auth) input::placeholder,
+:is(.app, .corporate-journey, .mdm-shell, .auth) textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+:is(.app, .corporate-journey, .mdm-shell, .auth) :is(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 var(--p-border-3) var(--color-focus-halo);
+}
+
+:is(.app, .corporate-journey, .mdm-shell, .auth) input[type="checkbox"],
+:is(.app, .corporate-journey, .mdm-shell, .auth) input[type="radio"] {
+  width: var(--control-checkbox-size);
+  height: var(--control-checkbox-size);
+  accent-color: var(--accent-primary);
+}
+
+:is(.app, .corporate-journey, .mdm-shell, .auth) button:not(.link, .ds-btn, .ds-icon-btn) {
+  min-height: var(--control-field-height);
+  border-radius: var(--radius-md);
+}
+
+:is(.app, .corporate-journey, .auth) button:not(
+  .primary,
+  .outline,
+  .danger,
+  .link,
+  .ghost,
+  .ds-btn,
+  .ds-icon-btn,
+  .ds-tab,
+  .mobile-nav-item
+):not(.corporate-workspace-nav button):not(.app aside nav button) {
+  padding-inline: var(--space-3);
+  border: var(--border-width) solid var(--color-action-secondary-border);
+  background: var(--color-action-secondary-bg);
+  color: var(--color-action-secondary-fg);
+  font-family: var(--font-sans);
+  font-weight: var(--p-weight-semibold);
+}
+
+:is(.app, .corporate-journey, .mdm-shell, .auth) :is(button.primary, .btn-primary) {
+  background: var(--color-action-brand-bg);
+  border: var(--border-width) solid var(--color-action-brand-bg);
+  color: var(--color-action-brand-fg);
+}
+
+:is(.app, .corporate-journey, .mdm-shell, .auth) :is(button.outline, .btn-secondary) {
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+:is(.app, .corporate-journey, .mdm-shell, .auth) :is(button.ghost, .btn-ghost) {
+  background: transparent;
+  border: var(--border-width) solid transparent;
+  color: var(--text-secondary);
+}
+
+:is(.app, .corporate-journey, .mdm-shell, .auth) :is(button.danger, .btn-danger) {
+  background: var(--status-danger-bg);
+  border: var(--border-width) solid var(--status-danger-border);
+  color: var(--status-danger-text);
+}
+
+:is(.app, .corporate-journey, .mdm-shell, .auth) button:disabled {
+  cursor: not-allowed;
+}
+
+.ds-field .ds-label,
+.corporate-journey label,
+.mdm-field {
+  color: var(--text-secondary);
+  font-weight: var(--p-weight-semibold);
+}
+
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.table-scroll table {
+  min-width: 100%;
+}
+
+.table-scroll th:first-child,
+.table-scroll td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: var(--z-base);
+  background: var(--bg-surface);
+}
+
+.qr-frame {
+  display: grid;
+  place-items: center;
+  width: fit-content;
+  min-width: 220px;
+  max-width: 100%;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--qr-bg);
+}
+
+.qr-frame img,
+.qr-frame .qr-svg {
+  display: block;
+  max-width: 100%;
+  background: var(--qr-bg);
+}
+
+.qr-svg {
+  box-sizing: content-box;
+  min-width: 220px;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--qr-bg);
+}
+
+.qr-frame .qr-svg {
+  min-width: 220px;
+  padding: var(--space-4);
+  box-sizing: content-box;
+}
+
+.auth-setup-key {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.auth-setup-key code {
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+
+.signature-pad,
+.photo-upload-dropzone {
+  min-height: var(--control-touch-height);
+  border: var(--border-width) dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+}
+
+.sale-photo-preview,
+.mdm-photo-preview {
+  display: block;
+  width: var(--sale-photo-preview-size);
+  height: var(--sale-photo-preview-size);
+  margin-block-start: var(--space-2);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.mdm-photo-preview {
+  width: var(--mdm-photo-preview-size);
+  height: var(--mdm-photo-preview-size);
+}
+
+.sale-signature-canvas,
+.mdm-signature-canvas {
+  display: block;
+  width: 100%;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  touch-action: none;
+}
+
+.sale-signature-canvas {
+  height: var(--sale-signature-height);
+}
+
+.mdm-signature-canvas {
+  height: var(--mdm-signature-height);
+}
+
+.mdm-card-compact {
+  padding: var(--space-3);
+}
+
+.mdm-step-pill {
+  padding: var(--space-1-5) var(--space-3);
+}
+
+.mdm-signature-head {
+  justify-content: space-between;
+}
+
+.mdm-signature-label {
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+  font-weight: var(--p-weight-semibold);
+}
+
+.mdm-btn-sm {
+  min-height: var(--btn-height-sm);
+  padding: var(--space-1) var(--space-2-5);
+}
+
+@media (max-width: 767px) {
+  .app main > article {
+    padding-bottom: calc(var(--mobile-nav-clearance) + var(--safe-bottom));
+  }
+
+  .app :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]),
+    select,
+    textarea),
+  .corporate-journey :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]),
+    select,
+    textarea),
+  .mdm-shell :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]),
+    select,
+    textarea),
+  .auth :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]),
+    select,
+    textarea) {
+    min-height: var(--control-touch-height);
+    font-size: var(--input-font-size-mobile);
+  }
+
+  .corporate-workspace-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-bottom-nav {
+    padding-block-end: var(--safe-bottom);
+  }
+
+  .mobile-bottom-nav .mobile-nav-item {
+    min-height: var(--control-touch-height);
+  }
+}
+
+@media (max-width: 639px) {
+  .agreement-void-panel .sale-btn-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .agreement-void-panel .sale-btn-grid button {
+    width: 100%;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 1023px) {
+  .app aside {
+    z-index: var(--z-drawer);
+  }
+
+  .app main {
+    max-width: 100%;
+  }
+}

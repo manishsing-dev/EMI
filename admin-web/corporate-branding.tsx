@@ -5,6 +5,15 @@ const bucket = "corporate-private-media";
 const formats: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 type Branding = { logo_path: string | null; accent_color: string | null };
 
+function defaultBrandingAccent() {
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) return "";
+  context.fillStyle = getComputedStyle(document.documentElement)
+    .getPropertyValue("--color-brand-editor-default")
+    .trim();
+  return context.fillStyle;
+}
+
 export function CorporateBranding({ client, company, canManage }: {
   client: NonNullable<ReturnType<typeof connect>>;
   company: string;
@@ -76,7 +85,7 @@ export function CorporateBranding({ client, company, canManage }: {
     {error && <p role="alert">{error}</p>}
     {canManage && <form key={revision} onSubmit={event => void save(event)}>
       <label>Logo <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" /></label>
-      <label>Accent color <input name="accent" type="color" defaultValue={branding.accent_color ?? "#3569c8"} /></label>
+      <label>Accent color <input name="accent" type="color" defaultValue={branding.accent_color ?? defaultBrandingAccent()} /></label>
       <button disabled={busy}>Save branding</button>
       {branding.logo_path && <button value="remove" disabled={busy}>Remove logo</button>}
     </form>}

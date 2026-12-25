@@ -16,7 +16,9 @@
   --space-6: var(--p-space-6);
   --space-7: var(--p-space-7);
   --space-8: var(--p-space-8);
+  --space-9: calc(var(--p-space-8) + var(--p-space-1));
   --space-10: var(--p-space-10);
+  --space-11: calc(var(--p-space-10) + var(--p-space-1));
   --space-12: var(--p-space-12);
   --space-16: var(--p-space-16);
 
@@ -25,5 +27,5 @@
   --layout-section-gap: var(--density-section-gap, var(--p-space-4));
   --layout-grid-gap: var(--density-grid-gap, var(--p-space-3));
   --layout-inline-gap: var(--p-space-2);
-  --layout-max-width: 1680px;
+  --layout-max-width: 1280px;
 }

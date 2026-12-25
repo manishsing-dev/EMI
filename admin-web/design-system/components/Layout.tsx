@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "../utilities/format";
 import { Button } from "./Button";
@@ -26,6 +26,88 @@ export function Card({
   );
 }
 
+export function PageShell({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return <div className={cn("ds-page-shell", className)}>{children}</div>;
+}
+
+export function FormSection({
+  title,
+  description,
+  actions,
+  children,
+  className,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  const titleId = useId();
+  const descriptionId = description ? `${titleId}-description` : undefined;
+
+  return (
+    <section
+      className={cn("ds-form-section", className)}
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+    >
+      <header className="ds-form-section-header">
+        <div className="ds-form-section-intro">
+          <h2 id={titleId} className="ds-form-section-title">
+            {title}
+          </h2>
+          {description && (
+            <p id={descriptionId} className="ds-description">
+              {description}
+            </p>
+          )}
+        </div>
+        {actions && <div className="ds-form-section-actions">{actions}</div>}
+      </header>
+      <div className="ds-form-section-content">{children}</div>
+    </section>
+  );
+}
+
+export function Sidebar({
+  children,
+  label = "Primary navigation",
+  className,
+}: {
+  children: ReactNode;
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <nav aria-label={label} className={cn("ds-sidebar", className)}>
+      {children}
+    </nav>
+  );
+}
+
+export function MobileNav({
+  children,
+  label = "Mobile navigation",
+  className,
+}: {
+  children: ReactNode;
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <nav aria-label={label} className={cn("ds-mobile-nav", className)}>
+      {children}
+    </nav>
+  );
+}
+
 export function StatCard({
   label,
   value,
@@ -50,7 +132,10 @@ export function StatCard({
       <div className="ds-stat-head">
         <span className="ds-stat-label">{label}</span>
         {icon && (
-          <span className={cn("ds-stat-icon", `ds-tone-${tone}`)} aria-hidden="true">
+          <span
+            className={cn("ds-stat-icon", `ds-tone-${tone}`)}
+            aria-hidden="true"
+          >
             {icon}
           </span>
         )}
@@ -65,13 +150,23 @@ export function StatCard({
       <button
         type="button"
         onClick={onClick}
-        className={cn("ds-stat-card ds-stat-interactive", featured && "ds-stat-featured", className)}
+        className={cn(
+          "ds-stat-card ds-stat-interactive",
+          featured && "ds-stat-featured",
+          className,
+        )}
       >
         {inner}
       </button>
     );
   }
-  return <div className={cn("ds-stat-card", featured && "ds-stat-featured", className)}>{inner}</div>;
+  return (
+    <div
+      className={cn("ds-stat-card", featured && "ds-stat-featured", className)}
+    >
+      {inner}
+    </div>
+  );
 }
 
 export function PageHeader({
@@ -126,7 +221,13 @@ export interface BreadcrumbItem {
   onClick?: () => void;
 }
 
-export function Breadcrumb({ items, className }: { items: BreadcrumbItem[]; className?: string }) {
+export function Breadcrumb({
+  items,
+  className,
+}: {
+  items: BreadcrumbItem[];
+  className?: string;
+}) {
   return (
     <nav aria-label="Breadcrumb" className={cn("ds-breadcrumb", className)}>
       <ol>
@@ -135,11 +236,17 @@ export function Breadcrumb({ items, className }: { items: BreadcrumbItem[]; clas
           return (
             <li key={`${item.label}-${idx}`}>
               {item.onClick && !isLast ? (
-                <button type="button" className="ds-breadcrumb-link" onClick={item.onClick}>
+                <button
+                  type="button"
+                  className="ds-breadcrumb-link"
+                  onClick={item.onClick}
+                >
                   {item.label}
                 </button>
               ) : (
-                <span aria-current={isLast ? "page" : undefined}>{item.label}</span>
+                <span aria-current={isLast ? "page" : undefined}>
+                  {item.label}
+                </span>
               )}
               {!isLast && <ChevronRight size={12} aria-hidden="true" />}
             </li>
@@ -163,6 +270,7 @@ export function Tabs<K extends string = string>({
   onChange,
   label,
   variant = "segmented",
+  id,
   className,
 }: {
   items: TabOption<K>[];
@@ -170,24 +278,54 @@ export function Tabs<K extends string = string>({
   onChange: (key: K) => void;
   label: string;
   variant?: "segmented" | "underline" | "pills";
+  id?: string;
   className?: string;
 }) {
+  function handleTabKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    let nextIndex: number | undefined;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % items.length;
+    if (event.key === "ArrowLeft")
+      nextIndex = (index - 1 + items.length) % items.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = items.length - 1;
+    if (nextIndex === undefined) return;
+    event.preventDefault();
+    const tabs =
+      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+        '[role="tab"]',
+      );
+    const nextTab = tabs?.[nextIndex];
+    if (nextTab) {
+      onChange(items[nextIndex].key);
+      nextTab.focus();
+    }
+  }
+
   return (
     <div
       role="tablist"
+      id={id}
       aria-label={label}
       className={cn("ds-tabs", `ds-tabs-${variant}`, className)}
     >
-      {items.map((item) => {
+      {items.map((item, index) => {
         const selected = active === item.key;
+        const suffix = encodeURIComponent(item.key);
         return (
           <button
             key={item.key}
+            id={id ? `${id}-tab-${suffix}` : undefined}
             type="button"
             role="tab"
             aria-selected={selected}
+            aria-controls={id ? `${id}-panel-${suffix}` : undefined}
+            tabIndex={selected ? 0 : -1}
             className={cn("ds-tab", selected && "is-active")}
             onClick={() => onChange(item.key)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
           >
             {item.icon}
             <span>{item.label}</span>
@@ -197,6 +335,34 @@ export function Tabs<K extends string = string>({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+export function TabPanel({
+  tabsId,
+  tabKey,
+  active,
+  children,
+  className,
+}: {
+  tabsId: string;
+  tabKey: string;
+  active: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  const suffix = encodeURIComponent(tabKey);
+  return (
+    <div
+      id={`${tabsId}-panel-${suffix}`}
+      role="tabpanel"
+      aria-labelledby={`${tabsId}-tab-${suffix}`}
+      hidden={!active}
+      tabIndex={0}
+      className={cn("ds-tab-panel", className)}
+    >
+      {children}
     </div>
   );
 }
@@ -235,7 +401,8 @@ export function Pagination({
   return (
     <div className={cn("ds-pagination", className)}>
       <span className="ds-caption ds-numeric">
-        {totalItems.toLocaleString("en-IN")} records · Page {current + 1} of {safeTotal}
+        {totalItems.toLocaleString("en-IN")} records · Page {current + 1} of{" "}
+        {safeTotal}
       </span>
       <div className="ds-pagination-controls">
         {onPageSizeChange && pageSize !== undefined && (

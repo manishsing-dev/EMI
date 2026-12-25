@@ -1,4 +1,13 @@
 import { useState } from "react";
+import {
+  BadgeCheck,
+  CircleDollarSign,
+  ShieldAlert,
+  Users,
+  WalletCards,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
 import { sum, type Row } from "./model";
 import { money } from "./charts";
 export function PortfolioPulse({
@@ -37,11 +46,43 @@ export function PortfolioPulse({
     const line = totals.get(branchByLoan.get(p.loan)!);
     if (line) line.collected += Number(p.amount);
   }
-  const filters: [string, number, string][] = [
-    ["Active", loans.filter((l) => l.balance > 0).length, "Active"],
-    ["Overdue", loans.filter((l) => l.late > 0).length, "Overdue"],
-    ["Completed", loans.filter((l) => !l.balance).length, "Completed"],
-    ["Dispute holds", loans.filter((l) => l.onHold).length, "Review hold"],
+  const filters: [string, number, string, LucideIcon][] = [
+    [
+      "Active",
+      loans.filter((l) => l.balance > 0).length,
+      "Active",
+      WalletCards,
+    ],
+    ["Overdue", loans.filter((l) => l.late > 0).length, "Overdue", ShieldAlert],
+    [
+      "Completed",
+      loans.filter((l) => !l.balance).length,
+      "Completed",
+      BadgeCheck,
+    ],
+    [
+      "Dispute holds",
+      loans.filter((l) => l.onHold).length,
+      "Review hold",
+      Workflow,
+    ],
+  ];
+  const summaries: [string, number | string, LucideIcon, () => void][] = [
+    ["Customers", customers, Users, () => go(1)],
+    ...filters.map(
+      ([name, value, filter, Icon]): [
+        string,
+        number | string,
+        LucideIcon,
+        () => void,
+      ] => [name, value, Icon, () => go(3, filter)],
+    ),
+    [
+      "Financed",
+      money(sum(loans, "price") - sum(loans, "deposit")),
+      CircleDollarSign,
+      () => go(6),
+    ] as const,
   ];
   function download() {
     const rows = [
@@ -82,26 +123,36 @@ export function PortfolioPulse({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <section className="pulse">
-      <div className="pulse-stats">
-        <button onClick={() => go(1)}>
-          Customers<strong>{customers}</strong>
-        </button>
-        {filters.map(([name, value, f]) => (
-          <button key={name} onClick={() => go(3, f)}>
-            {name}
+    <section className="pulse dashboard-portfolio">
+      <div className="dashboard-section-heading">
+        <div>
+          <span className="dashboard-eyebrow">AT A GLANCE</span>
+          <h2>Portfolio snapshot</h2>
+          <p>Key figures across your current workspace.</p>
+        </div>
+      </div>
+      <div className="pulse-stats dashboard-snapshot">
+        {summaries.map(([name, value, Icon, onClick]) => (
+          <button key={name} onClick={onClick}>
+            <span className="dashboard-snapshot-label">
+              <Icon aria-hidden="true" />
+              {name}
+            </span>
             <strong>{value}</strong>
           </button>
         ))}
-        <button onClick={() => go(6)}>
-          Financed
-          <strong>{money(sum(loans, "price") - sum(loans, "deposit"))}</strong>
-        </button>
       </div>
-      <details>
+      <details className="dashboard-branch-performance" open>
         <summary>
-          Branch performance · {day === today ? "Today" : day} ·{" "}
-          {money(sum(daily))} collected
+          <span>
+            <span className="dashboard-eyebrow">COLLECTIONS</span>
+            <strong>Branch performance</strong>
+            <small>{day === today ? "Today" : day}</small>
+          </span>
+          <span className="dashboard-collected-total">
+            <small>Collected</small>
+            <strong>{money(sum(daily))}</strong>
+          </span>
         </summary>
         <div className="pulse-tools">
           <label>
@@ -122,9 +173,9 @@ export function PortfolioPulse({
           </button>
         </div>
         {!totals.size ? (
-          <p>No agreements for this selection.</p>
+          <p className="dashboard-empty">No agreements for this selection.</p>
         ) : (
-          <div className="pulse-table">
+          <div className="pulse-table table-scroll">
             <table>
               <thead>
                 <tr>

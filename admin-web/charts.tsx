@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { type Row, sum } from "./model";
 export const money = (n: number) =>
   "₹" +
@@ -62,7 +62,7 @@ export function Breakdown({
         <div className="legend">
           {statuses.map((s, i) => (
             <button key={s} onClick={() => open(s)}>
-              <i style={{ background: chartColors[i] }} />
+              <i style={{ "--chart-color": chartColors[i] } as CSSProperties} />
               {s}
               <b className="ds-numeric">{counts[i]}</b>
             </button>

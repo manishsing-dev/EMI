@@ -1,0 +1,223 @@
+@use "../tokens/breakpoint-tools" as bp;
+
+.ds-page-shell {
+  box-sizing: border-box;
+  width: min(100%, var(--layout-max-width));
+  min-width: 0;
+  margin-inline: auto;
+  padding: var(--space-6) var(--layout-page-pad);
+  overflow-wrap: anywhere;
+}
+
+.ds-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ds-form-span-full {
+  grid-column: 1 / -1;
+}
+
+.ds-form-section {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.ds-form-section + .ds-form-section {
+  margin-block-start: var(--space-4);
+}
+
+.ds-form-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ds-form-section-intro {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.ds-form-section-title {
+  margin: 0;
+  padding-block-end: var(--space-2);
+  border-block-end: var(--border-width) solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.ds-form-section-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ds-form-section-content {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ds-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--border-width) solid var(--border-subtle);
+}
+
+.ds-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--sidebar-bg);
+  color: var(--color-rail-text);
+}
+
+.ds-mobile-nav {
+  display: none;
+}
+
+.ds-tab-panel[hidden] {
+  display: none;
+}
+
+:where(
+  .ds-btn,
+  .ds-icon-btn,
+  .ds-tab,
+  .ds-search-clear,
+  .ds-menu-trigger,
+  .ds-sort-btn,
+  .ds-col-picker-reset,
+  .ds-check input,
+  .ds-switch
+):focus-visible {
+  outline: var(--p-border-2) solid var(--border-focus);
+  outline-offset: var(--p-space-0-5);
+}
+
+.ds-file-upload:focus-within {
+  outline: var(--p-border-2) solid var(--border-focus);
+  outline-offset: var(--p-space-0-5);
+}
+
+@include bp.respond-down("md") {
+  .ds-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ds-form-span-full {
+    grid-column: auto;
+  }
+
+  .ds-form-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ds-form-actions > * {
+    width: 100%;
+  }
+
+  .ds-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ds-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ds-tab {
+    flex: 0 0 auto;
+  }
+
+  .ds-check {
+    min-height: var(--control-touch-height);
+  }
+
+  .ds-input,
+  .ds-select,
+  .ds-textarea,
+  .ds-search input {
+    font-size: var(--input-font-size-mobile);
+  }
+
+  .ds-search-clear {
+    min-width: var(--control-touch-height);
+    min-height: var(--control-touch-height);
+  }
+}
+
+@include bp.respond-down("sm") {
+  .ds-form-section {
+    padding: var(--space-3);
+  }
+
+  .ds-form-section-header {
+    display: grid;
+  }
+
+  .ds-form-actions {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ds-form-actions > * {
+    width: 100%;
+  }
+}
+
+@include bp.respond-down("mobile-nav") {
+  .ds-page-shell {
+    padding-bottom: calc(var(--mobile-nav-clearance) + var(--safe-bottom));
+  }
+
+  .ds-mobile-nav {
+    position: fixed;
+    z-index: var(--z-nav);
+    inset-inline: var(--space-3);
+    inset-block-end: calc(var(--space-3) + var(--safe-bottom));
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border: var(--border-width) solid var(--color-rail-border);
+    border-radius: var(--radius-pill);
+    background: var(--color-rail-bg);
+    color: var(--color-rail-text);
+    box-shadow: var(--shadow-elevated);
+  }
+
+  .ds-mobile-nav > * {
+    display: inline-flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--mobile-nav-item-width);
+    min-height: var(--control-touch-height);
+    border-radius: var(--radius-pill);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .ds-mobile-nav > .is-active,
+  .ds-mobile-nav > [aria-current="page"] {
+    background: var(--color-rail-elevated);
+    color: var(--color-rail-text);
+  }
+}

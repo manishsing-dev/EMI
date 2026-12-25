@@ -6,6 +6,49 @@
 
 :root,
 .app {
+  /* Stable semantic contract for both new and legacy application views. */
+  --bg-canvas: var(--color-bg-primary);
+  --bg-surface: var(--color-surface);
+  --bg-surface-subtle: var(--color-surface-subtle);
+  --bg-surface-elevated: var(--color-surface-elevated);
+  --bg-overlay: var(--color-backdrop);
+
+  --border-subtle: var(--color-border-subtle);
+  --border-default: var(--color-border-default);
+  --border-strong: var(--color-border-strong);
+  --border-focus: var(--color-focus-ring);
+
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --text-inverse: var(--color-text-inverse);
+
+  --accent-primary: var(--color-accent);
+  --accent-primary-hover: var(--color-accent-hover);
+  --accent-soft: var(--color-accent-soft);
+  --accent-text: var(--color-text-on-accent);
+  --color-brand-editor-default: var(--color-info-fg);
+
+  --status-success: var(--color-success-solid);
+  --status-success-bg: var(--color-success-bg);
+  --status-success-border: var(--color-success-border);
+  --status-success-text: var(--color-success-fg);
+  --status-warning: var(--color-warning-solid);
+  --status-warning-bg: var(--color-warning-bg);
+  --status-warning-border: var(--color-warning-border);
+  --status-warning-text: var(--color-warning-fg);
+  --status-danger: var(--color-danger-solid);
+  --status-danger-bg: var(--color-danger-bg);
+  --status-danger-border: var(--color-danger-border);
+  --status-danger-text: var(--color-danger-fg);
+  --status-info: var(--color-info-solid);
+  --status-info-bg: var(--color-info-bg);
+  --status-info-border: var(--color-info-border);
+  --status-info-text: var(--color-info-fg);
+
+  --qr-fg: var(--p-qr-black);
+  --qr-bg: var(--p-qr-white);
+
   /* Legacy workspace bridge — always theme-aware */
   --bg: var(--color-bg-primary);
   --card: var(--color-surface);
@@ -47,6 +90,7 @@
   --radius-xl: var(--p-radius-xl);
   --radius-2xl: var(--p-radius-2xl);
   --radius-full: var(--p-radius-full);
+  --radius-pill: var(--p-radius-full);
 
   /* Global semantic z-index */
   --z-base: var(--p-z-base);
