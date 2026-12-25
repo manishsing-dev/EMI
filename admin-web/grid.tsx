@@ -14,6 +14,7 @@ export function Grid<T extends { id: string }>({
   allowExport = false,
   toolbarExtra,
   defaultView,
+  className,
 }: {
   name: string;
   items: T[];
@@ -21,6 +22,7 @@ export function Grid<T extends { id: string }>({
   allowExport?: boolean;
   toolbarExtra?: ReactNode;
   defaultView?: "grid" | "list";
+  className?: string;
 }) {
   return (
     <DataGrid<T>
@@ -30,6 +32,7 @@ export function Grid<T extends { id: string }>({
       allowExport={allowExport}
       toolbarExtra={toolbarExtra}
       defaultView={defaultView}
+      className={className}
       mobileCards
     />
   );

@@ -1586,6 +1586,8 @@ export function App({
                   name="Sales"
                   items={rows.map((sale) => ({ ...sale, id: sale.id }))}
                   allowExport={owner}
+                  defaultView="grid"
+                  className="sales-records-grid"
                   toolbarExtra={
                     <select
                       className="ds-select ds-select-sm"
@@ -1619,14 +1621,14 @@ export function App({
                     );
                   }, priority: 3 },
                   { label: "Device", value: (sale) => sale.model, priority: 2 },
-                  { label: "Sale amount", value: (sale) => sale.price, render: (sale) => money(sale.price), numeric: true, priority: 3 },
+                  { label: "Sale amount", value: (sale) => sale.price, render: (sale) => money(sale.price), numeric: true, priority: 2 },
                   { label: "Down payment", value: (sale) => sale.deposit, render: (sale) => money(sale.deposit), numeric: true, priority: 3 },
                   { label: "Financed", value: (sale) => sale.price - sale.deposit, render: (sale) => money(sale.price - sale.deposit), numeric: true, priority: 3 },
                   { label: "Paid", value: (sale) => sale.paid, render: (sale) => money(sale.paid), numeric: true, priority: 2 },
                   { label: "Outstanding", value: (sale) => sale.balance, render: (sale) => money(sale.balance), numeric: true, priority: 1 },
                   { label: "Next EMI", value: (sale) => sale.next?.day || "", render: (sale) => sale.next ? date(sale.next.day, true) : "—", priority: 2 },
                   { label: "Payment status", value: (sale) => sale.onHold ? "Hold" : sale.status, render: (sale) => <StatusBadge status={sale.onHold ? "Hold" : sale.status} />, priority: 1 },
-                  { label: "Enrollment", value: (sale) => ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending", render: (sale) => <StatusBadge status={String(sale.enrollment_status || "pending_scan")} label={ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending"} />, priority: 3 },
+                  { label: "Enrollment", value: (sale) => ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending", render: (sale) => <StatusBadge status={String(sale.enrollment_status || "pending_scan")} label={ENROLLMENT_LABELS[(sale.enrollment_status as EnrollmentStatus) || "pending_scan"] ?? "Pending"} />, priority: 2 },
                   { label: "Actions", action: true, value: () => "", render: (sale) => (
                     <div className="sale-row-actions">
                       {sale.balance > 0 && !sale.onHold && <button type="button" className="link" onClick={() => open(sale, "Record payment")}>Collect</button>}

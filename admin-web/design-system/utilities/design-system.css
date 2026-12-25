@@ -1400,6 +1400,75 @@
   color: var(--color-accent);
 }
 
+.sales-records-grid .ds-card-grid-wrap {
+  padding: var(--space-4);
+}
+
+.sales-records-grid .ds-card-grid {
+  gap: var(--space-4);
+}
+
+.sales-records-grid .ds-record-card {
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-inline-start: var(--p-border-2) solid var(--accent-primary);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--card-shadow);
+}
+
+.sales-records-grid .ds-record-card-head {
+  align-items: flex-start;
+}
+
+.sales-records-grid .ds-record-card-subject {
+  padding-block-end: var(--space-3);
+}
+
+.sales-records-grid .ds-record-card-subject .person {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-touch-height);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text-primary);
+  font-size: var(--type-section-title);
+  font-weight: var(--p-weight-semibold);
+  text-align: start;
+}
+
+.sales-records-grid .ds-record-card-subject .avatar {
+  width: var(--space-9);
+  height: var(--space-9);
+  flex: 0 0 auto;
+  font-size: var(--type-caption);
+}
+
+.sales-records-grid .ds-record-card-fields {
+  gap: var(--space-2);
+}
+
+.sales-records-grid .ds-record-field {
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+}
+
+.sales-records-grid .ds-record-field[data-priority="3"] {
+  display: none;
+}
+
+.sales-records-grid .ds-record-card-actions {
+  align-self: end;
+}
+
+.sales-records-grid .ds-record-card .sale-row-actions button {
+  min-height: var(--control-touch-height);
+}
+
 /* Sales view segmented tabs */
 .sale-view-tabs {
   display: flex;

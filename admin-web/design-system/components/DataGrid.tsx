@@ -457,6 +457,7 @@ export function DataGrid<T extends { id: string }>({
                               "ds-record-field",
                               c.numeric && "is-numeric",
                             )}
+                            data-priority={c.priority ?? 1}
                           >
                             <dt>{c.label}</dt>
                             <dd className={c.numeric ? "ds-numeric" : undefined}>
