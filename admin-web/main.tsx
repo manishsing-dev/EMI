@@ -19,7 +19,7 @@ const Returns = lazy(()=>import("./src/modules/finance/pages/returns").then(m=>(
 import {OwnerPayments} from "./src/modules/finance/pages/owner-qr";
 const PushConsole = lazy(()=>import("./src/modules/devices/components/push-console").then(m=>({default:m.PushConsole})));
 const LearningCenter = lazy(() => import("./src/modules/learning/pages/learning-center"));
-const DesignSystemPreview = lazy(() => import("./design-system-preview"));
+const DesignSystemPreview = lazy(() => import("./src/modules/design-system/pages/design-system-preview"));
 const CorporateSetupLazy = lazy(() => import("./src/modules/corporate/pages/corporate-setup").then((m) => ({ default: m.CompanySetup })));
 const CorporateBrandingLazy = lazy(() => import("./src/modules/corporate/pages/corporate-branding").then((m) => ({ default: m.CorporateBranding })));
 const CorporatePlatformLazy = lazy(() => import("./src/modules/corporate/pages/corporate-platform").then((m) => ({ default: m.CorporatePlatform })));
@@ -107,8 +107,8 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./src/design-system/utilities/design-system.css";
-import "./style.css";
-import "./retail.css";
+import "./src/styles/style.css";
+import "./src/styles/retail.css";
 import "./src/design-system/utilities/responsive.css";
 import "./src/design-system/utilities/shared-components.scss";
 import "./src/modules/dashboard/dashboard.scss";
