@@ -122,9 +122,10 @@
 }
 
 .app main > article {
-  width: min(100%, var(--layout-max-width));
+  width: 100%;
+  max-width: none;
   min-height: calc(100dvh - var(--header-h) - var(--space-8));
-  margin-inline: auto;
+  margin-inline: 0;
   padding: var(--space-6) var(--layout-page-pad);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);

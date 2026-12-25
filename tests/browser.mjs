@@ -29,8 +29,13 @@ try {
   await page.getByRole("tab", { name: "Insights" }).click();
   assert.equal(new URL(page.url()).searchParams.get("dashboard"), "insights");
   await page.getByRole("heading", { name: "Performance & collections" }).waitFor();
+  assert.equal(await page.locator(".dashboard-insights-filters select").count(), 1);
+  await page.getByLabel("Chart period").selectOption("7");
   await page.getByRole("tab", { name: "Overview" }).click();
   assert.equal(new URL(page.url()).searchParams.get("dashboard"), null);
+  await page.getByRole("tab", { name: "Insights" }).click();
+  assert.equal(await page.getByLabel("Chart period").inputValue(), "7");
+  await page.getByRole("tab", { name: "Overview" }).click();
   await page.getByText("More tools", {exact:true}).click();
   await click("Device financing");
   await page.getByRole("heading", { name: "Device control centre" }).waitFor();

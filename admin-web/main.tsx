@@ -250,6 +250,7 @@ export function App({
     return "overview";
   });
   const [portfolioDate, setPortfolioDate] = useState("");
+  const [insightsPeriod, setInsightsPeriod] = useState<7 | 30 | 90>(30);
   const changeDashboardTab = (tab: DashboardSection) => {
     setDashboardTab(tab);
     const url = new URL(window.location.href);
@@ -1010,7 +1011,7 @@ export function App({
                   onClick={() => go(i)}
                 >
                   <Icon />
-                  {i === 0 ? "Overview" : p}
+                  {i === 0 ? "Overview" : i === 17 ? "Super Admin" : p}
                 </button>
               </div>
             );
@@ -1040,7 +1041,7 @@ export function App({
         {!signOut && <div className="simulation">Local demo workspace</div>}
         <button className="profile" onClick={() => go(7)}>
           <span className="avatar">{initials(workspace.user)}</span>
-          <div>
+          <div title={workspace.user}>
             {workspace.user}
             <small>{role}</small>
           </div>
@@ -1176,6 +1177,7 @@ export function App({
                 {metrics.map(([label, value, Icon, color, sub, i, f]) => (
                   <button
                     key={label}
+                    data-tone={color}
                     onClick={() => go(i, f, label === "Collected this month")}
                   >
                     <div className="row">
@@ -1219,8 +1221,13 @@ export function App({
                       today={today}
                       customers={branch ? new Set(list.map((l) => l.customer)).size : customers.length}
                       go={go}
+                      branch={branch}
+                      branches={branches}
+                      onBranchChange={setBranch}
                       dateValue={portfolioDate}
                       onDateChange={setPortfolioDate}
+                      periodDays={insightsPeriod}
+                      onPeriodChange={setInsightsPeriod}
                     />
                     {owner && workspace.summary && (
                       <section className="dashboard-widget dashboard-operations">
@@ -1277,8 +1284,13 @@ export function App({
                     today={today}
                     customers={branch ? new Set(list.map((l) => l.customer)).size : customers.length}
                     go={go}
+                    branch={branch}
+                    branches={branches}
+                    onBranchChange={setBranch}
                     dateValue={portfolioDate}
                     onDateChange={setPortfolioDate}
+                    periodDays={insightsPeriod}
+                    onPeriodChange={setInsightsPeriod}
                     showSummary={false}
                     showInsights
                   />

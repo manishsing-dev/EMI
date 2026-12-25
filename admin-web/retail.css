@@ -142,6 +142,16 @@
     gap: 10px;
     transition: background 140ms ease, border-color 140ms ease;
   }
+  .app aside .profile > div {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .app aside .profile > div small {
+    display: block;
+    white-space: normal;
+  }
   .app aside .profile:hover {
     background: var(--color-surface-hover);
     border-color: var(--color-border-default);

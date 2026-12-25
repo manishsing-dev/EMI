@@ -72,9 +72,18 @@ export function Breakdown({
     </section>
   );
 }
-export function Trend({ entries, today }: { entries: Row[]; today: string }) {
-  const [days, setDays] = useState(30),
-    [hover, setHover] = useState<number>();
+export function Trend({
+  entries,
+  today,
+  days,
+  onDaysChange,
+}: {
+  entries: Row[];
+  today: string;
+  days: 7 | 30 | 90;
+  onDaysChange: (days: 7 | 30 | 90) => void;
+}) {
+  const [hover, setHover] = useState<number>();
   const n = days === 30 ? 15 : days === 90 ? 18 : 7;
   const step = days / n;
   const data = Array.from({ length: n }, (_, i) => {
@@ -123,8 +132,9 @@ export function Trend({ entries, today }: { entries: Row[]; today: string }) {
           aria-label="Chart period"
           value={days}
           onChange={(e) => {
+            const next = Number(e.target.value);
             setHover(undefined);
-            setDays(+e.target.value);
+            if (next === 7 || next === 30 || next === 90) onDaysChange(next);
           }}
         >
           {[7, 30, 90].map((d) => (
@@ -145,13 +155,7 @@ export function Trend({ entries, today }: { entries: Row[]; today: string }) {
           viewBox="0 0 600 160"
           preserveAspectRatio="none"
         >
-          <defs>
-            <linearGradient id="fill" x2="0" y2="1">
-              <stop stopColor="var(--color-chart-area)" stopOpacity=".29" />
-              <stop offset="1" stopColor="var(--color-chart-area)" stopOpacity=".02" />
-            </linearGradient>
-          </defs>
-          <path d={path + " L600 160 H0 Z"} fill="url(#fill)" />
+          <path d={path + " L600 160 H0 Z"} fill="var(--accent-soft)" />
           <path
             d={path}
             stroke="var(--color-chart-1)"

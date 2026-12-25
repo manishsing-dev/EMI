@@ -15,8 +15,13 @@ export function PortfolioPulse({
   customers,
   today,
   go,
+  branch,
+  branches,
+  onBranchChange,
   dateValue,
   onDateChange,
+  periodDays,
+  onPeriodChange,
   showSummary = true,
   showInsights = false,
 }: {
@@ -25,8 +30,13 @@ export function PortfolioPulse({
   customers: number;
   today: string;
   go: (page: number, filter?: string) => void;
+  branch: string;
+  branches: string[];
+  onBranchChange: (branch: string) => void;
   dateValue: string;
   onDateChange: (date: string) => void;
+  periodDays: 7 | 30 | 90;
+  onPeriodChange: (days: 7 | 30 | 90) => void;
   showSummary?: boolean;
   showInsights?: boolean;
 }) {
@@ -158,35 +168,72 @@ export function PortfolioPulse({
       )}
       {showInsights && (
         <>
+          <div
+            className="dashboard-insights-filters"
+            role="group"
+            aria-label="Insights filters"
+          >
+            <label>
+              Branch
+              <select
+                value={branch}
+                onChange={(event) => onBranchChange(event.target.value)}
+              >
+                <option value="">All branches</option>
+                {branches.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Collection date (IST)
+              <input
+                type="date"
+                value={day}
+                max={today}
+                onChange={(event) => onDateChange(event.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="outline"
+              disabled={!totals.size}
+              onClick={download}
+            >
+              Export CSV
+            </button>
+          </div>
+          <section className="dashboard-branch-performance dashboard-insight-chart-panel">
+            <div className="dashboard-branch-heading">
+              <span>
+                <span className="dashboard-eyebrow">PORTFOLIO TREND</span>
+                <strong>Collections and agreement health</strong>
+                <small>Compare collection totals with agreement status.</small>
+              </span>
+            </div>
+            <div className="dashboard-charts">
+              <Trend
+                entries={ledger}
+                today={today}
+                days={periodDays}
+                onDaysChange={onPeriodChange}
+              />
+              <Breakdown loans={loans} open={(status) => go(3, status)} />
+            </div>
+          </section>
           <section className="dashboard-branch-performance">
             <div className="dashboard-branch-heading">
-          <span>
-            <span className="dashboard-eyebrow">COLLECTIONS</span>
-            <strong>Branch performance</strong>
-            <small>{day === today ? "Today" : day}</small>
-          </span>
-          <span className="dashboard-collected-total">
-            <small>Collected</small>
-            <strong>{money(sum(daily))}</strong>
-          </span>
-          </div>
-            <div className="pulse-tools">
-              <label>
-                Collection date (IST)
-                <input
-                  type="date"
-                  value={day}
-                  max={today}
-                  onChange={(e) => onDateChange(e.target.value)}
-                />
-              </label>
-              <button
-                className="outline"
-                disabled={!totals.size}
-                onClick={download}
-              >
-                Export CSV
-              </button>
+              <span>
+                <span className="dashboard-eyebrow">BRANCH BREAKDOWN</span>
+                <strong>Collections by branch</strong>
+                <small>{day === today ? "Today" : day}</small>
+              </span>
+              <span className="dashboard-collected-total">
+                <small>Collected</small>
+                <strong>{money(sum(daily))}</strong>
+              </span>
             </div>
             {!totals.size ? (
               <p className="dashboard-empty">No agreements for this selection.</p>
@@ -214,18 +261,6 @@ export function PortfolioPulse({
                 </table>
               </div>
             )}
-          </section>
-          <section className="dashboard-branch-performance">
-            <div className="dashboard-branch-heading">
-              <span>
-                <strong>Collection trends &amp; agreement status</strong>
-                <small>Charts and status breakdown</small>
-              </span>
-            </div>
-            <div className="dashboard-charts">
-              <Trend entries={ledger} today={today} />
-              <Breakdown loans={loans} open={(status) => go(3, status)} />
-            </div>
           </section>
         </>
       )}
