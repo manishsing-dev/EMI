@@ -9,15 +9,22 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import `in`.emiguard.portal.DeviceControlManager
@@ -160,25 +167,25 @@ internal fun DeviceSetupScreen(
     val context = LocalContext.current
     val tokens = emiTokens(themeMode)
     val items = buildDeviceSetupChecklist(context, notificationsGranted, onRequestNotifications, onRefresh)
-    val allRequiredReady = items.filter { it.required }.all {
+    val requiredItems = items.filter { it.required }
+    val optionalItems = items.filterNot { it.required }
+    val requiredReadyCount = requiredItems.count {
         it.status == SetupStatus.GRANTED || it.status == SetupStatus.MANAGED
     }
-
-    val completedCount = items.count {
-        it.status == SetupStatus.GRANTED || it.status == SetupStatus.MANAGED
-    }
-    val progress = if (items.isNotEmpty()) completedCount.toFloat() / items.size else 0f
+    val allRequiredReady = requiredReadyCount == requiredItems.size
+    val targetProgress = if (requiredItems.isNotEmpty()) requiredReadyCount.toFloat() / requiredItems.size else 1f
+    val animatedProgress by animateFloatAsState(targetProgress, tween(450), label = "setup-progress")
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, tokens.border),
+                shape = RoundedCornerShape(EmiRadius.xl),
+                color = if (allRequiredReady) tokens.successSoft else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, if (allRequiredReady) tokens.success.copy(alpha = 0.35f) else tokens.border),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -186,24 +193,29 @@ internal fun DeviceSetupScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(64.dp)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(66.dp)) {
                         CircularProgressIndicator(
-                            progress = { progress },
+                            progress = { animatedProgress },
                             modifier = Modifier.fillMaxSize(),
                             color = if (allRequiredReady) tokens.success else tokens.brandAccent,
-                            trackColor = tokens.subtleSurface,
+                            trackColor = if (allRequiredReady) tokens.success.copy(alpha = 0.16f) else tokens.subtleSurface,
                             strokeWidth = 6.dp,
+                            strokeCap = StrokeCap.Round,
                         )
                         Text(
-                            "$completedCount/${items.size}",
+                            "$requiredReadyCount/${requiredItems.size}",
                             style = MaterialTheme.typography.titleSmall,
+                            color = if (allRequiredReady) tokens.success else MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Device Setup & Permissions", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (allRequiredReady) "All required permissions are ready."
-                            else "Complete the one-time permissions below.",
+                            if (allRequiredReady) "Device Ready" else "Device Setup & Permissions",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            if (allRequiredReady) "All required protections and sync checks are active."
+                            else "${requiredItems.size - requiredReadyCount} required check(s) left before handover.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -211,6 +223,7 @@ internal fun DeviceSetupScreen(
                 }
             }
         }
+
         if (!allRequiredReady) {
             item {
                 Button(
@@ -218,46 +231,105 @@ internal fun DeviceSetupScreen(
                         if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             onRequestNotifications()
                         } else {
-                            items.firstOrNull { it.onAction != null }?.onAction?.invoke()
+                            requiredItems.firstOrNull {
+                                it.status != SetupStatus.GRANTED && it.status != SetupStatus.MANAGED && it.onAction != null
+                            }?.onAction?.invoke()
                         }
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(EmiRadius.md),
                     colors = ButtonDefaults.buttonColors(containerColor = tokens.brandAccent),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
                 ) {
-                    Text("Enable All Permissions")
+                    Text("Fix Next Required Item", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
-        items(items) { row ->
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth(),
+
+        item { EmiSectionHeader("Required checks ($requiredReadyCount/${requiredItems.size})") }
+        items(requiredItems, key = { it.title }) { row ->
+            SetupChecklistRowCard(row = row, tokens = tokens)
+        }
+
+        if (optionalItems.isNotEmpty()) {
+            item { EmiSectionHeader("Optional permissions") }
+            items(optionalItems, key = { it.title }) { row ->
+                SetupChecklistRowCard(row = row, tokens = tokens)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetupChecklistRowCard(
+    row: SetupChecklistItem,
+    tokens: EmiSemanticColors,
+) {
+    val isDone = row.status == SetupStatus.GRANTED || row.status == SetupStatus.MANAGED
+    val needsAction = row.status == SetupStatus.ACTION_REQUIRED || row.status == SetupStatus.FAILED
+    val tone = when {
+        isDone -> EmiBadgeTone.SUCCESS
+        needsAction -> EmiBadgeTone.WARNING
+        else -> EmiBadgeTone.NEUTRAL
+    }
+    val iconBg = when {
+        isDone -> tokens.successSoft
+        needsAction -> tokens.warningSoft
+        else -> tokens.subtleSurface
+    }
+    val iconFg = when {
+        isDone -> tokens.success
+        needsAction -> tokens.warning
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        shape = RoundedCornerShape(EmiRadius.md),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, if (needsAction) tokens.warning.copy(alpha = 0.4f) else tokens.border),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                Box(
+                    modifier = Modifier.size(34.dp).clip(CircleShape).background(iconBg),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(row.title, style = MaterialTheme.typography.titleSmall)
-                        Text(row.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            "${if (row.required) "Required" else "Optional"} · ${row.status.label}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = when (row.status) {
-                                SetupStatus.GRANTED, SetupStatus.MANAGED -> tokens.success
-                                SetupStatus.ACTION_REQUIRED, SetupStatus.FAILED -> tokens.warning
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
-                    if (row.actionLabel != null && row.onAction != null) {
-                        OutlinedButton(onClick = row.onAction, modifier = Modifier.padding(start = 8.dp)) {
-                            Text(row.actionLabel)
-                        }
+                    EmiIcon(
+                        kind = if (isDone) EmiIconKind.CHECK else if (needsAction) EmiIconKind.WARNING else EmiIconKind.INFO,
+                        tint = iconFg,
+                        size = 16.dp,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(row.title, style = MaterialTheme.typography.titleSmall)
+                    Text(row.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                EmiStatusIndicator(label = row.status.label, tone = tone, tokens = tokens)
+                if (row.actionLabel != null && row.onAction != null) {
+                    if (needsAction) {
+                        FilledTonalButton(
+                            onClick = row.onAction,
+                            shape = RoundedCornerShape(EmiRadius.pill),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                            modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                        ) { Text(row.actionLabel, style = MaterialTheme.typography.labelMedium) }
+                    } else {
+                        OutlinedButton(
+                            onClick = row.onAction,
+                            shape = RoundedCornerShape(EmiRadius.pill),
+                            border = BorderStroke(1.dp, tokens.border),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                        ) { Text(row.actionLabel, style = MaterialTheme.typography.labelMedium) }
                     }
                 }
             }

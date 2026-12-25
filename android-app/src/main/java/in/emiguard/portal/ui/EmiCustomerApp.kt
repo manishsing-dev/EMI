@@ -1,46 +1,52 @@
 package `in`.emiguard.portal.ui
 
-import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.emiguard.portal.*
 import `in`.emiguard.portal.R
-import org.json.JSONArray
-import org.json.JSONObject
 import java.text.DateFormat
 import java.util.Date
 
 private val HOW_TO_TOPICS = listOf(
     "Linking an EMI account" to "Use the verified email invited by your shop. Your account shows only your own agreements.",
     "Understanding the dashboard" to "Check your balance, next due date, progress bar, and smartphone status at a glance.",
-    "Checking installments" to "Open the EMI tab to see paid checkmarks, next due, and upcoming installments.",
+    "Checking installments" to "Open the Payments tab to see paid checkmarks, next due, and upcoming installments.",
     "Viewing payment instructions" to "Scan your shop’s UPI QR. Payments update once verified by the shop.",
     "Reviewing payment history" to "Every confirmed payment appears in Payments with a downloadable JSON receipt record.",
     "Contacting the shop" to "Tap Call or Email inside Shop & Grievance Support. Emergency 112/100/108 stay always available.",
@@ -48,11 +54,11 @@ private val HOW_TO_TOPICS = listOf(
     "Completing repayment" to "When your balance reaches ₹0, the agreement enters UNLOCK_PENDING until the phone confirms release.",
 )
 
-private fun openDial(context: android.content.Context, phone: String) {
+private fun openDial(context: Context, phone: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))) }
 }
 
-private fun openMail(context: android.content.Context, email: String) {
+private fun openMail(context: Context, email: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email"))) }
 }
 
@@ -67,27 +73,29 @@ internal fun EmiCustomerApp(
     onRefresh: () -> Unit,
     onScanAgreement: ((String) -> Unit)?,
     onSignOut: () -> Unit,
-
     onRaiseDispute: (String, String) -> Unit,
     onDownload: (String, String?) -> Unit,
     onEmergencyUnlock: (Activity?, String) -> Boolean,
 ) {
     var showAgreementScanner by remember { mutableStateOf(false) }
     var scanError by remember { mutableStateOf(false) }
+
     if (showAgreementScanner && onScanAgreement != null) {
         QrScannerOverlay(
             title = "Scan agreement QR",
             subtitle = "Ask your shop for the customer agreement QR.",
             onScanned = { raw ->
                 showAgreementScanner = false
-                val code = `in`.emiguard.portal.CustomerInvitation.code(raw)
+                val code = CustomerInvitation.code(raw)
                 scanError = code == null
                 if (code != null) onScanAgreement(code)
             },
             onDismiss = { showAgreementScanner = false },
             allowManualAgreementCode = true,
         )
+        return
     }
+
     val tokens = emiTokens(themeMode)
     val context = LocalContext.current
     var activeTab by rememberSaveable { mutableStateOf(EmiNavTab.HOME) }
@@ -97,16 +105,17 @@ internal fun EmiCustomerApp(
     var showTutorialsSheet by remember { mutableStateOf(false) }
     var showPaymentInfoSheet by remember { mutableStateOf(false) }
     var expandTerms by rememberSaveable { mutableStateOf(false) }
+    var expandHomeAssetDetails by rememberSaveable { mutableStateOf(BuildConfig.IS_CORPORATE_MDM) }
     var showDispute by rememberSaveable { mutableStateOf(false) }
     var disputeReason by remember { mutableStateOf("") }
     var showEmergency by rememberSaveable { mutableStateOf(false) }
     var emergencyCode by remember { mutableStateOf("") }
-
     var showShopDisplay by rememberSaveable { mutableStateOf(false) }
 
     val count = state.agreements.length()
-    val safeIdx = `in`.emiguard.portal.CustomerInvitation.statementIndex(
-        List(count) { state.agreements.getJSONObject(it).getString("id") }, selectedId
+    val safeIdx = CustomerInvitation.statementIndex(
+        List(count) { state.agreements.getJSONObject(it).getString("id") },
+        selectedId,
     ) ?: 0
     val activeRecord = if (count > 0) state.agreements.getJSONObject(safeIdx) else null
     val activePolicy = activeRecord?.let { state.policies[it.getString("id")] }
@@ -128,21 +137,22 @@ internal fun EmiCustomerApp(
                     BuildConfig.IS_DPC_QA_BUILD -> "SPARE-HANDSET DPC QA · NOT FOR CUSTOMER DEVICES · profile=${EmiguardFeatureFlags.PROFILE} · $mode"
                     else -> "${BuildConfig.DISTRIBUTION} · profile=${EmiguardFeatureFlags.PROFILE} · $mode"
                 }
-                val bannerColor = if (BuildConfig.IS_DPC_QA_BUILD && EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) {
-                    MaterialTheme.colorScheme.errorContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                }
-                val textColor = if (BuildConfig.IS_DPC_QA_BUILD && EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) {
-                    MaterialTheme.colorScheme.onErrorContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Surface(color = bannerColor, modifier = Modifier.fillMaxWidth()) {
-                    Text(bannerText,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                        color = textColor,
-                        style = MaterialTheme.typography.labelMedium)
+                val isHighAlert = BuildConfig.IS_DPC_QA_BUILD && EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED
+                Surface(
+                    color = if (isHighAlert) tokens.dangerSoft else tokens.subtleSurface,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.statusBarsPadding()) {
+                        Text(
+                            text = bannerText,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                            color = if (isHighAlert) tokens.danger else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        HorizontalDivider(color = tokens.border, thickness = 0.5.dp)
+                    }
                 }
             }
         },
@@ -151,7 +161,13 @@ internal fun EmiCustomerApp(
         },
     ) { padding ->
         BoxWithConstraints(
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .let { mod ->
+                    if (BuildConfig.DEBUG || BuildConfig.IS_DPC_QA_BUILD || BuildConfig.IS_CORPORATE_MDM) mod
+                    else mod.statusBarsPadding()
+                },
             contentAlignment = Alignment.TopCenter,
         ) {
             val isWide = maxWidth >= 600.dp
@@ -159,12 +175,22 @@ internal fun EmiCustomerApp(
                 .fillMaxSize()
                 .widthIn(max = if (maxWidth >= 840.dp) 820.dp else 680.dp)
 
+            // Empty / Loading / Error state when no agreements are loaded yet
             if (activeRecord == null) {
-                Column(modifier = contentModifier.padding(EmiSpacing.xl), verticalArrangement = Arrangement.spacedBy(EmiSpacing.lg)) {
+                Column(
+                    modifier = contentModifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(EmiSpacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(EmiSpacing.md),
+                ) {
+                    ShopHeader()
                     if (state.busy) {
-                        EmiSkeleton(Modifier.height(140.dp), tokens)
-                        EmiSkeleton(Modifier.height(90.dp), tokens)
-                        EmiSkeleton(Modifier.height(64.dp), tokens)
+                        EmiSkeleton(Modifier.height(188.dp), tokens)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                            repeat(4) { EmiSkeleton(Modifier.weight(1f).height(72.dp), tokens) }
+                        }
+                        EmiSkeleton(Modifier.height(86.dp), tokens)
+                        EmiSkeleton(Modifier.height(72.dp), tokens)
                     } else if (state.error != null) {
                         EmiErrorState(stringResource(state.error), tokens, onRetry = onRefresh)
                         EmiEmptyState(
@@ -184,20 +210,34 @@ internal fun EmiCustomerApp(
                         )
                     }
                     if (onScanAgreement != null) {
-                        Button(onClick = { scanError = false; showAgreementScanner = true },
-                            enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Text("Scan agreement QR")
+                        EmiPrimaryButton(
+                            label = "Scan agreement QR",
+                            enabled = !state.busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            scanError = false
+                            showAgreementScanner = true
                         }
-                        if (scanError) Text("Ask your shop for the app agreement QR. Agreement IDs, statement links and activation codes cannot link your account.",
-                            color = MaterialTheme.colorScheme.error)
+                        if (scanError) {
+                            EmiErrorState(
+                                message = "Ask your shop for the app agreement QR. Agreement IDs, statement links and activation codes cannot link your account.",
+                                tokens = tokens,
+                            )
+                        }
                     }
-                    OutlinedButton(onClick = onSignOut, shape = RoundedCornerShape(EmiRadius.pill), modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
+                    OutlinedButton(
+                        onClick = onSignOut,
+                        shape = RoundedCornerShape(EmiRadius.md),
+                        border = BorderStroke(1.dp, tokens.border),
+                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                    ) {
                         Text(stringResource(R.string.sign_out))
                     }
                 }
                 return@BoxWithConstraints
             }
 
+            // Compute active agreement summary
             val scheduleJson = activeRecord.getJSONArray("schedule")
             val entriesJson = activeRecord.getJSONArray("entries")
             val schedulePairs = remember(activeRecord) {
@@ -221,7 +261,8 @@ internal fun EmiCustomerApp(
                     .maxByOrNull { it.optString("day") }
             }
             val remainingCount = (summary.totalCount - summary.completedCount).coerceAtLeast(0)
-            val shopName = activePolicy?.optString("shop_name")?.takeIf { it.isNotBlank() && it != "null" } ?: activeRecord.optString("shop")
+            val shopName = activePolicy?.optString("shop_name")?.takeIf { it.isNotBlank() && it != "null" }
+                ?: activeRecord.optString("shop")
             val customerName = activeRecord.optString("customer")
             val deviceModel = activeRecord.optString("device")
             val upiVpa = activePolicy?.optString("upi_vpa")?.trim().orEmpty()
@@ -231,35 +272,43 @@ internal fun EmiCustomerApp(
             val groName = gro?.optString("name")?.trim().orEmpty()
             val groPhone = gro?.optString("phone")?.trim().orEmpty()
             val groEmail = gro?.optString("email")?.trim().orEmpty()
-            val lastSyncText = state.lastSync?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) } ?: "Not synced yet"
+            val lastSyncText = state.lastSync?.let {
+                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it))
+            } ?: "Not synced yet"
+
+            val serialTail = activePolicy?.optString("serial_tail")?.takeIf { it.isNotBlank() && it != "null" }
+            val employeeCode = activePolicy?.optString("employee_code")?.takeIf { it.isNotBlank() && it != "null" }
+            val department = activePolicy?.optString("department")?.takeIf { it.isNotBlank() && it != "null" }
+            val assetRef = activePolicy?.optString("enrollment_reference")?.takeIf { it.isNotBlank() && it != "null" } ?: agreementRef
+            val shopPhone = activePolicy?.optString("shop_phone")?.takeIf { it.isNotBlank() && it != "null" }
+            val isCorp = BuildConfig.IS_CORPORATE_MDM || activePolicy?.optString("management_mode") == "corporate_mdm"
 
             val releaseConfirmed = activePolicy?.optString("compliance_state") == "RELEASED_COMPLETED"
             val (statusLabel, statusTone) = when {
                 onHold -> "Dispute hold" to EmiBadgeTone.WARNING
                 summary.balancePaise == 0L && releaseConfirmed -> "Released" to EmiBadgeTone.SUCCESS
-                summary.balancePaise == 0L -> "Release unconfirmed" to EmiBadgeTone.INFO
-                dpd >= 30 -> "Payment overdue" to EmiBadgeTone.WARNING
+                summary.balancePaise == 0L -> "Release pending" to EmiBadgeTone.INFO
+                dpd >= 30 -> "Payment overdue" to EmiBadgeTone.DANGER
                 dpd > 0 -> "Reminder active" to EmiBadgeTone.WARNING
-                else -> "Active agreement" to EmiBadgeTone.SUCCESS
+                else -> "Active" to EmiBadgeTone.SUCCESS
             }
+
+            val dpcPrefs = remember(context) {
+                context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+            }
+            val bgSyncFailed = state.enrolledByDevice &&
+                dpcPrefs.getLong("last_bg_sync_at", 0L) > dpcPrefs.getLong("last_successful_sync", 0L) &&
+                !dpcPrefs.getString("last_bg_sync_error", null).isNullOrBlank()
 
             LazyColumn(
                 modifier = contentModifier,
                 contentPadding = PaddingValues(horizontal = EmiSpacing.lg, vertical = EmiSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(EmiSpacing.md),
             ) {
-                // State C: Offline OR failed background sync stale-data banner (EMI-V019-03)
-                val dpcPrefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                val bgSyncFailed = state.enrolledByDevice &&
-                    dpcPrefs.getLong("last_bg_sync_at", 0L) > dpcPrefs.getLong("last_successful_sync", 0L) &&
-                    !dpcPrefs.getString("last_bg_sync_error", null).isNullOrBlank()
+                // Global banners: Offline / Sync failed
                 if (state.offline || bgSyncFailed) {
-                    val staleTitle = if (state.offline) {
-                        "Offline · Showing saved data"
-                    } else {
-                        "Sync failed · Showing saved data"
-                    }
-                    item {
+                    val staleTitle = if (state.offline) "Offline · Showing saved data" else "Sync failed · Showing saved data"
+                    item(key = "stale-banner") {
                         Surface(
                             shape = RoundedCornerShape(EmiRadius.md),
                             color = tokens.warningSoft,
@@ -267,66 +316,90 @@ internal fun EmiCustomerApp(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
-                                modifier = Modifier.padding(EmiSpacing.md),
+                                modifier = Modifier.padding(horizontal = EmiSpacing.md, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
+                                EmiIcon(EmiIconKind.WARNING, tokens.warning, 18.dp)
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(staleTitle, style = MaterialTheme.typography.titleSmall, color = tokens.warning)
-                                    Text("Last synced: $lastSyncText. Balances may be outdated.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        "Last synced: $lastSyncText. Balances may be outdated.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                                TextButton(onClick = onRefresh, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-                                    Text("Retry", color = tokens.warning)
+                                TextButton(onClick = onRefresh, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                                    Text("Retry", color = tokens.warning, style = MaterialTheme.typography.labelLarge)
                                 }
                             }
                         }
                     }
                 }
-                // State E: EMI fully completed celebration card
+
+                // Celebration banner when balance is ₹0
                 if (summary.balancePaise == 0L) {
-                    item {
+                    item(key = "completed-banner") {
                         Surface(
                             shape = RoundedCornerShape(EmiRadius.lg),
                             color = tokens.successSoft,
                             border = BorderStroke(1.dp, tokens.success.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Congratulations — EMI Completed!", style = MaterialTheme.typography.titleMedium, color = tokens.success)
-                                Text(
-                                    "Total paid: ${EmiFormat.inr(summary.paidPaise)}. " +
-                                        if (releaseConfirmed) "Device release has been confirmed." else "Device release acknowledgment is pending confirmation.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            Row(
+                                modifier = Modifier.padding(EmiSpacing.lg),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(36.dp).clip(CircleShape).background(tokens.success.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    EmiIcon(EmiIconKind.SPARKLE, tokens.success, 18.dp)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Congratulations — EMI Completed!", style = MaterialTheme.typography.titleMedium, color = tokens.success)
+                                    Text(
+                                        "Total paid: ${EmiFormat.inr(summary.paidPaise)}. " +
+                                            if (releaseConfirmed) "Device release has been confirmed."
+                                            else "Device release acknowledgment is pending confirmation.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                // Global error / notice feedback
+
+                // Error & Notice banners
                 state.error?.let { err ->
-                    item { EmiErrorState(stringResource(err), tokens, onRetry = onRefresh) }
+                    item(key = "global-error") { EmiErrorState(stringResource(err), tokens, onRetry = onRefresh) }
                 }
                 state.notice?.let { msg ->
-                    item {
-                        Surface(shape = RoundedCornerShape(EmiRadius.md), color = tokens.successSoft, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(msg), modifier = Modifier.padding(EmiSpacing.md), color = tokens.success, style = MaterialTheme.typography.bodySmall)
+                    item(key = "global-notice") {
+                        Surface(
+                            shape = RoundedCornerShape(EmiRadius.md),
+                            color = tokens.successSoft,
+                            border = BorderStroke(1.dp, tokens.success.copy(alpha = 0.3f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(EmiSpacing.md),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                EmiIcon(EmiIconKind.CHECK, tokens.success, 16.dp)
+                                Text(stringResource(msg), color = tokens.success, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
 
                 when (activeTab) {
                     EmiNavTab.HOME -> {
-                        item { ShopHeader() }
-                        if (onScanAgreement != null) item {
-                            OutlinedButton(onClick = { scanError = false; showAgreementScanner = true },
-                                enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                Text("Scan agreement QR")
-                            }
-                            if (scanError) Text("Ask your shop for the app agreement QR. Agreement IDs, statement links and activation codes cannot link your account.",
-                                color = MaterialTheme.colorScheme.error)
-                        }
-                        item {
+                        // 1. Compact Greeting & Top Bar (no 80dp redundant ShopHeader above the fold)
+                        item(key = "home-topbar") {
                             EmiTopBar(
                                 greeting = "Hello, ${EmiFormat.firstName(customerName)}",
                                 shopName = if (count > 1) "$shopName · $count devices" else shopName,
@@ -339,109 +412,14 @@ internal fun EmiCustomerApp(
                                 onOpenProfile = { activeTab = EmiNavTab.SUPPORT },
                             )
                         }
-                        item {
-                            val osState = remember(state.deviceOwner, state.lastSync) {
-                                DeviceControlManager.readActualOsState(context)
-                            }
-                            val serialTail = activePolicy?.optString("serial_tail")?.takeIf { it.isNotBlank() && it != "null" }
-                            val employeeCode = activePolicy?.optString("employee_code")?.takeIf { it.isNotBlank() && it != "null" }
-                            val department = activePolicy?.optString("department")?.takeIf { it.isNotBlank() && it != "null" }
-                            val assetRef = activePolicy?.optString("enrollment_reference")?.takeIf { it.isNotBlank() && it != "null" } ?: agreementRef
-                            val shopPhone = activePolicy?.optString("shop_phone")?.takeIf { it.isNotBlank() && it != "null" }
-                            val isCorp = BuildConfig.IS_CORPORATE_MDM || activePolicy?.optString("management_mode") == "corporate_mdm"
-                            val detailRows = buildList {
-                                add("Company" to shopName)
-                                add("Employee" to customerName)
-                                if (employeeCode != null) add("Employee ID" to employeeCode)
-                                if (department != null) add("Department" to department)
-                                add("Device" to deviceModel)
-                                if (serialTail != null) add("Serial" to "••••$serialTail")
-                                add("Asset ID" to assetRef)
-                                add("Mode" to if (isCorp) "Company-Owned MDM" else if (state.deviceOwner) "Device Owner" else "Unmanaged")
-                                add("Last sync" to lastSyncText)
-                                osState.forEach { (k, v) -> add(k to v) }
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(EmiRadius.lg),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(EmiSpacing.lg),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            if (isCorp) "Company Asset & Employee Details" else "Assigned Device & Profile",
-                                            style = MaterialTheme.typography.titleMedium,
-                                        )
-                                        Text(
-                                            if (state.deviceOwner) "Protected" else "Unmanaged",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (state.deviceOwner) tokens.success else tokens.warning,
-                                        )
-                                    }
-                                    detailRows.forEach { (label, value) ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            Text(
-                                                label,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            Text(
-                                                value,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                    if (isCorp) {
-                                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                                        Text("Monthly Sales Goal & Gift Release", style = MaterialTheme.typography.titleSmall)
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text("Completed sales", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Text(EmiFormat.inr(summary.paidPaise), style = MaterialTheme.typography.bodySmall)
-                                        }
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text("Remaining to gift release", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Text(
-                                                if (summary.balancePaise == 0L) "Goal achieved — ready to release" else EmiFormat.inr(summary.balancePaise),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = if (summary.balancePaise == 0L) tokens.success else MaterialTheme.colorScheme.onSurface,
-                                            )
-                                        }
-                                    }
-                                    if (shopPhone != null) {
-                                        OutlinedButton(
-                                            onClick = { openDial(context, shopPhone) },
-                                            shape = RoundedCornerShape(EmiRadius.pill),
-                                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp),
-                                        ) {
-                                            Text("Call IT / Company Support ($shopPhone)")
-                                        }
-                                    }
-                                    if (isCorp) {
-                                        Text(
-                                            "Company-managed device notice: This phone is owned by $shopName. IT admins can lock, unlock, ring, release, or remotely wipe this asset. It does not monitor contacts, photos, SMS, call logs, or background location. Emergency calls (112 / 100 / 108) always work.",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
+
+                        // Multi-agreement selector chips
                         if (count > 1) {
-                            item {
-                                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                            item(key = "agreement-switcher") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm),
+                                ) {
                                     for (i in 0 until count) {
                                         val rec = state.agreements.getJSONObject(i)
                                         val selected = i == safeIdx
@@ -454,18 +432,41 @@ internal fun EmiCustomerApp(
                                 }
                             }
                         }
+
                         // Respectful overdue reminder (non-threatening)
                         if (dpd > 0 && summary.balancePaise > 0L) {
-                            item {
-                                Surface(shape = RoundedCornerShape(EmiRadius.md), color = tokens.warningSoft, border = BorderStroke(1.dp, tokens.warning.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
-                                    Column(modifier = Modifier.padding(EmiSpacing.md), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("Payment due reminder ($dpd day${if (dpd == 1) "" else "s"} past due)", style = MaterialTheme.typography.titleSmall, color = tokens.warning)
-                                        Text("If you need assistance or want to raise a payment query, contact the shop or open a dispute. Emergency numbers remain active.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            item(key = "overdue-reminder") {
+                                Surface(
+                                    shape = RoundedCornerShape(EmiRadius.md),
+                                    color = if (dpd >= 30) tokens.dangerSoft else tokens.warningSoft,
+                                    border = BorderStroke(1.dp, (if (dpd >= 30) tokens.danger else tokens.warning).copy(alpha = 0.35f)),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(EmiSpacing.md),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.Top,
+                                    ) {
+                                        EmiIcon(EmiIconKind.WARNING, if (dpd >= 30) tokens.danger else tokens.warning, 18.dp)
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(
+                                                "Payment due reminder ($dpd day${if (dpd == 1) "" else "s"} past due)",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = if (dpd >= 30) tokens.danger else tokens.warning,
+                                            )
+                                            Text(
+                                                "If you need assistance or want to raise a payment query, contact the shop or open a dispute. Emergency numbers remain active.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                        item {
+
+                        // 2. Hero Balance Card — front and center above the fold
+                        item(key = "home-hero-balance") {
                             EmiBalanceCard(
                                 deviceName = "$deviceModel · #$agreementRef",
                                 balanceText = EmiFormat.inr(summary.balancePaise),
@@ -473,35 +474,96 @@ internal fun EmiCustomerApp(
                                 nextDueDate = summary.nextDue?.day,
                                 progress = summary.progress,
                                 paidSummary = "Paid ${EmiFormat.inr(summary.paidPaise)} of ${EmiFormat.inr(summary.totalPaise)} · ${summary.completedCount} done, $remainingCount left",
-                                primaryActionLabel = if (summary.balancePaise > 0L) "Show owner UPI QR" else null,
+                                primaryActionLabel = if (summary.balancePaise > 0L) "Pay via Owner UPI QR" else null,
                                 tokens = tokens,
                                 onPrimaryAction = { showPaymentInfoSheet = true },
                             )
                         }
-                        if (lastPayment != null) {
-                            item {
+
+                        // 3. Quick Actions Row
+                        item(key = "home-quick-actions") {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                                QuickActionPill(Modifier.weight(1f), "UPI QR", EmiIconKind.UPI, tokens) { showPaymentInfoSheet = true }
+                                QuickActionPill(Modifier.weight(1f), "Schedule", EmiIconKind.EMI, tokens) { paymentSection = "schedule"; activeTab = EmiNavTab.PAYMENTS }
+                                QuickActionPill(Modifier.weight(1f), "History", EmiIconKind.PAYMENTS, tokens) { paymentSection = "history"; activeTab = EmiNavTab.PAYMENTS }
+                                QuickActionPill(Modifier.weight(1f), "Support", EmiIconKind.PHONE, tokens) { activeTab = EmiNavTab.SUPPORT }
+                            }
+                        }
+
+                        // Notification permission nudge (Android 13+)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationsGranted) {
+                            item(key = "notif-nudge") {
                                 Surface(
                                     shape = RoundedCornerShape(EmiRadius.md),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, tokens.border),
+                                    color = tokens.infoSoft,
+                                    border = BorderStroke(1.dp, tokens.info.copy(alpha = 0.25f)),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = EmiSpacing.lg, vertical = EmiSpacing.md),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.padding(horizontal = EmiSpacing.md, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        Column {
-                                            Text("Last payment", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Text(lastPayment.optString("day") + " · " + lastPayment.optString("reference"), style = MaterialTheme.typography.bodySmall)
+                                        EmiIcon(EmiIconKind.BELL, tokens.info, 18.dp)
+                                        Text(
+                                            stringResource(R.string.permission_notifications_title),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = tokens.info,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        TextButton(onClick = onRequestNotifications, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                                            Text(stringResource(R.string.permission_allow_notifications), color = tokens.info)
                                         }
-                                        Text(EmiFormat.inr(lastPayment.optLong("amount")), style = MaterialTheme.typography.titleSmall, color = tokens.success)
                                     }
                                 }
                             }
                         }
+
+                        // 4. Last Payment summary pill
+                        if (lastPayment != null) {
+                            item(key = "home-last-payment") {
+                                Surface(
+                                    shape = RoundedCornerShape(EmiRadius.md),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, tokens.border),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(EmiRadius.md))
+                                        .clickable { paymentSection = "history"; activeTab = EmiNavTab.PAYMENTS },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = EmiSpacing.md, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.size(36.dp).clip(CircleShape).background(tokens.successSoft),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            EmiIcon(EmiIconKind.CHECK, tokens.success, 16.dp)
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Last confirmed payment", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(
+                                                "${lastPayment.optString("day")} · ${lastPayment.optString("reference")}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        Text(
+                                            EmiFormat.inr(lastPayment.optLong("amount")),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = tokens.success,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Wide layout pairs Progress + Device cards; narrow skips duplicate ProgressCard
                         if (isWide) {
-                            item {
+                            item(key = "home-wide-pair") {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.md)) {
                                     Box(Modifier.weight(1f)) {
                                         EmiProgressCard(
@@ -512,123 +574,185 @@ internal fun EmiCustomerApp(
                                     }
                                     Box(Modifier.weight(1f)) {
                                         EmiDeviceCard(
-                                            model = deviceModel, agreementRef = agreementId.take(8).uppercase(),
-                                            statusLabel = statusLabel, statusTone = statusTone,
+                                            model = deviceModel,
+                                            agreementRef = agreementRef,
+                                            statusLabel = statusLabel,
+                                            statusTone = statusTone,
                                             lastSyncText = lastSyncText,
-                                            modeLabel = if (state.deviceOwner) "Managed test mode" else "Standard app (simulated protection)",
+                                            modeLabel = if (state.deviceOwner) "Managed device mode" else "Standard customer portal",
                                             tokens = tokens,
                                         )
                                     }
                                 }
                             }
+                        }
+
+                        // 5. Upcoming installments (next 3)
+                        val upcoming = installments.filter { !it.isPaid }.take(3)
+                        item(key = "home-upcoming-header") {
+                            EmiSectionHeader("Upcoming installments", "View all") {
+                                paymentSection = "schedule"
+                                activeTab = EmiNavTab.PAYMENTS
+                            }
+                        }
+                        if (upcoming.isEmpty()) {
+                            item(key = "home-upcoming-empty") {
+                                EmiEmptyState("All installments paid", "Your agreement balance is ₹0. Thank you!", EmiIconKind.CHECK, tokens)
+                            }
                         } else {
-                            item {
-                                EmiProgressCard(
-                                    EmiFormat.inr(summary.totalPaise), EmiFormat.inr(summary.paidPaise),
-                                    EmiFormat.inr(summary.balancePaise), summary.completedCount,
-                                    summary.totalCount, summary.progress, tokens,
-                                )
+                            items(upcoming, key = { "home-inst-${it.seq}" }) { inst ->
+                                EmiInstallmentCard(inst, tokens)
                             }
                         }
-                        // Quick Actions (aligned to 4 primary destinations)
-                        item {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
-                                QuickActionPill(Modifier.weight(1f), "UPI QR", EmiIconKind.UPI, tokens) { showPaymentInfoSheet = true }
-                                QuickActionPill(Modifier.weight(1f), "Schedule", EmiIconKind.EMI, tokens) { paymentSection = "schedule"; activeTab = EmiNavTab.PAYMENTS }
-                                QuickActionPill(Modifier.weight(1f), "History", EmiIconKind.PAYMENTS, tokens) { paymentSection = "history"; activeTab = EmiNavTab.PAYMENTS }
-                                QuickActionPill(Modifier.weight(1f), "Support", EmiIconKind.PHONE, tokens) { activeTab = EmiNavTab.SUPPORT }
+
+                        // 6. Collapsible Asset & Device Summary Card (expanded by default in Corporate MDM)
+                        item(key = "home-asset-details") {
+                            val osState = remember(state.deviceOwner, state.lastSync) {
+                                DeviceControlManager.readActualOsState(context)
                             }
+                            AssetDetailsCard(
+                                isCorp = isCorp,
+                                shopName = shopName,
+                                customerName = customerName,
+                                employeeCode = employeeCode,
+                                department = department,
+                                deviceModel = deviceModel,
+                                serialTail = serialTail,
+                                assetRef = assetRef,
+                                deviceOwner = state.deviceOwner,
+                                lastSyncText = lastSyncText,
+                                osState = osState,
+                                paidPaise = summary.paidPaise,
+                                balancePaise = summary.balancePaise,
+                                shopPhone = shopPhone,
+                                expanded = expandHomeAssetDetails,
+                                onToggleExpand = { expandHomeAssetDetails = !expandHomeAssetDetails },
+                                onCallSupport = { openDial(context, it) },
+                                tokens = tokens,
+                            )
                         }
-                        if (!isWide) {
-                            item {
-                                EmiDeviceCard(
-                                    model = deviceModel, agreementRef = agreementId.take(8).uppercase(),
-                                    statusLabel = statusLabel, statusTone = statusTone,
-                                    lastSyncText = lastSyncText,
-                                    modeLabel = if (state.deviceOwner) "Managed test mode" else "Standard app (simulated protection)",
-                                    tokens = tokens,
-                                )
-                            }
-                        }
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationsGranted) {
-                            item {
-                                Surface(shape = RoundedCornerShape(EmiRadius.md), color = tokens.infoSoft, modifier = Modifier.fillMaxWidth()) {
-                                    Row(modifier = Modifier.padding(EmiSpacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(stringResource(R.string.permission_notifications_title), style = MaterialTheme.typography.bodySmall, color = tokens.info, modifier = Modifier.weight(1f))
-                                        TextButton(onClick = onRequestNotifications, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-                                            Text(stringResource(R.string.permission_allow_notifications), color = tokens.info)
-                                        }
+
+                        // Optional Link Another Agreement QR button tucked cleanly at bottom of Home
+                        if (onScanAgreement != null) {
+                            item(key = "home-scan-qr") {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(
+                                        onClick = { scanError = false; showAgreementScanner = true },
+                                        enabled = !state.busy,
+                                        shape = RoundedCornerShape(EmiRadius.md),
+                                        border = BorderStroke(1.dp, tokens.border),
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    ) {
+                                        EmiIcon(EmiIconKind.QR, MaterialTheme.colorScheme.onSurface, 17.dp)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Scan agreement QR")
+                                    }
+                                    if (scanError) {
+                                        EmiErrorState(
+                                            message = "Ask your shop for the app agreement QR. Agreement IDs, statement links and activation codes cannot link your account.",
+                                            tokens = tokens,
+                                        )
                                     }
                                 }
                             }
                         }
-                        // Upcoming installments (next 3)
-                        val upcoming = installments.filter { !it.isPaid }.take(3)
-                        item { EmiSectionHeader("Upcoming installments", "View all") { paymentSection = "schedule"; activeTab = EmiNavTab.PAYMENTS } }
-                        if (upcoming.isEmpty()) {
-                            item { EmiEmptyState("All installments paid", "Your agreement balance is ₹0. Thank you!", EmiIconKind.CHECK, tokens) }
-                        } else {
-                            items(upcoming, key = { it.seq }) { inst -> EmiInstallmentCard(inst, tokens) }
-                        }
                     }
 
                     EmiNavTab.PAYMENTS -> {
-                        item { EmiSectionHeader("Payments & EMI schedule", if (expandTerms) "Hide terms" else "Show terms") { expandTerms = !expandTerms } }
-                        item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
-                                FilterChip(
-                                    selected = paymentSection == "schedule",
-                                    onClick = { paymentSection = "schedule" },
-                                    label = { Text("Schedule (${installments.size})") },
-                                )
-                                FilterChip(
-                                    selected = paymentSection == "history",
-                                    onClick = { paymentSection = "history" },
-                                    label = { Text("History (${entriesJson.length()})") },
-                                )
+                        item(key = "pay-header") {
+                            EmiSectionHeader(
+                                title = "Payments & EMI schedule",
+                                actionLabel = if (expandTerms) "Hide terms" else "Agreement terms",
+                            ) { expandTerms = !expandTerms }
+                        }
+
+                        // Segmented 2-way pill selector
+                        item(key = "pay-segment") {
+                            Surface(
+                                shape = RoundedCornerShape(EmiRadius.md),
+                                color = tokens.subtleSurface,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    SegmentTabButton(
+                                        modifier = Modifier.weight(1f),
+                                        label = "Schedule (${installments.size})",
+                                        selected = paymentSection == "schedule",
+                                        tokens = tokens,
+                                    ) { paymentSection = "schedule" }
+                                    SegmentTabButton(
+                                        modifier = Modifier.weight(1f),
+                                        label = "History (${entriesJson.length()})",
+                                        selected = paymentSection == "history",
+                                        tokens = tokens,
+                                    ) { paymentSection = "history" }
+                                }
                             }
                         }
-                        item {
+
+                        item(key = "pay-progress") {
                             EmiProgressCard(
                                 EmiFormat.inr(summary.totalPaise), EmiFormat.inr(summary.paidPaise),
                                 EmiFormat.inr(summary.balancePaise), summary.completedCount,
                                 summary.totalCount, summary.progress, tokens,
                             )
                         }
-                        item {
+
+                        item(key = "pay-terms") {
                             AnimatedVisibility(visible = expandTerms, enter = fadeIn(), exit = fadeOut()) {
-                                Surface(shape = RoundedCornerShape(EmiRadius.lg), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, tokens.border), modifier = Modifier.fillMaxWidth()) {
-                                    Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text("Device: $deviceModel", style = MaterialTheme.typography.bodyMedium)
-                                        Text("Agreement ID: $agreementRef", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("Statement date: ${activeRecord.optString("as_of")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("Original selling price: ${EmiFormat.inr(activeRecord.optLong("price"))}", style = MaterialTheme.typography.bodySmall)
-                                        Text("Down payment: ${EmiFormat.inr(activeRecord.optLong("deposit"))}", style = MaterialTheme.typography.bodySmall)
-                                        Text("Status: $statusLabel", style = MaterialTheme.typography.bodySmall)
+                                Surface(
+                                    shape = RoundedCornerShape(EmiRadius.lg),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, tokens.border),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Agreement summary", style = MaterialTheme.typography.titleSmall)
+                                        HorizontalDivider(color = tokens.border)
+                                        KeyValueRow("Device", deviceModel)
+                                        KeyValueRow("Agreement ID", "#$agreementRef")
+                                        KeyValueRow("Statement date", activeRecord.optString("as_of"))
+                                        KeyValueRow("Selling price", EmiFormat.inr(activeRecord.optLong("price")))
+                                        KeyValueRow("Down payment", EmiFormat.inr(activeRecord.optLong("deposit")))
+                                        KeyValueRow("Status", statusLabel)
                                     }
                                 }
                             }
                         }
-                        item {
+
+                        item(key = "pay-actions") {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
                                 OutlinedButton(
                                     modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
-                                    shape = RoundedCornerShape(EmiRadius.pill),
+                                    shape = RoundedCornerShape(EmiRadius.md),
+                                    border = BorderStroke(1.dp, tokens.border),
                                     enabled = downloadEnabled,
                                     onClick = { onDownload(agreementId, null) },
-                                ) { Text("Save agreement") }
+                                ) {
+                                    EmiIcon(EmiIconKind.DOC, MaterialTheme.colorScheme.onSurface, 16.dp)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Save PDF/JSON")
+                                }
                                 if (summary.balancePaise > 0L) {
-                                    EmiPrimaryButton("Pay via UPI", modifier = Modifier.weight(1f)) { showPaymentInfoSheet = true }
+                                    EmiPrimaryButton("Pay via UPI", modifier = Modifier.weight(1f)) {
+                                        showPaymentInfoSheet = true
+                                    }
                                 }
                             }
                         }
+
                         if (paymentSection == "schedule") {
-                            item { EmiSectionHeader("Installment schedule (${installments.size})") }
-                            items(installments, key = { "sch-${it.seq}" }) { inst -> EmiInstallmentCard(inst, tokens) }
+                            item(key = "pay-sch-header") { EmiSectionHeader("Installment schedule (${installments.size})") }
+                            items(installments, key = { "sch-${it.seq}" }) { inst ->
+                                EmiInstallmentCard(inst, tokens)
+                            }
                         } else {
-                            item { EmiSectionHeader("Recorded payments & receipts") }
+                            item(key = "pay-hist-header") { EmiSectionHeader("Recorded payments & receipts") }
                             if (entriesJson.length() == 0) {
-                                item {
+                                item(key = "pay-hist-empty") {
                                     EmiEmptyState(
                                         title = stringResource(R.string.no_payments),
                                         body = "Confirmed cash, UPI, or bank transfer payments appear here with receipts.",
@@ -637,7 +761,7 @@ internal fun EmiCustomerApp(
                                     )
                                 }
                             } else {
-                                items(entriesJson.length()) { i ->
+                                items(entriesJson.length(), key = { "hist-$it" }) { i ->
                                     val e = entriesJson.getJSONObject(i)
                                     val ref = e.getString("reference")
                                     EmiPaymentCard(
@@ -655,12 +779,11 @@ internal fun EmiCustomerApp(
                     }
 
                     EmiNavTab.DEVICE -> {
-                        item { ShopHeader() }
-                        item { EmiSectionHeader("My smartphone") }
-                        item {
+                        item(key = "dev-header") { EmiSectionHeader("My smartphone") }
+                        item(key = "dev-card") {
                             EmiDeviceCard(
                                 model = deviceModel,
-                                agreementRef = agreementId.take(8).uppercase(),
+                                agreementRef = agreementRef,
                                 statusLabel = statusLabel,
                                 statusTone = statusTone,
                                 lastSyncText = lastSyncText,
@@ -681,34 +804,103 @@ internal fun EmiCustomerApp(
                                 tokens = tokens,
                             )
                         }
-                        item {
-                            Surface(shape = RoundedCornerShape(EmiRadius.lg), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, tokens.border), modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("Privacy & safety guarantee", style = MaterialTheme.typography.titleSmall)
-                                    Text("EMIGuard never reads contacts, photos, SMS, call logs, or background location. Real consumer financing restrictions remain disabled pending official authorization.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("Detected: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                        // Full live device & OS state details
+                        item(key = "dev-os-details") {
+                            val osState = remember(state.deviceOwner, state.lastSync) {
+                                DeviceControlManager.readActualOsState(context)
+                            }
+                            AssetDetailsCard(
+                                isCorp = isCorp,
+                                shopName = shopName,
+                                customerName = customerName,
+                                employeeCode = employeeCode,
+                                department = department,
+                                deviceModel = deviceModel,
+                                serialTail = serialTail,
+                                assetRef = assetRef,
+                                deviceOwner = state.deviceOwner,
+                                lastSyncText = lastSyncText,
+                                osState = osState,
+                                paidPaise = summary.paidPaise,
+                                balancePaise = summary.balancePaise,
+                                shopPhone = shopPhone,
+                                expanded = true,
+                                onToggleExpand = null,
+                                onCallSupport = { openDial(context, it) },
+                                tokens = tokens,
+                            )
+                        }
+
+                        item(key = "dev-privacy") {
+                            Surface(
+                                shape = RoundedCornerShape(EmiRadius.lg),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, tokens.border),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Box(
+                                            modifier = Modifier.size(32.dp).clip(CircleShape).background(tokens.infoSoft),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            EmiIcon(EmiIconKind.SHIELD, tokens.info, 16.dp, filled = true)
+                                        }
+                                        Text("Privacy & safety guarantee", style = MaterialTheme.typography.titleSmall)
+                                    }
+                                    Text(
+                                        "EMIGuard never reads contacts, photos, SMS, call logs, or background location. Real consumer financing restrictions remain disabled pending official authorization.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    HorizontalDivider(color = tokens.border)
+                                    KeyValueRow("Hardware", "${Build.MANUFACTURER} ${Build.MODEL}")
+                                    KeyValueRow("OS Version", "Android ${Build.VERSION.RELEASE}")
                                 }
                             }
                         }
-                        item {
+
+                        item(key = "dev-support") {
                             EmiSupportCard(
                                 groName = groName, groPhone = groPhone, groEmail = groEmail, tokens = tokens,
                                 onCall = { openDial(context, it) }, onEmail = { openMail(context, it) }, onEmergencyDial = { openDial(context, it) },
                             )
                         }
-                        item {
-                            Surface(shape = RoundedCornerShape(EmiRadius.lg), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, tokens.border), modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(EmiSpacing.md)) {
-                                    if (state.deviceOwner) {
-                                        HorizontalDivider(color = tokens.border)
-                                        TextButton(onClick = { showEmergency = !showEmergency }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-                                            Text(stringResource(R.string.emergency_unlock_toggle))
+
+                        if (state.deviceOwner) {
+                            item(key = "dev-emergency-unlock") {
+                                Surface(
+                                    shape = RoundedCornerShape(EmiRadius.lg),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, tokens.border),
+                                    modifier = Modifier.fillMaxWidth().animateContentSize(),
+                                ) {
+                                    Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().clickable { showEmergency = !showEmergency },
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                EmiIcon(EmiIconKind.LOCK, tokens.brandAccent, 18.dp)
+                                                Text(stringResource(R.string.emergency_unlock_toggle), style = MaterialTheme.typography.titleSmall)
+                                            }
+                                            EmiIcon(EmiIconKind.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 16.dp)
                                         }
                                         if (showEmergency) {
-                                            ShopLogo(84.dp)
-                                            EmiTextField(emergencyCode, { emergencyCode = it.filter { c -> c.isLetterOrDigit() }.take(24) }, stringResource(R.string.emergency_unlock_code))
-                                            Spacer(Modifier.height(8.dp))
-                                            EmiPrimaryButton(stringResource(R.string.emergency_unlock_submit), enabled = emergencyCode.length == 24, modifier = Modifier.fillMaxWidth()) {
+                                            HorizontalDivider(color = tokens.border)
+                                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ShopLogo(72.dp) }
+                                            EmiTextField(
+                                                value = emergencyCode,
+                                                onValueChange = { emergencyCode = it.filter { c -> c.isLetterOrDigit() }.take(24) },
+                                                label = stringResource(R.string.emergency_unlock_code),
+                                            )
+                                            EmiPrimaryButton(
+                                                label = stringResource(R.string.emergency_unlock_submit),
+                                                enabled = emergencyCode.length == 24,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
                                                 if (onEmergencyUnlock(context as? Activity, emergencyCode)) {
                                                     emergencyCode = ""
                                                     showEmergency = false
@@ -722,31 +914,85 @@ internal fun EmiCustomerApp(
                     }
 
                     EmiNavTab.SUPPORT -> {
-                        item { ShopHeader() }
-                        item { EmiSectionHeader("Shop support & account") }
-                        if (BuildConfig.IS_HARDWARE_QA_BUILD) {
-                            item { HardwareQaPanel(onSyncNow = onRefresh) }
+                        item(key = "sup-brand") { ShopHeader() }
+
+                        // Account identity summary card
+                        item(key = "sup-account") {
+                            Surface(
+                                shape = RoundedCornerShape(EmiRadius.lg),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, tokens.border),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(EmiSpacing.lg),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(48.dp).clip(CircleShape).background(tokens.hero),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(EmiFormat.initials(customerName), style = MaterialTheme.typography.titleMedium, color = tokens.onHero)
+                                    }
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(customerName, style = MaterialTheme.typography.titleMedium)
+                                        Text(
+                                            "$shopName · $count linked agreement${if (count == 1) "" else "s"}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        item { CustomerAssistance(onRequestNotifications) }
-                        item {
+
+                        if (BuildConfig.IS_HARDWARE_QA_BUILD) {
+                            item(key = "sup-hw-qa") { HardwareQaPanel(onSyncNow = onRefresh) }
+                        }
+
+                        item(key = "sup-assistance") { CustomerAssistance(onRequestNotifications) }
+
+                        item(key = "sup-gro") {
                             EmiSupportCard(
                                 groName = groName, groPhone = groPhone, groEmail = groEmail, tokens = tokens,
                                 onCall = { openDial(context, it) }, onEmail = { openMail(context, it) }, onEmergencyDial = { openDial(context, it) },
                             )
                         }
-                        item {
-                            Surface(shape = RoundedCornerShape(EmiRadius.lg), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, tokens.border), modifier = Modifier.fillMaxWidth()) {
+
+                        // Payment dispute & lost-device card
+                        item(key = "sup-dispute") {
+                            Surface(
+                                shape = RoundedCornerShape(EmiRadius.lg),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, tokens.border),
+                                modifier = Modifier.fillMaxWidth().animateContentSize(),
+                            ) {
                                 Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
                                     Text("Payment dispute & lost-device help", style = MaterialTheme.typography.titleSmall)
-                                    Text("Report a billing question or notify your shop if this device is lost or stolen. Reporting never deletes receipts or agreement history.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        "Report a billing question or notify your shop if this device is lost or stolen. Reporting never deletes receipts or agreement history.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                     OutlinedButton(
-                                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                                        shape = RoundedCornerShape(EmiRadius.pill),
+                                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp),
+                                        shape = RoundedCornerShape(EmiRadius.md),
+                                        border = BorderStroke(1.dp, tokens.border),
                                         onClick = { showDispute = !showDispute },
                                     ) { Text(if (showDispute) "Cancel report" else "Raise dispute / report issue") }
                                     if (showDispute) {
-                                        EmiTextField(disputeReason, { disputeReason = it.take(2000) }, stringResource(R.string.dispute_reason), singleLine = false)
-                                        EmiPrimaryButton(stringResource(R.string.submit_dispute), enabled = downloadEnabled && disputeReason.trim().length >= 5, modifier = Modifier.fillMaxWidth()) {
+                                        EmiTextField(
+                                            value = disputeReason,
+                                            onValueChange = { disputeReason = it.take(2000) },
+                                            label = stringResource(R.string.dispute_reason),
+                                            singleLine = false,
+                                        )
+                                        EmiPrimaryButton(
+                                            label = stringResource(R.string.submit_dispute),
+                                            enabled = downloadEnabled && disputeReason.trim().length >= 5,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
                                             onRaiseDispute(agreementId, disputeReason)
                                             disputeReason = ""
                                             showDispute = false
@@ -755,50 +1001,97 @@ internal fun EmiCustomerApp(
                                 }
                             }
                         }
-                        item { Text("EMIGuard · " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodySmall) }
-                        item {
-                            OutlinedButton(onClick = { showShopDisplay = !showShopDisplay }, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (showShopDisplay) "Hide display options" else "Shop display & lost-device preview")
-                            }
-                        }
-                        if (showShopDisplay) item { ShopWallpaper() }
-                        if (state.deviceOwner) item {
-                            SyncStatus(context)
-                            val alerts = remember { context.getSharedPreferences(AccountAlerts.PREFS, Context.MODE_PRIVATE) }
-                            var optedIn by remember { mutableStateOf(alerts.getBoolean("enabled", false)) }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Private account alerts after device sync", modifier = Modifier.weight(1f))
-                                Switch(checked = optedIn, onCheckedChange = {
-                                    optedIn = it
-                                    if (it) {
-                                        alerts.edit().putBoolean("enabled", true).apply()
-                                        if (Build.VERSION.SDK_INT >= 33 && !notificationsGranted) onRequestNotifications()
-                                    } else AccountAlerts.disable(context)
-                                })
-                            }
-                        }
-                        if (state.deviceOwner && BuildConfig.PUSH_CONFIGURED) item {
-                            val prefs = remember { context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE) }
-                            var enabled by remember { mutableStateOf(prefs.getBoolean("push_enabled", true)) }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Instant sync · Background checks continue when off", modifier = Modifier.weight(1f))
-                                Switch(checked = enabled, onCheckedChange = {
-                                    enabled = it
-                                    prefs.edit().putBoolean("push_enabled", it).apply()
-                                    DeviceSyncJobService.wake(context)
-                                })
-                            }
-                        }
-                        item {
-                            Surface(shape = RoundedCornerShape(EmiRadius.lg), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, tokens.border), modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(customerName, style = MaterialTheme.typography.titleLarge)
-                                    Text("$shopName · $count linked agreement${if (count == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                        // Grouped Sync & Alert Preferences Card (for Device Owner builds)
+                        if (state.deviceOwner) {
+                            item(key = "sup-sync-card") {
+                                Surface(
+                                    shape = RoundedCornerShape(EmiRadius.lg),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, tokens.border),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        SyncStatus(context, tokens)
+                                        HorizontalDivider(color = tokens.border)
+                                        val alerts = remember { context.getSharedPreferences(AccountAlerts.PREFS, Context.MODE_PRIVATE) }
+                                        var optedIn by remember { mutableStateOf(alerts.getBoolean("enabled", false)) }
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text("Private account alerts", style = MaterialTheme.typography.bodyMedium)
+                                                Text("Show discreet local reminders after device sync.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            Switch(
+                                                checked = optedIn,
+                                                onCheckedChange = {
+                                                    optedIn = it
+                                                    if (it) {
+                                                        alerts.edit().putBoolean("enabled", true).apply()
+                                                        if (Build.VERSION.SDK_INT >= 33 && !notificationsGranted) onRequestNotifications()
+                                                    } else AccountAlerts.disable(context)
+                                                },
+                                            )
+                                        }
+                                        if (BuildConfig.PUSH_CONFIGURED) {
+                                            HorizontalDivider(color = tokens.border)
+                                            val prefs = remember { context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE) }
+                                            var enabled by remember { mutableStateOf(prefs.getBoolean("push_enabled", true)) }
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text("Instant sync", style = MaterialTheme.typography.bodyMedium)
+                                                    Text("Background checks continue even when turned off.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                                Switch(
+                                                    checked = enabled,
+                                                    onCheckedChange = {
+                                                        enabled = it
+                                                        prefs.edit().putBoolean("push_enabled", it).apply()
+                                                        DeviceSyncJobService.wake(context)
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
-                        item {
-                            Surface(shape = RoundedCornerShape(EmiRadius.lg), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, tokens.border), modifier = Modifier.fillMaxWidth()) {
+
+                        // Shop Display & Lost-Device Preview Card
+                        item(key = "sup-display-card") {
+                            Surface(
+                                shape = RoundedCornerShape(EmiRadius.lg),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, tokens.border),
+                                modifier = Modifier.fillMaxWidth().animateContentSize(),
+                            ) {
+                                Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable { showShopDisplay = !showShopDisplay },
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Shop display & lost-device preview", style = MaterialTheme.typography.titleSmall)
+                                            Text("Preview wallpaper and recovery screen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        EmiIcon(EmiIconKind.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 16.dp)
+                                    }
+                                    if (showShopDisplay) {
+                                        HorizontalDivider(color = tokens.border)
+                                        ShopWallpaper()
+                                    }
+                                }
+                            }
+                        }
+
+                        // Appearance Card
+                        item(key = "sup-appearance") {
+                            Surface(
+                                shape = RoundedCornerShape(EmiRadius.lg),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, tokens.border),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
                                 Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
                                     Text("Appearance", style = MaterialTheme.typography.titleSmall)
                                     Row(horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
@@ -810,18 +1103,32 @@ internal fun EmiCustomerApp(
                                             )
                                         }
                                     }
-                                    Text("Language: follows device setting (English / Hindi / Gujarati supported).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        "Language follows your device setting (English / हिंदी / ગુજરાતી supported).",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                         }
-                        item {
-                            Surface(shape = RoundedCornerShape(EmiRadius.lg), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, tokens.border), modifier = Modifier.fillMaxWidth()) {
+
+                        // Help & App Info Links Card
+                        item(key = "sup-links") {
+                            Surface(
+                                shape = RoundedCornerShape(EmiRadius.lg),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, tokens.border),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
                                 Column {
                                     ProfileRow("How to use EMIGuard", "Interactive 8-topic guide", EmiIconKind.HELP) { showTutorialsSheet = true }
                                     HorizontalDivider(color = tokens.border)
                                     ProfileRow("Notifications & permissions", if (notificationsGranted) "Allowed" else "Action needed", EmiIconKind.BELL) {
                                         runCatching {
-                                            context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                                            context.startActivity(
+                                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                            )
                                         }
                                     }
                                     HorizontalDivider(color = tokens.border)
@@ -829,62 +1136,199 @@ internal fun EmiCustomerApp(
                                 }
                             }
                         }
-                        item {
+
+                        // Sign Out Button
+                        item(key = "sup-signout") {
                             OutlinedButton(
                                 onClick = onSignOut,
-                                shape = RoundedCornerShape(EmiRadius.pill),
-                                border = BorderStroke(1.dp, tokens.danger.copy(alpha = 0.5f)),
+                                shape = RoundedCornerShape(EmiRadius.md),
+                                border = BorderStroke(1.dp, tokens.danger.copy(alpha = 0.45f)),
                                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                            ) { Text(stringResource(R.string.sign_out), color = tokens.danger) }
+                            ) { Text(stringResource(R.string.sign_out), color = tokens.danger, style = MaterialTheme.typography.labelLarge) }
                         }
                     }
                 }
             }
 
-            // Bottom sheets
+            // Upgraded Owner UPI QR Bottom Sheet (Auto-brightness + 1-tap Copy UPI + Refresh)
             if (showPaymentInfoSheet) {
-                EmiBottomSheet("Payment instructions", { showPaymentInfoSheet = false }) {
-                    Text("Amount due: ${EmiFormat.inr(summary.nextDue?.remainingPaise ?: summary.balancePaise)}", style = MaterialTheme.typography.titleMedium)
-                    Text("Total outstanding: ${EmiFormat.inr(summary.balancePaise)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val uri = remember(upiVpa, shopName) { OwnerUpi.uri(upiVpa, shopName) }
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                val activity = context as? Activity
+                DisposableEffect(activity) {
+                    val window = activity?.window
+                    val previousBrightness = window?.attributes?.screenBrightness ?: -1f
+                    if (window != null) {
+                        window.attributes = window.attributes.apply { screenBrightness = 0.95f }
+                    }
+                    onDispose {
+                        if (window != null) {
+                            window.attributes = window.attributes.apply { screenBrightness = previousBrightness }
+                        }
+                    }
+                }
+
+                var copiedUpi by remember { mutableStateOf(false) }
+                val dueNow = summary.nextDue?.remainingPaise ?: summary.balancePaise
+                val uri = remember(upiVpa, shopName) { OwnerUpi.uri(upiVpa, shopName) }
+
+                EmiBottomSheet("Pay via Owner UPI", { showPaymentInfoSheet = false }) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        // Amount Summary Strip
+                        Surface(
+                            shape = RoundedCornerShape(EmiRadius.md),
+                            color = tokens.brandSoft,
+                            border = BorderStroke(1.dp, tokens.brandAccent.copy(alpha = 0.25f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column {
+                                    Text("Amount due now", style = MaterialTheme.typography.labelSmall, color = tokens.brandBright)
+                                    Text(EmiFormat.inr(dueNow), style = MaterialTheme.typography.headlineMedium, color = tokens.brandBright)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("Total remaining", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(EmiFormat.inr(summary.balancePaise), style = MaterialTheme.typography.titleSmall)
+                                }
+                            }
+                        }
+
                         if (summary.balancePaise <= 0L) {
-                            Text("No outstanding payment")
+                            EmiEmptyState("No outstanding payment", "Your EMI balance is already ₹0.", EmiIconKind.CHECK, tokens)
                         } else if (uri == null) {
-                            Text("The shop has no valid UPI QR code configured. Contact the owner.")
+                            EmiErrorState("The shop has no valid UPI QR code configured. Contact the shop owner.", tokens)
                         } else {
                             val image = remember(uri) {
                                 val matrix = OwnerUpi.matrix(uri)
-                                val pixels = IntArray(512 * 512) { if (matrix[it % 512, it / 512]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
+                                val pixels = IntArray(512 * 512) {
+                                    if (matrix[it % 512, it / 512]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+                                }
                                 android.graphics.Bitmap.createBitmap(pixels, 512, 512, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
                             }
-                            androidx.compose.foundation.Image(image, "Owner UPI QR for " + shopName, Modifier.size(224.dp), filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
-                            Text(shopName, style = MaterialTheme.typography.titleMedium)
-                            Text(upiVpa, style = MaterialTheme.typography.bodyMedium)
-                            Text("Check the recipient and enter the amount in your UPI app. Your balance changes after the shop verifies payment.", style = MaterialTheme.typography.bodySmall)
+                            // Pure-white quiet-zone container so dark mode never breaks QR scanning
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, tokens.border),
+                                shadowElevation = 2.dp,
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(18.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(shopName, style = MaterialTheme.typography.titleMedium, color = Color(0xFF11161F))
+                                    androidx.compose.foundation.Image(
+                                        bitmap = image,
+                                        contentDescription = "Owner UPI QR for $shopName",
+                                        modifier = Modifier.size(216.dp),
+                                        filterQuality = FilterQuality.None,
+                                    )
+                                    Text("Scan with GPay · PhonePe · Paytm · BHIM", style = MaterialTheme.typography.labelSmall, color = Color(0xFF525965))
+                                }
+                            }
+
+                            // 1-tap Copy UPI ID chip
+                            OutlinedButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                                    clipboard?.setPrimaryClip(ClipData.newPlainText("UPI ID", upiVpa))
+                                    copiedUpi = true
+                                },
+                                shape = RoundedCornerShape(EmiRadius.pill),
+                                border = BorderStroke(1.dp, if (copiedUpi) tokens.success else tokens.border),
+                                modifier = Modifier.defaultMinSize(minHeight = 44.dp),
+                            ) {
+                                EmiIcon(
+                                    kind = if (copiedUpi) EmiIconKind.CHECK else EmiIconKind.COPY,
+                                    tint = if (copiedUpi) tokens.success else MaterialTheme.colorScheme.onSurface,
+                                    size = 15.dp,
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (copiedUpi) "Copied $upiVpa" else "Copy $upiVpa",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (copiedUpi) tokens.success else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+
+                            Text(
+                                "Verify the shop name and enter the amount in your UPI app. Your balance updates once confirmed by the shop.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+
+                            EmiPrimaryButton(
+                                label = "Already paid? Refresh status",
+                                busy = state.busy,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                onRefresh()
+                                showPaymentInfoSheet = false
+                            }
                         }
                     }
                 }
             }
+
             if (showNotificationsSheet) {
                 EmiBottomSheet("Notifications & notices", { showNotificationsSheet = false }) {
                     if (notices == null || notices.length() == 0) {
-                        Text("No recent compliance notices. You're all caught up!", style = MaterialTheme.typography.bodyMedium)
+                        EmiEmptyState("All caught up", "No recent compliance notices on your agreement.", EmiIconKind.BELL, tokens)
                     } else {
-                        for (i in 0 until notices.length()) {
-                            val n = notices.getJSONObject(i)
-                            Text("• ${n.optString("notice_type").replace('_', ' ')} (${n.optString("sent_at").take(10)})", style = MaterialTheme.typography.bodySmall)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (i in 0 until notices.length()) {
+                                val n = notices.getJSONObject(i)
+                                Surface(
+                                    shape = RoundedCornerShape(EmiRadius.md),
+                                    color = tokens.subtleSurface,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            n.optString("notice_type").replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Text(
+                                            n.optString("sent_at").take(10),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
+
             if (showTutorialsSheet) {
                 EmiBottomSheet("How to use EMIGuard", { showTutorialsSheet = false }) {
-                    Text("Simulated learning guide — no real data or device settings changed.", style = MaterialTheme.typography.bodySmall, color = tokens.info)
-                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Quick reference guide — no real data or device settings are changed.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.info,
+                    )
+                    LazyColumn(modifier = Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(HOW_TO_TOPICS) { (title, body) ->
-                            Surface(shape = RoundedCornerShape(EmiRadius.md), color = tokens.subtleSurface, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(EmiSpacing.md)) {
+                            Surface(
+                                shape = RoundedCornerShape(EmiRadius.md),
+                                color = tokens.subtleSurface,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(modifier = Modifier.padding(EmiSpacing.md), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(title, style = MaterialTheme.typography.titleSmall)
                                     Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -898,6 +1342,164 @@ internal fun EmiCustomerApp(
 }
 
 @Composable
+private fun AssetDetailsCard(
+    isCorp: Boolean,
+    shopName: String,
+    customerName: String,
+    employeeCode: String?,
+    department: String?,
+    deviceModel: String,
+    serialTail: String?,
+    assetRef: String,
+    deviceOwner: Boolean,
+    lastSyncText: String,
+    osState: Map<String, String>,
+    paidPaise: Long,
+    balancePaise: Long,
+    shopPhone: String?,
+    expanded: Boolean,
+    onToggleExpand: (() -> Unit)?,
+    onCallSupport: (String) -> Unit,
+    tokens: EmiSemanticColors,
+) {
+    val detailRows = buildList {
+        add("Company" to shopName)
+        add("Employee" to customerName)
+        if (employeeCode != null) add("Employee ID" to employeeCode)
+        if (department != null) add("Department" to department)
+        add("Device" to deviceModel)
+        if (serialTail != null) add("Serial" to "••••$serialTail")
+        add("Asset ID" to assetRef)
+        add("Mode" to if (isCorp) "Company-Owned MDM" else if (deviceOwner) "Device Owner" else "Unmanaged")
+        add("Last sync" to lastSyncText)
+        osState.forEach { (k, v) -> add(k to v) }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(EmiRadius.lg),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, tokens.border),
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
+    ) {
+        Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .let { if (onToggleExpand != null) it.clickable(onClick = onToggleExpand) else it },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        if (isCorp) "Company Asset & Employee Details" else "Assigned Device & Profile",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    if (!expanded) {
+                        Text(
+                            "$deviceModel · #$assetRef · Tap to inspect",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                EmiStatusIndicator(
+                    label = if (deviceOwner) "Protected" else "Unmanaged",
+                    tone = if (deviceOwner) EmiBadgeTone.SUCCESS else EmiBadgeTone.WARNING,
+                    tokens = tokens,
+                )
+            }
+
+            if (expanded) {
+                HorizontalDivider(color = tokens.border)
+                detailRows.forEach { (label, value) -> KeyValueRow(label, value) }
+
+                if (isCorp) {
+                    HorizontalDivider(color = tokens.border, modifier = Modifier.padding(vertical = 2.dp))
+                    Text("Monthly Sales Goal & Gift Release", style = MaterialTheme.typography.titleSmall)
+                    KeyValueRow("Completed sales", EmiFormat.inr(paidPaise))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Remaining to gift release", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            if (balancePaise == 0L) "Goal achieved — ready to release" else EmiFormat.inr(balancePaise),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (balancePaise == 0L) tokens.success else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+
+                if (shopPhone != null) {
+                    OutlinedButton(
+                        onClick = { onCallSupport(shopPhone) },
+                        shape = RoundedCornerShape(EmiRadius.md),
+                        border = BorderStroke(1.dp, tokens.border),
+                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp),
+                    ) {
+                        EmiIcon(EmiIconKind.PHONE, MaterialTheme.colorScheme.onSurface, 16.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Call IT / Company Support ($shopPhone)")
+                    }
+                }
+
+                if (isCorp) {
+                    Text(
+                        "Company-managed device notice: This phone is owned by $shopName. IT admins can lock, unlock, ring, release, or remotely wipe this asset. It does not monitor contacts, photos, SMS, call logs, or background location. Emergency calls (112 / 100 / 108) always work.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyValueRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SegmentTabButton(
+    modifier: Modifier,
+    label: String,
+    selected: Boolean,
+    tokens: EmiSemanticColors,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = modifier.height(40.dp).clip(RoundedCornerShape(EmiRadius.sm)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(EmiRadius.sm),
+        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+        border = if (selected) BorderStroke(1.dp, tokens.border) else null,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
 private fun QuickActionPill(
     modifier: Modifier,
     label: String,
@@ -906,7 +1508,7 @@ private fun QuickActionPill(
     onClick: () -> Unit,
 ) {
     Surface(
-        modifier = modifier.defaultMinSize(minHeight = 68.dp).clip(RoundedCornerShape(EmiRadius.md)).clickable(onClick = onClick),
+        modifier = modifier.defaultMinSize(minHeight = 76.dp).clip(RoundedCornerShape(EmiRadius.md)).clickable(onClick = onClick),
         shape = RoundedCornerShape(EmiRadius.md),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, tokens.border),
@@ -914,9 +1516,14 @@ private fun QuickActionPill(
         Column(
             modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            EmiIcon(icon, tokens.brandAccent, 19.dp)
+            Box(
+                modifier = Modifier.size(34.dp).clip(CircleShape).background(tokens.brandSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                EmiIcon(icon, tokens.brandAccent, 18.dp)
+            }
             Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -925,12 +1532,16 @@ private fun QuickActionPill(
 @Composable
 private fun ProfileRow(title: String, subtitle: String, icon: EmiIconKind, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).clickable(onClick = onClick).padding(horizontal = EmiSpacing.lg, vertical = EmiSpacing.sm),
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 58.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = EmiSpacing.lg, vertical = EmiSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EmiSpacing.md),
     ) {
         EmiIcon(icon, MaterialTheme.colorScheme.onSurfaceVariant, 20.dp)
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -939,7 +1550,7 @@ private fun ProfileRow(title: String, subtitle: String, icon: EmiIconKind, onCli
 }
 
 @Composable
-private fun SyncStatus(context: Context) {
+private fun SyncStatus(context: Context, tokens: EmiSemanticColors) {
     val prefs = remember(context) { context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE) }
     var attempt by remember { mutableLongStateOf(prefs.getLong("last_bg_sync_at", 0L)) }
     var errorCode by remember { mutableStateOf(prefs.getString("last_bg_sync_error", null)) }
@@ -948,6 +1559,7 @@ private fun SyncStatus(context: Context) {
     var authRejected by remember { mutableStateOf(prefs.getBoolean("bg_sync_auth_rejected", false)) }
     var pushError by remember { mutableStateOf(prefs.getString("last_push_reg_error", null)) }
     var queued by remember { mutableStateOf<Boolean?>(null) }
+
     DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
             when (key) {
@@ -975,25 +1587,67 @@ private fun SyncStatus(context: Context) {
             queued = null
         }
     }
+
     val success = remember(attempt) { prefs.getLong("last_successful_sync", 0L) }
-    Text("Device sync", style = MaterialTheme.typography.titleMedium)
-    Text(if (success > 0) "Last successful sync · " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(success))
-        else "No successful sync recorded yet")
-    if (attempt > success && errorCode != null) {
-        when (errorCode) {
-            "PendingRetry" -> Text("Some updates are pending. Android will retry in the background.")
-            else -> Text(syncErrorSummary(errorCode!!, failedStep, authRejected, failureReason))
+    val hasSyncError = attempt > success && errorCode != null
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Device sync", style = MaterialTheme.typography.titleSmall)
+            EmiStatusIndicator(
+                label = if (hasSyncError) "Attention" else if (success > 0) "Synced" else "Pending",
+                tone = if (hasSyncError) EmiBadgeTone.WARNING else if (success > 0) EmiBadgeTone.SUCCESS else EmiBadgeTone.NEUTRAL,
+                tokens = tokens,
+            )
+        }
+        Text(
+            if (success > 0) "Last successful sync · ${DateFormat.getDateTimeInstance().format(Date(success))}"
+            else "No successful sync recorded yet",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (hasSyncError) {
+            val summaryText = if (errorCode == "PendingRetry") {
+                "Some updates are pending. Android will retry in the background."
+            } else {
+                syncErrorSummary(errorCode!!, failedStep, authRejected, failureReason)
+            }
+            Surface(
+                shape = RoundedCornerShape(EmiRadius.sm),
+                color = tokens.warningSoft,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(summaryText, modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall, color = tokens.warning)
+            }
+        }
+        pushError?.let {
+            Text("Push registration pending ($it).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!BuildConfig.PUSH_CONFIGURED) {
+            Text("Periodic checks only · Push messaging is not configured", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        OutlinedButton(
+            enabled = queued != true,
+            shape = RoundedCornerShape(EmiRadius.md),
+            border = BorderStroke(1.dp, tokens.border),
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp),
+            onClick = {
+                prefs.edit().putBoolean("bg_sync_auth_rejected", false).apply()
+                queued = runCatching { DeviceSyncJobService.wake(context) }.getOrDefault(false)
+            },
+        ) {
+            EmiIcon(EmiIconKind.REFRESH, MaterialTheme.colorScheme.onSurface, 16.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(if (queued == true) "Sync queued…" else "Sync now")
+        }
+        if (queued == false) {
+            Text("Unable to queue sync. Check enrollment and try again.", style = MaterialTheme.typography.bodySmall, color = tokens.danger)
         }
     }
-    pushError?.let {
-        Text("Push registration pending ($it).")
-    }
-    if (!BuildConfig.PUSH_CONFIGURED) Text("Periodic checks only · Push messaging is not configured")
-    OutlinedButton(enabled = queued != true, onClick = {
-        prefs.edit().putBoolean("bg_sync_auth_rejected", false).apply()
-        queued = runCatching { DeviceSyncJobService.wake(context) }.getOrDefault(false)
-    }) { Text(if (queued == true) "Sync queued" else "Sync now") }
-    if (queued == false) Text("Unable to queue sync. Check enrollment and try again.")
 }
 
 private fun syncErrorSummary(
