@@ -1073,7 +1073,7 @@ export function App({
               </div>
               <section>
                 <div className="row pad">
-                  <h2>Upcoming collections</h2>
+                  <h2>Upcoming monthly sales targets</h2>
                   <button className="link" onClick={() => go(4)}>
                     View all <ArrowRight />
                   </button>

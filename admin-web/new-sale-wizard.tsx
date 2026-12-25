@@ -134,7 +134,6 @@ export function NewSaleWizard({
   const [customerAddress, setCustomerAddress] = useState(prefillCustomer?.address ?? "");
   const [customerNotes, setCustomerNotes] = useState(prefillCustomer?.notes ?? "");
   const [customerConsent, setCustomerConsent] = useState(Boolean(registration));
-  const [employeeCode, setEmployeeCode] = useState("");
   const [department, setDepartment] = useState("");
   const [photoPreview, setPhotoPreview] = useState("");
   const [hasSignature, setHasSignature] = useState(false);
@@ -1014,28 +1013,16 @@ export function NewSaleWizard({
                   placeholder="Reference note or ID check memo"
                 />
               </label>
-              <div className="two">
-                <label>
-                  Employee Code / ID (optional)
-                  <input
-                    name="employeeCode"
-                    value={employeeCode}
-                    onChange={(e) => setEmployeeCode(e.target.value)}
-                    maxLength={40}
-                    placeholder="e.g. EMP-101"
-                  />
-                </label>
-                <label>
-                  Department (optional)
-                  <input
-                    name="department"
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    maxLength={80}
-                    placeholder="e.g. Sales / Field"
-                  />
-                </label>
-              </div>
+              <label>
+                Department (optional)
+                <input
+                  name="department"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  maxLength={80}
+                  placeholder="e.g. Sales / Field"
+                />
+              </label>
               <div className="two">
                 <label>
                   Employee photo (camera / upload)
