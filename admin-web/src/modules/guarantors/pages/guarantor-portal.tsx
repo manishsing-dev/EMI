@@ -117,7 +117,7 @@ export function GuarantorPortal({
               value: (loan) => loan.customer_name,
               render: (loan) => (
                 <>
-                  {loan.customer_name}
+                  <span>{loan.customer_name}</span>
                   <small className="guarantor-record-note">
                     {loan.shopName}
                   </small>
