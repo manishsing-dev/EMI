@@ -132,6 +132,13 @@ import { GeneralSettingsPanel } from "./src/modules/settings/components/GeneralS
 import { CorporateWorkspaceSection } from "./src/modules/corporate/components/CorporateWorkspaceSection";
 import { renderTable, renderPerson, renderAccounts, renderHistory, renderEmiPlan } from "./src/shared/components/RecordTables";
 import { formField, formCash, formConfirm, submitButton, PrintButton } from "./src/app/lib/formHelpers";
+import {
+  EMI_FILTER_PILLS,
+  matchText,
+  getWeekOut,
+  matchesEmiFilter,
+  buildDashboardMetrics,
+} from "./src/app/lib/portfolioFilters";
 export function App({
   initial,
   workspace,
@@ -441,22 +448,9 @@ export function App({
     pick(l.id);
     show(m);
   };
-  const match = (...values: string[]) =>
-    values.join(" ").toLowerCase().includes(search.trim().toLowerCase());
-  const weekOut = new Date(Date.parse(today) + 7 * 86400000)
-    .toISOString()
-    .slice(0, 10);
-  const matchesFilter = (l: Row, f: string) =>
-    !f ||
-    (f === "Due today"
-      ? l.due > 0
-      : f === "Due in 7 days"
-        ? Boolean(l.next && l.next.day > today && l.next.day <= weekOut)
-        : f === "Active"
-          ? Boolean(l.balance)
-          : f === "Review hold"
-            ? Boolean(l.onHold)
-            : l.status === f);
+  const match = (...values: string[]) => matchText(search, ...values);
+  const weekOut = getWeekOut(today);
+  const matchesFilter = (l: Row, f: string) => matchesEmiFilter(l, f, today, weekOut);
   const rows = list
     .filter(
       (l) =>
@@ -465,58 +459,13 @@ export function App({
         (!enrollFilter || String(l.enrollment_status || "pending_scan") === enrollFilter),
     )
     .sort((a, b) => (a.next?.day || "z").localeCompare(b.next?.day || "z"));
-  const emiFilterPills = [
-    ["", "All"],
-    ["On track", "Coming up"],
-    ["Due in 7 days", "Due in 7 days"],
-    ["Due today", "Due today"],
-    ["Overdue", "Date passed"],
-    ["Completed", "Completed"],
-    ["Review hold", "Hold"],
-  ] as const;
+  const emiFilterPills = EMI_FILTER_PILLS;
   const visibleLedger = (currentMonthOnly ? recent : ledger).filter(
     (entry) =>
       rows.some((loan) => loan.id === entry.loan) ||
       Boolean(search && !filter && match(entry.ref)),
   );
-  const metrics = [
-    [
-      "Collected this month",
-      sum(recent),
-      HandCoins,
-      "green",
-      recent.filter((e) => !e.undo).length + " receipts",
-      4,
-      "",
-    ],
-    [
-      "Due today",
-      sum(list, "due"),
-      Clock3,
-      "orange",
-      list.filter((l) => l.due).length + " installments",
-      4,
-      "Due today",
-    ],
-    [
-      "Overdue",
-      sum(list, "late"),
-      TriangleAlert,
-      "red",
-      list.filter((l) => l.late).length + " agreements",
-      4,
-      "Overdue",
-    ],
-    [
-      "Outstanding",
-      sum(list, "balance"),
-      IndianRupee,
-      "blue",
-      list.filter((l) => l.balance).length + " active agreements",
-      3,
-      "Active",
-    ],
-  ] as const;
+  const metrics = buildDashboardMetrics(list, recent);
   const byCustomer = new Map<string,Row[]>();
   for (const l of list) {
     if(l.return_closed_at) continue;
