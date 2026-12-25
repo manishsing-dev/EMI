@@ -1,5 +1,5 @@
 import {Integrations} from "./integrations";
-import {BranchAdmin} from "./branches";
+import {BranchAdmin} from "./src/modules/branches/pages/branches";
 import { Operations } from "./operations";
 import { Archive } from "./archive";
 import { Shifts } from "./shifts";

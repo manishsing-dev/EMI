@@ -748,7 +748,7 @@
       "module": "Staff & Branches",
       "feature": "Branch-Scoped Staff Portal & Granular Permissions",
       "status": "IMPLEMENTED BUT NOT FULLY TESTED",
-      "frontend": "admin-web/branches.tsx",
+      "frontend": "admin-web/src/modules/branches/pages/branches.tsx",
       "backend": "branch_admin, my_branches, branch_workspace (20261223000600) — staging 401/42501",
       "android": "N/A",
       "test_evidence": "No dedicated PGlite test verifying cross-branch isolation between two branch staff in same shop",

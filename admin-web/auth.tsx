@@ -1,4 +1,4 @@
-import {BranchWorkspace,type BranchChoice} from "./branches";
+import {BranchWorkspace,type BranchChoice} from "./src/modules/branches/pages/branches";
 import {
   useEffect,
   useRef,

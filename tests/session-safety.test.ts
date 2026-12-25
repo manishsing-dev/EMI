@@ -7,7 +7,7 @@ test("P0-01: admin-web never blindly logs out on RPC 42501 without checking sess
   assert.doesNotMatch(mainTsx, /if\(\(err as \{code\?:string\}\)\?\.code==="42501"\)\{signOut\?\.\(\);return;\}/);
   assert.match(mainTsx, /isSessionRevoked/);
 
-  const branchesTsx = readFileSync("admin-web/branches.tsx", "utf8");
+  const branchesTsx = readFileSync("admin-web/src/modules/branches/pages/branches.tsx", "utf8");
   assert.doesNotMatch(branchesTsx, /if \(error\.code === "42501"\) logout\(\);/);
   assert.match(branchesTsx, /auth\.getUser\(\)/);
 

@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Grid } from "./src/shared/components/grid";
-import { money } from "./src/shared/components/charts";
-import { parseHundredths } from "./src/shared/lib/money-input";
-import { watchShop } from "./src/shared/lib/realtime";
+import { Grid } from "../../../shared/components/grid";
+import { money } from "../../../shared/components/charts";
+import { parseHundredths } from "../../../shared/lib/money-input";
+import { watchShop } from "../../../shared/lib/realtime";
 type Assignment = {
   actor: string;
   email: string;
