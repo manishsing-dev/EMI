@@ -9,14 +9,14 @@
   color-scheme: light;
 
   /* ---- Backgrounds & Surfaces ---- */
-  --color-bg-primary: var(--p-neutral-50);
-  --color-bg-secondary: var(--p-neutral-100);
-  --color-bg-tertiary: var(--p-neutral-150);
+  --color-bg-primary: var(--p-neutral-100);
+  --color-bg-secondary: var(--p-neutral-150);
+  --color-bg-tertiary: var(--p-neutral-200);
   --color-bg-inverse: var(--p-rail-900);
 
   --color-surface: var(--p-neutral-0);
-  --color-surface-subtle: var(--p-neutral-25);
-  --color-surface-sunken: var(--p-neutral-50);
+  --color-surface-subtle: var(--p-neutral-50);
+  --color-surface-sunken: var(--p-neutral-100);
   --color-surface-elevated: var(--p-neutral-0);
   --color-surface-hover: var(--p-neutral-100);
   --color-surface-active: var(--p-neutral-150);
@@ -131,8 +131,8 @@
   --color-hero-track: var(--p-rail-700);
   --color-hero-glow: rgba(245, 158, 11, 0.28);
 
-  --color-card-hover-border: var(--p-amber-400);
-  --shadow-card: var(--p-shadow-xs);
+  --color-card-hover-border: var(--p-brand-400);
+  --shadow-card: var(--p-shadow-sm);
   --shadow-elevated: var(--p-shadow-md);
   --shadow-popover: var(--p-shadow-lg);
   --shadow-dialog: var(--p-shadow-xl);
@@ -158,4 +158,31 @@
   --color-avatar-3-fg: var(--p-pink-700);
   --color-avatar-4-bg: var(--p-amber-100);
   --color-avatar-4-fg: var(--p-amber-800);
+
+  /* ---- Entity Card (reference banner style) ---- */
+  --entity-card-banner-bg: linear-gradient(
+    135deg,
+    var(--p-brand-100) 0%,
+    var(--p-teal-50) 48%,
+    var(--p-amber-100) 100%
+  );
+  --entity-card-chip-bg: rgba(255, 255, 255, 0.88);
+  --entity-card-chip-fg: var(--p-neutral-900);
+  --entity-card-chip-border: var(--p-neutral-200);
+  --entity-card-avatar-ring: var(--p-neutral-0);
+  --entity-card-shadow: var(--p-shadow-sm);
+
+  /* ---- Precision Frosted Surface & Canvas Atmosphere ---- */
+  --surface-canvas-glow:
+    radial-gradient(ellipse 80% 48% at 15% -5%, rgba(15, 76, 69, 0.085), transparent 62%),
+    radial-gradient(ellipse 68% 42% at 92% 8%, rgba(217, 182, 109, 0.12), transparent 58%),
+    radial-gradient(ellipse 60% 45% at 55% 100%, rgba(15, 118, 110, 0.06), transparent 64%);
+  --color-card-glass: rgba(255, 255, 255, 0.92);
+  --color-card-inset: rgba(234, 243, 241, 0.65);
+  --color-card-hairline: rgba(15, 76, 69, 0.09);
+  --color-nav-glass: rgba(255, 255, 255, 0.94);
+  --color-on-primary-soft: rgba(255, 255, 255, 0.22);
+  --shadow-soft-card: var(--p-shadow-soft-light);
+  --shadow-pill-active: var(--p-shadow-pill-active);
+  --radius-card-soft: var(--p-radius-2xl);
 }

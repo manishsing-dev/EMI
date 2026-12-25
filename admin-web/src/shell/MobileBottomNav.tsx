@@ -21,6 +21,7 @@ export function MobileBottomNav({ page, onSelectPage }: MobileBottomNavProps) {
         <button
           key={idx}
           type="button"
+          aria-current={page === idx ? "page" : undefined}
           className={page === idx ? "mobile-nav-item is-active" : "mobile-nav-item"}
           onClick={() => {
             if (window.location.hash === PLATFORM_ADMIN_HASH) {

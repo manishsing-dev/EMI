@@ -3,12 +3,12 @@ import { sum, type Row } from "../../shared/types/model";
 
 export const EMI_FILTER_PILLS = [
   ["", "All"],
-  ["On track", "Coming up"],
-  ["Due in 7 days", "Due in 7 days"],
+  ["On track", "Upcoming"],
+  ["Due in 7 days", "Next 7 days"],
   ["Due today", "Due today"],
-  ["Overdue", "Date passed"],
-  ["Completed", "Completed"],
-  ["Review hold", "Hold"],
+  ["Overdue", "Overdue"],
+  ["Completed", "Paid off"],
+  ["Review hold", "On hold"],
 ] as const;
 
 export function matchText(search: string, ...values: string[]): boolean {
@@ -35,13 +35,18 @@ export function matchesEmiFilter(l: Row, f: string, today: string, weekOut: stri
 }
 
 export function buildDashboardMetrics(list: Row[], recent: Row[]) {
+  const receiptCount = recent.filter((e) => !e.undo).length;
+  const dueCount = list.filter((l) => l.due).length;
+  const lateCount = list.filter((l) => l.late).length;
+  const activeCount = list.filter((l) => l.balance).length;
+
   return [
     [
       "Collected this month",
       sum(recent),
       HandCoins,
       "green",
-      recent.filter((e) => !e.undo).length + " receipts",
+      `${receiptCount} ${receiptCount === 1 ? "payment" : "payments"}`,
       4,
       "",
     ],
@@ -50,7 +55,7 @@ export function buildDashboardMetrics(list: Row[], recent: Row[]) {
       sum(list, "due"),
       Clock3,
       "orange",
-      list.filter((l) => l.due).length + " installments",
+      `${dueCount} ${dueCount === 1 ? "plan due" : "plans due"}`,
       4,
       "Due today",
     ],
@@ -59,16 +64,16 @@ export function buildDashboardMetrics(list: Row[], recent: Row[]) {
       sum(list, "late"),
       TriangleAlert,
       "red",
-      list.filter((l) => l.late).length + " agreements",
+      `${lateCount} ${lateCount === 1 ? "late plan" : "late plans"}`,
       4,
       "Overdue",
     ],
     [
-      "Outstanding",
+      "Left to collect",
       sum(list, "balance"),
       IndianRupee,
       "blue",
-      list.filter((l) => l.balance).length + " active agreements",
+      `${activeCount} active ${activeCount === 1 ? "plan" : "plans"}`,
       3,
       "Active",
     ],

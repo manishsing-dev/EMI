@@ -213,7 +213,7 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
             />
           </label>
         </div>
-        <div className="settings-tip" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <div className="settings-tip dm-toggle-row">
           <small>
             Must be a public direct HTTPS download URL and the exact 43-char URL-safe Base64 SHA-256 checksum.
           </small>

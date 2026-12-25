@@ -1,7 +1,6 @@
-import { Fragment } from "react";
 import { ChevronRight, ShieldCheck, Store, UserCheck } from "lucide-react";
 import type { Workspace } from "../shared/types/model";
-import { icons, initials, pages } from "./constants";
+import { formatDisplayName, icons, initials, pages } from "./constants";
 
 interface AppSidebarProps {
   menu: boolean;
@@ -17,6 +16,11 @@ interface AppSidebarProps {
   onCloseMenu: () => void;
 }
 
+const CORE_INDICES = [0, 3, 1, 2] as const;
+const OPERATIONS_INDICES = [4, 12, 6] as const;
+const ADMIN_INDICES = [7, 17] as const;
+const SECONDARY_INDICES = [5, 8, 9, 10, 11, 13, 14, 16] as const;
+
 export function AppSidebar({
   menu,
   page,
@@ -31,87 +35,121 @@ export function AppSidebar({
   onCloseMenu,
 }: AppSidebarProps) {
   const { signOut } = workspace;
+  const displayName = formatDisplayName(workspace.user);
+
+  const canShow = (i: number) => {
+    if (i === 16 && !import.meta.env.DEV) return false;
+    if (i === 17 && (!platformAdminChecked || !isPlatformAdmin)) return false;
+    if (i === 14 && (!owner || !workspace.compliance)) return false;
+    if (i === 13 && !workspace.push) return false;
+    if (i === 12 && !workspace.shift) return false;
+    if (clerk && i !== 2 && i !== 7 && i !== 11) return false;
+    return true;
+  };
+
+  const renderLink = (i: number) => {
+    if (!canShow(i)) return null;
+    const Icon = icons[i];
+    const label =
+      i === 0 ? "Overview" : i === 3 ? "Allocations" : i === 17 ? "Super Admin" : pages[i];
+    const tourAttr =
+      i === 0
+        ? "nav-dashboard"
+        : i === 10
+          ? "nav-compatibility"
+          : i === 11
+            ? "nav-learning"
+            : undefined;
+    return (
+      <button
+        key={pages[i]}
+        type="button"
+        data-tour={tourAttr}
+        aria-current={page === i ? "page" : undefined}
+        className={page === i ? "active" : ""}
+        onClick={() => go(i)}
+      >
+        <Icon aria-hidden="true" />
+        <span>{label}</span>
+      </button>
+    );
+  };
+
+  const coreLinks = CORE_INDICES.map(renderLink).filter(Boolean);
+  const opsLinks = OPERATIONS_INDICES.map(renderLink).filter(Boolean);
+  const adminLinks = ADMIN_INDICES.map(renderLink).filter(Boolean);
+  const secondaryLinks = SECONDARY_INDICES.map(renderLink).filter(Boolean);
 
   return (
     <>
       {menu && (
-        <button className="shade" aria-label="Close navigation" onClick={onCloseMenu} />
+        <button
+          type="button"
+          className="shade"
+          aria-label="Close navigation"
+          onClick={onCloseMenu}
+        />
       )}
       <aside className={menu ? "visible" : ""}>
         <div className="brand">
-          <ShieldCheck />
+          <ShieldCheck aria-hidden="true" />
           Safety<span>Guard</span>
         </div>
         <div className="shop">
-          <Store />
+          <Store aria-hidden="true" />
           <div>
             {workspace.name}
             <small>{signOut ? "Staff workspace" : "Ahmedabad, IN"}</small>
           </div>
         </div>
-        <nav>
-          {([0, 3, 1, 2, 4, 12, 6, 7, 17, -1] as const).map((section) => {
-            const secondary = [5, 8, 9, 10, 11, 13, 14, 16];
-            const links = (section === -1 ? secondary : [section]).map((i) => {
-              const p = pages[i];
-              if (i === 16 && !import.meta.env.DEV) return null;
-              if (i === 17 && (!platformAdminChecked || !isPlatformAdmin)) return null;
-              if (i === 14 && (!owner || !workspace.compliance)) return null;
-              if (i === 13 && !workspace.push) return null;
-              if (i === 12 && !workspace.shift) return null;
-              if (clerk && i !== 2 && i !== 7 && i !== 11) return null;
-              const Icon = icons[i];
-              const tourAttr =
-                i === 0
-                  ? "nav-dashboard"
-                  : i === 10
-                    ? "nav-compatibility"
-                    : i === 11
-                      ? "nav-learning"
-                      : undefined;
-              return (
-                <div key={p}>
-                  <button
-                    data-tour={tourAttr}
-                    aria-current={page === i ? "page" : undefined}
-                    className={page === i ? "active" : ""}
-                    onClick={() => go(i)}
-                  >
-                    <Icon />
-                    {i === 0 ? "Overview" : i === 17 ? "Super Admin" : p}
-                  </button>
-                </div>
-              );
-            });
-            return section === -1 ? (
-              <Fragment key="staff-tools">
-                {owner && (
-                  <button type="button" onClick={onOpenStaffBranches}>
-                    <UserCheck />
-                    Staff &amp; Branches
-                  </button>
-                )}
-                <details className="secondary-nav" open={secondary.includes(page) || undefined}>
-                  <summary>More tools</summary>
-                  {links}
-                </details>
-              </Fragment>
-            ) : (
-              links
-            );
-          })}
+        <nav aria-label="Primary navigation">
+          {coreLinks.length > 0 && (
+            <div className="sidebar-nav-group">
+              <span className="sidebar-nav-label">Workspace</span>
+              {coreLinks}
+            </div>
+          )}
+          {opsLinks.length > 0 && (
+            <div className="sidebar-nav-group">
+              <span className="sidebar-nav-label">Finance</span>
+              {opsLinks}
+            </div>
+          )}
+          {(adminLinks.length > 0 || owner) && (
+            <div className="sidebar-nav-group">
+              <span className="sidebar-nav-label">Administration</span>
+              {adminLinks}
+              {owner && (
+                <button type="button" onClick={onOpenStaffBranches}>
+                  <UserCheck aria-hidden="true" />
+                  <span>Staff &amp; Branches</span>
+                </button>
+              )}
+            </div>
+          )}
+          {secondaryLinks.length > 0 && (
+            <details
+              className="secondary-nav"
+              open={SECONDARY_INDICES.includes(page as (typeof SECONDARY_INDICES)[number]) || undefined}
+            >
+              <summary>More tools</summary>
+              <div className="sidebar-nav-group">{secondaryLinks}</div>
+            </details>
+          )}
         </nav>
         {!signOut && <div className="simulation">Local demo workspace</div>}
-        <button className="profile" onClick={() => go(7)}>
-          <span className="avatar">{initials(workspace.user)}</span>
+        <button type="button" className="profile" onClick={() => go(7)}>
+          <span className="avatar" aria-hidden="true">
+            {initials(workspace.user)}
+          </span>
           <div title={workspace.user}>
-            {workspace.user}
+            {displayName}
             <small>{role}</small>
           </div>
-          <ChevronRight />
+          <ChevronRight aria-hidden="true" />
         </button>
         {signOut && (
-          <button className="outline u-signout-btn" onClick={signOut}>
+          <button type="button" className="outline u-signout-btn" onClick={signOut}>
             Sign out
           </button>
         )}

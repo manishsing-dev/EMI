@@ -107,14 +107,14 @@ export function BranchAdmin({
       {data && (
         <>
           <div className="scroll">
-            <table>
+            <table className="admin-table">
               <thead>
                 <tr>
                   <th>Account</th>
                   <th>Branch</th>
                   <th>Role</th>
                   <th>Access</th>
-                  <th>Action</th>
+                  <th className="u-text-right">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -124,10 +124,16 @@ export function BranchAdmin({
                     <td>{p.branch}</td>
                     <td>{title(p.job)}</td>
                     <td>
-                      {p.suspended ? "Suspended" : p.permissions.join(", ")}
+                      {p.suspended ? (
+                        <span className="branch-status-suspended">Suspended</span>
+                      ) : (
+                        p.permissions.join(", ")
+                      )}
                     </td>
-                    <td>
+                    <td className="u-text-right">
                       <button
+                        type="button"
+                        className="outline"
                         disabled={busy}
                         onClick={() => {
                           select(p);

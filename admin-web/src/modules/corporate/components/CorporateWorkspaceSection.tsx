@@ -32,6 +32,7 @@ type CorporateWorkspaceSectionProps = {
   owner: boolean;
   corpTab: CorpTab;
   setCorpTab: (tab: CorpTab) => void;
+  singleSection?: CorpTab;
 };
 
 export function CorporateWorkspaceSection({
@@ -39,30 +40,49 @@ export function CorporateWorkspaceSection({
   owner,
   corpTab,
   setCorpTab,
+  singleSection,
 }: CorporateWorkspaceSectionProps) {
   const sb = connectHosted();
   if (!sb) return null;
+  const activeTab = singleSection ?? corpTab;
+
+  const content = (
+    <>
+      {activeTab === "branding" && <CorporateBrandingLazy client={sb} company={company} canManage={owner} />}
+      {activeTab === "setup" && <CorporateSetupLazy client={sb} company={company} revision={0} canManage={owner} />}
+      {activeTab === "team" && <CorporateManagementLazy client={sb} company={company} />}
+      {activeTab === "reports" && <CorporateComplianceReportLazy client={sb} company={company} revision={0} />}
+      {activeTab === "support" && <CorporateSupportCasesLazy client={sb} company={company} platform={false} />}
+    </>
+  );
+
+  if (singleSection) {
+    return (
+      <Suspense fallback={<p className="empty">Loading workspace section…</p>}>
+        {content}
+      </Suspense>
+    );
+  }
+
   return (
     <Suspense fallback={<p className="empty">Loading SaaS modules…</p>}>
-      <section className="panel" style={{ marginTop: 12 }}>
+      <section className="panel">
         <h2>Corporate Workspace</h2>
-        <div className="pills" style={{ marginTop: 8, marginBottom: 14 }}>
+        <div className="ds-tabs ds-tabs-underline" role="tablist" aria-label="Corporate workspace sections">
           {CORP_TABS.map(([key, label]) => (
             <button
               key={key}
               type="button"
-              className={corpTab === key ? "primary" : "outline"}
+              role="tab"
+              aria-selected={corpTab === key}
+              className={corpTab === key ? "ds-tab is-active" : "ds-tab"}
               onClick={() => setCorpTab(key)}
             >
               {label}
             </button>
           ))}
         </div>
-        {corpTab === "branding" && <CorporateBrandingLazy client={sb} company={company} canManage={owner} />}
-        {corpTab === "setup" && <CorporateSetupLazy client={sb} company={company} revision={0} canManage={owner} />}
-        {corpTab === "team" && <CorporateManagementLazy client={sb} company={company} />}
-        {corpTab === "reports" && <CorporateComplianceReportLazy client={sb} company={company} revision={0} />}
-        {corpTab === "support" && <CorporateSupportCasesLazy client={sb} company={company} platform={false} />}
+        {content}
       </section>
     </Suspense>
   );

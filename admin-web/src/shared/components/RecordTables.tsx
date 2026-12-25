@@ -11,7 +11,12 @@ export function renderTable(heads: string[], body: ReactNode[]) {
         <thead>
           <tr>
             {heads.map((h) => (
-              <th key={h}>{h}</th>
+              <th
+                key={h}
+                className={/amount|cash|balance|paid|due|outstanding/i.test(h) && h !== "Next due" ? "ds-align-right" : undefined}
+              >
+                {h}
+              </th>
             ))}
           </tr>
         </thead>
@@ -52,7 +57,7 @@ export function renderAccounts(
               ? date(l.next.day, true)
               : "—"}
         </td>
-        <td>
+        <td className="ds-align-right ds-numeric">
           <b>
             {money(filter === "Due today" ? l.due : l.next?.remaining || 0)}
           </b>
@@ -94,7 +99,7 @@ export function renderHistory(
       <tr key={e.id}>
         <td>{e.ref}</td>
         <td>{date(e.day, true)}</td>
-        <td>{money(e.amount)}</td>
+        <td className="ds-align-right ds-numeric">{money(e.amount)}</td>
         <td>
           <button
             className="link"

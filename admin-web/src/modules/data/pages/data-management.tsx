@@ -345,49 +345,49 @@ export function DataManagement({
           className="panel settings-card"
           aria-label="Server record summary"
         >
-          <div className="agreement-hero-stats">
-            <div>
+          <div className="dm-summary-grid">
+            <div className="dm-summary-cell">
               <span>Customers</span>
               <strong>{serverSummary.customers_total}</strong>
             </div>
-            <div>
+            <div className="dm-summary-cell">
               <span>Agreements</span>
               <strong>{serverSummary.agreements_total}</strong>
             </div>
-            <div>
+            <div className="dm-summary-cell">
               <span>Voided</span>
               <strong>{serverSummary.agreements_voided}</strong>
             </div>
-            <div>
+            <div className="dm-summary-cell">
               <span>Cancelled</span>
               <strong>{serverSummary.agreements_cancelled}</strong>
             </div>
-            <div>
+            <div className="dm-summary-cell">
               <span>Archived</span>
               <strong>{serverSummary.agreements_archived}</strong>
             </div>
-            <div>
+            <div className="dm-summary-cell">
               <span>Inventory</span>
               <strong>{serverSummary.inventory_total}</strong>
             </div>
-            <div>
+            <div className="dm-summary-cell">
               <span>Active Enrollments</span>
               <strong>{serverSummary.enrollments_active}</strong>
             </div>
             {serverSummary.releases_pending !== undefined && (
-              <div>
+              <div className="dm-summary-cell">
                 <span>Pending Releases</span>
                 <strong>{serverSummary.releases_pending}</strong>
               </div>
             )}
             {serverSummary.financial_documents_total !== undefined && (
-              <div>
+              <div className="dm-summary-cell">
                 <span>Documents</span>
                 <strong>{serverSummary.financial_documents_total}</strong>
               </div>
             )}
             {serverSummary.audit_logs_total !== undefined && (
-              <div>
+              <div className="dm-summary-cell">
                 <span>Audit Logs</span>
                 <strong>{serverSummary.audit_logs_total}</strong>
               </div>
@@ -410,15 +410,15 @@ export function DataManagement({
           </div>
         </div>
         <div className="dm-toggle-row">
-          <div>
-            <strong>
-              Inventory integration:{" "}
+          <div className="u-stack-xs">
+            <div className="dm-status-heading">
+              <span>Status:</span>
               <span
                 className={`lifecycle-pill ${inventoryIntegrationEnabled ? "tone-success" : "tone-neutral"}`}
               >
                 {inventoryIntegrationEnabled ? "Enabled" : "Disabled"}
               </span>
-            </strong>
+            </div>
             <p className="location-empty-note u-m-0">
               {inventoryIntegrationEnabled
                 ? "New agreements may link to inventory stock, and voiding returns linked stock to available."
@@ -475,7 +475,7 @@ export function DataManagement({
         </div>
 
         <nav
-          className="ds-tabs ds-tabs-pills sale-workspace-tabs"
+          className="ds-tabs ds-tabs-underline"
           aria-label="Data categories"
         >
           {CATEGORIES.map((c) => (
@@ -496,15 +496,16 @@ export function DataManagement({
         </nav>
 
         <div className="dm-toolbar">
-          <label className="dm-search">
-            <Search size={14} aria-hidden="true" />
+          <div className="ds-search">
+            <Search className="ds-search-icon" size={15} aria-hidden="true" />
             <input
               type="search"
+              aria-label={`Search ${category}`}
               placeholder={`Search ${category}…`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-          </label>
+          </div>
           <button type="button" className="outline" onClick={exportSelected}>
             <Download size={14} /> Export backup JSON
           </button>
@@ -553,7 +554,7 @@ export function DataManagement({
               const blocked = Boolean(item.protectedReason);
               return (
                 <li key={item.id} className="dm-row">
-                  <label className="check u-m-0">
+                  <label className="dm-row-check">
                     <input
                       type="checkbox"
                       checked={isSelected}
@@ -565,11 +566,9 @@ export function DataManagement({
                         )
                       }
                     />
-                    <div>
-                      <strong>{item.title}</strong>
-                      <p className="location-empty-note u-m-0">
-                        {item.subtitle}
-                      </p>
+                    <div className="dm-row-content">
+                      <span className="dm-row-title">{item.title}</span>
+                      <span className="dm-row-subtitle">{item.subtitle}</span>
                       {blocked && (
                         <span className="dm-protected-tag">
                           {item.protectedReason}
@@ -582,7 +581,7 @@ export function DataManagement({
                     category === "test_data") && (
                     <button
                       type="button"
-                      className="link"
+                      className="outline"
                       onClick={() => onOpenAgreement(item.raw)}
                     >
                       Open

@@ -62,42 +62,47 @@ export function PortfolioPulse({
     const line = totals.get(branchByLoan.get(p.loan)!);
     if (line) line.collected += Number(p.amount);
   }
-  const filters: [string, number, string, LucideIcon][] = [
+  const filters: [string, number, string, LucideIcon, string][] = [
     [
-      "Active",
+      "Active plans",
       loans.filter((l) => l.balance > 0).length,
       "Active",
       WalletCards,
+      "blue",
     ],
-    ["Overdue", loans.filter((l) => l.late > 0).length, "Overdue", ShieldAlert],
+    ["Overdue", loans.filter((l) => l.late > 0).length, "Overdue", ShieldAlert, "red"],
     [
-      "Completed",
+      "Paid off",
       loans.filter((l) => !l.balance).length,
       "Completed",
       BadgeCheck,
+      "green",
     ],
     [
-      "Dispute holds",
+      "On hold",
       loans.filter((l) => l.onHold).length,
       "Review hold",
       Workflow,
+      "orange",
     ],
   ];
-  const summaries: [string, number | string, LucideIcon, () => void][] = [
-    ["Customers", customers, Users, () => go(1)],
+  const summaries: [string, number | string, LucideIcon, () => void, string][] = [
+    ["Customers", customers, Users, () => go(1), "neutral"],
     ...filters.map(
-      ([name, value, filter, Icon]): [
+      ([name, value, filter, Icon, tone]): [
         string,
         number | string,
         LucideIcon,
         () => void,
-      ] => [name, value, Icon, () => go(3, filter)],
+        string,
+      ] => [name, value, Icon, () => go(3, filter), tone],
     ),
     [
-      "Financed",
+      "Total financed",
       money(sum(loans, "price") - sum(loans, "deposit")),
       CircleDollarSign,
       () => go(6),
+      "blue",
     ] as const,
   ];
   function download() {
@@ -145,23 +150,23 @@ export function PortfolioPulse({
           <span className="dashboard-eyebrow">
             {showInsights ? "COLLECTIONS & PERFORMANCE" : "AT A GLANCE"}
           </span>
-          <h2>{showInsights ? "Performance & collections" : "Portfolio snapshot"}</h2>
+          <h2>{showInsights ? "Collections & reports" : "Your shop summary"}</h2>
           <p>
             {showInsights
-              ? "Branch collections and agreement health across your workspace."
-              : "Key figures across your current workspace."}
+              ? "See how much each branch collected and how plans are doing."
+              : "Tap any box below to open that list."}
           </p>
         </div>
       </div>
       {showSummary && (
         <div className="pulse-stats dashboard-snapshot">
-          {summaries.map(([name, value, Icon, onClick]) => (
-            <button key={name} onClick={onClick}>
+          {summaries.map(([name, value, Icon, onClick, tone]) => (
+            <button key={name} type="button" data-tone={tone} onClick={onClick}>
               <span className="dashboard-snapshot-label">
                 <Icon aria-hidden="true" />
                 {name}
               </span>
-              <strong>{value}</strong>
+              <strong className="ds-numeric">{value}</strong>
             </button>
           ))}
         </div>

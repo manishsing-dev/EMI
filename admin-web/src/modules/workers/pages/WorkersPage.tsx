@@ -1,5 +1,6 @@
-import { Check, Download, FileText, Link2, UserMinus } from "lucide-react";
+import { Camera, Check, Download, FileText, Link2, UserMinus } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
+import { EmptyState, StatusBadge } from "../../../design-system";
 import { Archive } from "../../data/pages/archive";
 import type { Row, Workspace } from "../../../shared/types/model";
 import { csvCell } from "../../../design-system/utilities/format";
@@ -34,9 +35,20 @@ export function WorkersPage({
   onOpenSalesForCustomer,
   onOpenAction,
 }: WorkersPageProps) {
-  const visibleIds = customerDirectory.items.map((c) => c.id);
-  const activeSelected = customerDirectory.items.filter((c) => selectedCustomers.includes(c.id));
+  const items = customerDirectory.items;
+  const visibleIds = items.map((c) => c.id);
+  const activeSelected = items.filter((c) => selectedCustomers.includes(c.id));
   const allChecked = visibleIds.length > 0 && activeSelected.length === visibleIds.length;
+  const showActions = Boolean(owner && workspace.documents);
+
+  const totalPending = items.reduce((acc, c) => acc + Number(c.outstanding || 0), 0);
+  const totalPaid = items.reduce((acc, c) => acc + Number(c.totalPaid || 0), 0);
+  const totalRepayment = totalPaid + totalPending;
+  const collectionPct = totalRepayment > 0 ? Math.round((totalPaid / totalRepayment) * 100) : 0;
+  const activeCount = items.filter((c) => c.tags.includes("Active")).length;
+  const overdueCount = items.filter((c) => c.tags.includes("Overdue")).length;
+  const completedCount = items.filter((c) => c.tags.includes("Completed")).length;
+
   const exportSelected = () => {
     if (!activeSelected.length) return;
     const lines = [
@@ -53,27 +65,36 @@ export function WorkersPage({
     const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "emiguard-customers.csv";
+    a.download = "emiguard-workers.csv";
     a.click();
     URL.revokeObjectURL(url);
   };
-  const showActions = Boolean(owner && workspace.documents);
+
+  function toggleSelect(customerId: string, checked: boolean) {
+    setSelectedCustomers((prev) =>
+      checked
+        ? Array.from(new Set([...prev, customerId]))
+        : prev.filter((cid) => cid !== customerId),
+    );
+  }
+
   return (
-    <section className={"directory customers " + customerDirectory.view}>
-      {customerDirectory.controls}
-      <div className="cust-toolbar-row">
-        {owner && workspace.archive ? (
-          <Archive
-            kind="customer"
-            records={unlinkedCustomers}
-            save={workspace.archive}
-            reload={onReload}
-          />
-        ) : (
-          <span />
-        )}
+    <section className="directory customers workers-shell">
+      <div className="workers-main">
+        <div className="workers-filter-bar" role="region" aria-label="Workers filters">
+          {customerDirectory.controls}
+          {owner && workspace.archive && (
+            <Archive
+              kind="customer"
+              records={unlinkedCustomers}
+              save={workspace.archive}
+              reload={onReload}
+            />
+          )}
+        </div>
+
         {activeSelected.length > 0 && (
-          <div className="cust-selection-bar" role="region" aria-label="Selected customers">
+          <div className="cust-selection-bar" role="region" aria-label="Selected workers">
             <span>{activeSelected.length} selected</span>
             <button type="button" className="cust-sel-btn" onClick={exportSelected}>
               <Download size={14} /> Export CSV
@@ -87,161 +108,300 @@ export function WorkersPage({
             </button>
           </div>
         )}
-      </div>
-      <div className="scroll cust-table-wrap">
-        <table className="cust-table">
-          <thead>
-            <tr>
-              <th className="cust-check-col">
-                <label className="cust-check" aria-label="Select all customers on this page">
-                  <input
-                    type="checkbox"
-                    checked={allChecked}
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setSelectedCustomers((prev) => Array.from(new Set([...prev, ...visibleIds])));
-                      } else {
-                        setSelectedCustomers((prev) => prev.filter((cid) => !visibleIds.includes(cid)));
-                      }
-                    }}
-                  />
-                  <span className="cust-check-box" aria-hidden="true">
-                    {allChecked && <Check size={11} strokeWidth={3} />}
-                  </span>
-                </label>
-              </th>
-              <th>Customer</th>
-              <th>Phone</th>
-              <th>Agreements</th>
-              <th>Balance</th>
-              <th>Status</th>
-              <th>Consent</th>
-              {showActions && <th className="cust-actions-col">Actions</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {customerDirectory.items.map((c) => {
-              const status = String(c.tags.at(-1) || "No agreement");
-              const checked = selectedCustomers.includes(c.id);
-              const avatarTone = Number(String(c.phone || "").slice(-2)) % 5;
-              const dueLabel = c.outstanding > 0
-                ? (c.nextDue ? `Due ${date(c.nextDue, true)}` : "Active balance")
-                : c.count > 0
-                  ? "Settled"
-                  : "No balance";
-              return (
-                <tr
-                  key={c.id}
-                  data-status={status}
-                  data-selected={checked ? "true" : undefined}
-                >
-                  <td className="cust-check-col">
-                    <label className="cust-check" aria-label={`Select ${c.name}`}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(e) => {
-                          setSelectedCustomers((prev) =>
-                            e.target.checked
-                              ? Array.from(new Set([...prev, c.id]))
-                              : prev.filter((cid) => cid !== c.id),
-                          );
-                        }}
-                      />
-                      <span className="cust-check-box" aria-hidden="true">
-                        {checked && <Check size={11} strokeWidth={3} />}
-                      </span>
-                    </label>
-                  </td>
-                  <td className="cust-primary-cell">
-                    <button
-                      type="button"
-                      className="cust-person"
-                      onClick={() => onOpenSalesForCustomer(c.name)}
-                    >
-                      <span aria-hidden="true" className={"avatar a" + (Number.isNaN(avatarTone) ? 0 : avatarTone)}>
-                        {initials(c.name)}
-                      </span>
-                      <span className="cust-stack">
-                        <span className="cust-name">{c.name}</span>
-                        <small className="cust-sub">{c.latestModel || "No financed device"}</small>
-                      </span>
-                    </button>
-                  </td>
-                  <td data-title="Phone">
-                    <span className="cust-mono">{mask(c.phone)}</span>
-                  </td>
-                  <td data-title="Agreements">
-                    <span className="cust-stack">
-                      <span className="cust-primary-text">
-                        {c.count} {c.count === 1 ? "agreement" : "agreements"}
-                      </span>
-                      <small className="cust-sub">{c.branchName || "—"}</small>
-                    </span>
-                  </td>
-                  <td data-title="Balance">
-                    <span className="cust-stack">
-                      <strong className="cust-amount">{money(c.outstanding)}</strong>
-                      <small className="cust-sub">{dueLabel}</small>
-                    </span>
-                  </td>
-                  <td data-title="Status">
-                    <span className="cust-status" data-status={status}>
-                      <i aria-hidden="true" />
-                      {status}
-                    </span>
-                  </td>
-                  <td data-title="Consent">
-                    <span className="cust-consent">
-                      <Check size={13} strokeWidth={2.5} aria-hidden="true" />
-                      Recorded
-                    </span>
-                  </td>
-                  {showActions && (
-                    <td className="record-actions cust-actions-cell">
+
+        {customerDirectory.view === "grid" ? (
+          items.length === 0 ? (
+            <EmptyState
+              title="No matching workers"
+              description="Adjust status filters or add a new customer profile."
+            />
+          ) : (
+            <div className="workers-card-grid">
+              {items.map((c) => {
+                const status = String(c.tags.at(-1) || "No agreement");
+                const checked = selectedCustomers.includes(c.id);
+                const avatarTone = Number(String(c.phone || "").slice(-2)) % 5;
+                const paidAmt = Number(c.totalPaid || 0);
+                const totalAmt = Number(c.totalRepayment || c.outstanding || 0);
+                const pct = totalAmt > 0 ? Math.min(100, Math.round((paidAmt / totalAmt) * 100)) : 0;
+                const dueLabel = c.outstanding > 0
+                  ? (c.nextDue ? `Due ${date(c.nextDue, true)}` : "Pending balance")
+                  : c.count > 0
+                    ? "Settled"
+                    : "No sales yet";
+
+                return (
+                  <article
+                    key={c.id}
+                    className={`worker-card worker-card-rect${checked ? " is-selected" : ""}`}
+                    data-status={status}
+                  >
+                    <div className="worker-rect-main">
+                      <div className="worker-rect-thumb">
+                        <span
+                          aria-hidden="true"
+                          className={`worker-rect-avatar a${Number.isNaN(avatarTone) ? 0 : avatarTone}`}
+                        >
+                          {initials(c.name)}
+                        </span>
+                        <label className="worker-rect-check" aria-label={`Select ${c.name}`}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => toggleSelect(c.id, e.target.checked)}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="worker-rect-body">
+                        <div className="worker-rect-top">
+                          <h3 className="worker-rect-name">{c.name}</h3>
+                          <strong
+                            className="worker-rect-amount ds-numeric"
+                            data-has-due={c.outstanding > 0 ? "true" : "false"}
+                          >
+                            {c.outstanding > 0 ? money(c.outstanding) : "Settled"}
+                          </strong>
+                        </div>
+                        <p className="worker-rect-contact">
+                          <span className="ds-mono">{mask(c.phone)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="ds-numeric">{c.count} {c.count === 1 ? "sale" : "sales"}</span>
+                          {c.branchName ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{c.branchName}</span>
+                            </>
+                          ) : null}
+                        </p>
+                        <div className="worker-rect-status">
+                          <StatusBadge status={status} />
+                          <span className="worker-rect-due">{dueLabel}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="worker-progress-block">
+                      <div className="worker-progress-label">
+                        <span>Repayment progress</span>
+                        <span className="ds-numeric">{pct}% paid</span>
+                      </div>
+                      <div className="worker-progress-track" aria-hidden="true">
+                        <div
+                          className="worker-progress-fill"
+                          data-status={status}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="worker-card-footer">
                       <button
                         type="button"
-                        className="cust-icon-btn is-info"
-                        aria-label="Private documents"
-                        title="Private documents"
-                        onClick={() => onOpenAction(c.id, "Private documents")}
+                        className="primary worker-view-btn"
+                        onClick={() => onOpenSalesForCustomer(c.name)}
                       >
-                        <FileText size={15} />
+                        View sales
                       </button>
-                      {workspace.linkCustomer && (
+                      {showActions && (
+                        <button
+                          type="button"
+                          className="outline"
+                          title="Customer photo & KYC documents"
+                          onClick={() => onOpenAction(c.id, "Private documents")}
+                        >
+                          <Camera size={14} aria-hidden="true" />
+                          <span>Photo</span>
+                        </button>
+                      )}
+                      {showActions && workspace.linkCustomer && (
                         <button
                           type="button"
                           className="cust-icon-btn is-neutral"
-                          aria-label="Link account"
+                          aria-label="Link customer account"
                           title="Link customer account"
                           onClick={() => onOpenAction(c.id, "Link customer account")}
                         >
-                          <Link2 size={15} />
+                          <Link2 size={14} />
                         </button>
                       )}
-                      {workspace.unlinkCustomer && (
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )
+        ) : (
+          <div className="scroll cust-table-wrap">
+            <table className="cust-table">
+              <thead>
+                <tr>
+                  <th className="cust-check-col">
+                    <label className="cust-check" aria-label="Select all workers on this page">
+                      <input
+                        type="checkbox"
+                        checked={allChecked}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedCustomers((prev) => Array.from(new Set([...prev, ...visibleIds])));
+                          } else {
+                            setSelectedCustomers((prev) => prev.filter((cid) => !visibleIds.includes(cid)));
+                          }
+                        }}
+                      />
+                      <span className="cust-check-box" aria-hidden="true">
+                        {allChecked && <Check size={11} strokeWidth={3} />}
+                      </span>
+                    </label>
+                  </th>
+                  <th>Person</th>
+                  <th>Phone</th>
+                  <th>Sales</th>
+                  <th className="ds-align-right">Pending</th>
+                  <th>Status</th>
+                  <th>Consent</th>
+                  {showActions && <th className="cust-actions-col">Actions</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((c) => {
+                  const status = String(c.tags.at(-1) || "No agreement");
+                  const checked = selectedCustomers.includes(c.id);
+                  const avatarTone = Number(String(c.phone || "").slice(-2)) % 5;
+                  const dueLabel = c.outstanding > 0
+                    ? (c.nextDue ? `Due ${date(c.nextDue, true)}` : "Pending balance")
+                    : c.count > 0
+                      ? "Settled"
+                      : "No sales";
+                  return (
+                    <tr
+                      key={c.id}
+                      data-status={status}
+                      data-selected={checked ? "true" : undefined}
+                    >
+                      <td className="cust-check-col">
+                        <label className="cust-check" aria-label={`Select ${c.name}`}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => toggleSelect(c.id, e.target.checked)}
+                          />
+                          <span className="cust-check-box" aria-hidden="true">
+                            {checked && <Check size={11} strokeWidth={3} />}
+                          </span>
+                        </label>
+                      </td>
+                      <td className="cust-primary-cell">
                         <button
                           type="button"
-                          className="cust-icon-btn is-danger"
-                          aria-label="Remove access"
-                          title="Remove customer access"
-                          onClick={() => onOpenAction(c.id, "Remove customer access")}
+                          className="cust-person"
+                          onClick={() => onOpenSalesForCustomer(c.name)}
                         >
-                          <UserMinus size={15} />
+                          <span aria-hidden="true" className={"avatar a" + (Number.isNaN(avatarTone) ? 0 : avatarTone)}>
+                            {initials(c.name)}
+                          </span>
+                          <span className="cust-stack">
+                            <span className="cust-name">{c.name}</span>
+                            <small className="cust-sub">{c.branchName || "Personal profile"}</small>
+                          </span>
                         </button>
+                      </td>
+                      <td data-title="Phone">
+                        <span className="cust-mono">{mask(c.phone)}</span>
+                      </td>
+                      <td data-title="Sales">
+                        <span className="cust-primary-text ds-numeric">
+                          {c.count} {c.count === 1 ? "sale" : "sales"}
+                        </span>
+                      </td>
+                      <td data-title="Pending" className="ds-align-right">
+                        <span className="cust-stack">
+                          <strong className="cust-amount ds-numeric">{money(c.outstanding)}</strong>
+                          <small className="cust-sub">{dueLabel}</small>
+                        </span>
+                      </td>
+                      <td data-title="Status">
+                        <StatusBadge status={status} />
+                      </td>
+                      <td data-title="Consent">
+                        <span className="cust-consent">
+                          <Check size={13} strokeWidth={2.5} aria-hidden="true" />
+                          Recorded
+                        </span>
+                      </td>
+                      {showActions && (
+                        <td className="record-actions cust-actions-cell">
+                          <button
+                            type="button"
+                            className="cust-icon-btn is-info"
+                            aria-label="Customer photo and private documents"
+                            title="Photo & private documents"
+                            onClick={() => onOpenAction(c.id, "Private documents")}
+                          >
+                            <FileText size={15} />
+                          </button>
+                          {workspace.linkCustomer && (
+                            <button
+                              type="button"
+                              className="cust-icon-btn is-neutral"
+                              aria-label="Link account"
+                              title="Link customer account"
+                              onClick={() => onOpenAction(c.id, "Link customer account")}
+                            >
+                              <Link2 size={15} />
+                            </button>
+                          )}
+                          {workspace.unlinkCustomer && (
+                            <button
+                              type="button"
+                              className="cust-icon-btn is-danger"
+                              aria-label="Remove access"
+                              title="Remove customer access"
+                              onClick={() => onOpenAction(c.id, "Remove customer access")}
+                            >
+                              <UserMinus size={15} />
+                            </button>
+                          )}
+                        </td>
                       )}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {!customerDirectory.items.length && (
-          <p className="empty">No matching records</p>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {!items.length && <p className="empty">No matching records</p>}
+          </div>
         )}
+
+        {customerDirectory.footer}
       </div>
-      {customerDirectory.footer}
+
+      <div role="region" className="workers-kpi-strip" aria-label="Workers summary">
+        <div className="workers-kpi-card" data-tone="neutral">
+          <span>Total</span>
+          <strong className="ds-numeric">{items.length}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="warning">
+          <span>Active</span>
+          <strong className="ds-numeric">{activeCount}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="success">
+          <span>Completed</span>
+          <strong className="ds-numeric">{completedCount}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="danger">
+          <span>Overdue</span>
+          <strong className="ds-numeric">{overdueCount}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone={totalPending > 0 ? "danger" : "success"}>
+          <span>Pending</span>
+          <strong className="ds-numeric">{money(totalPending)}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="info">
+          <span>Collected</span>
+          <strong className="ds-numeric">{collectionPct}%</strong>
+        </div>
+      </div>
     </section>
   );
 }

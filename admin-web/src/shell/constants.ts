@@ -62,9 +62,25 @@ export const PLATFORM_ADMIN_HASH = "#/platform-admin";
 export type DashboardSection = "overview" | "staff" | "emis" | "devices" | "insights";
 
 export const mask = (s: string) => "•••• " + s.slice(-4);
-export const initials = (s: string) =>
-  s
-    .split(" ")
-    .map((x) => x[0])
+export const formatDisplayName = (raw: string): string => {
+  const trimmed = raw.trim();
+  if (!trimmed) return "Workspace user";
+  const local = trimmed.includes("@") ? trimmed.split("@")[0] : trimmed;
+  const cleaned = local.replace(/[._-]+/g, " ").trim();
+  if (!cleaned) return trimmed;
+  return cleaned
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+};
+
+export const initials = (s: string) => {
+  const source = formatDisplayName(s);
+  return source
+    .split(/\s+/)
+    .map((x) => x[0] ?? "")
     .join("")
+    .toUpperCase()
     .slice(0, 2);
+};

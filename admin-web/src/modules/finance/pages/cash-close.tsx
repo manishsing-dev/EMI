@@ -70,30 +70,33 @@ export function CashClose({ api,revision }: { api: CloseApi;revision:number }) {
         Count net EMI cash collections after reversals. Exclude down payments
         and opening float. A different owner must approve the count.
       </p>
-      <label>
-        Business day (IST){" "}
-        <input
-          type="date"
-          value={day}
-          max={today}
-          disabled={busy}
-          onChange={(e) => {
-            setDay(e.target.value);
-            setData(undefined);
-            setAmount("");
-            setNote("");
-            setError("");
-          }}
-        />
-      </label>
-      <button disabled={busy || !day} onClick={() => run("read")}>
-        {data ? "Reload day" : "Load day"}
-      </button>
+      <div className="cash-toolbar">
+        <label>
+          Business day (IST)
+          <input
+            type="date"
+            value={day}
+            max={today}
+            disabled={busy}
+            onChange={(e) => {
+              setDay(e.target.value);
+              setData(undefined);
+              setAmount("");
+              setNote("");
+              setError("");
+            }}
+          />
+        </label>
+        <button className="outline" disabled={busy || !day} onClick={() => run("read")}>
+          {data ? "Reload day" : "Load day"}
+        </button>
+      </div>
       {data && (
         <>
-          <p>
-            Expected <strong>{money(data.expected)}</strong> · {data.receipts}{" "}
-            cash entries
+          <p className="cash-summary-line">
+            <span>Expected</span>
+            <strong>{money(data.expected)}</strong>
+            <span>· {data.receipts} cash {data.receipts === 1 ? "entry" : "entries"}</span>
           </p>
           {last?.id && (
             <>
@@ -105,19 +108,21 @@ export function CashClose({ api,revision }: { api: CloseApi;revision:number }) {
                     ? "Approved"
                     : "Pending approval"}
               </p>
-              <p>
-                Counted {money(last.counted)} · Variance{" "}
-                {money(last.counted - last.expected)} {last.note}
+              <p className="cash-summary-line">
+                <span>Counted {money(last.counted)}</span>
+                <span>· Variance {money(last.counted - last.expected)}</span>
+                {last.note && <span>· {last.note}</span>}
               </p>
             </>
           )}
           {data.canApprove && (
-            <button disabled={busy} onClick={() => run("approve")}>
+            <button className="primary" disabled={busy} onClick={() => run("approve")}>
               Approve count
             </button>
           )}
           {(!last?.approved_at || stale) && (
             <form
+              className="cash-form-grid"
               onSubmit={(e) => {
                 e.preventDefault();
                 run("submit");
@@ -142,7 +147,7 @@ export function CashClose({ api,revision }: { api: CloseApi;revision:number }) {
                   onChange={(e) => setNote(e.target.value)}
                 />
               </label>
-              <button disabled={busy}>
+              <button className="primary" disabled={busy}>
                 {last?.id ? "Submit revised count" : "Submit count"}
               </button>
             </form>

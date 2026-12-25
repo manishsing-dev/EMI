@@ -65,13 +65,55 @@ export function DataGrid<T extends { id: string }>({
   defaultPageSize = 25,
   className,
 }: DataGridProps<T>) {
-  const [view, setView] = useState<"grid" | "list">(() => {
-    if (defaultView) return defaultView;
-    if (mobileCards && typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches) {
-      return "grid";
-    }
-    return "list";
-  });
+  const baseStorageKey = `grid-${name.toLowerCase().replace(/\s+/g, "-")}`;
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 768px)").matches
+      : false,
+  );
+  const viewStorageKey = isMobileViewport
+    ? `emiguard-view-mobile:${baseStorageKey}`
+    : `emiguard-view:${baseStorageKey}`;
+  const readView = useCallback(
+    (mobile: boolean): "grid" | "list" => {
+      const key = mobile
+        ? `emiguard-view-mobile:${baseStorageKey}`
+        : `emiguard-view:${baseStorageKey}`;
+      if (typeof window !== "undefined") {
+        try {
+          const stored = window.localStorage.getItem(key);
+          if (stored === "grid" || stored === "list") return stored;
+        } catch {
+          /* ignore storage errors */
+        }
+      }
+      if (mobileCards && mobile) return "grid";
+      return defaultView ?? "list";
+    },
+    [baseStorageKey, defaultView, mobileCards],
+  );
+  const [view, setViewState] = useState<"grid" | "list">(() => readView(isMobileViewport));
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 768px)");
+    const onChange = (event: MediaQueryListEvent) => setIsMobileViewport(event.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  useEffect(() => {
+    setViewState(readView(isMobileViewport));
+  }, [isMobileViewport, readView]);
+  const setView = useCallback(
+    (next: "grid" | "list") => {
+      setViewState(next);
+      try {
+        window.localStorage.setItem(viewStorageKey, next);
+      } catch {
+        /* ignore storage errors */
+      }
+    },
+    [viewStorageKey],
+  );
   const [query, setQuery] = useState("");
   const [filterCol, setFilterCol] = useState(-1);
   const [sort, setSort] = useState({ index: -1, direction: 1 as 1 | -1 });
@@ -428,7 +470,7 @@ export function DataGrid<T extends { id: string }>({
                         )}
                         {primaryCol && (
                           <div className="ds-record-card-id">
-                            <span className="ds-record-label">{primaryCol.label}</span>
+                            <span className="ds-record-label sr-only">{primaryCol.label}</span>
                             <div className="ds-record-val">
                               {primaryCol.render ? primaryCol.render(item) : primaryCol.value(item)}
                             </div>

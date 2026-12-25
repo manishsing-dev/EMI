@@ -102,6 +102,20 @@ export {
   type ColumnPriority,
 } from "./components/DataGrid";
 
+export {
+  DataView,
+  EntityCard,
+  Toolbar,
+  ViewToggle,
+  usePersistedViewMode,
+  type DataViewMode,
+  type DataViewProps,
+  type EntityCardProps,
+  type EntityCardStat,
+  type ToolbarProps,
+  type ViewToggleProps,
+} from "./components/DataView";
+
 export { AppShell, type AppShellProps } from "./layouts/AppShell";
 
 export {

@@ -10,17 +10,17 @@
 }
 
 $type-scale: (
-  "page-title": clamp(1.25rem, 1.5vw, 1.5rem),
-  "section-title": var(--p-text-lg),
-  "card-title": var(--p-text-base),
-  "body": var(--p-text-base),
+  "page-title": var(--p-text-xl),
+  "section-title": var(--p-text-base),
+  "card-title": var(--p-text-sm),
+  "body": var(--p-text-sm),
   "body-sm": var(--p-text-sm),
   "table-head": var(--p-text-xs),
   "table-cell": var(--density-table-font, var(--p-text-sm)),
-  "label": var(--p-text-sm),
+  "label": var(--p-text-xs),
   "caption": var(--p-text-xs),
-  "micro": var(--p-text-2xs),
-  "amount-lg": clamp(1.25rem, 1.6vw, 1.875rem),
+  "micro": var(--p-text-xs),
+  "amount-lg": var(--p-text-2xl),
   "amount-md": var(--p-text-xl),
   "amount-sm": var(--p-text-base),
 );
