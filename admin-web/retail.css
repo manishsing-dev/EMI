@@ -1746,3 +1746,89 @@
     transform: scale(var(--motion-press-scale));
   }
 }
+
+@media screen and (max-width: 760px) {
+  .app .directory.customers.list .cust-table-wrap {
+    overflow: visible;
+  }
+
+  .app .directory.customers.list table.cust-table,
+  .app .directory.customers.list table.cust-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .app .directory.customers.list table.cust-table thead {
+    display: none;
+  }
+
+  .app .directory.customers.list table.cust-table tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-3);
+    margin-block-end: var(--space-3);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+  }
+
+  .app .directory.customers.list table.cust-table td {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-1);
+    padding: var(--space-2) 0;
+    border: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .app .directory.customers.list table.cust-table td[data-title]::before {
+    content: attr(data-title);
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+  }
+
+  .app .directory.customers.list table.cust-table td.cust-check-col {
+    position: absolute;
+    inset-block-start: var(--space-3);
+    inset-inline-end: var(--space-3);
+    display: block;
+    width: auto;
+    padding: 0;
+  }
+
+  .app .directory.customers.list table.cust-table .cust-check {
+    width: var(--control-touch-height);
+    height: var(--control-touch-height);
+  }
+
+  .app .directory.customers.list table.cust-table td.cust-primary-cell {
+    grid-column: 1 / -1;
+    padding-inline-end: var(--control-touch-height);
+    padding-block-end: var(--space-3);
+    border-block-end: var(--border-width) solid var(--border-subtle);
+  }
+
+  .app .directory.customers.list table.cust-table td.cust-actions-cell {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding-block-start: var(--space-3);
+    border-block-start: var(--border-width) solid var(--border-subtle);
+  }
+
+  .app .directory.customers.list table.cust-table td.cust-actions-cell::before {
+    display: none;
+  }
+
+  .app .directory.customers.list table.cust-table .cust-icon-btn {
+    width: var(--control-touch-height);
+    height: var(--control-touch-height);
+    margin: 0;
+  }
+}

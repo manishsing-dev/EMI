@@ -20,7 +20,17 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).first().click();
-  await page.getByText("Collection trends").waitFor();
+  await page.locator(".dashboard-page").waitFor();
+  await page.evaluate(() => {
+    window.location.hash = "#/platform-admin";
+  });
+  await page.waitForFunction(() => window.location.hash !== "#/platform-admin");
+  assert.equal(await page.locator(".platform-admin-route").count(), 0);
+  await page.getByRole("tab", { name: "Insights" }).click();
+  assert.equal(new URL(page.url()).searchParams.get("dashboard"), "insights");
+  await page.getByRole("heading", { name: "Performance & collections" }).waitFor();
+  await page.getByRole("tab", { name: "Overview" }).click();
+  assert.equal(new URL(page.url()).searchParams.get("dashboard"), null);
   await page.getByText("More tools", {exact:true}).click();
   await click("Device financing");
   await page.getByRole("heading", { name: "Device control centre" }).waitFor();
@@ -147,7 +157,7 @@ try {
   await form.getByRole("tab", {name:"Overview",exact:true}).click();
   await form.getByText("Dispute hold active", {exact:true}).waitFor();
   await page.reload();
-  await page.getByText("Collection trends").waitFor();
+  await page.locator(".dashboard-page").waitFor();
   await page.getByText("More tools", {exact:true}).click();
   await click("Disputes");
   await page.getByText("Test case").waitFor();

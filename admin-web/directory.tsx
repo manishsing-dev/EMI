@@ -12,7 +12,7 @@ export function useDirectory(
   customers: boolean,
   context: string,
 ) {
-  const [view, viewAs] = useState<"grid" | "list">("grid");
+  const [view, viewAs] = useState<"grid" | "list">(customers ? "list" : "grid");
   const [choice, filter] = useState("All");
   const [order, sort] = useState("default");
   const [position, jump] = useState({ context, index: 0 });

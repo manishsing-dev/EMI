@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   BadgeCheck,
   CircleDollarSign,
@@ -8,7 +7,6 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
 import { sum, type Row } from "./model";
 import { Breakdown, money, Trend } from "./charts";
 export function PortfolioPulse({
@@ -17,17 +15,22 @@ export function PortfolioPulse({
   customers,
   today,
   go,
-  operations,
+  dateValue,
+  onDateChange,
+  showSummary = true,
+  showInsights = false,
 }: {
   loans: Row[];
   ledger: Row[];
   customers: number;
   today: string;
   go: (page: number, filter?: string) => void;
-  operations?: ReactNode;
+  dateValue: string;
+  onDateChange: (date: string) => void;
+  showSummary?: boolean;
+  showInsights?: boolean;
 }) {
-  const [date, setDate] = useState("");
-  const day = date || today;
+  const day = dateValue || today;
   const totals = new Map<
     string,
     { active: number; outstanding: number; collected: number }
@@ -129,24 +132,34 @@ export function PortfolioPulse({
     <section className="pulse dashboard-portfolio">
       <div className="dashboard-section-heading">
         <div>
-          <span className="dashboard-eyebrow">AT A GLANCE</span>
-          <h2>Portfolio snapshot</h2>
-          <p>Key figures across your current workspace.</p>
+          <span className="dashboard-eyebrow">
+            {showInsights ? "COLLECTIONS & PERFORMANCE" : "AT A GLANCE"}
+          </span>
+          <h2>{showInsights ? "Performance & collections" : "Portfolio snapshot"}</h2>
+          <p>
+            {showInsights
+              ? "Branch collections and agreement health across your workspace."
+              : "Key figures across your current workspace."}
+          </p>
         </div>
       </div>
-      <div className="pulse-stats dashboard-snapshot">
-        {summaries.map(([name, value, Icon, onClick]) => (
-          <button key={name} onClick={onClick}>
-            <span className="dashboard-snapshot-label">
-              <Icon aria-hidden="true" />
-              {name}
-            </span>
-            <strong>{value}</strong>
-          </button>
-        ))}
-      </div>
-      <details className="dashboard-branch-performance">
-        <summary>
+      {showSummary && (
+        <div className="pulse-stats dashboard-snapshot">
+          {summaries.map(([name, value, Icon, onClick]) => (
+            <button key={name} onClick={onClick}>
+              <span className="dashboard-snapshot-label">
+                <Icon aria-hidden="true" />
+                {name}
+              </span>
+              <strong>{value}</strong>
+            </button>
+          ))}
+        </div>
+      )}
+      {showInsights && (
+        <>
+          <section className="dashboard-branch-performance">
+            <div className="dashboard-branch-heading">
           <span>
             <span className="dashboard-eyebrow">COLLECTIONS</span>
             <strong>Branch performance</strong>
@@ -156,65 +169,66 @@ export function PortfolioPulse({
             <small>Collected</small>
             <strong>{money(sum(daily))}</strong>
           </span>
-        </summary>
-        <div className="pulse-tools">
-          <label>
-            Collection date (IST)
-            <input
-              type="date"
-              value={day}
-              max={today}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </label>
-          <button
-            className="outline"
-            disabled={!totals.size}
-            onClick={download}
-          >
-            Export CSV
-          </button>
-        </div>
-        {!totals.size ? (
-          <p className="dashboard-empty">No agreements for this selection.</p>
-        ) : (
-          <div className="pulse-table table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Branch</th>
-                  <th>Active now</th>
-                  <th>Outstanding now</th>
-                  <th>Net collections</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Array.from(totals, ([name, v]) => (
-                  <tr key={name}>
-                    <td>{name}</td>
-                    <td>{v.active}</td>
-                    <td>{money(v.outstanding)}</td>
-                    <td>{money(v.collected)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
-        )}
-      </details>
-      <details className="dashboard-branch-performance dashboard-chart-disclosure">
-        <summary>
-          <span>
-            <strong>Collection trends &amp; agreement status</strong>
-            <small>Charts and status breakdown</small>
-          </span>
-        </summary>
-        <div className="dashboard-charts">
-          <Trend entries={ledger} today={today} />
-          <Breakdown loans={loans} open={(status) => go(3, status)} />
-        </div>
-      </details>
-      {operations}
+            <div className="pulse-tools">
+              <label>
+                Collection date (IST)
+                <input
+                  type="date"
+                  value={day}
+                  max={today}
+                  onChange={(e) => onDateChange(e.target.value)}
+                />
+              </label>
+              <button
+                className="outline"
+                disabled={!totals.size}
+                onClick={download}
+              >
+                Export CSV
+              </button>
+            </div>
+            {!totals.size ? (
+              <p className="dashboard-empty">No agreements for this selection.</p>
+            ) : (
+              <div className="pulse-table table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Branch</th>
+                      <th>Active now</th>
+                      <th>Outstanding now</th>
+                      <th>Net collections</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from(totals, ([name, v]) => (
+                      <tr key={name}>
+                        <td>{name}</td>
+                        <td>{v.active}</td>
+                        <td>{money(v.outstanding)}</td>
+                        <td>{money(v.collected)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          <section className="dashboard-branch-performance">
+            <div className="dashboard-branch-heading">
+              <span>
+                <strong>Collection trends &amp; agreement status</strong>
+                <small>Charts and status breakdown</small>
+              </span>
+            </div>
+            <div className="dashboard-charts">
+              <Trend entries={ledger} today={today} />
+              <Breakdown loans={loans} open={(status) => go(3, status)} />
+            </div>
+          </section>
+        </>
+      )}
     </section>
   );
 }

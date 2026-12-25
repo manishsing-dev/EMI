@@ -181,30 +181,31 @@ export function TeamPerformance({
           </button>
         </div>
       ) : activity.length ? (
-        <div className="dashboard-team-list">
-          {activity
-            .slice(0, 5)
-            .map(({ person, sales, soldValue, collected }) => (
-              <div className="dashboard-team-row" key={person.account}>
-                <div className="dashboard-team-person">
-                  <strong>{person.email || "Team member"}</strong>
-                  <small>{person.staff_role || "Staff"}</small>
-                </div>
-                <span>
-                  <strong>{sales}</strong>
-                  <small>Sales</small>
-                </span>
-                <span>
-                  <strong>{money(soldValue)}</strong>
-                  <small>Sold</small>
-                </span>
-                <span>
-                  <strong>{money(collected)}</strong>
-                  <small>Collected</small>
-                </span>
-              </div>
-            ))}
-        </div>
+        <table className="dashboard-team-table">
+          <thead>
+            <tr>
+              <th scope="col">Team member</th>
+              <th scope="col">Sales</th>
+              <th scope="col">Sold</th>
+              <th scope="col">Collected</th>
+            </tr>
+          </thead>
+          <tbody>
+            {activity
+              .slice(0, 5)
+              .map(({ person, sales, soldValue, collected }) => (
+                <tr key={person.account}>
+                  <th scope="row" className="dashboard-team-person">
+                    <strong>{person.email || "Team member"}</strong>
+                    <small>{person.staff_role || "Staff"}</small>
+                  </th>
+                  <td data-title="Sales">{sales}</td>
+                  <td data-title="Sold">{money(soldValue)}</td>
+                  <td data-title="Collected">{money(collected)}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
       ) : (
         <p className="dashboard-widget-empty">
           No staff accounts are available for this workspace.

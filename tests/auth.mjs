@@ -408,7 +408,7 @@ try {
   await click("Show QR code");
   await page.getByLabel("Authenticator code").fill("123456");
   await click("Verify code");
-  await page.getByText("Collection trends").waitFor();
+  await page.locator(".dashboard-page").waitFor();
   assert.equal((await rows("select role from members"))[0].role, "owner");
   const [enrollment] = await rows(
     "select enroll_device($1,'Main',$2,'QR Test Customer','9000000099','QR-TEST-2026','QR Test Device','{}'::jsonb,true) as registration",
@@ -643,7 +643,7 @@ try {
       await click("Close");
       const [{sale:trial}]=await rows("select public.complete_new_sale($1,$2,'existing','Test User','9000000000',null,null,null,'ad_hoc_sale',null,'Lab','Reuse handset','TRIAL-8899',null,null,'Main',null,2000000,500000,0,1200,6,'Flat',current_date+30,'Test User','pending_scan',null,true,'LAB-TRIAL-001') as sale",[shop,customer]);
       await page.reload();
-      await page.getByText("Collection trends").waitFor();
+      await page.locator(".dashboard-page").waitFor();
       await click("Settings");
       await page.getByRole("tab", { name: "Staff" }).click();
       const panel=page.locator(".test-device");
