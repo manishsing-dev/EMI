@@ -129,6 +129,7 @@ import { DisputesPage } from "./src/modules/disputes/pages/DisputesPage";
 import { PlatformSuperAdminPage } from "./src/modules/corporate/pages/PlatformSuperAdminPage";
 import { MobileBottomNav } from "./src/shell/MobileBottomNav";
 import { GeneralSettingsPanel } from "./src/modules/settings/components/GeneralSettingsPanel";
+import { CorporateWorkspaceSection } from "./src/modules/corporate/components/CorporateWorkspaceSection";
 export function App({
   initial,
   workspace,
@@ -1571,40 +1572,14 @@ export function App({
               toggleTheme={toggleTheme}
             />
           )}
-          {page === 7 && owner && (() => {
-            const sb = connectHosted();
-            if (!sb) return null;
-            return (
-              <Suspense fallback={<p className="empty">Loading SaaS modules…</p>}>
-                <section className="panel" style={{ marginTop: 12 }}>
-                  <h2>Corporate Workspace</h2>
-                  <div className="pills" style={{ marginTop: 8, marginBottom: 14 }}>
-                    {([
-                      ["branding", "Branding"],
-                      ["setup", "Company Setup"],
-                      ["team", "Team & Org"],
-                      ["reports", "Compliance Reports"],
-                      ["support", "Support Cases"],
-                    ] as const).map(([key, label]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        className={corpTab === key ? "primary" : "outline"}
-                        onClick={() => setCorpTab(key)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  {corpTab === "branding" && <CorporateBrandingLazy client={sb} company={workspace.shop} canManage={owner} />}
-                  {corpTab === "setup" && <CorporateSetupLazy client={sb} company={workspace.shop} revision={0} canManage={owner} />}
-                  {corpTab === "team" && <CorporateManagementLazy client={sb} company={workspace.shop} />}
-                  {corpTab === "reports" && <CorporateComplianceReportLazy client={sb} company={workspace.shop} revision={0} />}
-                  {corpTab === "support" && <CorporateSupportCasesLazy client={sb} company={workspace.shop} platform={false} />}
-                </section>
-              </Suspense>
-            );
-          })()}
+          {page === 7 && owner && (
+            <CorporateWorkspaceSection
+              company={workspace.shop}
+              owner={owner}
+              corpTab={corpTab}
+              setCorpTab={setCorpTab}
+            />
+          )}
           {page === 17 && platformAdminChecked && isPlatformAdmin && (
             <PlatformSuperAdminPage
               platformTab={platformTab}
