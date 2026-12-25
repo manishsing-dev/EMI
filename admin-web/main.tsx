@@ -4,6 +4,7 @@ import { Operations } from "./operations";
 import { Archive } from "./archive";
 import { Shifts } from "./shifts";
 import { PortfolioPulse } from "./portfolio-pulse";
+import { TeamPerformance, UpcomingEmis } from "./dashboard-widgets";
 import { useState, useEffect, useRef, lazy, Suspense, Fragment, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import "./design-system/tokens.scss";
@@ -79,7 +80,6 @@ import {
   MapPin,
   Menu,
   X,
-  ArrowRight,
   CalendarDays,
   HandCoins,
   Clock3,
@@ -110,7 +110,7 @@ import "./style.css";
 import "./retail.css";
 import "./design-system/utilities/responsive.css";
 import "./design-system/utilities/shared-components.scss";
-import "./dashboard.css";
+import "./dashboard.scss";
 import {useDirectory} from "./directory";
 import "./learning-center.css";
 import "./design-system/utilities/application.scss";
@@ -118,7 +118,7 @@ import { CashClose } from "./cash-close";
 import { Grid } from "./grid";
 import { SaleSecurityIncidents, SecurityIncidentIndex } from "./security-incidents";
 import { sum, type Row, type Workspace, derive } from "./model";
-import { money, date, Trend, Breakdown, statuses } from "./charts";
+import { money, date, statuses } from "./charts";
 type Data = ReturnType<typeof derive>;
 const pages = [
   "Dashboard",
@@ -532,7 +532,7 @@ export function App({
   );
   function accounts(items: Row[]) {
     return table(
-      ["Worker", "Device", "Goal due date", "Sales goal", "Status", "Action"],
+      ["Customer", "Device", "Next due", "Due amount", "Status", "Action"],
       items.map((l) => (
         <tr key={l.id}>
           <td>{person(l)}</td>
@@ -1121,23 +1121,59 @@ export function App({
                 ))}
               </div>
 
-              <PortfolioPulse loans={list} ledger={ledger} today={today} customers={branch ? new Set(list.map(l=>l.customer)).size : customers.length} go={go} />
-              {owner && workspace.summary && <Operations key={branch} branch={branch} revision={deviceRevision+"-"+cashRevision} load={workspace.summary} go={go} />}
-              <div className="charts dashboard-charts">
-                <Trend entries={ledger} today={today} />
-                <Breakdown loans={list} open={(s) => go(3, s)} />
-              </div>
-              <section>
-                <div className="row pad">
-                  <h2>Upcoming monthly sales targets</h2>
-                  <button className="link" onClick={() => go(4)}>
-                    View all <ArrowRight />
-                  </button>
-                </div>
-                {accounts(
-                  rows.filter((l) => l.next && l.next.day >= today).slice(0, 6),
+              <div className="dashboard-overview-grid">
+                <PortfolioPulse
+                  loans={list}
+                  ledger={ledger}
+                  today={today}
+                  customers={branch ? new Set(list.map((l) => l.customer)).size : customers.length}
+                  go={go}
+                  operations={owner && workspace.summary ? (
+                    <details className="dashboard-branch-performance">
+                      <summary>
+                        <span>
+                          <strong>Operations snapshot</strong>
+                          <small>Device and till status</small>
+                        </span>
+                      </summary>
+                      <Operations
+                        key={branch}
+                        branch={branch}
+                        revision={deviceRevision + "-" + cashRevision}
+                        load={workspace.summary}
+                        go={go}
+                      />
+                    </details>
+                  ) : undefined}
+                />
+                <UpcomingEmis loans={list} today={today} open={open} />
+                {owner && (
+                  <TeamPerformance
+                    workspace={workspace}
+                    loans={list}
+                    payments={ledger}
+                    onManage={() => {
+                      setSettingsTab("staff");
+                      go(7);
+                    }}
+                  />
                 )}
-              </section>
+                {owner && (
+                  <DeviceFinancing
+                    key={`dashboard-device-${branch}`}
+                    compact
+                    initialLoan={rows.find((loan) => loan.balance > 0)?.id}
+                    revision={deviceRevision}
+                    workspace={workspace}
+                    loans={list}
+                    today={today}
+                    branch={branch}
+                    search=""
+                    onOpenAgreement={(loan) => open(loan, "Agreement details", "device")}
+                    onOpenFullControls={() => go(8)}
+                  />
+                )}
+              </div>
             </>
           )}
           {page === 1 && (() => {

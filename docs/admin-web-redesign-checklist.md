@@ -95,11 +95,12 @@ The visible `Workers` page is a customer directory, and `Settings > Staff` manag
 
 - [x] Shared token-based application styling for the existing admin shell, forms, data tables, tabs, dialogs, and mobile navigation
 - [x] Removed decorative gradients from the admin and auth styles
-- [x] Captured Dashboard at 360px and 1440px in light and dark themes; Device Controls at 360px in light and dark and at 1440px in dark
+- [x] Captured the pre-compact Dashboard at 360px and 1440px in light and dark themes; Device Controls at 360px in light and dark and at 1440px in dark
 - [x] Captured New Sale Wizard and Agreement Details at 360px and 1440px
-- [x] Checked Dashboard and Device Controls at 320, 360, 390, 768, 1024, 1280, 1440, and 1920px; no page-level horizontal overflow observed
+- [x] Checked the pre-compact Dashboard and Device Controls at 320, 360, 390, 768, 1024, 1280, 1440, and 1920px; no page-level horizontal overflow observed
+- [ ] Recheck the compact Dashboard at desktop and mobile sizes; the local headless Chromium renderer crashed before the dashboard mounted, so no new screenshots or viewport measurements were captured
 - [x] Production build, lint, token scan, and typecheck pass
-- [ ] Full automated test suite: 13 of 103 tests fail during SQL migration setup on an existing BOM syntax error
+- [ ] Latest full test run: 54 passed and 19 failed at test-file setup; the previously diagnosed PGlite SQL migration BOM error remains outside this UI change
 - [ ] Sign-in, `#/apply`, role-gated Super Admin and Corporate Workspace tabs were not available in the local demo for visual verification
 - [ ] Employee MDM form remains unmounted; no route or permission changes were made to expose it
 - [ ] Remaining page-specific keyboard and state-by-state visual checks are not complete

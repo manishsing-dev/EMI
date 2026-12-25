@@ -8,20 +8,23 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { sum, type Row } from "./model";
-import { money } from "./charts";
+import { Breakdown, money, Trend } from "./charts";
 export function PortfolioPulse({
   loans,
   ledger,
   customers,
   today,
   go,
+  operations,
 }: {
   loans: Row[];
   ledger: Row[];
   customers: number;
   today: string;
   go: (page: number, filter?: string) => void;
+  operations?: ReactNode;
 }) {
   const [date, setDate] = useState("");
   const day = date || today;
@@ -142,7 +145,7 @@ export function PortfolioPulse({
           </button>
         ))}
       </div>
-      <details className="dashboard-branch-performance" open>
+      <details className="dashboard-branch-performance">
         <summary>
           <span>
             <span className="dashboard-eyebrow">COLLECTIONS</span>
@@ -199,6 +202,19 @@ export function PortfolioPulse({
           </div>
         )}
       </details>
+      <details className="dashboard-branch-performance dashboard-chart-disclosure">
+        <summary>
+          <span>
+            <strong>Collection trends &amp; agreement status</strong>
+            <small>Charts and status breakdown</small>
+          </span>
+        </summary>
+        <div className="dashboard-charts">
+          <Trend entries={ledger} today={today} />
+          <Breakdown loans={loans} open={(status) => go(3, status)} />
+        </div>
+      </details>
+      {operations}
     </section>
   );
 }
