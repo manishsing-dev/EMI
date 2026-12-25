@@ -1,4 +1,4 @@
-@use "./src/design-system/tokens/breakpoint-tools" as bp;
+@use "../../design-system/tokens/breakpoint-tools" as bp;
 
 .app .dashboard-page {
   gap: var(--space-5);

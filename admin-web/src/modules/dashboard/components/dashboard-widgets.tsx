@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { Row, Workspace } from "./src/shared/types/model";
-import { date, money } from "./src/shared/components/charts";
+import type { Row, Workspace } from "../../../shared/types/model";
+import { date, money } from "../../../shared/components/charts";
 
 export function UpcomingEmis({
   loans,
