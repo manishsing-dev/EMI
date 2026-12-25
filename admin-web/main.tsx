@@ -173,6 +173,8 @@ export function App({
     clerk = role === "clerk";
   const [stale, setStale] = useState(false);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [corpTab, setCorpTab] = useState<"branding" | "setup" | "team" | "reports" | "support">("branding");
+  const [platformTab, setPlatformTab] = useState<"overview" | "applications">("overview");
 
   useEffect(() => {
     const sb = connectHosted();
@@ -1753,22 +1755,52 @@ export function App({
             return (
               <Suspense fallback={<p className="empty">Loading SaaS modules…</p>}>
                 <section className="panel" style={{ marginTop: 12 }}>
-                  <h2>Corporate Admin · Company &amp; Tenant Controls</h2>
-                  <div style={{ display: "grid", gap: 16, marginTop: 12 }}>
-                    <CorporateBrandingLazy client={sb} company={workspace.shop} canManage={owner} />
-                    <CorporateSetupLazy client={sb} company={workspace.shop} revision={0} canManage={owner} />
-                    <CorporateManagementLazy client={sb} company={workspace.shop} />
-                    <CorporateComplianceReportLazy client={sb} company={workspace.shop} revision={0} />
-                    <CorporateSupportCasesLazy client={sb} company={workspace.shop} platform={false} />
+                  <h2>Corporate Workspace</h2>
+                  <div className="pills" style={{ marginTop: 8, marginBottom: 14 }}>
+                    {([
+                      ["branding", "Branding"],
+                      ["setup", "Company Setup"],
+                      ["team", "Team & Org"],
+                      ["reports", "Compliance Reports"],
+                      ["support", "Support Cases"],
+                    ] as const).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={corpTab === key ? "primary" : "outline"}
+                        onClick={() => setCorpTab(key)}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
+                  {corpTab === "branding" && <CorporateBrandingLazy client={sb} company={workspace.shop} canManage={owner} />}
+                  {corpTab === "setup" && <CorporateSetupLazy client={sb} company={workspace.shop} revision={0} canManage={owner} />}
+                  {corpTab === "team" && <CorporateManagementLazy client={sb} company={workspace.shop} />}
+                  {corpTab === "reports" && <CorporateComplianceReportLazy client={sb} company={workspace.shop} revision={0} />}
+                  {corpTab === "support" && <CorporateSupportCasesLazy client={sb} company={workspace.shop} platform={false} />}
                 </section>
                 {isPlatformAdmin && (
                   <section className="panel" style={{ marginTop: 12 }}>
                     <h2>Platform Super Admin</h2>
-                    <div style={{ display: "grid", gap: 16, marginTop: 12 }}>
-                      <CorporatePlatformLazy client={sb} revision="0" />
-                      <CorporateApplicationsLazy review={true} workspace={false} />
+                    <div className="pills" style={{ marginTop: 8, marginBottom: 14 }}>
+                      <button
+                        type="button"
+                        className={platformTab === "overview" ? "primary" : "outline"}
+                        onClick={() => setPlatformTab("overview")}
+                      >
+                        Overview &amp; Keys
+                      </button>
+                      <button
+                        type="button"
+                        className={platformTab === "applications" ? "primary" : "outline"}
+                        onClick={() => setPlatformTab("applications")}
+                      >
+                        Company Applications
+                      </button>
                     </div>
+                    {platformTab === "overview" && <CorporatePlatformLazy client={sb} revision="0" />}
+                    {platformTab === "applications" && <CorporateApplicationsLazy review={true} workspace={false} />}
                   </section>
                 )}
               </Suspense>
