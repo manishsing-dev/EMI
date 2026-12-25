@@ -1,4 +1,4 @@
-﻿-- Test documents for the staging onboarding workflow. No commercial terms are published here.
+-- Test documents for the staging onboarding workflow. No commercial terms are published here.
 create table corporate_private.registration_documents(
   kind text not null, version integer not null check(version>0), title text not null, body text not null,
   primary key(kind,version)

@@ -1,4 +1,4 @@
-﻿create table corporate_private.device_policy_receipts (
+create table corporate_private.device_policy_receipts (
   company_id uuid not null,
   identity_id uuid not null,
   policy_id uuid not null,

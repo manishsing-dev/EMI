@@ -1,4 +1,4 @@
-﻿insert into corporate_private.role_permissions(role,permission) values
+insert into corporate_private.role_permissions(role,permission) values
   ('company_owner','policy.manage'), ('company_admin','policy.manage'), ('it_admin','policy.manage');
 
 create table corporate_private.policy_versions (

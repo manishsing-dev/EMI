@@ -1,4 +1,4 @@
-﻿create or replace function public.corporate_platform_overview()
+create or replace function public.corporate_platform_overview()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
   if not corporate_private.is_platform_reviewer() then

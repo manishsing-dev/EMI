@@ -1,4 +1,4 @@
-﻿create table corporate_private.app_observations(
+create table corporate_private.app_observations(
   company_id uuid not null, identity_id uuid not null, package_name text not null,
   installed boolean not null, observed_at timestamptz not null,
   primary key(company_id,identity_id,package_name),

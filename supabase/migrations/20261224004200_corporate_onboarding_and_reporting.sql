@@ -1,4 +1,4 @@
-﻿insert into corporate_private.role_permissions(role,permission) values
+insert into corporate_private.role_permissions(role,permission) values
   ('company_owner','onboarding.manage'), ('company_admin','onboarding.manage'),
   ('company_owner','report.read'), ('company_admin','report.read'), ('auditor','report.read');
 

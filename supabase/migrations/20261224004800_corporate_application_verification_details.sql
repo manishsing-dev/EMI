@@ -1,4 +1,4 @@
-﻿create table corporate_private.company_application_details (
+create table corporate_private.company_application_details (
   application_id uuid primary key references corporate_private.company_applications(id),
   industry text not null check (char_length(btrim(industry)) between 2 and 100),
   business_type text not null check (char_length(btrim(business_type)) between 2 and 80),

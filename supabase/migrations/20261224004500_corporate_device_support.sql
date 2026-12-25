@@ -1,4 +1,4 @@
-﻿create function public.corporate_device_support(p_identity uuid,p_credential text)
+create function public.corporate_device_support(p_identity uuid,p_credential text)
 returns table(support_phone text,return_message text)
 language plpgsql stable security definer set search_path = '' as $$
 begin

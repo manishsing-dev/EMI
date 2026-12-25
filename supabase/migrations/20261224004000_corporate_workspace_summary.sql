@@ -1,4 +1,4 @@
-﻿create function public.corporate_workspace_summary(p_company uuid)
+create function public.corporate_workspace_summary(p_company uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   result jsonb;

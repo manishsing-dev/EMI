@@ -1,4 +1,4 @@
-﻿create table corporate_private.seat_requests(
+create table corporate_private.seat_requests(
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references corporate_private.companies(company_id) on delete cascade,
   requested_by uuid not null references auth.users(id),

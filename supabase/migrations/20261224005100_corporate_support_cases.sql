@@ -1,4 +1,4 @@
-﻿insert into corporate_private.role_permissions(role,permission) values
+insert into corporate_private.role_permissions(role,permission) values
   ('company_owner','support.manage'), ('company_admin','support.manage'), ('it_admin','support.manage');
 
 create table corporate_private.support_cases (

@@ -1,4 +1,4 @@
-﻿-- Fetch a consistent device view with one PostgREST request and no shared cache.
+-- Fetch a consistent device view with one PostgREST request and no shared cache.
 create function public.corporate_device_snapshot(p_identity uuid,p_credential text)
 returns jsonb language plpgsql stable security invoker set search_path = '' as $$
 declare

@@ -1,4 +1,4 @@
-﻿create function corporate_private.is_saas_company(p_company uuid)
+create function corporate_private.is_saas_company(p_company uuid)
 returns boolean language sql stable security definer set search_path='' as $$
   select exists(select from corporate_private.companies where company_id=p_company)
 $$;

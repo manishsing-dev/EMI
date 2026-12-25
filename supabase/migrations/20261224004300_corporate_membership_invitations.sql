@@ -1,4 +1,4 @@
-﻿insert into corporate_private.role_permissions(role,permission) values ('company_owner','membership.manage');
+insert into corporate_private.role_permissions(role,permission) values ('company_owner','membership.manage');
 
 create table corporate_private.company_invitations (
   id uuid primary key default gen_random_uuid(),

@@ -1,4 +1,4 @@
-﻿-- Case-level read-only diagnostics. No membership changes or access to personal records.
+-- Case-level read-only diagnostics. No membership changes or access to personal records.
 alter table corporate_private.support_cases
   add column diagnostic_actor uuid references auth.users(id),
   add column diagnostic_approved boolean not null default false, add column diagnostic_until timestamptz;

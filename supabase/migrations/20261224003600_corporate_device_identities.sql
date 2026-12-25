@@ -1,4 +1,4 @@
-﻿create table corporate_private.device_identities (
+create table corporate_private.device_identities (
   company_id uuid not null,
   asset_id uuid not null,
   id uuid primary key default gen_random_uuid(),

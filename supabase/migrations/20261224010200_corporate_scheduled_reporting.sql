@@ -1,4 +1,4 @@
-﻿create table corporate_private.report_schedules(
+create table corporate_private.report_schedules(
   company_id uuid primary key references corporate_private.companies(company_id) on delete cascade,
   cadence text not null check(cadence in ('daily','weekly','off')),
   next_run timestamptz

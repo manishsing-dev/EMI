@@ -1,4 +1,4 @@
-﻿alter table corporate_private.license_allocations add column term text not null default 'custom'
+alter table corporate_private.license_allocations add column term text not null default 'custom'
   check(term in ('custom','monthly','annual'));
 
 create function public.corporate_allocate_term(p_company uuid,p_seats integer,p_term text,p_reason text)

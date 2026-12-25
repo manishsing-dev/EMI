@@ -1,4 +1,4 @@
-﻿alter table corporate_private.license_allocations add column revision integer not null default 1;
+alter table corporate_private.license_allocations add column revision integer not null default 1;
 create table corporate_private.license_changes (
   id uuid primary key default gen_random_uuid(),
   allocation_id uuid not null references corporate_private.license_allocations(id),

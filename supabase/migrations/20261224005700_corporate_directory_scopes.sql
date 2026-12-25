@@ -1,4 +1,4 @@
-﻿alter table public.corporate_employees
+alter table public.corporate_employees
   add column unit_id uuid,
   add column work_email text check (length(work_email)<=254 and work_email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'),
   add column job_title text check(length(job_title)<=100),

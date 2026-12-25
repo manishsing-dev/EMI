@@ -1,4 +1,4 @@
-﻿insert into corporate_private.role_permissions(role, permission) values
+insert into corporate_private.role_permissions(role, permission) values
   ('company_owner','asset.read'), ('company_admin','asset.read'),
   ('it_admin','asset.read'), ('asset_manager','asset.read'), ('auditor','asset.read'),
   ('company_owner','asset.manage'), ('company_admin','asset.manage'),
