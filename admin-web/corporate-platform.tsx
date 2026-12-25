@@ -53,6 +53,26 @@ export function CorporatePlatform({ client, revision }: {
     } catch { setError("Could not update company access."); }
     finally { setBusy(false); }
   }
+  async function allocateSeats(event: FormEvent<HTMLFormElement>, company: Company) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const seats = Number(fields.get("seats") || 0);
+    const days = Number(fields.get("days") || 365);
+    const expires = new Date(Date.now() + days * 86400000).toISOString();
+    setBusy(true);
+    setError("");
+    try {
+      const result = await client.rpc("corporate_allocate_licenses", {
+        p_company: company.company_id,
+        p_seats: seats,
+        p_expires_at: expires,
+        p_reason: String(fields.get("reason") || "Platform seat allocation"),
+      });
+      if (result.error) throw result.error;
+      setRefresh(value => value + 1);
+    } catch { setError("Could not allocate license seats."); }
+    finally { setBusy(false); }
+  }
   if (!totals) return null;
   return <section className="panel">
     <h2>Platform overview</h2>
@@ -64,6 +84,12 @@ export function CorporatePlatform({ client, revision }: {
     {companies.map(company => <article key={company.company_id + company.state}>
       <h3>{company.name}</h3>
       <p>{company.state}</p>
+      {company.state === "active" && <form onSubmit={event => void allocateSeats(event, company)} style={{ marginBottom: 8 }}>
+        <label>Seats <input name="seats" type="number" min={1} max={100000} defaultValue={10} required /></label>
+        <label>Days <input name="days" type="number" min={1} max={3650} defaultValue={365} required /></label>
+        <label>Reason <input name="reason" minLength={5} maxLength={500} defaultValue="Initial license allocation" required /></label>
+        <button className="primary" disabled={busy}>Allocate seats</button>
+      </form>}
       {company.state !== "pending" && <form onSubmit={event => void change(event, company)}>
         <label>Access change reason <input name="reason" minLength={5} maxLength={500} required /></label>
         <button disabled={busy}>{company.state === "active" ? "Suspend company admin access" : "Reactivate company admin access"}</button>
