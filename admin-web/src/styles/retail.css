@@ -1869,6 +1869,56 @@
 }
 
 /* ---- Light/Dark-safe polish for DataGrid, Segmented Tabs & Search ---- */
+.app .sale-view-tabs.ds-tabs-segmented {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 0;
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+.app .sale-view-tabs.ds-tabs-segmented .ds-tab {
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 10px 2px 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.app .sale-view-tabs.ds-tabs-segmented .ds-tab.is-active {
+  background: transparent;
+  color: #0f766e;
+  border-bottom-color: #0d9488;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.app .filter-pill {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.app .filter-pill.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.app .filter-pill.active .pill-count {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
 .app .ds-tabs-segmented {
   background: var(--bg);
   border: 1px solid var(--border);
@@ -1905,6 +1955,7 @@
 .app .ds-datagrid-list-view .ds-table tbody tr td {
   background: var(--card);
   color: var(--ink);
+  border-bottom: 1px solid var(--border);
 }
 
 .app .ds-datagrid-list-view .ds-table tbody tr:hover,
@@ -1930,8 +1981,8 @@
 .app .directory.customers {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 20px;
+  border-radius: 14px;
+  padding: 16px 20px;
 }
 
 .app .directory.customers .pad,
@@ -1947,9 +1998,9 @@
 
 .app .directory.customers select {
   width: auto;
-  min-width: 165px;
-  height: 38px;
-  border-radius: 10px;
+  min-width: 155px;
+  height: 36px;
+  border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--ink);
@@ -1963,7 +2014,7 @@
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 12px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1987,6 +2038,7 @@
   text-transform: uppercase;
   color: var(--muted);
   padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
 }
 
 .app .directory.customers table.cust-table tbody tr {
@@ -2001,4 +2053,19 @@
 .app .directory.customers table.cust-table td {
   padding: 14px 12px;
   vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+}
+
+.app .directory.customers table.cust-table .cust-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+}
+
+.app .directory.customers table.cust-table .cust-icon-btn:hover {
+  background: var(--bg);
+  color: var(--ink);
 }
