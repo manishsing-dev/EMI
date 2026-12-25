@@ -1,4 +1,3 @@
-import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { ShieldCheck } from "lucide-react";
 import "../design-system/tokens.scss";
@@ -13,13 +12,8 @@ import "../design-system/utilities/shared-components.scss";
 import "../modules/dashboard/dashboard.scss";
 import "../modules/learning/learning-center.css";
 import "../design-system/utilities/application.scss";
+import { AuthProvider } from "../modules/auth/AuthContext";
 import { App } from "./App";
-
-const CorporateApplicationsLazy = lazy(() =>
-  import("../modules/corporate/pages/corporate-applications").then((m) => ({
-    default: m.CorporateApplications,
-  })),
-);
 
 const root = createRoot(document.getElementById("root")!);
 const hasSupabaseConfig =
@@ -42,28 +36,17 @@ root.render(
   </div>,
 );
 
-if (window.location.hash === "#/apply" && hasSupabaseConfig) {
-  root.render(
-    <DesignSystemProvider>
-      <Suspense
-        fallback={
-          <div className="loading">
-            <ShieldCheck /> Loading application…
-          </div>
-        }
-      >
-        <CorporateApplicationsLazy review={false} workspace={false} />
-      </Suspense>
-    </DesignSystemProvider>,
-  );
-} else if (useDemo) {
+if (useDemo) {
   import("../modules/data/lib/db")
     .then(async ({ demoWorkspace }) => {
       const workspace = await demoWorkspace();
+      const initial = await workspace.snapshot();
       root.render(
-        <DesignSystemProvider>
-          <App initial={await workspace.snapshot()} workspace={workspace} />
-        </DesignSystemProvider>,
+        <AuthProvider>
+          <DesignSystemProvider>
+            <App initial={initial} workspace={workspace} />
+          </DesignSystemProvider>
+        </AuthProvider>,
       );
     })
     .catch(() =>
@@ -88,9 +71,11 @@ if (window.location.hash === "#/apply" && hasSupabaseConfig) {
   import("../modules/auth/pages/auth")
     .then(({ Auth }) =>
       root.render(
-        <DesignSystemProvider>
-          <Auth Dashboard={App} />
-        </DesignSystemProvider>,
+        <AuthProvider>
+          <DesignSystemProvider>
+            <Auth Dashboard={App} />
+          </DesignSystemProvider>
+        </AuthProvider>,
       ),
     )
     .catch(() => root.render(<p>Unable to load sign-in. Reload the page.</p>));

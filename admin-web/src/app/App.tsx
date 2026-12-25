@@ -1,5 +1,11 @@
 import { useState } from "react";
 import { useDesignSystem } from "../design-system";
+import { useAuth } from "../modules/auth/AuthContext";
+import {
+  hashForLogicalRoute,
+  PAGE_INDEX_TO_ROUTE,
+  ROUTE_TO_PAGE_INDEX,
+} from "../modules/auth/routeResolver";
 import { useDirectory } from "../shared/hooks/directory";
 import { readInventoryIntegrationSetting, type EnrollmentStatus } from "../shared/lib/sale-utils";
 import { renderAccounts, renderEmiPlan, renderHistory, renderPerson, renderTable } from "../shared/components/RecordTables";
@@ -38,13 +44,14 @@ type Data = ReturnType<typeof derive>;
 
 export function App({ initial, workspace }: { initial: Data; workspace: Workspace }) {
   const { shop, snapshot, branches, role, signOut } = workspace;
+  const auth = useAuth();
   const owner = role === "owner";
   const clerk = role === "clerk";
   const [stale, setStale] = useState(false);
   const [corpTab, setCorpTab] = useState<"branding" | "setup" | "team" | "reports" | "support">("branding");
   const [platformTab, setPlatformTab] = useState<PlatformTab>("overview");
   const [data, refresh] = useState(initial);
-  const [page, setPage] = useState(clerk ? 2 : 0);
+  const [page, setPage] = useState<number>(() => ROUTE_TO_PAGE_INDEX[auth.currentRoute] ?? (clerk ? 2 : 0));
   const [branch, setBranch] = useState("");
   const [search, find] = useState("");
   const [filter, select] = useState("");
@@ -135,8 +142,13 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
     if (i === 2 && !inventoryIntegrationEnabled) {
       i = 3;
     }
+    const nextRoute = PAGE_INDEX_TO_ROUTE[i];
     if (i === 17) window.location.hash = SUPER_ADMIN_HASH;
-    else if (isPlatformAdminRouteHash(window.location.hash)) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    else if (nextRoute && !window.location.hash.startsWith("#/agreement/")) {
+      window.history.replaceState(null, "", hashForLogicalRoute(nextRoute));
+    } else if (isPlatformAdminRouteHash(window.location.hash)) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
     setSaleView("sales"); setPage(i); find(""); select(f); setCurrentMonthOnly(monthly); toggle(false); show(""); limit(12); window.scrollTo(0, 0);
   };
   const open = (l: Row, m = "Agreement details", tab: typeof saleTab = "overview") => {
@@ -291,11 +303,10 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
               onOpenAgreement={(loan) => open(loan)} onReload={reload} onGoInventory={() => { find(""); setPage(2); }}
             />
           )}
-          {page === 17 && platformAdminChecked && isPlatformAdmin && (
+          {page === 17 && platformAdminChecked && (
             <PlatformSuperAdminPage
               platformTab={platformTab}
               setPlatformTab={setPlatformTab}
-              userEmail={workspace.user}
               onOpenCorporateWorkspace={() => go(7)}
             />
           )}
