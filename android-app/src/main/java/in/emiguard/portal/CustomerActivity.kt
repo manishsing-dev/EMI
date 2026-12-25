@@ -5,6 +5,7 @@ import android.os.Build
 import android.content.pm.PackageManager
 import android.util.Patterns
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,6 +50,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import `in`.emiguard.portal.ui.EmiCustomerApp
+import `in`.emiguard.portal.ui.EmiLockScreen
 import `in`.emiguard.portal.ui.EmiThemeMode
 import `in`.emiguard.portal.ui.EmiguardTheme
 import `in`.emiguard.portal.ui.emiTokens
@@ -419,6 +421,7 @@ class CustomerActivity : ComponentActivity() {
     private val model by viewModels<CustomerViewModel>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val uiPrefs = getSharedPreferences("emiguard_ui_prefs", MODE_PRIVATE)
         val initialMode = EmiThemeMode.entries.firstOrNull { it.wire == uiPrefs.getString("theme_mode", "system") } ?: EmiThemeMode.SYSTEM
@@ -652,27 +655,56 @@ private fun Portal(
                         },
                     )
                 } else {
-                    EmiCustomerApp(
-                        state = state,
-                        themeMode = themeMode,
-                        onChangeTheme = onChangeTheme,
-                        notificationsGranted = notificationsGranted,
-                        downloadEnabled = !state.busy && requestedDocument == null,
-                        onRequestNotifications = {
-                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        },
-                        onRefresh = model::refresh,
-                        onScanAgreement = if (state.enrolledByDevice) null else model::redeemQrLink,
-                        onSignOut = model::signOut,
+                    val appliedState = remember(state.lastSync, state.busy) {
+                        context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                            .getString("applied_state", null)
+                    }
+                    val firstAgreement = state.agreements.optJSONObject(0)
+                    val firstId = firstAgreement?.optString("id").orEmpty()
+                    val firstPolicy = state.policies[firstId]
+                    val isFullLock = appliedState == "FULL_RESTRICTED"
+                    if (isFullLock) {
+                        EmiLockScreen(
+                            shopName = firstAgreement?.optString("shop_name").orEmpty(),
+                            shopPhone = firstAgreement?.optString("support_phone").orEmpty(),
+                            upiVpa = firstAgreement?.optString("owner_upi_vpa").orEmpty(),
+                            agreementRef = firstId.take(8).uppercase(),
+                            overdueAmountPaise = firstPolicy?.optLong("overdue_amount_paise")
+                                ?: firstAgreement?.optLong("next_due_amount") ?: 0L,
+                            dpd = firstPolicy?.optInt("dpd") ?: 0,
+                            lastSyncText = state.lastSync?.let {
+                                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+                                    .format(java.util.Date(it))
+                            } ?: "Waiting for sync",
+                            busy = state.busy,
+                            onRefreshStatus = model::refresh,
+                            onSubmitEmergencyCode = (context as? ComponentActivity)?.let { act ->
+                                { code -> model.tryEmergencyUnlock(act, code) }
+                            },
+                        )
+                    } else {
+                        EmiCustomerApp(
+                            state = state,
+                            themeMode = themeMode,
+                            onChangeTheme = onChangeTheme,
+                            notificationsGranted = notificationsGranted,
+                            downloadEnabled = !state.busy && requestedDocument == null,
+                            onRequestNotifications = {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            },
+                            onRefresh = model::refresh,
+                            onScanAgreement = if (state.enrolledByDevice) null else model::redeemQrLink,
+                            onSignOut = model::signOut,
 
-                        onRaiseDispute = model::raiseDispute,
-                        onDownload = { id, reference ->
-                            requestedDocument = id to reference
-                            val kind = if (reference == null) "agreement" else "receipt"
-                            saveDocument.launch("emiguard-$kind-${id.take(8)}.json")
-                        },
-                        onEmergencyUnlock = { activity, code -> model.tryEmergencyUnlock(activity, code) },
-                    )
+                            onRaiseDispute = model::raiseDispute,
+                            onDownload = { id, reference ->
+                                requestedDocument = id to reference
+                                val kind = if (reference == null) "agreement" else "receipt"
+                                saveDocument.launch("emiguard-$kind-${id.take(8)}.json")
+                            },
+                            onEmergencyUnlock = { activity, code -> model.tryEmergencyUnlock(activity, code) },
+                        )
+                    }
                 }
             }
         }

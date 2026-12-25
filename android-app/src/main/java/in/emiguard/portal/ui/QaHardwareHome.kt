@@ -1,270 +1,269 @@
 package `in`.emiguard.portal.ui
 
+import android.Manifest
 import android.app.Activity
+import android.app.NotificationManager
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import `in`.emiguard.portal.*
-import kotlinx.coroutines.delay
+import java.text.DateFormat
+import java.util.Date
 
+/**
+ * Stripped-down single-screen UI for the dedicated spare-handset QA build ONLY
+ * (`BuildConfig.IS_HARDWARE_QA_BUILD == true`).
+ * Normal Customer APKs keep the full dashboard; this build shows only live OS status,
+ * permissions, and the mandatory Recovery / Unlock check. Remote Lock / Unlock commands
+ * arrive from the Admin Web panel via FCM push and DeviceSyncJobService.
+ */
 @Composable
-internal fun HardwareQaPanel(onSyncNow: () -> Unit) {
-    if (!BuildConfig.IS_HARDWARE_QA_BUILD) return
+internal fun QaHardwareHome(
+    lastSyncMs: Long?,
+    busy: Boolean,
+    onSyncNow: () -> Unit,
+    onRequestNotifications: () -> Unit,
+) {
     val context = LocalContext.current
     val activity = context as? Activity
-    val compat = remember { DeviceCompatibilityEngine.inspectDevice(context) }
+    val dpm = remember { context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager }
+    val admin = remember { ComponentName(context, EmiguardDeviceAdminReceiver::class.java) }
+    val nm = remember { context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
+
     var osState by remember { mutableStateOf(DeviceControlManager.readActualOsState(context)) }
-    var recoveryVerified by remember { mutableStateOf(false) }
-    var statusNote by remember { mutableStateOf("Step 1: Run Unlock / Recovery Check before any restriction test.") }
-    var autoUnlockSeconds by remember { mutableIntStateOf(0) }
-    var confirmRelease by remember { mutableStateOf(false) }
+    var deviceAdminActive by remember { mutableStateOf(runCatching { dpm.isAdminActive(admin) }.getOrDefault(false)) }
+    var locationGranted by remember { mutableStateOf(DeviceLocationHelper.hasPermission(context)) }
+    var notifGranted by remember { mutableStateOf(nm.areNotificationsEnabled()) }
+    var recoveryCheckNote by remember { mutableStateOf("") }
+    var recoveryPassed by remember { mutableStateOf(false) }
 
-    fun refreshOs() {
+    fun refreshLocalState() {
         osState = DeviceControlManager.readActualOsState(context)
+        deviceAdminActive = runCatching { dpm.isAdminActive(admin) }.getOrDefault(false)
+        locationGranted = DeviceLocationHelper.hasPermission(context)
+        notifGranted = nm.areNotificationsEnabled()
     }
 
-    LaunchedEffect(autoUnlockSeconds) {
-        if (autoUnlockSeconds > 0) {
-            delay(1000)
-            if (autoUnlockSeconds == 1) {
-                val res = DeviceControlManager.forceEmergencyUnlock(context, activity)
-                refreshOs()
-                statusNote = if (res) "Auto-unlock complete — actual OS state refreshed." else "Auto-unlock failed — check OS state below!"
-            }
-            autoUnlockSeconds -= 1
-        }
-    }
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { refreshLocalState() }
+
+    val deviceAdminLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { refreshLocalState() }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshLocalState() }
 
     val isOwner = osState["Device Owner"]?.startsWith("YES") == true
+    val lockState = when {
+        !isOwner -> "Unlocked"
+        osState["Lock task permitted"] == "YES" -> "Fully Locked"
+        osState["Factory reset blocked"] == "YES" || osState["Uninstall blocked"] == "YES" || osState["Safe boot blocked"] == "YES" -> "Partially Locked"
+        else -> "Unlocked"
+    }
+    val lockColor = when (lockState) {
+        "Fully Locked" -> MaterialTheme.colorScheme.error
+        "Partially Locked" -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val lastSyncText = lastSyncMs?.let {
+        DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it))
+    } ?: "Waiting for sync"
 
-    Surface(
-        shape = RoundedCornerShape(EmiRadius.lg),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.25.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Header
-            Row(
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Build badge
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier.size(30.dp).clip(CircleShape).background(MaterialTheme.colorScheme.errorContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        EmiIcon(EmiIconKind.WARNING, MaterialTheme.colorScheme.error, 15.dp)
-                    }
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        "Hardware QA Self-Test",
+                        "QA HARDWARE TEST BUILD",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    Text(
+                        "v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE}) · Last sync: $lastSyncText",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
                     )
                 }
-                if (autoUnlockSeconds > 0) {
-                    Surface(shape = RoundedCornerShape(EmiRadius.pill), color = MaterialTheme.colorScheme.error) {
+            }
+
+            // Status card: Device Owner + Lock State
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Device Owner", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "Unlock in ${autoUnlockSeconds}s",
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
+                            if (isOwner) "YES" else "NO",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isOwner) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    HorizontalDivider()
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Current lock state", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            lockState,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = lockColor,
                         )
                     }
                 }
             }
 
-            Text(
-                "Local OS tests only (spare phone) — does NOT modify agreements, bypass server rules, or claim OEM/DLC authorization.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                "${compat.rawManufacturer} ${compat.model} · Android ${compat.androidRelease} (SDK ${compat.sdkInt}) · v${BuildConfig.VERSION_NAME}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            // Recessed OS State Diagnostic Block
+            // Permissions card
             Surface(
-                shape = RoundedCornerShape(EmiRadius.md),
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Live DevicePolicyManager State", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    osState.forEach { (k, v) ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(k, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                v,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (v.startsWith("YES")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Permissions", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+
+                    QaPermissionRow(
+                        label = "Device Admin",
+                        granted = deviceAdminActive,
+                        onRequest = {
+                            val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                                .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin)
+                            runCatching { deviceAdminLauncher.launch(intent) }
+                        },
+                    )
+                    HorizontalDivider()
+                    QaPermissionRow(
+                        label = "Location",
+                        granted = locationGranted,
+                        onRequest = {
+                            locationLauncher.launch(
+                                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                             )
-                        }
-                    }
+                        },
+                    )
+                    HorizontalDivider()
+                    QaPermissionRow(
+                        label = "Notifications",
+                        granted = notifGranted,
+                        onRequest = {
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                onRequestNotifications()
+                            } else {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                    )
+                                }
+                            }
+                        },
+                    )
                 }
             }
 
-            // Status Note Banner
-            Surface(
-                shape = RoundedCornerShape(EmiRadius.sm),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                modifier = Modifier.fillMaxWidth(),
+            // Mandatory Recovery / Unlock Check button
+            Button(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                onClick = {
+                    val ok = DeviceControlManager.forceEmergencyUnlock(context, activity)
+                    refreshLocalState()
+                    recoveryPassed = ok
+                    recoveryCheckNote = if (ok) {
+                        "Recovery / Unlock check PASSED — ready for remote lock tests from Admin Web."
+                    } else {
+                        "Recovery / Unlock check FAILED — verify Device Owner is active."
+                    }
+                },
             ) {
-                Text(statusNote, modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
+                Text(if (recoveryPassed) "Recovery / Unlock Check Passed (Re-run)" else "Run Recovery / Unlock Check")
+            }
+            if (recoveryCheckNote.isNotEmpty()) {
+                Text(
+                    recoveryCheckNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (recoveryPassed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                )
             }
 
-            // Ordered 3-step self-tests
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(EmiRadius.md),
-                    enabled = isOwner && EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED,
-                    onClick = {
-                        val ok = DeviceControlManager.forceEmergencyUnlock(context, activity)
-                        refreshOs()
-                        recoveryVerified = ok
-                        statusNote = if (ok) "Recovery verified! Partial & Full Lock self-tests unlocked." else "Recovery check failed — do not run lock tests."
-                    },
-                ) { Text("1. Run Unlock / Recovery Check (Required)") }
-
+            // Minimal actions: Sync now + Emergency Dial 112
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    shape = RoundedCornerShape(EmiRadius.md),
-                    enabled = isOwner && recoveryVerified && EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED,
+                    modifier = Modifier.weight(1f),
+                    enabled = !busy,
                     onClick = {
-                        val res = DeviceControlManager.applyPlanVerified(
-                            context, activity,
-                            PolicyEnforcementPlan(
-                                effectiveTier = PolicyTier.PARTIAL,
-                                lockTaskEnabled = false,
-                                disallowFactoryReset = true,
-                                disallowSafeBoot = true,
-                                disallowAppsControl = true,
-                                clearDeviceOwner = false,
-                                simulatedOnly = false,
-                            ),
-                        )
-                        refreshOs()
-                        if (res.ok) autoUnlockSeconds = 15
-                        statusNote = "Partial Lock OS result: ${res.verifiedState} ${res.detail} (auto-unlocks in 15s)."
-                    },
-                ) { Text("2. Test Partial Lock (15s auto-unlock)") }
-
-                OutlinedButton(
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    shape = RoundedCornerShape(EmiRadius.md),
-                    enabled = isOwner && recoveryVerified && EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED,
-                    onClick = {
-                        val res = DeviceControlManager.applyPlanVerified(
-                            context, activity,
-                            PolicyEnforcementPlan(
-                                effectiveTier = PolicyTier.FULL,
-                                lockTaskEnabled = true,
-                                disallowFactoryReset = true,
-                                disallowSafeBoot = true,
-                                disallowAppsControl = true,
-                                clearDeviceOwner = false,
-                                simulatedOnly = false,
-                            ),
-                        )
-                        refreshOs()
-                        if (res.ok) autoUnlockSeconds = 20
-                        statusNote = "Full Lock OS result: ${res.verifiedState} ${res.detail} (auto-unlocks in 20s)."
-                    },
-                ) { Text("3. Test Full Lock (20s auto-unlock)") }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // Utility Grid
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = RoundedCornerShape(EmiRadius.md),
-                    onClick = {
-                        autoUnlockSeconds = 0
-                        val ok = DeviceControlManager.forceEmergencyUnlock(context, activity)
-                        refreshOs()
-                        statusNote = if (ok) "Unlocked & OS state refreshed." else "Unlock call returned false."
-                    },
-                ) { Text("Unlock now") }
-                OutlinedButton(
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = RoundedCornerShape(EmiRadius.md),
-                    onClick = {
-                        refreshOs()
+                        refreshLocalState()
                         onSyncNow()
-                        statusNote = "OS state & sync refreshed."
                     },
-                ) { Text("Refresh") }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ) { Text(if (busy) "Syncing…" else "Sync now") }
                 OutlinedButton(
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = RoundedCornerShape(EmiRadius.md),
+                    modifier = Modifier.weight(1f),
                     onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"))) }
                     },
                 ) { Text("Dial 112") }
-                OutlinedButton(
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = RoundedCornerShape(EmiRadius.md),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-                    enabled = isOwner,
-                    onClick = { confirmRelease = true },
-                ) { Text("Release DO", color = MaterialTheme.colorScheme.error) }
             }
+        }
+    }
+}
 
-            if (confirmRelease) {
-                AlertDialog(
-                    onDismissRequest = { confirmRelease = false },
-                    shape = RoundedCornerShape(EmiRadius.xl),
-                    title = { Text("Confirm Permanent Release Test") },
-                    text = { Text("This clears Device Owner ownership on this spare phone immediately and verifies !isDeviceOwnerApp().") },
-                    confirmButton = {
-                        Button(
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                            onClick = {
-                                confirmRelease = false
-                                autoUnlockSeconds = 0
-                                val res = DeviceControlManager.applyPlanVerified(
-                                    context, activity,
-                                    PolicyEnforcementPlan(
-                                        effectiveTier = PolicyTier.RELEASED,
-                                        lockTaskEnabled = false,
-                                        disallowFactoryReset = false,
-                                        disallowSafeBoot = false,
-                                        disallowAppsControl = false,
-                                        clearDeviceOwner = true,
-                                        simulatedOnly = false,
-                                    ),
-                                )
-                                refreshOs()
-                                statusNote = "Release OS result: ${res.verifiedState} ${res.detail}"
-                            },
-                        ) { Text("Release now") }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { confirmRelease = false }) { Text("Cancel") }
-                    },
-                )
-            }
+@Composable
+private fun QaPermissionRow(label: String, granted: Boolean, onRequest: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                if (granted) "Granted" else "Not Granted",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+        }
+        if (!granted) {
+            OutlinedButton(onClick = onRequest) { Text("Request") }
+        } else {
+            Text("OK", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
