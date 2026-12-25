@@ -44,6 +44,17 @@ $$;
 revoke all on function corporate_private.record_verified_policy_receipt(uuid,uuid,text,integer,text,timestamptz)
 from public, anon, authenticated;
 
+create table corporate_private.device_release_receipts (
+  company_id uuid not null,
+  identity_id uuid not null,
+  receipt_reference text not null,
+  recorded_at timestamptz not null default now(),
+  primary key(company_id,identity_id),
+  foreign key(company_id,identity_id) references corporate_private.device_identities(company_id,id)
+);
+alter table corporate_private.device_release_receipts enable row level security;
+revoke all on corporate_private.device_release_receipts from public, anon, authenticated;
+
 create function corporate_private.record_verified_device_release(
   p_company uuid,p_identity uuid,p_provider_reference text,p_receipt_reference text
 )
@@ -64,17 +75,6 @@ begin
 end
 $$;
 revoke all on function corporate_private.record_verified_device_release(uuid,uuid,text,text) from public, anon, authenticated;
-
-create table corporate_private.device_release_receipts (
-  company_id uuid not null,
-  identity_id uuid not null,
-  receipt_reference text not null,
-  recorded_at timestamptz not null default now(),
-  primary key(company_id,identity_id),
-  foreign key(company_id,identity_id) references corporate_private.device_identities(company_id,id)
-);
-alter table corporate_private.device_release_receipts enable row level security;
-revoke all on corporate_private.device_release_receipts from public, anon, authenticated;
 
 create function public.corporate_asset_policy_status(p_company uuid,p_asset uuid)
 returns table(desired_version integer,outcome text,observed_at timestamptz)

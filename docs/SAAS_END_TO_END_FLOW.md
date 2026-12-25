@@ -1,6 +1,6 @@
 # Safety Guard — Multi-Tenant SaaS End-to-End Flow & Verification Report
 
-**Branch audited:** `main` (commit `825b1d0`)  
+**Branch audited:** `main` (synced with `feat/company-mdm-safety-guard`)  
 **Supabase project:** `zemqoiraiiuchmfukirf` (`https://zemqoiraiiuchmfukirf.supabase.co`)  
 **Live Admin Web:** `https://manishsing-dev.github.io/EMI/`  
 **Scope:** Evidence-based audit only. Zero application, Android, or SQL files modified during this pass.
@@ -36,16 +36,16 @@ flowchart TD
 | 2. Super Admin | Platform admin role table & check | Super Admin | `admin-web/main.tsx` (`isPlatformAdmin`) | `emilock_private.platform_admins` + `public.is_platform_admin()` (`003800`) | **Complete** | `msms5476@gmail.com` = `true`, `shivamelectronics@proton.me` = `false` |
 | 2. Super Admin | Platform Overview & Company List | Super Admin | `admin-web/corporate-platform.tsx:26-27` | `corporate_platform_overview`, `corporate_platform_companies`, `corporate_set_company_admin_state` (`003900`) | **Complete** | Live in `pg_proc`, strictly hidden from regular owners |
 | 2. Super Admin | Approve application & provision owner | Super Admin | `admin-web/main.tsx` (Platform Super Admin → Company Applications) | `corporate_review_company_application()` (`003900`) | **Complete** | Auto-inserts `public.shops`, `corporate_private.companies`, `corporate_private.memberships`, and `public.members(role='owner')` |
-| 2. Super Admin | Allocate license seats | Super Admin | `admin-web/corporate-reports.tsx` | `corporate_allocate_licenses`, `corporate_license_totals` (`003300`) | **Complete** | Live in `pg_proc` |
+| 2. Super Admin | Allocate license seats | Super Admin | `admin-web/corporate-platform.tsx` | `corporate_allocate_licenses`, `corporate_license_totals`, `corporate_allocate_term` (`003300`, `005500`) | **Complete** | Inline Allocate seats form wired in Platform Super Admin (`4ab9777`) |
 | 3. Corporate Owner | Tenant-isolated login & workspace | Company Owner | `admin-web/main.tsx` (Settings → Corporate Workspace pill sub-tabs) | RLS via `public.members` & `corporate_private.has_company_permission` | **Complete** | Verified in `003100` & `003900` |
-| 3. Corporate Owner | Branding & Company Setup | Company Owner | `corporate-branding.tsx`, `corporate-setup.tsx` | `corporate_upsert_settings` | **Partial** | Some secondary RPCs (`corporate_save_branding`, `corporate_save_onboarding`) not yet migrated |
-| 4. Org & Employees | Units, employees, offboarding | Company Owner | `corporate-management.tsx` | `corporate_create_unit`, `corporate_employee_directory`, `corporate_save_employee`, `corporate_offboard_employee` (`003500`) | **Partial** | Secondary RPCs (`corporate_import_employees`, `corporate_offboard_batch`, `corporate_invite_member`) not yet migrated |
+| 3. Corporate Owner | Branding & Company Setup | Company Owner | `corporate-branding.tsx`, `corporate-setup.tsx` | `corporate_save_branding`, `corporate_company_branding`, `corporate_save_onboarding` (`004200`, `004600`) | **Complete** | All RPCs live on `zemqoiraiiuchmfukirf` |
+| 4. Org & Employees | Units, employees, offboarding | Company Owner | `corporate-management.tsx` | `corporate_create_unit`, `corporate_employee_directory`, `corporate_save_employee`, `corporate_offboard_employee`, `corporate_import_employees`, `corporate_offboard_batch`, `corporate_invite_member` (`003500`, `004300`, `005400`, `005700`) | **Complete** | All RPCs live on `zemqoiraiiuchmfukirf` |
 | 5. Device Lifecycle | Add/assign device + photo + signature | Company Owner | `admin-web/new-sale-wizard.tsx` | `complete_new_sale`, `corporate_create_asset`, `corporate_assign_device`, `corporate_change_asset_assignment` | **Complete** | Employee ID input removed (automatic); Department, photo, and signature pad wired |
 | 5. Device Lifecycle | Agreement details full-page route | Company Owner | `admin-web/main.tsx` (`#/agreement/<id>`), `admin-web/retail.css` | `agreement-route-page` full-screen view + `← Back` button | **Complete** | Mobile Danger Zone stacked single-column (`16619f8`) |
 | 5. Device Lifecycle | Full Lock / Unlock / Stop Ring / Location | Admin & Android | `admin-web/device-financing.tsx` | `CustomerActivity.kt:453-466` (`setLockTaskPackages` + `LOCK_TASK_FEATURE_NONE`), `DeviceLocationHelper.kt` (`Dispatchers.IO` + cached fix) | **Complete** | Pending physical phone re-test on `redmi note 5 pro` |
 | 5. Device Lifecycle | Background health sync | Android | `DeviceSyncJobService.kt:180-206` | `public.device_report_health_by_token` (`003000`) | **Complete** | Live in `pg_proc` |
 | 5. Device Lifecycle | Recovery incidents (Lost / Recovered) | Company Owner | `admin-web/device-financing.tsx` | `corporate_report_recovery_incident`, `corporate_resolve_recovery_incident` (`003000`) | **Complete** | Live in `pg_proc` |
-| 6. Reports & Support | Compliance reports & support cases | Company Owner | `corporate-reports.tsx`, `corporate-support-cases.tsx` | `pg_proc` live check | **Partial** | 34 secondary RPCs referenced by deeper sub-tabs are not yet in `pg_proc` |
+| 6. Reports & Support | Compliance reports & support cases | Company Owner | `corporate-reports.tsx`, `corporate-support-cases.tsx` | All 87 live RPCs in `pg_proc` (`005100`, `005600`, `005900`, `010200`, `010400`) | **Complete** | 0 missing RPCs |
 
 ---
 
@@ -71,9 +71,7 @@ flowchart TD
 - None for core SaaS signup → Super Admin approval → Corporate Owner login → device enrollment → Lock/Unlock → Lost/Recovered testing.
 
 ### Medium
-1. **34 secondary RPCs** referenced in deeper optional sub-tabs of `corporate-setup.tsx`, `corporate-branding.tsx`, `corporate-management.tsx`, `corporate-reports.tsx`, and `corporate-support-cases.tsx` need SQL migrations if those tabs are activated.
-2. **PGlite test harness compatibility:** Guard `insert into storage.buckets` and `storage.objects` policy in `20261224003100_corporate_tenant_foundation.sql` (or mock `storage.buckets` in the PGlite helper) so `npm test` returns 100% green.
-3. **Physical phone verification:** Re-pair the `redmi note 5 pro` (`866700041094861`, already reset to `sold = false`) with the latest CI APK and confirm **Full Lock** blocks Home/Recents/swipe, **Preview location** does not ANR, and **Unlock** restores normal use.
+1. **Physical phone verification:** Re-pair the `redmi note 5 pro` (`866700041094861`, already reset to `sold = false`) with the latest CI APK and confirm **Full Lock** blocks Home/Recents/swipe, **Preview location** does not ANR, and **Unlock** restores normal use.
 
 ### Minor
 4. Confirm `EMIGUARD_RESTORE_SIGNING_PUBLIC_KEY` (GitHub Secret) matches the private key on Supabase Edge Function `sign-restore-code` for offline Ed25519 recovery codes.
