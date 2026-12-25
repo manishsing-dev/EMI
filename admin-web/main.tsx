@@ -145,6 +145,7 @@ import { useModalEffects } from "./src/app/hooks/useModalEffects";
 import { useModalSubmit } from "./src/app/hooks/useModalSubmit";
 import { DashboardPage } from "./src/modules/dashboard/pages/DashboardPage";
 import { SalesCollectionsPage } from "./src/modules/sales/pages/SalesCollectionsPage";
+import { SecondaryRoutePanels } from "./src/modules/sales/pages/SecondaryRoutePanels";
 export function App({
   initial,
   workspace,
@@ -715,55 +716,28 @@ export function App({
           {page === 5 && (
             <DisputesPage cases={cases} list={list} renderTable={table} renderPerson={person} />
           )}
-          {page === 3 && saleView === "incidents" && workspace.securityIncidentIndex && (
-            <SecurityIncidentIndex api={workspace.securityIncidentIndex} loans={list} revision={deviceRevision} openSale={open} />
-          )}
-          {page === 3 && saleView === "returns" && workspace.returns && <Suspense fallback={<p role="status">Loading returns…</p>}>
-            <Returns key={branch} shopName={workspace.name} owner={owner} api={workspace.returns} loans={list} stock={stock} revision={deviceRevision} reload={async()=>refresh(await snapshot())}/>
-          </Suspense>}
-          {page === 14 && (owner && workspace.compliance ? (
-            <OwnerPayments workspace={workspace} settings={()=>setPage(7)}/>
-          ) : (
-            <section className="panel">
-              <h2>Payments &amp; UPI Verification</h2>
-              <p>Hosted UPI verification is available when connected to Supabase staging. In local simulation mode, open any sale from <strong>Sales</strong> to record EMI payments and inspect receipts.</p>
-              <button type="button" className="primary" onClick={() => go(3)}>Open Sales</button>
-            </section>
-          ))}
-          {page === 13 && (workspace.push ? (
-            <Suspense fallback={<p role="status">Loading diagnostics…</p>}>
-              <PushConsole load={workspace.push} loans={list} branch={branch} revision={deviceRevision} />
-            </Suspense>
-          ) : (
-            <section className="panel">
-              <h2>Push diagnostics</h2>
-              <p>FCM push delivery logs require hosted Supabase and Firebase configuration. Device commands and simulated ACKs are ready in <strong>Device financing</strong> or directly inside any opened sale.</p>
-              <button type="button" className="primary" onClick={() => go(8)}>Open Device financing</button>
-            </section>
-          ))}
-          {page === 12 && !clerk && (workspace.shift ? (
-            <Shifts revision={cashRevision} key={"shift-"+shop} owner={owner} branches={branches} api={workspace.shift} />
-          ) : (
-            <section className="panel">
-              <h2>Cash management</h2>
-              <p>Shift handover and cash close ledgers run on hosted Supabase. In local simulation mode, review live collections under <strong>Reports</strong>.</p>
-              <button type="button" className="primary" onClick={() => go(6)}>Open Reports</button>
-            </section>
-          ))}
-          {[6,12].includes(page) && !clerk && workspace.cashClose && (
-            <CashClose revision={cashRevision} key={shop} api={workspace.cashClose} />
-          )}
-          {page === 15 && (workspace.returns ? (
-            <Suspense fallback={<p role="status">Loading returns…</p>}>
-              <Returns key={branch} shopName={workspace.name} owner={owner} api={workspace.returns} loans={list} stock={stock} revision={deviceRevision} reload={async()=>refresh(await snapshot())}/>
-            </Suspense>
-          ) : (
-            <section className="panel">
-              <h2>Returns &amp; refunds</h2>
-              <p>Full return &amp; refund workflows require hosted Supabase. In local simulation mode, manage agreements and dispute holds directly in <strong>Sales</strong> or <strong>Disputes</strong>.</p>
-              <button type="button" className="primary" onClick={() => go(3)}>Open Sales</button>
-            </section>
-          ))}
+          <SecondaryRoutePanels
+            page={page}
+            saleView={saleView}
+            workspace={workspace}
+            shop={shop}
+            owner={owner}
+            clerk={clerk}
+            branch={branch}
+            branches={branches}
+            search={search}
+            today={today}
+            list={list}
+            rows={rows}
+            stock={stock}
+            deviceRevision={deviceRevision}
+            cashRevision={cashRevision}
+            go={go}
+            setPage={setPage}
+            open={open}
+            onReload={async () => refresh(await snapshot())}
+            onLaunchTour={() => setTourOpen(true)}
+          />
           {page === 6 && <ReportsPage branch={branch} list={list} ledger={ledger} />}
           {page === 7 && (workspace.staff || workspace.branchAdmin || workspace.integrations) && (
             <div className="ds-tabs ds-tabs-segmented sale-view-tabs settings-tabs" role="tablist" aria-label="Settings sections">
@@ -818,40 +792,6 @@ export function App({
           {page === 7 && settingsTab === "branches" && workspace.branchAdmin && <BranchAdmin api={workspace.branchAdmin} branches={branches} revision={staffRevision} />}
           {page === 7 && settingsTab === "staff" && workspace.staff && <Staff key={shop+"-"+branch} revision={staffRevision} workspace={workspace} loans={list} reload={async()=>refresh(await snapshot())} inventory={()=>{find("");setPage(2)}} />}
           {page === 7 && settingsTab === "general" && <ComplianceSettings workspace={workspace} />}
-          {page === 8 && !clerk && (
-            <DeviceFinancing revision={deviceRevision}
-              workspace={workspace}
-              loans={rows}
-              today={today}
-              branch={branch}
-              search={search}
-              onOpenAgreement={(loan) => open(loan)}
-            />
-          )}
-          {page === 9 && !clerk && (
-            <Guarantors
-              workspace={workspace}
-              loans={list}
-              search={search}
-              onOpenAgreement={(loan) => open(loan)}
-            />
-          )}
-          {page === 10 && !clerk && (
-            <DeviceCompatibility workspace={workspace} />
-          )}
-          {page === 11 && (
-            <Suspense fallback={<div className="loading">Loading Learning Center…</div>}>
-              <LearningCenter
-                onLaunchTour={() => setTourOpen(true)}
-                onNavigate={(idx) => go(idx)}
-              />
-            </Suspense>
-          )}
-          {page === 16 && (
-            <Suspense fallback={<div className="loading">Loading design system…</div>}>
-              <DesignSystemPreview />
-            </Suspense>
-          )}
           {page === 7 && settingsTab === "general" && (
             <GeneralSettingsPanel
               workspace={workspace}
