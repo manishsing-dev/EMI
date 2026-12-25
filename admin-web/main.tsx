@@ -143,6 +143,7 @@ import { usePlatformAdmin } from "./src/app/hooks/usePlatformAdmin";
 import { useRealtimeSync } from "./src/app/hooks/useRealtimeSync";
 import { useModalEffects } from "./src/app/hooks/useModalEffects";
 import { useModalSubmit } from "./src/app/hooks/useModalSubmit";
+import { DashboardPage } from "./src/modules/dashboard/pages/DashboardPage";
 export function App({
   initial,
   workspace,
@@ -623,131 +624,33 @@ export function App({
             )}
           </div>
           {page === 0 && (
-            <>
-              <div className="metrics dashboard-metrics">
-                {metrics.map(([label, value, Icon, color, sub, i, f]) => (
-                  <button
-                    key={label}
-                    data-tone={color}
-                    onClick={() => go(i, f, label === "Collected this month")}
-                  >
-                    <div className="row">
-                      <span>{label}</span>
-                      <em className={color}>
-                        <Icon />
-                      </em>
-                    </div>
-                    <strong>{money(value)}</strong>
-                    <small>{sub}</small>
-                  </button>
-                ))}
-              </div>
-
-              <Tabs<DashboardSection>
-                id="dashboard-sections"
-                label="Dashboard sections"
-                active={dashboardTab}
-                onChange={changeDashboardTab}
-                className="dashboard-section-tabs"
-                items={[
-                  { key: "overview", label: "Overview" },
-                  ...(owner ? [{ key: "staff" as const, label: "Team activity" }] : []),
-                  { key: "emis", label: "EMI watchlist" },
-                  ...(owner ? [{ key: "devices" as const, label: "Device controls" }] : []),
-                  { key: "insights", label: "Insights" },
-                ]}
-              />
-              <div
-                id={`dashboard-sections-panel-${encodeURIComponent(dashboardTab)}`}
-                role="tabpanel"
-                aria-labelledby={`dashboard-sections-tab-${encodeURIComponent(dashboardTab)}`}
-                tabIndex={0}
-                className="dashboard-tab-panel"
-              >
-                {dashboardTab === "overview" && (
-                  <div className="dashboard-overview-panels">
-                    <PortfolioPulse
-                      loans={list}
-                      ledger={ledger}
-                      today={today}
-                      customers={branch ? new Set(list.map((l) => l.customer)).size : customers.length}
-                      go={go}
-                      branch={branch}
-                      branches={branches}
-                      onBranchChange={setBranch}
-                      dateValue={portfolioDate}
-                      onDateChange={setPortfolioDate}
-                      periodDays={insightsPeriod}
-                      onPeriodChange={setInsightsPeriod}
-                    />
-                    {owner && workspace.summary && (
-                      <section className="dashboard-widget dashboard-operations">
-                        <div className="dashboard-widget-heading">
-                          <div>
-                            <span className="dashboard-eyebrow">DEVICE &amp; CASH</span>
-                            <h2>Operations snapshot</h2>
-                          </div>
-                        </div>
-                        <Operations
-                          key={branch}
-                          branch={branch}
-                          revision={deviceRevision + "-" + cashRevision}
-                          load={workspace.summary}
-                          go={go}
-                        />
-                      </section>
-                    )}
-                  </div>
-                )}
-                {dashboardTab === "staff" && owner && (
-                  <TeamPerformance
-                    workspace={workspace}
-                    loans={list}
-                    payments={ledger}
-                    onManage={() => {
-                      setSettingsTab("staff");
-                      go(7);
-                    }}
-                  />
-                )}
-                {dashboardTab === "emis" && (
-                  <UpcomingEmis loans={list} today={today} open={open} />
-                )}
-                {dashboardTab === "devices" && owner && (
-                  <DeviceFinancing
-                    key={`dashboard-device-${branch}`}
-                    compact
-                    initialLoan={rows.find((loan) => loan.balance > 0)?.id}
-                    revision={deviceRevision}
-                    workspace={workspace}
-                    loans={list}
-                    today={today}
-                    branch={branch}
-                    search=""
-                    onOpenAgreement={(loan) => open(loan, "Agreement details", "device")}
-                    onOpenFullControls={() => go(8)}
-                  />
-                )}
-                {dashboardTab === "insights" && (
-                  <PortfolioPulse
-                    loans={list}
-                    ledger={ledger}
-                    today={today}
-                    customers={branch ? new Set(list.map((l) => l.customer)).size : customers.length}
-                    go={go}
-                    branch={branch}
-                    branches={branches}
-                    onBranchChange={setBranch}
-                    dateValue={portfolioDate}
-                    onDateChange={setPortfolioDate}
-                    periodDays={insightsPeriod}
-                    onPeriodChange={setInsightsPeriod}
-                    showSummary={false}
-                    showInsights
-                  />
-                )}
-              </div>
-            </>
+            <DashboardPage
+              metrics={metrics}
+              owner={owner}
+              workspace={workspace}
+              dashboardTab={dashboardTab}
+              changeDashboardTab={changeDashboardTab}
+              list={list}
+              rows={rows}
+              ledger={ledger}
+              today={today}
+              customersCount={branch ? new Set(list.map((l) => l.customer)).size : customers.length}
+              branch={branch}
+              branches={branches}
+              setBranch={setBranch}
+              portfolioDate={portfolioDate}
+              setPortfolioDate={setPortfolioDate}
+              insightsPeriod={insightsPeriod}
+              setInsightsPeriod={setInsightsPeriod}
+              deviceRevision={deviceRevision}
+              cashRevision={cashRevision}
+              go={go}
+              open={open}
+              onManageStaff={() => {
+                setSettingsTab("staff");
+                go(7);
+              }}
+            />
           )}
           {page === 1 && (
             <WorkersPage
