@@ -1,7 +1,7 @@
 import {Integrations} from "./integrations";
 import {BranchAdmin} from "./src/modules/branches/pages/branches";
 import { Operations } from "./src/modules/dashboard/components/operations";
-import { Archive } from "./archive";
+import { Archive } from "./src/modules/data/pages/archive";
 import { Shifts } from "./shifts";
 import { PortfolioPulse } from "./src/modules/dashboard/components/portfolio-pulse";
 import { TeamPerformance, UpcomingEmis } from "./src/modules/dashboard/components/dashboard-widgets";
@@ -45,7 +45,7 @@ import { NewSaleWizard, type RegistrationPrefill } from "./new-sale-wizard";
 import { QrCodeSvg } from "./src/shared/components/qr-code";
 import { ReleaseWizard } from "./release-wizard";
 import { VoidWizard } from "./void-wizard";
-import { DataManagement } from "./data-management";
+import { DataManagement } from "./src/modules/data/pages/data-management";
 import {
   ENROLLMENT_LABELS,
   FINANCIAL_STATE_LABELS,
@@ -3460,7 +3460,7 @@ if (window.location.hash === "#/apply" && hasSupabaseConfig) {
     </DesignSystemProvider>,
   );
 } else if (useDemo) {
-  import("./db")
+  import("./src/modules/data/lib/db")
     .then(async ({ demoWorkspace }) => {
       const workspace = await demoWorkspace();
       root.render(

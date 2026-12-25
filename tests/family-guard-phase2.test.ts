@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
-import { bootstrap } from "../admin-web/demo.ts";
+import { bootstrap } from "../admin-web/src/modules/data/lib/demo.ts";
 
 const sha256 = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
 

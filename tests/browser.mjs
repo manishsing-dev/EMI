@@ -168,7 +168,7 @@ try {
   await page.getByText("Test case").waitFor();
   // Keep an older balance unpaid and place the next installment on today.
   await page.evaluate(async () => {
-    const { db } = await import("/admin-web/db.ts");
+    const { db } = await import("/admin-web/src/modules/data/lib/db.ts");
     await db.exec(`
       reset role;
       update installments

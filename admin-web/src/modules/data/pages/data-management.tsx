@@ -8,10 +8,10 @@ import {
   ShieldCheck,
   Search,
 } from "lucide-react";
-import type { Row, Workspace } from "./src/shared/types/model";
-import { date, money } from "./src/shared/components/charts";
-import { downloadBlob } from "./src/shared/lib/pdf";
-import { FINANCIAL_STATE_LABELS, deriveFinancialState } from "./src/shared/lib/sale-utils";
+import type { Row, Workspace } from "../../../shared/types/model";
+import { date, money } from "../../../shared/components/charts";
+import { downloadBlob } from "../../../shared/lib/pdf";
+import { FINANCIAL_STATE_LABELS, deriveFinancialState } from "../../../shared/lib/sale-utils";
 
 type Category =
   | "agreements"

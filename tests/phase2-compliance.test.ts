@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { bootstrap, seed, session, shop } from "../admin-web/demo.ts";
+import { bootstrap, seed, session, shop } from "../admin-web/src/modules/data/lib/demo.ts";
 
 const sql = (file: string) =>
   readFileSync("supabase/migrations/" + file + ".sql", "utf8");

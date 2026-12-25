@@ -297,7 +297,7 @@ export type Workspace = {
   push?: import("../../../push-console").PushApi;
   summary?: import("../../modules/dashboard/components/operations").LoadSummary;
   watch?: import("../lib/realtime").Watch;
-  archive?: import("../../../archive").ArchiveApi;
+  archive?: import("../../modules/data/pages/archive").ArchiveApi;
   manageBorrowerLink?: (loan:string,revoke:boolean)=>Promise<string|null>;
   shift?: import("../../../shifts").ShiftApi;
   cashClose?: import("../../../cash-close").CloseApi;

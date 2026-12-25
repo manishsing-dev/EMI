@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import migration from "../supabase/migrations/20261220160209_core.sql?raw";
+import migration from "../../../../../supabase/migrations/20261220160209_core.sql?raw";
 import { bootstrap, seed, session } from "./demo";
 export const db = new PGlite("idb://emiguard-retail-v1");
 export async function start() {
@@ -12,7 +12,7 @@ export async function start() {
     });
   await db.exec(session);
 }
-import { derive, type Row, type Workspace } from "./src/shared/types/model";
+import { derive, type Row, type Workspace } from "../../../shared/types/model";
 import { shop } from "./demo";
 export async function query(sql: string, params: any[] = []) {
   return (await db.query<Row>(sql, params)).rows;

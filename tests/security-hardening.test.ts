@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { bootstrap } from "../admin-web/demo.ts";
+import { bootstrap } from "../admin-web/src/modules/data/lib/demo.ts";
 
 test("security hardening audit: private RLS, 20 FK indexes, RPC revocation guards, multi-role isolation & payment integrity", async (t) => {
   const db = new PGlite({ extensions: { pgcrypto } });

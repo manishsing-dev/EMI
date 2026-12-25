@@ -38,7 +38,7 @@ Every finding below is backed by direct source inspection, test execution, or li
    - `hosted.ts:246` caps `storage.list` at `100` files; `hosted.ts:260` `listKycMeta()` has no pagination.
 
 7. **`INV-02` — Optional Inventory Integration Toggle Is localStorage-Only (P1)**
-   - `admin-web/data-management.tsx:263` and `admin-web/src/shared/lib/sale-utils.ts:624` read/write `emiguard-inventory-integration-v1` in `localStorage` only.
+   - `admin-web/src/modules/data/pages/data-management.tsx:263` and `admin-web/src/shared/lib/sale-utils.ts:624` read/write `emiguard-inventory-integration-v1` in `localStorage` only.
    - Never calls `public.set_inventory_integration` (`20261223001200`, which itself returns `404 / PGRST202` on staging).
 
 8. **`ENR-05` — Android Revoked Enrollment Token Bypasses State D (P1)**
@@ -46,7 +46,7 @@ Every finding below is backed by direct source inspection, test execution, or li
    - Result: revoked enrollment tokens stay stored and users see a generic `login_failed` error instead of recovery guidance.
 
 9. **`SYS-05` — Local Demo Mode PGlite Schema Drift (P2)**
-   - `admin-web/db.ts:2` loads **only** `20261220160209_core.sql`, missing all **38** subsequent migrations, tables, and RPCs.
+   - `admin-web/src/modules/data/lib/db.ts:2` loads **only** `20261220160209_core.sql`, missing all **38** subsequent migrations, tables, and RPCs.
 
 ## 2. Backend-Only Features (2)
 

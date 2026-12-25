@@ -19,7 +19,7 @@
   - Fixes `void_wrong_sale` so it no longer orphans enrolled Android devices: when real enrollment evidence exists (`device_enrolled`/`verified`, `device_heartbeats`, or `device_owner_dpc` status) and release is not yet confirmed (`RELEASED_COMPLETED` heartbeat or `release_receipts`), `device_enrollment_tokens` is preserved and a `release_permanently` command is queued with `release_status = 'pending'`.
   - Adds non-destructive `cancel_agreement`, `archive_agreement`, `set_inventory_integration`, and `data_management_summary` RPCs (owner + AAL2 for mutations; owner read-only for summary).
   - Adds `shops.inventory_integration_enabled` (defaults `true` for backward compatibility); when `false`, voiding never modifies `public.devices.sold`.
-  - Adds dedicated `VoidWizard` (`admin-web/void-wizard.tsx`) and `Settings → Data management` (`admin-web/data-management.tsx`).
+  - Adds dedicated `VoidWizard` (`admin-web/void-wizard.tsx`) and `Settings → Data management` (`admin-web/src/modules/data/pages/data-management.tsx`).
 - **Android Privacy & Disclosure Alignment (`android-app/src/main/res/values/strings.xml`):**
   - Updated device admin description and privacy notice to transparently reflect opt-in, permission-gated recovery location.
 - **Reproducible Cross-Platform Build Scripts:**
