@@ -1,4 +1,4 @@
-﻿create function public.corporate_device_assignment_summary(p_identity uuid,p_credential text)
+create function public.corporate_device_assignment_summary(p_identity uuid,p_credential text)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   summary jsonb;

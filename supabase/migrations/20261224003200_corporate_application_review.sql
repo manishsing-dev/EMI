@@ -1,4 +1,4 @@
-﻿-- Application review grants no access to existing tenant records.
+-- Application review grants no access to existing tenant records.
 create table corporate_private.company_applications (
   id uuid primary key default gen_random_uuid(),
   applicant_id uuid not null references auth.users(id),

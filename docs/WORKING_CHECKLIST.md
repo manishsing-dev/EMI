@@ -4,13 +4,13 @@ Release status **BLOCKED**. This supplements IMPLEMENTATION_VALIDATION.md. Check
 
 | Previous gap | Local changes and files | Evidence and remaining work |
 | --- | --- | --- |
-| Dashboard polling | 28 workspace_signals, operations_summary, admin-web/realtime.ts, main.tsx, operations.tsx | SANDBOX VERIFIED for scoped signals, totals and deduplication. Hosted reconnects, multi-tab behavior and branch freshness need integration testing. |
+| Dashboard polling | 28 workspace_signals, operations_summary, admin-web/src/shared/lib/realtime.ts, main.tsx, operations.tsx | SANDBOX VERIFIED for scoped signals, totals and deduplication. Hosted reconnects, multi-tab behavior and branch freshness need integration testing. |
 | Poll-only Android synchronization | 29 push_delivery, device_push, push_console, claim_push, finish_push, functions/push-dispatch, push-console.tsx, SyncWakeService.kt, DeviceSyncJobService.kt | CREDENTIALS REQUIRED. Local payload and queue tests only. Confirm token rotation, wake delivery, acknowledgement, preferences and reboot fallback on hardware. |
 | Manual payments only | 30 payment_links, payment_link_console, functions/razorpay-sandbox, payments.tsx | SANDBOX VERIFIED for local signature fixtures and duplicate settlement. Merchant sandbox CREDENTIALS REQUIRED. Review ambiguous creation failures with the merchant before retrying. |
 | Daily restoration code | 31 offline_restore, restoration_console, report_restoration, restoration.tsx, DevicePolicyEngine.kt | SANDBOX VERIFIED for local HMAC, expiry and replay tests. Test airplane mode, device clock changes and deferred redemption on hardware. Upgrade devices and backend together. |
 | Basic returns | 32 returns, return_console, returns.tsx, new-sale-wizard.tsx | SANDBOX VERIFIED for intake, independent approval, recorded payout, repeat prevention and restock. Payout recording does not transfer money. Replacement lifecycle IMPLEMENTED — TESTING PENDING. |
 | Shop-wide staff access | 33 branch_staff, branch_admin, my_branches, branch_workspace, branches.tsx, auth.tsx | SANDBOX VERIFIED for scoped collection, retry and suspension. Branch accounts use a limited workspace. Full role parity and session termination remain open. |
-| Separate list controls | admin-web/grid.tsx shared across payments, returns and branch views | IMPLEMENTED — TESTING PENDING for comprehensive accessibility and interaction coverage. |
+| Separate list controls | admin-web/src/shared/components/grid.tsx shared across payments, returns and branch views | IMPLEMENTED — TESTING PENDING for comprehensive accessibility and interaction coverage. |
 
 ## Local checks
 

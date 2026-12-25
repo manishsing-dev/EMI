@@ -1,4 +1,4 @@
-﻿-- Atomic directory import. Existing employee IDs are never overwritten.
+-- Atomic directory import. Existing employee IDs are never overwritten.
 create function public.corporate_import_employees(p_company uuid,p_rows jsonb)
 returns integer language plpgsql security definer set search_path='' as $$
 declare item jsonb;

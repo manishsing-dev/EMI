@@ -1,4 +1,4 @@
-﻿create table corporate_private.license_allocations (
+create table corporate_private.license_allocations (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references corporate_private.companies(company_id),
   allocated_by uuid not null references auth.users(id),

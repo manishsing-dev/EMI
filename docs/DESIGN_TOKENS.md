@@ -1,6 +1,6 @@
 # EMIGuard Design Tokens Reference
 
-## Layer 1 — Primitives (`admin-web/design-system/tokens/primitives.css`)
+## Layer 1 — Primitives (`admin-web/src/design-system/tokens/_primitives.scss`)
 
 Application components must **never** reference primitive color tokens (`--p-*`) directly.
 
@@ -49,7 +49,7 @@ Set via `<html data-density="compact|comfortable|spacious">`:
 
 ## Documented Exceptions
 
-1. `admin-web/qr-code.tsx` / `qr-encoder.ts` — Pure `#ffffff` / `#111827` modules required for physical optical QR scanner contrast.
+1. `admin-web/src/shared/components/qr-code.tsx` / `qr-encoder.ts` — Pure `#ffffff` / `#111827` modules required for physical optical QR scanner contrast.
 2. `admin-web/learning-data.ts` — Plain text documentation strings.
 3. Static Android simulator bezel/screen preview in `learning-center.css` uses dedicated `--p-device-*` hardware tokens so the mockup stays true to the mobile device frame.
-4. Dynamic chart geometry/coordinates (`left`, `top`, `width` percentages) in `admin-web/charts.tsx` and guided tour spotlight coordinates in `admin-web/guided-tour.tsx`.
+4. Dynamic chart geometry/coordinates (`left`, `top`, `width` percentages) in `admin-web/src/shared/components/charts.tsx` and guided tour spotlight coordinates in `admin-web/guided-tour.tsx`.

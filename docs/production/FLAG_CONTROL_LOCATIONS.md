@@ -16,7 +16,7 @@ If a PR touches **any** of these files, verify the production posture stays safe
 - [ ] `android-app/build.gradle` — `EMIGUARD_PROFILE` defaults to `'production'`; `production` + `EMIGUARD_ENABLE_REAL_RESTRICTIONS=true` still throws `GradleException`; `preReleaseBuild` still rejects `zemqoiraiiuchmfukirf` and `staging` Firebase projects.
 - [ ] `android-app/src/main/java/in/emiguard/portal/EmiguardFeatureFlags.kt` — matches generator output; all 8 flags ANDed with `BuildConfig.ENABLE_REAL_RESTRICTIONS`.
 - [ ] `android-app/src/main/java/in/emiguard/portal/FinancingProvider.kt` & `DeviceCompatibilityEngine.kt` — `isAuthorizedForConsumerFinancing = false` across all providers; `ProviderRouter.select` defaults authorization params to `false`.
-- [ ] `admin-web/device-financing.tsx` — `request_partial_restriction` and `request_full_restriction` remain gated by `!api || !stagingProfile`.
+- [ ] `admin-web/src/modules/devices/pages/device-financing.tsx` — `request_partial_restriction` and `request_full_restriction` remain gated by `!api || !stagingProfile`.
 - [ ] `.github/workflows/*.yml` — production/CI workflows pass `EMIGUARD_PROFILE: "production"` and `VITE_EMIGUARD_PROFILE: "production"`.
 - [ ] `supabase/migrations/20261223001500_incident_device_assistance_guard.sql` — `reject_background_location()` trigger still blocks all inserts into `public.device_locations`.
 - [ ] `supabase/migrations/20261224002200_qa_fixture_mode.sql` — `is_qa_fixture` defaults to `false`; `set_qa_fixture_mode()` rejects non-fixture agreements.
@@ -123,10 +123,10 @@ All four classes intentionally report `isAuthorizedForConsumerFinancing = false`
 
 | File | Lines | Flag / Guard | Safe Value | Notes |
 | --- | --- | --- | --- | --- |
-| [admin-web/device-financing.tsx](../../admin-web/device-financing.tsx) | 717 | `const stagingProfile = import.meta.env.VITE_EMIGUARD_PROFILE === "staging";` | `false` in production build | Build-time Vite env var. Setting `VITE_EMIGUARD_PROFILE=staging` enables the UI lock buttons. |
-| [admin-web/device-financing.tsx](../../admin-web/device-financing.tsx) | 721–724 | `if (!api)` for `locate_device` & `ring_phone` | Connected backend + <=30m heartbeat required | Unblocked on `production` branch to match migration `20261224002100_ring_and_location_requests.sql` (foreground consent / 30s ring only; zero background GPS). |
-| [admin-web/device-financing.tsx](../../admin-web/device-financing.tsx) | 725–736 | `if (!api \|\| !stagingProfile) return "Provider approval and verification are required.";` | Blocks `request_partial_restriction` & `request_full_restriction` in prod | Keep intact until DLC/OEM authorization and legal sign-off. |
-| [admin-web/device-financing.tsx](../../admin-web/device-financing.tsx) | 1066–1095 | `selected.is_qa_fixture === true` + `api.setQaFixtureMode` | Hidden for all real loans | Spare-Phone QA Mode (65 simulated DPD) only appears on flagged QA fixtures. |
+| [admin-web/src/modules/devices/pages/device-financing.tsx](../../admin-web/src/modules/devices/pages/device-financing.tsx) | 717 | `const stagingProfile = import.meta.env.VITE_EMIGUARD_PROFILE === "staging";` | `false` in production build | Build-time Vite env var. Setting `VITE_EMIGUARD_PROFILE=staging` enables the UI lock buttons. |
+| [admin-web/src/modules/devices/pages/device-financing.tsx](../../admin-web/src/modules/devices/pages/device-financing.tsx) | 721–724 | `if (!api)` for `locate_device` & `ring_phone` | Connected backend + <=30m heartbeat required | Unblocked on `production` branch to match migration `20261224002100_ring_and_location_requests.sql` (foreground consent / 30s ring only; zero background GPS). |
+| [admin-web/src/modules/devices/pages/device-financing.tsx](../../admin-web/src/modules/devices/pages/device-financing.tsx) | 725–736 | `if (!api \|\| !stagingProfile) return "Provider approval and verification are required.";` | Blocks `request_partial_restriction` & `request_full_restriction` in prod | Keep intact until DLC/OEM authorization and legal sign-off. |
+| [admin-web/src/modules/devices/pages/device-financing.tsx](../../admin-web/src/modules/devices/pages/device-financing.tsx) | 1066–1095 | `selected.is_qa_fixture === true` + `api.setQaFixtureMode` | Hidden for all real loans | Spare-Phone QA Mode (65 simulated DPD) only appears on flagged QA fixtures. |
 | [admin-web/main.tsx](../../admin-web/main.tsx) | 2905 | `const useDemo = import.meta.env.MODE === "demo";` | `false` for production builds | Ensures connected builds never silently switch to demo data. |
 
 ---

@@ -1,6 +1,6 @@
 # EMIGuard Component Guidelines
 
-All shared UI components are exported from `admin-web/design-system/index.ts`. Do not recreate buttons, inputs, tables, badges, or modals inside individual feature pages.
+All shared UI components are exported from `admin-web/src/design-system/index.ts`. Do not recreate buttons, inputs, tables, badges, or modals inside individual feature pages.
 
 ## Buttons (`Button`, `IconButton`)
 
@@ -19,7 +19,7 @@ All shared UI components are exported from `admin-web/design-system/index.ts`. D
 
 - Use `StatusBadge` instead of custom colored pills; it pairs tone + icon + text so meaning never depends solely on color.
 - Use `formatCurrency()` (Indian locale `en-IN`, paise → ₹) and `.ds-numeric` / `font-variant-numeric: tabular-nums` on all monetary and numeric columns.
-- Use `DataGrid` (or legacy `Grid` wrapper in `admin-web/grid.tsx`, which now delegates directly to `DataGrid`) for every tabular dataset.
+- Use `DataGrid` (or legacy `Grid` wrapper in `admin-web/src/shared/components/grid.tsx`, which now delegates directly to `DataGrid`) for every tabular dataset.
   - Mark columns with `priority: 1 | 2 | 3` (`1` = always visible on mobile cards, `2` = tablet+, `3` = desktop only).
   - Mark financial/numeric columns with `numeric: true` for right alignment and tabular numerals.
   - CSV exports automatically neutralize formula-injection prefixes (`=`, `+`, `@`, `-`).

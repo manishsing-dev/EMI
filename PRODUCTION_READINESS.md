@@ -16,8 +16,8 @@
 | --- | --- | --- |
 | **Android CI & downloadable APK artifacts** | Merged (`eaf5d46`) + Phase 4 staging workflow | `.github/workflows/ci.yml` (`EMIGuard-Customer-debug.apk`) + new `.github/workflows/staging-apk.yml` (`EMIGuard-Staging-debug.apk`). |
 | **Universal 14-OEM Compatibility Engine & Providers** | Implemented & Unit Tested | `DeviceCompatibilityEngine.kt` + `FinancingProvider.kt` (5 separated contracts + `OfficialDlcPartner` for Globetek / Trustonic; zero silent substitution). |
-| **QR Enrollment Sessions & Requested/Verified Overview** | Implemented & PGlite Tested | Migration #19 (`enrollment_qr_sessions`, `list_registered_devices_overview`) + `admin-web/compatibility.tsx` + `tests/phase4-enrollment.test.ts`. |
-| **Compatibility Registry & Admin Dashboard** | Merged (`eaf5d46`) + Phase 4 extended | Migration #18 (`device_compatibility_registry`) + `admin-web/compatibility.tsx` (filters, search, pagination, evidence rule). |
+| **QR Enrollment Sessions & Requested/Verified Overview** | Implemented & PGlite Tested | Migration #19 (`enrollment_qr_sessions`, `list_registered_devices_overview`) + `admin-web/src/modules/devices/pages/compatibility.tsx` + `tests/phase4-enrollment.test.ts`. |
+| **Compatibility Registry & Admin Dashboard** | Merged (`eaf5d46`) + Phase 4 extended | Migration #18 (`device_compatibility_registry`) + `admin-web/src/modules/devices/pages/compatibility.tsx` (filters, search, pagination, evidence rule). |
 | **Live Supabase staging (`EMIA-011`, `EMIA-023`)** | Pending Manual Apply (#19) | Migrations #15–#18 reported applied by owner; apply **#19** + `notify pgrst, 'reload schema';` and run fictional live staging regression. |
 | **Physical OEM QA (`EMIA-006`, `EMIA-007`, `EMIA-021`, `EMIA-031`)** | Pending Hardware | 14-manufacturer matrix ready in `DEVICE_COMPATIBILITY_MATRIX.md` & `PHYSICAL_DEVICE_QA_GUIDE.md`. |
 | **Official financing & RBI-2026 legal signoff (`EMIA-010`, `EMIA-025`)** | Externally Blocked | Real restrictions remain disabled by default pending Globetek/Trustonic onboarding and legal review. |

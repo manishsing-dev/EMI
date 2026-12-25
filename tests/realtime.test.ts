@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { revisionFilter } from "../admin-web/realtime.ts";
+import { revisionFilter } from "../admin-web/src/shared/lib/realtime.ts";
 test("Realtime delivery retries are deduplicated per subscription", () => {
   const first = revisionFilter();
   assert.equal(first(""), false);
@@ -10,7 +10,7 @@ test("Realtime delivery retries are deduplicated per subscription", () => {
   assert.equal(revisionFilter()("a"), true);
 });
 
-import { watchShop } from "../admin-web/realtime.ts";
+import { watchShop } from "../admin-web/src/shared/lib/realtime.ts";
 test("Channel outage refresh stops on subscribe, hide and unmount", () => {
   let tick!:()=>void, state!:(value:string)=>void;
   const changes:string[]=[], statuses:string[]=[];

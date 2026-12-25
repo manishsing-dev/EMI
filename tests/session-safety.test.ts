@@ -3,15 +3,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 test("P0-01: admin-web never blindly logs out on RPC 42501 without checking session revocation", () => {
-  const mainTsx = readFileSync("admin-web/main.tsx", "utf8");
+  const mainTsx = readFileSync("admin-web/src/app/hooks/useRealtimeSync.ts", "utf8");
   assert.doesNotMatch(mainTsx, /if\(\(err as \{code\?:string\}\)\?\.code==="42501"\)\{signOut\?\.\(\);return;\}/);
   assert.match(mainTsx, /isSessionRevoked/);
 
-  const branchesTsx = readFileSync("admin-web/branches.tsx", "utf8");
+  const branchesTsx = readFileSync("admin-web/src/modules/branches/pages/branches.tsx", "utf8");
   assert.doesNotMatch(branchesTsx, /if \(error\.code === "42501"\) logout\(\);/);
   assert.match(branchesTsx, /auth\.getUser\(\)/);
 
-  const hostedTs = readFileSync("admin-web/hosted.ts", "utf8");
+  const hostedTs = readFileSync("admin-web/src/shared/lib/hosted.ts", "utf8");
   assert.match(hostedTs, /async isSessionRevoked\(\)/);
 });
 
@@ -24,7 +24,7 @@ test("P0-02: DeviceSyncJobService auto-exchanges pairing_qr credentials into enr
 });
 
 test("P1-04 & P1-05: Admin device diagnostics show eligibility, disputes, credential state and friendly errors", () => {
-  const df = readFileSync("admin-web/device-financing.tsx", "utf8");
+  const df = readFileSync("admin-web/src/modules/devices/pages/device-financing.tsx", "utf8");
   for (const label of [
     "Provider authorization",
     "Enforcement mode",

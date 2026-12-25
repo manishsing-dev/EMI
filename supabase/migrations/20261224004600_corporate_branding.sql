@@ -1,4 +1,4 @@
-﻿create function corporate_private.branding_company(p_name text)
+create function corporate_private.branding_company(p_name text)
 returns uuid language sql immutable set search_path = '' as $$
   select case when p_name ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/branding/logo[.](png|jpg|webp)$'
     then split_part(p_name,'/',1)::uuid end

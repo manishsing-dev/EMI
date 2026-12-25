@@ -4,8 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { bootstrap } from "../admin-web/demo.ts";
-import { csvCell } from "../admin-web/design-system/utilities/format.ts";
+import { bootstrap } from "../admin-web/src/modules/data/lib/demo.ts";
+import { csvCell } from "../admin-web/src/design-system/utilities/format.ts";
 
 test("P0/P1 audit hardening: void-release ACK, AAL2 gates, location consent, cross-branch isolation, returns & financial edge cases", async (t) => {
   const db = new PGlite({ extensions: { pgcrypto } });

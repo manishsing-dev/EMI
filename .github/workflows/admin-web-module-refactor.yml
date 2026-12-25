@@ -1,0 +1,33 @@
+name: Admin Web Module Refactor Checks
+
+on:
+  push:
+    branches: ["refactor/admin-web-modules"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: https://ci-fixture.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_fixture_key
+      VITE_EMIGUARD_PROFILE: production
+      VITE_EMIGUARD_PRODUCTION_URL: https://ci-fixture.supabase.co
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Tests
+        if: always()
+        run: npm test
+      - name: Production build
+        if: always()
+        run: npm run build

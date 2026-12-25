@@ -51,9 +51,9 @@ EMIGuard is **NOT yet ready for commercial consumer-financing lock enforcement**
 | Policy Compliance Activity | [`AdminPolicyComplianceActivity.kt`](android-app/src/main/java/in/emiguard/portal/AdminPolicyComplianceActivity.kt#L1-L22) | 1–22 | `class AdminPolicyComplianceActivity` | Code | Android 12+ QR Provisioning |
 | Customer Activity (Lock Task) | [`CustomerActivity.kt`](android-app/src/main/java/in/emiguard/portal/CustomerActivity.kt#L433-L443) | 433–443 | `CustomerActivity.onResume()` | Code | `EmiguardFeatureFlags` |
 | Android RPC Repository | [`PortalRepository.kt`](android-app/src/main/java/in/emiguard/portal/PortalRepository.kt#L92-L329) | 92–329 | `PortalRepository` | Code | Supabase PostgREST RPCs |
-| Admin Web Control UI | [`admin-web/device-financing.tsx`](admin-web/device-financing.tsx#L1-L1647) | 1–1647 | `DeviceFinancing()`, `actionAvailability()` | Code / env | `VITE_EMIGUARD_PROFILE` |
-| Admin Web Bootstrap | [`admin-web/main.tsx`](admin-web/main.tsx#L3068-L3120) | 3068–3120 | Bootstrap root & SW registration | Code / env | `VITE_SUPABASE_*` |
-| Admin Web Supabase Client | [`admin-web/hosted.ts`](admin-web/hosted.ts#L20-L47) | 20–47 | `connect()`, `memberships()`, `hosted()` | Code / env | `VITE_SUPABASE_*` |
+| Admin Web Control UI | [`admin-web/src/modules/devices/pages/device-financing.tsx`](admin-web/src/modules/devices/pages/device-financing.tsx#L1-L1647) | 1–1647 | `DeviceFinancing()`, `actionAvailability()` | Code / env | `VITE_EMIGUARD_PROFILE` |
+| Admin Web Bootstrap | [`admin-web/src/app/bootstrap.tsx`](admin-web/src/app/bootstrap.tsx#L25-L90) | 25–90 | Bootstrap root & SW registration | Code / env | `VITE_SUPABASE_*` |
+| Admin Web Supabase Client | [`admin-web/src/shared/lib/hosted.ts`](admin-web/src/shared/lib/hosted.ts#L20-L47) | 20–47 | `connect()`, `memberships()`, `hosted()` | Code / env | `VITE_SUPABASE_*` |
 | Customer Web Portal | [`customer-web/portal.tsx`](customer-web/portal.tsx#L58) | 58 | `Portal()` | Code / env | `MODE`, `connect()` |
 | Family Guard Supabase Client | [`family-guard/supabase.ts`](family-guard/supabase.ts#L18-L49) | 18–49 | `isSupabaseConfigured()`, `getFamilyGuardSupabase()` | Code / env | `VITE_SUPABASE_*` |
 | Vite Build Config | [`vite.config.ts`](vite.config.ts#L1-L66) | 1–66 | `defineConfig()` | Env vars | Origin isolation check |
@@ -109,7 +109,7 @@ All individual Kotlin flags are ANDed with `BuildConfig.ENABLE_REAL_RESTRICTIONS
 | `IS_DPC_QA_BUILD` | [`android-app/build.gradle`](android-app/build.gradle#L26-L65) | `true` only on `dpcQaRelease` / `hardwareQaRelease` | `false` on `debug`, `stagingRelease`, and `release` |
 | `IS_HARDWARE_QA_BUILD` | [`android-app/build.gradle`](android-app/build.gradle#L27-L66) | `true` only on `hardwareQaRelease` | Compiles `HardwareQaPanel` and `QaHardwareHome` only for spare-phone QA |
 | `isAuthorizedForConsumerFinancing` | [`FinancingProvider.kt`](android-app/src/main/java/in/emiguard/portal/FinancingProvider.kt#L34-L162) | `false` on all 5 classes | Hardcoded safety gate pending Google DLC / OEM contract & adapter implementation |
-| `stagingProfile` | [`admin-web/device-financing.tsx`](admin-web/device-financing.tsx#L717) | `import.meta.env.VITE_EMIGUARD_PROFILE === "staging"` | Disables Partial/Full lock buttons in production Admin Web builds |
+| `stagingProfile` | [`admin-web/src/modules/devices/pages/device-financing.tsx`](admin-web/src/modules/devices/pages/device-financing.tsx#L717) | `import.meta.env.VITE_EMIGUARD_PROFILE === "staging"` | Disables Partial/Full lock buttons in production Admin Web builds |
 
 ---
 
@@ -156,10 +156,10 @@ Verified in [`android-app/src/main/AndroidManifest.xml`](android-app/src/main/An
 
 ## 5. Admin Web Configuration
 
-- **Entry & Auth Gate:** [`admin-web/main.tsx`](admin-web/main.tsx#L3068-L3120) checks `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_*`). Demo mode is strictly gated to `import.meta.env.MODE === "demo"`. Service worker `${BASE_URL}sw.js` registers only in `PROD && !useDemo && hasSupabaseConfig`.
-- **Supabase Client:** [`admin-web/hosted.ts`](admin-web/hosted.ts#L20-L47) configures PKCE flow with `storageKey: "emiguard-staff"`, `autoRefreshToken: true`, `persistSession: true`, and exponential backoff realtime reconnect.
-- **Design System Preview Gate:** [`admin-web/main.tsx`](admin-web/main.tsx#L870) restricts page index `16` to `import.meta.env.DEV`.
-- **Device Control Centre:** [`admin-web/device-financing.tsx`](admin-web/device-financing.tsx#L717-L746) enforces `actionAvailability()`:
+- **Entry & Auth Gate:** [`admin-web/src/app/bootstrap.tsx`](admin-web/src/app/bootstrap.tsx#L25-L90) checks `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_*`). Demo mode is strictly gated to `import.meta.env.MODE === "demo"`. Service worker `${BASE_URL}sw.js` registers only in `PROD && !useDemo && hasSupabaseConfig`.
+- **Supabase Client:** [`admin-web/src/shared/lib/hosted.ts`](admin-web/src/shared/lib/hosted.ts#L20-L47) configures PKCE flow with `storageKey: "emiguard-staff"`, `autoRefreshToken: true`, `persistSession: true`, and exponential backoff realtime reconnect.
+- **Design System Preview Gate:** [`admin-web/src/shell/AppSidebar.tsx`](admin-web/src/shell/AppSidebar.tsx#L53) restricts page index `16` to `import.meta.env.DEV`.
+- **Device Control Centre:** [`admin-web/src/modules/devices/pages/device-financing.tsx`](admin-web/src/modules/devices/pages/device-financing.tsx#L717-L746) enforces `actionAvailability()`:
   - Blocks `request_partial_restriction` / `request_full_restriction` if `on_hold`, `balance <= 0`, `<30`/`<60` DPD, missing formal notices, or `!api || !stagingProfile`.
   - Requires a verified heartbeat within the last 30 minutes (`30 * 60 * 1000` ms) for `ring_phone`, `stop_ring`, `locate_device`, and `restore_access`.
 - **Vite Origin Validation:** [`vite.config.ts`](vite.config.ts#L1-L66) throws at build time if `VITE_EMIGUARD_PRODUCTION_URL` is missing, if `profile === "staging"` matches the production origin, or if `profile === "production"` diverges from it.
@@ -233,10 +233,10 @@ Device RPCs (`device_send_heartbeat`, `device_poll_commands`, `device_ack_comman
 | **Google Device Lock Controller** | Diagnostic badge only | None | `OfficialDeviceLockManagerProvider` (`Globetek` / `Trustonic`) | **Unimplemented** | Always returns `UnsupportedDeviceProvider` |
 | **OEM Financing SDK** | Diagnostic badge only | None | `AuthorizedOemFinancingProvider` | **Unimplemented** | Always returns `UnsupportedDeviceProvider` |
 | **Lock Task Mode** | Via Full Lock | Via `FULL_RESTRICT` | `CustomerActivity.onResume()` + `DeviceControlManager` | `AUTO_ENTER_LOCK_TASK_ON_RESUME` | Only enters when `applied_state == "FULL_RESTRICTED"` |
-| **Device Compatibility** | `admin-web/compatibility.tsx` | Registry migration `20261222140000` | `DeviceCompatibilityEngine.inspectDevice()` | Public `Build.*` + `FEATURE_DEVICE_ADMIN` | Never marks untested device `VERIFIED` |
+| **Device Compatibility** | `admin-web/src/modules/devices/pages/compatibility.tsx` | Registry migration `20261222140000` | `DeviceCompatibilityEngine.inspectDevice()` | Public `Build.*` + `FEATURE_DEVICE_ADMIN` | Never marks untested device `VERIFIED` |
 | **FCM Wake** | `admin-web/push-console.tsx` | `claim_push` / `finish_push` + `push-dispatch` | `SyncWakeService` → `DeviceSyncJobService.wake()` | `PUSH_CONFIGURED` + `FIREBASE_SERVICE_ACCOUNT` | Strict UUID validation; privacy-safe notification |
 | **Heartbeat / Sync** | Status grid in `device-financing.tsx` | `device_send_heartbeat` / `device_poll_commands` | `DeviceSyncJobService` (15-min periodic `JobScheduler`, persisted) | `RECEIVE_BOOT_COMPLETED`, `INTERNET` | Pauses retries on auth/revocation/env mismatch |
-| **Offline Recovery** | `RestorePanel` (`admin-web/restoration.tsx`) | `restoration_console` + `sign-restore-code` | `DevicePolicyEngine.restorationDeadline()` (HMAC-SHA256) | **Algorithm mismatch** (see Section 11) | 10-min expiry, single-use monotonic timestamp |
+| **Offline Recovery** | `RestorePanel` (`admin-web/src/modules/devices/pages/restoration.tsx`) | `restoration_console` + `sign-restore-code` | `DevicePolicyEngine.restorationDeadline()` (HMAC-SHA256) | **Algorithm mismatch** (see Section 11) | 10-min expiry, single-use monotonic timestamp |
 
 ---
 
@@ -310,7 +310,7 @@ Key activation-critical migrations:
   1. Official Google DLC (Globetek/Trustonic) or OEM financing agreement and implemented provider adapter in `FinancingProvider.kt`.
   2. Independent legal/RBI-2026 compliance sign-off.
   3. Multi-OEM physical QA verification (including emergency dialer `112`/`100`/`108`, UPI access, unlock, and permanent release).
-  4. Coordinated PR updating `scripts/generate-restriction-flags.mjs`, `config/device-restriction-config.json`, `android-app/build.gradle`, and `admin-web/device-financing.tsx`.
+  4. Coordinated PR updating `scripts/generate-restriction-flags.mjs`, `config/device-restriction-config.json`, `android-app/build.gradle`, and `admin-web/src/modules/devices/pages/device-financing.tsx`.
 - **HOW TO DISABLE / ROLLBACK:** Keep `EMIGUARD_PROFILE=production` (all flags `false`) and re-run `node scripts/generate-restriction-flags.mjs --check`.
 
 ---

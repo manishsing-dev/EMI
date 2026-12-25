@@ -29,7 +29,7 @@ Executed `2026-12-23` using `node --env-file=.env.local` (zero mutations, zero s
 ### Root Cause Analysis of Reported HTTP 404 Errors
 
 1. **Out-of-order / selective migration application:** Migrations `000500`, `000600`, `000700`, `001000`, and `001100` respond `401 / 42501` (live in PostgREST schema cache), while **`000800_security_incidents.sql`** and **`001200_void_inventory_and_data_management.sql`** respond **`404 / PGRST202`**.
-2. **Signature match verified:** `admin-web/hosted.ts:156` calls `security_incident_index({ p_shop, p_kind, p_sale, p_offset })`, which matches `20261223000800_security_incidents.sql:44` exactly. `data_management_summary(p_shop uuid)` matches `20261223001200_void_inventory_and_data_management.sql:384` (though no frontend caller invokes it yet!).
+2. **Signature match verified:** `admin-web/src/shared/lib/hosted.ts:156` calls `security_incident_index({ p_shop, p_kind, p_sale, p_offset })`, which matches `20261223000800_security_incidents.sql:44` exactly. `data_management_summary(p_shop uuid)` matches `20261223001200_void_inventory_and_data_management.sql:384` (though no frontend caller invokes it yet!).
 3. **Administrative limitation:** No database connection string, service-role credential, Supabase Management API token, or `supabase_migrations.schema_migrations` read access is configured in this workspace. A public publishable key cannot distinguish an unapplied migration from an un-reloaded PostgREST schema cache or confirm backup existence. **No hosted migration was applied during this audit.**
 
 ## 2. Critical SQL Defects & Regressions in Checked-In Migrations

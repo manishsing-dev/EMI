@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseHundredths } from "../admin-web/money-input.ts";
+import { parseHundredths } from "../admin-web/src/shared/lib/money-input.ts";
 
 test("monetary inputs convert decimal strings to exact units", () => {
   for (const [input, expected] of [

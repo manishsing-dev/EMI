@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { bootstrap } from "../admin-web/demo.ts";
+import { bootstrap } from "../admin-web/src/modules/data/lib/demo.ts";
 
 test("Clean blank DB applies all migrations with zero 42725 overloads and passes full §11 acceptance scenario", async (t) => {
   const db = new PGlite({ extensions: { pgcrypto } });

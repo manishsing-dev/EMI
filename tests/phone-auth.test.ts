@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { bootstrap } from "../admin-web/demo.ts";
+import { bootstrap } from "../admin-web/src/modules/data/lib/demo.ts";
 
 test("Migration #20: phone-first customer auth (email optional, phone OTP, QR redemption & tenant isolation)", async () => {
   const db = new PGlite({ extensions: { pgcrypto } });

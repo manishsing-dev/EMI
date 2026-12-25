@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
-import { bootstrap } from "../admin-web/demo.ts";
+import { bootstrap } from "../admin-web/src/modules/data/lib/demo.ts";
 const server = await createServer({
   mode: "auth-test",
   server: { watch: null, hmr: false, host: "127.0.0.1", port: 5201 },

@@ -1,4 +1,4 @@
-﻿create function public.corporate_workspace_context(p_company uuid)
+create function public.corporate_workspace_context(p_company uuid)
 returns jsonb language sql stable security definer set search_path='' as $$
   select public.corporate_workspace_summary(p_company) || public.corporate_directory_access(p_company)
     || jsonb_build_object('report_read',corporate_private.has_company_permission(p_company,'report.read'))

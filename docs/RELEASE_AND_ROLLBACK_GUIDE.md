@@ -13,13 +13,13 @@
   - Blocks manual UI updates from setting `enrollment_status = 'verified'` unless real device telemetry (`device_heartbeats`) exists.
   - Prevents altering enrollment status once a device is confirmed `RELEASED_COMPLETED`.
   - Frontend manual status dropdown (`MANUAL_ENROLLMENT_STATUS_OPTIONS`) excludes `verified`.
-- **6-Stage Device Release Wizard (`admin-web/release-wizard.tsx`):**
+- **6-Stage Device Release Wizard (`admin-web/src/modules/devices/pages/release-wizard.tsx`):**
   - Stages: `Review` → `Reason` → `Authorize` → `Process` → `Verify` → `Complete` with 8 release reasons, 7 verification states, release reference (`REL-XXXXXXXX`), customer acknowledgment, idempotent dispatch, and downloadable **Release Certificate PDF** and **Final Settlement Statement PDF**.
 - **Critical Voiding, Inventory Independence & Data Management (`supabase/migrations/20261223001200_void_inventory_and_data_management.sql`):**
   - Fixes `void_wrong_sale` so it no longer orphans enrolled Android devices: when real enrollment evidence exists (`device_enrolled`/`verified`, `device_heartbeats`, or `device_owner_dpc` status) and release is not yet confirmed (`RELEASED_COMPLETED` heartbeat or `release_receipts`), `device_enrollment_tokens` is preserved and a `release_permanently` command is queued with `release_status = 'pending'`.
   - Adds non-destructive `cancel_agreement`, `archive_agreement`, `set_inventory_integration`, and `data_management_summary` RPCs (owner + AAL2 for mutations; owner read-only for summary).
   - Adds `shops.inventory_integration_enabled` (defaults `true` for backward compatibility); when `false`, voiding never modifies `public.devices.sold`.
-  - Adds dedicated `VoidWizard` (`admin-web/void-wizard.tsx`) and `Settings → Data management` (`admin-web/data-management.tsx`).
+  - Adds dedicated `VoidWizard` (`admin-web/src/modules/devices/pages/void-wizard.tsx`) and `Settings → Data management` (`admin-web/src/modules/data/pages/data-management.tsx`).
 - **Android Privacy & Disclosure Alignment (`android-app/src/main/res/values/strings.xml`):**
   - Updated device admin description and privacy notice to transparently reflect opt-in, permission-gated recovery location.
 - **Reproducible Cross-Platform Build Scripts:**

@@ -12,11 +12,11 @@
 ### Key Newly Discovered & Previously Undocumented Controls
 1. **Entire `android-admin/build.gradle` configuration** (`EMIGUARD_ADMIN_DEVELOPMENT_URL`/`KEY`, `EMIGUARD_ADMIN_STAGING_URL`/`KEY`, `EMIGUARD_ADMIN_PRODUCTION_URL`/`KEY`, signing vars `EMIGUARD_ADMIN_KEYSTORE`/`STORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD`, build types `debug`, `staging`, `stagingRelease`, `release`, and `FLAG_SECURE` window protection in `android-admin/src/main/java/in/emiguard/admin/MainActivity.kt:41`).
 2. **Android Customer Gradle gaps** (`stagingRelease`, `preReleaseBuild`, `EMIGUARD_ANDROID_ENV`, `EMIGUARD_BACKEND_URL`, `EMIGUARD_PUBLISHABLE_KEY`, `EMIGUARD_PRODUCTION_ORIGIN`, signing vars `EMIGUARD_KEYSTORE`/`STORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD`, `google-services.json` parsing & staging Firebase rejection).
-3. **Shop-level inventory integration flag** (`public.shops.inventory_integration_enabled` + `public.set_inventory_integration(uuid, boolean)` in `supabase/migrations/20261223001200_void_inventory_and_data_management.sql:12-62` paired with `localStorage` key `emiguard-inventory-integration-v1` in `admin-web/sale-utils.ts:628-646`).
+3. **Shop-level inventory integration flag** (`public.shops.inventory_integration_enabled` + `public.set_inventory_integration(uuid, boolean)` in `supabase/migrations/20261223001200_void_inventory_and_data_management.sql:12-62` paired with `localStorage` key `emiguard-inventory-integration-v1` in `admin-web/src/shared/lib/sale-utils.ts:628-646`).
 4. **Customer location opt-in gate** (`public.agreements.location_consent_at` / `location_consent_by` enforced in `emilock_private.device_report_location` and `device_control_overview`).
 5. **Android SharedPreferences push toggle** (`push_enabled`, default `true`, in `android-app/src/main/java/in/emiguard/portal/SyncWakeService.kt:29,104`).
 6. **Android Manifest privacy & security flags** (`firebase_messaging_auto_init_enabled=false`, `firebase_analytics_collection_enabled=false`, `allowBackup=false`, `usesCleartextTraffic=false` in both app manifests).
-7. **Web environment & build gates**: `import.meta.env.DEV` (Design System page in `admin-web/main.tsx:870`), `import.meta.env.PROD` (Service Worker registration in `admin-web/main.tsx:3073`), `import.meta.env.MODE === "demo"` (`admin-web/main.tsx:3072`, `customer-web/portal.tsx:58`), `import.meta.env.BASE_URL` (`admin-web/main.tsx:2655,3076`, `admin-web/auth.tsx:297,320`), `family-guard/supabase.ts:19-30`, and `SESSION_IDLE_MS` (60 hours in `admin-web/auth.tsx:33`).
+7. **Web environment & build gates**: `import.meta.env.DEV` (Design System page in `admin-web/main.tsx:870`), `import.meta.env.PROD` (Service Worker registration in `admin-web/main.tsx:3073`), `import.meta.env.MODE === "demo"` (`admin-web/main.tsx:3072`, `customer-web/portal.tsx:58`), `import.meta.env.BASE_URL` (`admin-web/main.tsx:2655,3076`, `admin-web/src/modules/auth/pages/auth.tsx:297,320`), `family-guard/supabase.ts:19-30`, and `SESSION_IDLE_MS` (60 hours in `admin-web/src/modules/auth/pages/auth.tsx:33`).
 8. **Edge Function secrets & env vars**: `STAFF_ORIGIN`, `INTEGRATION_SHOP_ID`, `PUSH_DISPATCH_SHA256`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_SHOP_ID`, `RAZORPAY_TEST_KEY_ID`, `RAZORPAY_TEST_KEY_SECRET`, `RAZORPAY_TEST_ACCOUNT_ID`, `RAZORPAY_TEST_WEBHOOK_SECRET`, `RESTORE_SIGNING_PRIVATE_KEY`.
 9. **Ops & distribution script env vars**: `EMIGUARD_ENROLLMENT_TOKEN` (`scripts/emergency-unlock-code.mjs:13`), `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` (`scripts/send-apk-telegram.mjs:13-14`), `GOOGLE_APPLICATION_CREDENTIALS` (`scripts/configure-staging-push.ps1:17`), `ANDROID_HOME` (`scripts/verify-release-apk.ps1:14`).
 10. **GitHub Actions workflows** (`ci.yml`, `admin-android.yml`, `staging-apk.yml`, `static.yml`, `family-guard-release.yml`, `qa-auto-release.yml`) including manual inputs, staging variables, and release artifact rules.
@@ -33,8 +33,8 @@
 | `hardwareQaRelease` buildType | `android-app/build.gradle:53-62` | `android-app/build.gradle:51-61` |
 | `preHardwareQaReleaseBuild` | `android-app/build.gradle:173-194` | `android-app/build.gradle:174-195` |
 | `hasSupabaseConfig` / `useDemo` | `admin-web/main.tsx:2903-2905` | `admin-web/main.tsx:3069-3072` |
-| `ring_phone` / `locate_device` UI guard | `admin-web/device-financing.tsx:721-724` | `admin-web/device-financing.tsx:721-744` |
-| `is_qa_fixture` UI toggle | `admin-web/device-financing.tsx:1072-1095` | `admin-web/device-financing.tsx:1066-1096` |
+| `ring_phone` / `locate_device` UI guard | `admin-web/src/modules/devices/pages/device-financing.tsx:721-724` | `admin-web/src/modules/devices/pages/device-financing.tsx:721-744` |
+| `is_qa_fixture` UI toggle | `admin-web/src/modules/devices/pages/device-financing.tsx:1072-1095` | `admin-web/src/modules/devices/pages/device-financing.tsx:1066-1096` |
 | `DeviceCompatibilityEngine` OEM auth flags | `DeviceCompatibilityEngine.kt:100-101` | Confirmed `100-101, 118, 125, 133-134` |
 | `EmiguardFeatureFlags.kt` constants | `EmiguardFeatureFlags.kt:11-13` | Confirmed `11-13` (invariants), `16-41` (profile flags) |
 
@@ -177,8 +177,8 @@ VERIFICATION STATUS: `ENABLED_NOT_VERIFIED`
 ---
 
 FEATURE: `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` / `VITE_EMIGUARD_PROFILE` / `VITE_EMIGUARD_PRODUCTION_URL` (Connected Web Mode vs Demo Mode)
-FILE: `vite.config.ts` / `admin-web/main.tsx` / `admin-web/hosted.ts` / `customer-web/portal.tsx` / `family-guard/supabase.ts`
-LINE: `vite.config.ts:5-25`, `admin-web/main.tsx:189,289,3069-3072`, `admin-web/hosted.ts:21-22`, `admin-web/compliance-settings.tsx:17`, `admin-web/device-financing.tsx:294`, `admin-web/new-sale-wizard.tsx:179,191`, `customer-web/portal.tsx:58`, `family-guard/supabase.ts:19-30`
+FILE: `vite.config.ts` / `admin-web/main.tsx` / `admin-web/src/shared/lib/hosted.ts` / `customer-web/portal.tsx` / `family-guard/supabase.ts`
+LINE: `vite.config.ts:5-25`, `admin-web/main.tsx:189,289,3069-3072`, `admin-web/src/shared/lib/hosted.ts:21-22`, `admin-web/src/modules/settings/pages/compliance-settings.tsx:17`, `admin-web/src/modules/devices/pages/device-financing.tsx:294`, `admin-web/src/modules/devices/pages/new-sale-wizard.tsx:179,191`, `customer-web/portal.tsx:58`, `family-guard/supabase.ts:19-30`
 CURRENT VALUE: Configured via `.env.local` or CI vars/secrets (staging ref `zemqoiraiiuchmfukirf`)
 DEFAULT VALUE: Profile `production`; URL/key and production origin required for configured builds
 STAGING VALUE: Staging HTTPS Supabase URL + `sb_publishable_*` key; profile `staging`; production origin must be different
@@ -325,8 +325,8 @@ VERIFICATION STATUS: `CONFIGURATION_MISSING` (production backend & signing keyst
 ---
 
 FEATURE: `ring_phone`, `stop_ring`, `locate_device` (Connected Admin Web & DB assistance guard)
-FILE: `admin-web/device-financing.tsx` / `supabase/migrations/20261224002100_ring_and_location_requests.sql`
-LINE: `admin-web/device-financing.tsx:721-744`, `20261224002100_ring_and_location_requests.sql:6-24`
+FILE: `admin-web/src/modules/devices/pages/device-financing.tsx` / `supabase/migrations/20261224002100_ring_and_location_requests.sql`
+LINE: `admin-web/src/modules/devices/pages/device-financing.tsx:721-744`, `20261224002100_ring_and_location_requests.sql:6-24`
 CURRENT VALUE: Enabled when backend is connected (`api` present), credential is non-revoked & unexpired, agreement is non-voided, not released, and heartbeat <= 30 min
 DEFAULT VALUE: Enabled in connected mode (blocked in offline demo mode via `if (!api)`)
 STAGING VALUE: Enabled (customer-visible 30s auto-stop ring + foreground consent prompt notification)
@@ -398,8 +398,8 @@ VERIFICATION STATUS: `READY`
 ---
 
 FEATURE: `inventory_integration_enabled` / `emiguard-inventory-integration-v1` (Shop inventory sync switch)
-FILE: `supabase/migrations/20261223001200_void_inventory_and_data_management.sql` / `admin-web/sale-utils.ts` / `admin-web/main.tsx`
-LINE: `20261223001200_void_inventory_and_data_management.sql:12-62,91,396`, `admin-web/sale-utils.ts:628-646`, `admin-web/main.tsx:327-328`
+FILE: `supabase/migrations/20261223001200_void_inventory_and_data_management.sql` / `admin-web/src/shared/lib/sale-utils.ts` / `admin-web/main.tsx`
+LINE: `20261223001200_void_inventory_and_data_management.sql:12-62,91,396`, `admin-web/src/shared/lib/sale-utils.ts:628-646`, `admin-web/main.tsx:327-328`
 CURRENT VALUE: `true` (default on `public.shops` and browser `localStorage`)
 DEFAULT VALUE: `true`
 STAGING VALUE: `true`
@@ -508,8 +508,8 @@ VERIFICATION STATUS: `CONFIGURATION_MISSING` (must be set per target hosted proj
 ---
 
 FEATURE: `import.meta.env.DEV` / `import.meta.env.PROD` / `import.meta.env.MODE` / `import.meta.env.BASE_URL` (Web compile-time environment gates)
-FILE: `admin-web/main.tsx` / `admin-web/auth.tsx` / `customer-web/portal.tsx`
-LINE: `admin-web/main.tsx:870,2655,3072-3076`, `admin-web/auth.tsx:297,320`, `customer-web/portal.tsx:58`
+FILE: `admin-web/main.tsx` / `admin-web/src/modules/auth/pages/auth.tsx` / `customer-web/portal.tsx`
+LINE: `admin-web/main.tsx:870,2655,3072-3076`, `admin-web/src/modules/auth/pages/auth.tsx:297,320`, `customer-web/portal.tsx:58`
 CURRENT VALUE: Set automatically by Vite (`vite` = `DEV:true`, `vite build` = `PROD:true`, `vite build --mode demo` = `MODE:"demo"`)
 DEFAULT VALUE: Production build (`PROD:true`, `DEV:false`, `MODE:"production"`, `BASE_URL:"/"`)
 STAGING VALUE: Same as production (use `VITE_EMIGUARD_PROFILE=staging` if needed for QA)
@@ -828,8 +828,8 @@ VERIFICATION STATUS: `CONFIGURATION_MISSING` (signing credentials external to re
 ---
 
 FEATURE: `VITE_EMIGUARD_PROFILE` (Admin Web staging restriction buttons)
-FILE: `admin-web/device-financing.tsx` / `.github/workflows/static.yml`
-LINE: `admin-web/device-financing.tsx:717,735`, `.github/workflows/static.yml:7-11,42`
+FILE: `admin-web/src/modules/devices/pages/device-financing.tsx` / `.github/workflows/static.yml`
+LINE: `admin-web/src/modules/devices/pages/device-financing.tsx:717,735`, `.github/workflows/static.yml:7-11,42`
 CURRENT VALUE: unset / `"production"` (partial & full lock buttons disabled in prod web builds)
 DEFAULT VALUE: `"production"` (`stagingProfile = false`)
 STAGING VALUE: `"staging"` (via `inputs.staging_profile=true` on manual `static.yml` dispatch or local env var)
@@ -863,7 +863,7 @@ VERIFICATION STATUS: `READY`
 ---
 
 FEATURE: `is_qa_fixture` / `qa_simulated_dpd` / `set_qa_fixture_mode` (Simulated 35/65 DPD on flagged QA fixture loans)
-FILE: `supabase/migrations/20261224002200_qa_fixture_mode.sql` / `admin-web/device-financing.tsx`
+FILE: `supabase/migrations/20261224002200_qa_fixture_mode.sql` / `admin-web/src/modules/devices/pages/device-financing.tsx`
 LINE: `20261224002200_qa_fixture_mode.sql:7-9,59,214-291`, `device-financing.tsx:1066-1096`
 CURRENT VALUE: `false` / `0` on all real agreements (RPC strictly rejects non-fixture loans with `42501`)
 DEFAULT VALUE: `is_qa_fixture = false`, `qa_simulated_dpd = 0`
@@ -1194,7 +1194,7 @@ VERIFICATION STATUS: `CONFIGURATION_MISSING`
 | Offline restore ticket | `600s` (10 min) TTL; `30s` issuance cooldown | `20261223002000_security_hardening_and_indexes.sql:278-282` | `DevicePolicyEngine.kt:95-110` | Exception |
 | Manual push cooldown | `1 minute` per loan (`push_console`) | `20261223000200_push_delivery.sql:77-78` | — | Exception |
 | Push retry & expiry | Max `6` attempts, exponential `60 * 2^(attempts-1)` sec backoff, `1 hour` expiry | `20261223000200_push_delivery.sql:95-96,120-122` | — | `DELIVERY_TIMEOUT` |
-| Staff web idle timeout | `60 hours` (`SESSION_IDLE_MS = 60 * 60 * 60 * 1000`) | — | `admin-web/auth.tsx:33` | Sign-out |
+| Staff web idle timeout | `60 hours` (`SESSION_IDLE_MS = 60 * 60 * 60 * 1000`) | — | `admin-web/src/modules/auth/pages/auth.tsx:33` | Sign-out |
 
 ---
 

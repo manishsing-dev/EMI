@@ -30,7 +30,7 @@ test("location preview requires foreground action and never runs in the device w
 });
 
 test("connected production web allows ring and foreground location requests while keeping restrictions gated", () => {
-  const ui = readFileSync("admin-web/device-financing.tsx", "utf8");
+  const ui = readFileSync("admin-web/src/modules/devices/pages/device-financing.tsx", "utf8");
   assert.match(ui, /if\s*\(!api\)\s*\{\s*if\s*\(action === "locate_device"\)/);
   assert.match(ui, /if\s*\(!api \|\| !stagingProfile\) return "Provider approval and verification are required\."/);
   assert.match(ui, /auto-stops after 30s/);

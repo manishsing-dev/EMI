@@ -50,7 +50,7 @@ Table: `emilock_private.enrollment_qr_sessions` (RLS enabled; all direct access 
 
 ## 4. Requested State vs. Independently Verified State
 
-In **Admin Web → Compatibility** (`admin-web/compatibility.tsx`), the **Registered Devices — Requested vs. Verified State** panel explicitly displays two separate columns backed by `public.list_registered_devices_overview`:
+In **Admin Web → Compatibility** (`admin-web/src/modules/devices/pages/compatibility.tsx`), the **Registered Devices — Requested vs. Verified State** panel explicitly displays two separate columns backed by `public.list_registered_devices_overview`:
 
 1. **`requested_state`** — Server-derived policy state (`emilock_private.derive_compliance_state`), e.g. `ACTIVE_UNRESTRICTED`, `UNLOCK_PENDING`, etc.
 2. **`verified_device_state`** — Last state actually reported by the device via `public.device_heartbeats` (`null` until a device checks in with a valid token).

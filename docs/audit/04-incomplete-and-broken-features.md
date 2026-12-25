@@ -8,7 +8,7 @@ Every finding below is backed by direct source inspection, test execution, or li
    - `supabase/migrations/20261223001200_void_inventory_and_data_management.sql:161-194` keeps `device_enrollment_tokens` alive and queues `release_permanently` when voiding an enrolled agreement.
    - **Breakage:** `device_ack_command` (`20261223000900_ring_and_device_control.sql:260-261`) queries `where ... and voided_at is null` and raises `Agreement unavailable`. Enrolled phones on voided agreements can **never** confirm release and stay orphaned!
    - **Secondary bug:** `void_wrong_sale:197-202` sets `devices.sold = false` even when `v_has_enrollment and not v_release_confirmed`, permitting resale of an enrolled/locked device. Also skips checking open `emilock_private.return_cases`.
-   - **UI bug:** `admin-web/void-wizard.tsx:56-60` fakes success when `!workspace.sales?.voidWrongSale`, and lines `104-106` report inventory updated based on localStorage rather than DB state.
+   - **UI bug:** `admin-web/src/modules/devices/pages/void-wizard.tsx:56-60` fakes success when `!workspace.sales?.voidWrongSale`, and lines `104-106` report inventory updated based on localStorage rather than DB state.
    - **Staging status:** `#39` returns **`404 / PGRST202`**.
 
 2. **`DEV-03` — Android `DeviceDiagnostics()` Policy Bypass (P0)**
@@ -33,12 +33,12 @@ Every finding below is backed by direct source inspection, test execution, or li
    - Also missing `compliance_audit_logs` write, `p_kind` allowlist check, and `p_offset` upper bound.
 
 6. **`CUST-05` — KYC Upload Silent Metadata Loss (P1)**
-   - `admin-web/hosted.ts:271-279` uploads to `kyc-private` Storage and calls `client.rpc("record_kyc_document", ...)` **without checking `{ error }`**. If the RPC fails, upload succeeds visually while the DB metadata row is silently lost and the Storage file is orphaned.
+   - `admin-web/src/shared/lib/hosted.ts:271-279` uploads to `kyc-private` Storage and calls `client.rpc("record_kyc_document", ...)` **without checking `{ error }`**. If the RPC fails, upload succeeds visually while the DB metadata row is silently lost and the Storage file is orphaned.
    - `documents.tsx:120,136` hardcodes review notes (`"Verified by owner"` / `"Rejected; upload clearer copy"`).
    - `hosted.ts:246` caps `storage.list` at `100` files; `hosted.ts:260` `listKycMeta()` has no pagination.
 
 7. **`INV-02` — Optional Inventory Integration Toggle Is localStorage-Only (P1)**
-   - `admin-web/data-management.tsx:263` and `admin-web/sale-utils.ts:624` read/write `emiguard-inventory-integration-v1` in `localStorage` only.
+   - `admin-web/src/modules/data/pages/data-management.tsx:263` and `admin-web/src/shared/lib/sale-utils.ts:624` read/write `emiguard-inventory-integration-v1` in `localStorage` only.
    - Never calls `public.set_inventory_integration` (`20261223001200`, which itself returns `404 / PGRST202` on staging).
 
 8. **`ENR-05` — Android Revoked Enrollment Token Bypasses State D (P1)**
@@ -46,7 +46,7 @@ Every finding below is backed by direct source inspection, test execution, or li
    - Result: revoked enrollment tokens stay stored and users see a generic `login_failed` error instead of recovery guidance.
 
 9. **`SYS-05` — Local Demo Mode PGlite Schema Drift (P2)**
-   - `admin-web/db.ts:2` loads **only** `20261220160209_core.sql`, missing all **38** subsequent migrations, tables, and RPCs.
+   - `admin-web/src/modules/data/lib/db.ts:2` loads **only** `20261220160209_core.sql`, missing all **38** subsequent migrations, tables, and RPCs.
 
 ## 2. Backend-Only Features (2)
 
@@ -74,16 +74,16 @@ Every finding below is backed by direct source inspection, test execution, or li
 
 | Location | Behavior | Classification |
 | --- | --- | --- |
-| `admin-web/payments.tsx` | Razorpay Sandbox UI (never imported or wired) | Dead / Blocked (`PAY-03`) |
+| `admin-web/src/modules/finance/pages/payments.tsx` | Razorpay Sandbox UI (never imported or wired) | Dead / Blocked (`PAY-03`) |
 | `android-app/.../FinancingProvider.kt` | `OfficialDeviceLockManager` (Globetek/Trustonic) & `AuthorizedOem` contract stubs | Placeholder / Blocked (`DEV-02`) |
 | `admin-web/main.tsx:1954-1959, 2331` & `device-financing.tsx:530,549` | Generates fake client-side UUID token when API unavailable | Risky fallback (fix!) |
-| `admin-web/device-financing.tsx:104` | Demo-mode fake Ahmedabad GPS coordinates | Simulation (demo only) |
-| `admin-web/release-wizard.tsx:166-175, 473` | Fake Stage 5 advance / `simulatedConfirmed` toggle | Simulation (label cleanly) |
-| `admin-web/void-wizard.tsx:56-60` | Fake `"Agreement voided safely"` when API absent | Risky fallback (fix!) |
+| `admin-web/src/modules/devices/pages/device-financing.tsx:104` | Demo-mode fake Ahmedabad GPS coordinates | Simulation (demo only) |
+| `admin-web/src/modules/devices/pages/release-wizard.tsx:166-175, 473` | Fake Stage 5 advance / `simulatedConfirmed` toggle | Simulation (label cleanly) |
+| `admin-web/src/modules/devices/pages/void-wizard.tsx:56-60` | Fake `"Agreement voided safely"` when API absent | Risky fallback (fix!) |
 | `admin-web/main.tsx:2715` | `"Cancel agreement"` stub button | UI stub (wire to `#39`) |
 | `android-app/.../MainActivity.kt` | Unregistered offline JSON viewer | Deprecated dead code |
 | `android-app/.../DeviceCompatibilityEngine.kt` | Hardcoded 14-OEM rules (unused at runtime) | Dead runtime module |
-| `admin-web/design-system/layouts/AppShell.tsx` | Unused layout component | Deprecated dead code |
+| `admin-web/src/design-system/layouts/AppShell.tsx` | Unused layout component | Deprecated dead code |
 | `admin-web/design-system-preview.tsx` | Exposed to `owner` in prod (`main.tsx:833`) | Dev screen leaked to prod |
 | `admin-web/main.tsx:194-196` | Unused `voidOpen`, `voidReason`, `voidBusy` state | Dead state |
 | `scripts/fix-contrast-tokens.mjs`, `migrate-css-tokens.mjs`, `tokenize-learning-center.mjs` | One-off unconditional mutating codemods | Deprecated scripts |

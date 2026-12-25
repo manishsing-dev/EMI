@@ -1,4 +1,4 @@
-﻿-- Keep the assignment picker contract while offering a searchable directory.
+-- Keep the assignment picker contract while offering a searchable directory.
 create function public.corporate_search_employees(
   p_company uuid,p_query text default '',p_after text default null,p_status text default 'all'
 )

@@ -4,7 +4,7 @@ EMIGuard uses a unified, centralized, three-layer design-token architecture adap
 
 ## Goals & Principles
 
-- **Single Source of Truth:** All visual styling derives from `admin-web/design-system/`.
+- **Single Source of Truth:** All visual styling derives from `admin-web/src/design-system/`.
 - **Enterprise Fintech Clarity:** High readability, compact desktop density by default, restrained brand accents (ember orange `#E8590C` light / amber `#FFBD52` dark), subtle hairline borders, layered shadows, and tabular numerals for financial figures.
 - **Accessibility First:** Targets WCAG 2.2 AA contrast, visible keyboard focus rings, semantic roles, non-color status badges (icon + label + tone), reduced-motion compliance, and minimum 44px touch targets on mobile (`<= 768px`) regardless of desktop density.
 - **Consistent Multi-Platform Language:** Web tokens map cleanly to Jetpack Compose Material 3 tokens in `android-app/src/main/java/in/emiguard/portal/ui/EmiDesignSystem.kt`.
@@ -12,7 +12,7 @@ EMIGuard uses a unified, centralized, three-layer design-token architecture adap
 ## Directory Architecture
 
 ```text
-admin-web/design-system/
+admin-web/src/design-system/
   tokens/
     primitives.css      # Layer 1: Raw color scales, type, spacing, radii, shadows, motion, z-index
     semantic.css        # Layer 2: Purpose aliases + backward-compatible .app bridge variables

@@ -2,15 +2,15 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { ShieldCheck } from "lucide-react";
 import "@fontsource-variable/inter";
-import "../admin-web/design-system/tokens.scss";
-import "../admin-web/design-system/utilities/design-system.css";
-import "../admin-web/style.css";
-import "../admin-web/retail.css";
-import "../admin-web/design-system/utilities/shared-components.scss";
-import { money, date } from "../admin-web/charts";
-import { connect } from "../admin-web/hosted";
-import { OwnerQr } from "../admin-web/owner-qr";
-import { isValidHttpsUrl } from "../admin-web/sale-utils";
+import "../admin-web/src/design-system/tokens.scss";
+import "../admin-web/src/design-system/utilities/design-system.css";
+import "../admin-web/src/styles/style.css";
+import "../admin-web/src/styles/retail.css";
+import "../admin-web/src/design-system/utilities/shared-components.scss";
+import { money, date } from "../admin-web/src/shared/components/charts";
+import { connect } from "../admin-web/src/shared/lib/hosted";
+import { OwnerQr } from "../admin-web/src/modules/finance/pages/owner-qr";
+import { isValidHttpsUrl } from "../admin-web/src/shared/lib/sale-utils";
 
 type Item = { day: string; amount: number; paid: number; number: string };
 type Statement = {

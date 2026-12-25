@@ -1,4 +1,4 @@
-﻿-- Add a corporate authorization boundary without changing existing clients or tenant IDs.
+-- Add a corporate authorization boundary without changing existing clients or tenant IDs.
 create schema corporate_private;
 revoke all on schema corporate_private from public, anon, authenticated;
 grant usage on schema corporate_private to authenticated;

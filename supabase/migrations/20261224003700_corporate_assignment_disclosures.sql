@@ -1,4 +1,4 @@
-﻿insert into corporate_private.role_permissions(role,permission) values
+insert into corporate_private.role_permissions(role,permission) values
   ('company_owner','disclosure.manage'), ('company_admin','disclosure.manage'), ('hr_manager','disclosure.manage');
 
 create table corporate_private.disclosures (

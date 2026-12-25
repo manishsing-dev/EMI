@@ -6,7 +6,7 @@ Run pending database migrations in **strict version order** against the Mumbai s
 > **Safety first:**
 > - Take a database backup before running schema changes on a populated project (**Supabase Dashboard → Database → Backups**).
 > - **Never** run `supabase db reset` on staging or production.
-> - **Never** run the local browser demo seed (`admin-web/demo.ts`) on Supabase.
+> - **Never** run the local browser demo seed (`admin-web/src/modules/data/lib/demo.ts`) on Supabase.
 > - Keep real customer documents, funds, and live device actions out of staging.
 
 ---

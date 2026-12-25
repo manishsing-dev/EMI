@@ -1,9 +1,9 @@
 import {readFileSync} from "node:fs";
-import {ownerUpiUri} from "../admin-web/upi.ts";
+import {ownerUpiUri} from "../admin-web/src/shared/lib/upi.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import jsQR from "jsqr";
-import { encodeQrMatrix } from "../admin-web/qr-encoder.ts";
+import { encodeQrMatrix } from "../admin-web/src/shared/lib/qr-encoder.ts";
 import {
   customerInvitationPayload,
   paymentGuidance,
@@ -19,7 +19,7 @@ import {
   normalizeIndianPhone,
   parseDeviceScanPayload,
   parseQrPayloadKind,
-} from "../admin-web/sale-utils.ts";
+} from "../admin-web/src/shared/lib/sale-utils.ts";
 
 function decodeMatrixWithJsQr(matrix: boolean[][]): string {
   const quiet = 4;

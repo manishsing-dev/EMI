@@ -116,7 +116,7 @@ Generated from actual repository inspection, code updates, web builds, and execu
   - **REMAINING BLOCKER:** Camera/handset verification blocked in headless container
 
 - **FEATURE NAME:** Authentication, RBAC & Session Security
-  - **SOURCE FILE:** `admin-web/hosted.ts`, `android-admin/src/main/java/in/emiguard/admin/AdminSession.kt`, `supabase/migrations/20261223002000_security_hardening_and_indexes.sql`
+  - **SOURCE FILE:** `admin-web/src/shared/lib/hosted.ts`, `android-admin/src/main/java/in/emiguard/admin/AdminSession.kt`, `supabase/migrations/20261223002000_security_hardening_and_indexes.sql`
   - **PREVIOUS FLAG VALUE:** Strict AAL2/RBAC/revocation enabled
   - **CURRENT FLAG VALUE:** Strict AAL2/RBAC/revocation enabled
   - **IMPLEMENTATION STATUS:** `WORKING_VERIFIED`
@@ -178,7 +178,7 @@ Generated from actual repository inspection, code updates, web builds, and execu
   - **REMAINING BLOCKER:** No Android toolchain or test handset
 
 - **FEATURE NAME:** Customer-Consented One-Shot Location (`LOCATE_DEVICE`)
-  - **SOURCE FILE:** `supabase/migrations/20261224002100_ring_and_location_requests.sql`, `admin-web/device-financing.tsx`
+  - **SOURCE FILE:** `supabase/migrations/20261224002100_ring_and_location_requests.sql`, `admin-web/src/modules/devices/pages/device-financing.tsx`
   - **PREVIOUS FLAG VALUE:** Consent-gated one-shot only
   - **CURRENT FLAG VALUE:** Consent-gated one-shot only
   - **IMPLEMENTATION STATUS:** `ENABLED_NOT_VERIFIED`
@@ -214,7 +214,7 @@ Generated from actual repository inspection, code updates, web builds, and execu
   - **REMAINING BLOCKER:** No Java/Android SDK in container
 
 - **FEATURE NAME:** Permanent Financing Release (`RELEASE_DEVICE`)
-  - **SOURCE FILE:** `android-app/src/main/java/in/emiguard/portal/DevicePolicyEngine.kt`, `admin-web/release-wizard.tsx`, `admin-web/void-wizard.tsx`
+  - **SOURCE FILE:** `android-app/src/main/java/in/emiguard/portal/DevicePolicyEngine.kt`, `admin-web/src/modules/devices/pages/release-wizard.tsx`, `admin-web/src/modules/devices/pages/void-wizard.tsx`
   - **PREVIOUS FLAG VALUE:** Requires zero balance (or verified void) + OS clear confirmation
   - **CURRENT FLAG VALUE:** Unchanged
   - **IMPLEMENTATION STATUS:** `ENABLED_NOT_VERIFIED`

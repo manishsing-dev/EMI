@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { bootstrap, session, seed, shop } from "../admin-web/demo.ts";
+import { bootstrap, session, seed, shop } from "../admin-web/src/modules/data/lib/demo.ts";
 test("retail database", async (t) => {
   const db = new PGlite();
   await db.exec(
