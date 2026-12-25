@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
-import type { Row, Workspace } from "./src/shared/types/model";
-import "./test-device.css";
+import type { Row, Workspace } from "../../../shared/types/model";
+import "../test-device.css";
 
 export function soleOwner(people: Row[], email: string) {
   const owners = people.filter((p) => p.staff_role === "owner");

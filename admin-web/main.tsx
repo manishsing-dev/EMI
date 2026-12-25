@@ -10,9 +10,9 @@ import { createRoot } from "react-dom/client";
 import "./src/design-system/tokens.scss";
 import { Staff } from "./staff";
 import { ComplianceSettings } from "./compliance-settings";
-import { DeviceFinancing } from "./device-financing";
+import { DeviceFinancing } from "./src/modules/devices/pages/device-financing";
 import { Guarantors } from "./guarantors";
-import { DeviceCompatibility } from "./compatibility";
+import { DeviceCompatibility } from "./src/modules/devices/pages/compatibility";
 import { GuidedTour } from "./guided-tour";
 import { ADMIN_GUIDED_TOURS } from "./learning-data";
 const Returns = lazy(()=>import("./returns").then(m=>({default:m.Returns})));
@@ -40,11 +40,11 @@ import {
 import { csvCell } from "./src/design-system/utilities/format";
 import { buildSaleTimeline } from "./src/shared/lib/sale-timeline";
 import { FinancialCopy, KycFiles } from "./src/modules/documents/pages/documents";
-import { EnrollmentScan, enrollmentReference } from "./enrollment-scan";
-import { NewSaleWizard, type RegistrationPrefill } from "./new-sale-wizard";
+import { EnrollmentScan, enrollmentReference } from "./src/modules/devices/pages/enrollment-scan";
+import { NewSaleWizard, type RegistrationPrefill } from "./src/modules/devices/pages/new-sale-wizard";
 import { QrCodeSvg } from "./src/shared/components/qr-code";
-import { ReleaseWizard } from "./release-wizard";
-import { VoidWizard } from "./void-wizard";
+import { ReleaseWizard } from "./src/modules/devices/pages/release-wizard";
+import { VoidWizard } from "./src/modules/devices/pages/void-wizard";
 import { DataManagement } from "./src/modules/data/pages/data-management";
 import {
   ENROLLMENT_LABELS,

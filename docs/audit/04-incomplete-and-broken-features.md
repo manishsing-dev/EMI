@@ -8,7 +8,7 @@ Every finding below is backed by direct source inspection, test execution, or li
    - `supabase/migrations/20261223001200_void_inventory_and_data_management.sql:161-194` keeps `device_enrollment_tokens` alive and queues `release_permanently` when voiding an enrolled agreement.
    - **Breakage:** `device_ack_command` (`20261223000900_ring_and_device_control.sql:260-261`) queries `where ... and voided_at is null` and raises `Agreement unavailable`. Enrolled phones on voided agreements can **never** confirm release and stay orphaned!
    - **Secondary bug:** `void_wrong_sale:197-202` sets `devices.sold = false` even when `v_has_enrollment and not v_release_confirmed`, permitting resale of an enrolled/locked device. Also skips checking open `emilock_private.return_cases`.
-   - **UI bug:** `admin-web/void-wizard.tsx:56-60` fakes success when `!workspace.sales?.voidWrongSale`, and lines `104-106` report inventory updated based on localStorage rather than DB state.
+   - **UI bug:** `admin-web/src/modules/devices/pages/void-wizard.tsx:56-60` fakes success when `!workspace.sales?.voidWrongSale`, and lines `104-106` report inventory updated based on localStorage rather than DB state.
    - **Staging status:** `#39` returns **`404 / PGRST202`**.
 
 2. **`DEV-03` — Android `DeviceDiagnostics()` Policy Bypass (P0)**
@@ -77,9 +77,9 @@ Every finding below is backed by direct source inspection, test execution, or li
 | `admin-web/payments.tsx` | Razorpay Sandbox UI (never imported or wired) | Dead / Blocked (`PAY-03`) |
 | `android-app/.../FinancingProvider.kt` | `OfficialDeviceLockManager` (Globetek/Trustonic) & `AuthorizedOem` contract stubs | Placeholder / Blocked (`DEV-02`) |
 | `admin-web/main.tsx:1954-1959, 2331` & `device-financing.tsx:530,549` | Generates fake client-side UUID token when API unavailable | Risky fallback (fix!) |
-| `admin-web/device-financing.tsx:104` | Demo-mode fake Ahmedabad GPS coordinates | Simulation (demo only) |
-| `admin-web/release-wizard.tsx:166-175, 473` | Fake Stage 5 advance / `simulatedConfirmed` toggle | Simulation (label cleanly) |
-| `admin-web/void-wizard.tsx:56-60` | Fake `"Agreement voided safely"` when API absent | Risky fallback (fix!) |
+| `admin-web/src/modules/devices/pages/device-financing.tsx:104` | Demo-mode fake Ahmedabad GPS coordinates | Simulation (demo only) |
+| `admin-web/src/modules/devices/pages/release-wizard.tsx:166-175, 473` | Fake Stage 5 advance / `simulatedConfirmed` toggle | Simulation (label cleanly) |
+| `admin-web/src/modules/devices/pages/void-wizard.tsx:56-60` | Fake `"Agreement voided safely"` when API absent | Risky fallback (fix!) |
 | `admin-web/main.tsx:2715` | `"Cancel agreement"` stub button | UI stub (wire to `#39`) |
 | `android-app/.../MainActivity.kt` | Unregistered offline JSON viewer | Deprecated dead code |
 | `android-app/.../DeviceCompatibilityEngine.kt` | Hardcoded 14-OEM rules (unused at runtime) | Dead runtime module |

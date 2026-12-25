@@ -33,8 +33,8 @@
 | `hardwareQaRelease` buildType | `android-app/build.gradle:53-62` | `android-app/build.gradle:51-61` |
 | `preHardwareQaReleaseBuild` | `android-app/build.gradle:173-194` | `android-app/build.gradle:174-195` |
 | `hasSupabaseConfig` / `useDemo` | `admin-web/main.tsx:2903-2905` | `admin-web/main.tsx:3069-3072` |
-| `ring_phone` / `locate_device` UI guard | `admin-web/device-financing.tsx:721-724` | `admin-web/device-financing.tsx:721-744` |
-| `is_qa_fixture` UI toggle | `admin-web/device-financing.tsx:1072-1095` | `admin-web/device-financing.tsx:1066-1096` |
+| `ring_phone` / `locate_device` UI guard | `admin-web/src/modules/devices/pages/device-financing.tsx:721-724` | `admin-web/src/modules/devices/pages/device-financing.tsx:721-744` |
+| `is_qa_fixture` UI toggle | `admin-web/src/modules/devices/pages/device-financing.tsx:1072-1095` | `admin-web/src/modules/devices/pages/device-financing.tsx:1066-1096` |
 | `DeviceCompatibilityEngine` OEM auth flags | `DeviceCompatibilityEngine.kt:100-101` | Confirmed `100-101, 118, 125, 133-134` |
 | `EmiguardFeatureFlags.kt` constants | `EmiguardFeatureFlags.kt:11-13` | Confirmed `11-13` (invariants), `16-41` (profile flags) |
 
@@ -178,7 +178,7 @@ VERIFICATION STATUS: `ENABLED_NOT_VERIFIED`
 
 FEATURE: `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` / `VITE_EMIGUARD_PROFILE` / `VITE_EMIGUARD_PRODUCTION_URL` (Connected Web Mode vs Demo Mode)
 FILE: `vite.config.ts` / `admin-web/main.tsx` / `admin-web/src/shared/lib/hosted.ts` / `customer-web/portal.tsx` / `family-guard/supabase.ts`
-LINE: `vite.config.ts:5-25`, `admin-web/main.tsx:189,289,3069-3072`, `admin-web/src/shared/lib/hosted.ts:21-22`, `admin-web/compliance-settings.tsx:17`, `admin-web/device-financing.tsx:294`, `admin-web/new-sale-wizard.tsx:179,191`, `customer-web/portal.tsx:58`, `family-guard/supabase.ts:19-30`
+LINE: `vite.config.ts:5-25`, `admin-web/main.tsx:189,289,3069-3072`, `admin-web/src/shared/lib/hosted.ts:21-22`, `admin-web/compliance-settings.tsx:17`, `admin-web/src/modules/devices/pages/device-financing.tsx:294`, `admin-web/src/modules/devices/pages/new-sale-wizard.tsx:179,191`, `customer-web/portal.tsx:58`, `family-guard/supabase.ts:19-30`
 CURRENT VALUE: Configured via `.env.local` or CI vars/secrets (staging ref `zemqoiraiiuchmfukirf`)
 DEFAULT VALUE: Profile `production`; URL/key and production origin required for configured builds
 STAGING VALUE: Staging HTTPS Supabase URL + `sb_publishable_*` key; profile `staging`; production origin must be different
@@ -325,8 +325,8 @@ VERIFICATION STATUS: `CONFIGURATION_MISSING` (production backend & signing keyst
 ---
 
 FEATURE: `ring_phone`, `stop_ring`, `locate_device` (Connected Admin Web & DB assistance guard)
-FILE: `admin-web/device-financing.tsx` / `supabase/migrations/20261224002100_ring_and_location_requests.sql`
-LINE: `admin-web/device-financing.tsx:721-744`, `20261224002100_ring_and_location_requests.sql:6-24`
+FILE: `admin-web/src/modules/devices/pages/device-financing.tsx` / `supabase/migrations/20261224002100_ring_and_location_requests.sql`
+LINE: `admin-web/src/modules/devices/pages/device-financing.tsx:721-744`, `20261224002100_ring_and_location_requests.sql:6-24`
 CURRENT VALUE: Enabled when backend is connected (`api` present), credential is non-revoked & unexpired, agreement is non-voided, not released, and heartbeat <= 30 min
 DEFAULT VALUE: Enabled in connected mode (blocked in offline demo mode via `if (!api)`)
 STAGING VALUE: Enabled (customer-visible 30s auto-stop ring + foreground consent prompt notification)
@@ -828,8 +828,8 @@ VERIFICATION STATUS: `CONFIGURATION_MISSING` (signing credentials external to re
 ---
 
 FEATURE: `VITE_EMIGUARD_PROFILE` (Admin Web staging restriction buttons)
-FILE: `admin-web/device-financing.tsx` / `.github/workflows/static.yml`
-LINE: `admin-web/device-financing.tsx:717,735`, `.github/workflows/static.yml:7-11,42`
+FILE: `admin-web/src/modules/devices/pages/device-financing.tsx` / `.github/workflows/static.yml`
+LINE: `admin-web/src/modules/devices/pages/device-financing.tsx:717,735`, `.github/workflows/static.yml:7-11,42`
 CURRENT VALUE: unset / `"production"` (partial & full lock buttons disabled in prod web builds)
 DEFAULT VALUE: `"production"` (`stagingProfile = false`)
 STAGING VALUE: `"staging"` (via `inputs.staging_profile=true` on manual `static.yml` dispatch or local env var)
@@ -863,7 +863,7 @@ VERIFICATION STATUS: `READY`
 ---
 
 FEATURE: `is_qa_fixture` / `qa_simulated_dpd` / `set_qa_fixture_mode` (Simulated 35/65 DPD on flagged QA fixture loans)
-FILE: `supabase/migrations/20261224002200_qa_fixture_mode.sql` / `admin-web/device-financing.tsx`
+FILE: `supabase/migrations/20261224002200_qa_fixture_mode.sql` / `admin-web/src/modules/devices/pages/device-financing.tsx`
 LINE: `20261224002200_qa_fixture_mode.sql:7-9,59,214-291`, `device-financing.tsx:1066-1096`
 CURRENT VALUE: `false` / `0` on all real agreements (RPC strictly rejects non-fixture loans with `42501`)
 DEFAULT VALUE: `is_qa_fixture = false`, `qa_simulated_dpd = 0`

@@ -24,7 +24,7 @@ test("P0-02: DeviceSyncJobService auto-exchanges pairing_qr credentials into enr
 });
 
 test("P1-04 & P1-05: Admin device diagnostics show eligibility, disputes, credential state and friendly errors", () => {
-  const df = readFileSync("admin-web/device-financing.tsx", "utf8");
+  const df = readFileSync("admin-web/src/modules/devices/pages/device-financing.tsx", "utf8");
   for (const label of [
     "Provider authorization",
     "Enforcement mode",

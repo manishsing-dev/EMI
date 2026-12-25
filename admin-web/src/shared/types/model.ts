@@ -487,8 +487,8 @@ export type Workspace = {
     ) => Promise<{ session_id: string; loan_id: string; device_id: string; note: string }>;
   };
   deviceFinancing?: {
-    restore?: import("../../../restoration").RestoreApi;
-    commandHistory: (loan: string) => Promise<import("../../../command-history").Delivery[]>;
+    restore?: import("../../modules/devices/pages/restoration").RestoreApi;
+    commandHistory: (loan: string) => Promise<import("../../modules/devices/pages/command-history").Delivery[]>;
     overview: () => Promise<DeviceFinancingRow[]>;
     slaReport: () => Promise<DeviceSlaEvent[]>;
     auditLogs: () => Promise<ComplianceAuditLog[]>;

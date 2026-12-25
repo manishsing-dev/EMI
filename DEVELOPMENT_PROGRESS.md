@@ -7,5 +7,5 @@
   - Fixed `./gradlew: Permission denied` (exit 126): committed mode `100755`, added `.gitattributes` LF rule, defensive `chmod +x`, `workflow_dispatch`, and artifact uploads for `EMIGuard-Customer-debug.apk`, JUnit reports, and lint reports.
   - Added `DeviceCompatibilityEngine.kt` (14 target OEMs, Android 14–16+ API detection, honest limitations).
   - Added `FinancingProvider.kt` (5 cleanly separated provider contracts preventing silent substitution).
-  - Added Migration #18 (`device_compatibility_registry`) + `admin-web/compatibility.tsx` dashboard + `tests/compatibility.test.ts` + `DeviceCompatibilityTest.kt`.
+  - Added Migration #18 (`device_compatibility_registry`) + `admin-web/src/modules/devices/pages/compatibility.tsx` dashboard + `tests/compatibility.test.ts` + `DeviceCompatibilityTest.kt`.
   - Expanded `ANDROID_DEVICE_QA_MATRIX.md` to all 14 manufacturers.

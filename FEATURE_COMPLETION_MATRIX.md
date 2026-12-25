@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Stage A — Shop Setup, Branches, Staff, MFA, UPI/GRO Support | **Implemented & Tested** | `20261220160211`, `20261220160214`, `20261222130000`, `tests/access.test.ts` |
 | Stage B — Customer Registration, Phone Lookup, Consent, KYC, Guarantors | **Implemented & Tested** | `20261220161000`, `20261222103000`, `20261222110000`, `tests/new-sale.test.ts`, `tests/guarantors.test.ts` |
-| Stage C — Dual-IMEI Inventory, Luhn Check, Ad-hoc Sales, Compatibility | **Implemented & Tested** | `admin-web/src/shared/lib/sale-utils.ts`, `admin-web/compatibility.tsx`, `20261222140000`, `tests/compatibility.test.ts` |
+| Stage C — Dual-IMEI Inventory, Luhn Check, Ad-hoc Sales, Compatibility | **Implemented & Tested** | `admin-web/src/shared/lib/sale-utils.ts`, `admin-web/src/modules/devices/pages/compatibility.tsx`, `20261222140000`, `tests/compatibility.test.ts` |
 | Stage D — EMI Agreement, Flat/Reducing/0%, Immutable Snapshots | **Implemented & Tested** | `tests/acceptance.test.ts`, `tests/core.test.ts`, `tests/auth.mjs` |
 | QR Payload Separation & Single-Use Sessions (`EMIA-032`, `EMIA-034`) | **Implemented & Tested** | `parseQrPayloadKind`, `buildCustomerLinkUrl`, `issue_qr_session`, `tests/phase4-enrollment.test.ts` |
 | Encrypted Persistent Session & Single-Flight Refresh (`EMIA-001/005/008/009`, `SEC-03`) | **Implemented & Unit Tested** | `SessionCoordinator.kt`, `SecureDpcStore.kt`, `PortalSessionLifecycleTest.kt` |

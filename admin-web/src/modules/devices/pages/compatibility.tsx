@@ -5,7 +5,7 @@ import type {
   CompatibilityValidation,
   RegisteredDeviceOverviewRow,
   Workspace,
-} from "./src/shared/types/model";
+} from "../../../shared/types/model";
 
 export const TARGET_MANUFACTURERS = [
   "Samsung",

@@ -43,7 +43,7 @@ Source of truth: [config/device-restriction-config.json](../../config/device-res
 
 ## 2. Changes Made on `production`
 
-1. **[admin-web/device-financing.tsx](../../admin-web/device-financing.tsx):**
+1. **[admin-web/src/modules/devices/pages/device-financing.tsx](../../admin-web/src/modules/devices/pages/device-financing.tsx):**
    - Unblocked `ring_phone` and `locate_device` for connected production builds (`if (!api)` instead of `if (!api || !stagingProfile)`), matching backend migration `20261224002100_ring_and_location_requests.sql` and foreground-consent Android handling. Partial/full restrictions remain gated by `!api || !stagingProfile`.
    - Corrected ring confirmation copy from `60s` to `30s` (matches `DeviceRingManager.kt` `AUTO_STOP_MS = 30_000L`).
    - Clarified `locate_device` confirmation copy (visible foreground consent request; no background GPS).

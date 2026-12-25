@@ -49,7 +49,7 @@ Use the prompt below for the next implementation session. It contains **only** v
    - Reconcile KFS document text (`issue_document()`), `README.md`, `SECURITY.md`, `ANDROID_BUILD_REPORT.md`, and `values-hi`/`values-gu/strings.xml:97,105` with actual `AndroidManifest.xml` permissions (`CAMERA`, `VIBRATE`, `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`).
 
 5. **Web Security & Silent Data-Loss Quick Fixes (`REP-01`, `CUST-05`, `SYS-07`):**
-   - Apply `csvCell()` to ledger export (`admin-web/main.tsx:1430`) and audit CSV export (`admin-web/device-financing.tsx:582`).
+   - Apply `csvCell()` to ledger export (`admin-web/main.tsx:1430`) and audit CSV export (`admin-web/src/modules/devices/pages/device-financing.tsx:582`).
    - Check `{ error }` returned by `record_kyc_document` in `admin-web/src/shared/lib/hosted.ts:271-279`; remove the uploaded Storage object if the RPC fails.
    - Remove unreferenced `public/assets/aistudio/` screenshots (1.95 MB copied into `dist/`), fix `scripts/staging-bundle.mjs` (remove hardcoded `!== 34`), add `lint:tokens` to `.github/workflows/ci.yml`, clean up root `.log` files, and harden `scripts/build-android.{ps1,sh}` against stale APK exports (add secret scan, Base64URL QR checksum, and `apksigner verify` to `.ps1`).
 

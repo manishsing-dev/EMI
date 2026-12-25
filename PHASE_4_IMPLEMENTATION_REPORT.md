@@ -15,7 +15,7 @@ Phase 4 completes all internally actionable QR enrollment hardening, registered-
 | --- | --- | --- |
 | Migration #19 — Single-use QR sessions, device metadata & requested vs. verified overview | **Implemented & PGlite-tested** (pending manual live staging apply) | `supabase/migrations/20261222150000_phase4_qr_enrollment_validation.sql`, `tests/phase4-enrollment.test.ts` |
 | 4-track QR classification + Agreement details copy | **Implemented & build-verified** | `admin-web/main.tsx`, `admin-web/src/shared/types/model.ts`, `QR_ENROLLMENT_VALIDATION_REPORT.md` |
-| Registered Devices overview panel (requested vs. verified state) | **Implemented & build-verified** | `admin-web/compatibility.tsx`, `admin-web/src/shared/lib/hosted.ts` |
+| Registered Devices overview panel (requested vs. verified state) | **Implemented & build-verified** | `admin-web/src/modules/devices/pages/compatibility.tsx`, `admin-web/src/shared/lib/hosted.ts` |
 | Future Globetek / Trustonic DLC partner contract | **Implemented & JUnit-tested** (unauthorized by default) | `android-app/src/main/java/in/emiguard/portal/FinancingProvider.kt`, `DeviceCompatibilityTest.kt` |
 | Dedicated Staging APK workflow (`workflow_dispatch`) | **Implemented** (manual trigger, no privileged secrets) | `.github/workflows/staging-apk.yml` |
 | Full automated test & build suite | **PASS** | `npm test` **49/49**, `npm run build` **PASS**, `npm run test:browser` **PASS**, Gradle **12/12 JUnit** + APK + Lint **0 errors** |
@@ -34,7 +34,7 @@ Phase 4 completes all internally actionable QR enrollment hardening, registered-
 - `.github/workflows/staging-apk.yml` *(new)* — Dedicated `workflow_dispatch` staging APK build workflow with privileged-key scan, `EMIGUARD_ENABLE_REAL_RESTRICTIONS: "false"`, and artifact uploads (`EMIGuard-Staging-debug-apk`, `staging-android-reports`).
 - `admin-web/src/shared/types/model.ts` *(modified)* — Adds `QrKind`, `RegisteredDeviceOverviewRow`, and `Workspace.deviceRegistry` interface.
 - `admin-web/src/shared/lib/hosted.ts` *(modified)* — Wires `deviceRegistry.listOverview` (`owner`/`cashier`), `issueQrSession` (`owner`), and `consumeQrSession` (`owner`).
-- `admin-web/compatibility.tsx` *(modified)* — Adds **Registered Devices — Requested vs. Verified State** paginated/searchable panel distinguishing `requested_state` from heartbeat-backed `verified_device_state`.
+- `admin-web/src/modules/devices/pages/compatibility.tsx` *(modified)* — Adds **Registered Devices — Requested vs. Verified State** paginated/searchable panel distinguishing `requested_state` from heartbeat-backed `verified_device_state`.
 - `admin-web/main.tsx` *(modified)* — Clarifies all 4 QR types in **Agreement details**, including future **Globetek / Trustonic** DLC partner track.
 - `tests/phase4-enrollment.test.ts` *(new)* — Verifies all 19 migrations, single-use QR issuance/revocation/consumption, kind mismatch rejection, double-consume `23505`, `requested_state` vs. `verified_device_state`, `anon` denial (`42501`), and cross-shop isolation (`42501`).
 - `tests/acceptance.test.ts` *(modified)* — Updated migration count assertion `18 → 19` and title string to match.
