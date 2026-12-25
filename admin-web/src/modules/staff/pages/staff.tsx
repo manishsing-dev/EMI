@@ -1,6 +1,6 @@
-import { soleOwner, TestDevice } from "./src/modules/devices/pages/test-device";
+import { soleOwner, TestDevice } from "../../devices/pages/test-device";
 import { useEffect, useState, type FormEvent } from "react";
-import type { Workspace, Row } from "./src/shared/types/model";
+import type { Workspace, Row } from "../../../shared/types/model";
 export function Staff({
   workspace,
   revision,

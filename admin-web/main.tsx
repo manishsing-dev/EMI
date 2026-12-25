@@ -8,7 +8,7 @@ import { TeamPerformance, UpcomingEmis } from "./src/modules/dashboard/component
 import { useState, useEffect, useRef, lazy, Suspense, Fragment, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import "./src/design-system/tokens.scss";
-import { Staff } from "./staff";
+import { Staff } from "./src/modules/staff/pages/staff";
 import { ComplianceSettings } from "./compliance-settings";
 import { DeviceFinancing } from "./src/modules/devices/pages/device-financing";
 import { Guarantors } from "./guarantors";
