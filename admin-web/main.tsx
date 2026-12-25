@@ -146,6 +146,7 @@ import { useModalSubmit } from "./src/app/hooks/useModalSubmit";
 import { DashboardPage } from "./src/modules/dashboard/pages/DashboardPage";
 import { SalesCollectionsPage } from "./src/modules/sales/pages/SalesCollectionsPage";
 import { SecondaryRoutePanels } from "./src/modules/sales/pages/SecondaryRoutePanels";
+import { SettingsPage } from "./src/modules/settings/pages/SettingsPage";
 export function App({
   initial,
   workspace,
@@ -739,78 +740,38 @@ export function App({
             onLaunchTour={() => setTourOpen(true)}
           />
           {page === 6 && <ReportsPage branch={branch} list={list} ledger={ledger} />}
-          {page === 7 && (workspace.staff || workspace.branchAdmin || workspace.integrations) && (
-            <div className="ds-tabs ds-tabs-segmented sale-view-tabs settings-tabs" role="tablist" aria-label="Settings sections">
-              <button type="button" role="tab" aria-selected={settingsTab === "general"} className={settingsTab === "general" ? "ds-tab is-active" : "ds-tab"} onClick={() => setSettingsTab("general")}>
-                Shop &amp; Theme
-              </button>
-              {workspace.staff && (
-                <button type="button" role="tab" aria-selected={settingsTab === "staff"} className={settingsTab === "staff" ? "ds-tab is-active" : "ds-tab"} onClick={() => setSettingsTab("staff")}>
-                  Staff
-                </button>
-              )}
-              {workspace.branchAdmin && (
-                <button type="button" role="tab" aria-selected={settingsTab === "branches"} className={settingsTab === "branches" ? "ds-tab is-active" : "ds-tab"} onClick={() => setSettingsTab("branches")}>
-                  Branches
-                </button>
-              )}
-              {workspace.integrations && (
-                <button type="button" role="tab" aria-selected={settingsTab === "integrations"} className={settingsTab === "integrations" ? "ds-tab is-active" : "ds-tab"} onClick={() => setSettingsTab("integrations")}>
-                  Integrations
-                </button>
-              )}
-              {owner && (
-                <button type="button" role="tab" aria-selected={settingsTab === "data"} className={settingsTab === "data" ? "ds-tab is-active" : "ds-tab"} onClick={() => setSettingsTab("data")}>
-                  Data management
-                </button>
-              )}
-            </div>
-          )}
-          {page === 7 && settingsTab === "data" && owner && (
-            <DataManagement
+          {page === 7 && (
+            <SettingsPage
               workspace={workspace}
+              shop={shop}
+              branch={branch}
+              branches={branches}
+              owner={owner}
+              role={role}
+              hasSignOut={Boolean(signOut)}
+              staffRevision={staffRevision}
+              settingsTab={settingsTab}
+              setSettingsTab={setSettingsTab}
+              corpTab={corpTab}
+              setCorpTab={setCorpTab}
+              list={list}
               customers={data.customers}
               devices={data.devices}
               loans={data.loans}
               inventoryIntegrationEnabled={inventoryIntegrationEnabled}
-              onToggleInventoryIntegration={async (enabled) => {
-                if (workspace.dataManagement) {
-                  const saved = await workspace.dataManagement.setInventoryIntegration(enabled);
-                  writeInventoryIntegrationSetting(saved);
-                  setInventoryIntegrationEnabled(saved);
-                  refresh(await snapshot());
-                } else {
-                  writeInventoryIntegrationSetting(enabled);
-                  setInventoryIntegrationEnabled(enabled);
-                }
-              }}
-              onOpenAgreement={(loan) => open(loan)}
-              onReload={async () => refresh(await snapshot())}
-            />
-          )}
-          {page === 7 && settingsTab === "integrations" && workspace.integrations && <Integrations key={shop} api={workspace.integrations}/>}
-          {page === 7 && settingsTab === "branches" && workspace.branchAdmin && <BranchAdmin api={workspace.branchAdmin} branches={branches} revision={staffRevision} />}
-          {page === 7 && settingsTab === "staff" && workspace.staff && <Staff key={shop+"-"+branch} revision={staffRevision} workspace={workspace} loans={list} reload={async()=>refresh(await snapshot())} inventory={()=>{find("");setPage(2)}} />}
-          {page === 7 && settingsTab === "general" && <ComplianceSettings workspace={workspace} />}
-          {page === 7 && settingsTab === "general" && (
-            <GeneralSettingsPanel
-              workspace={workspace}
-              role={role}
-              hasSignOut={Boolean(signOut)}
+              setInventoryIntegrationEnabled={setInventoryIntegrationEnabled}
               themeMode={themeMode}
               setThemeMode={setThemeMode}
               density={density}
               setDensity={setDensity}
               dark={dark}
               toggleTheme={toggleTheme}
-            />
-          )}
-          {page === 7 && owner && (
-            <CorporateWorkspaceSection
-              company={workspace.shop}
-              owner={owner}
-              corpTab={corpTab}
-              setCorpTab={setCorpTab}
+              onOpenAgreement={(loan) => open(loan)}
+              onReload={async () => refresh(await snapshot())}
+              onGoInventory={() => {
+                find("");
+                setPage(2);
+              }}
             />
           )}
           {page === 17 && platformAdminChecked && isPlatformAdmin && (
