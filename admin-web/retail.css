@@ -1657,8 +1657,40 @@
   }
 
   .app > main {
-    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+    padding-bottom: calc(108px + env(safe-area-inset-bottom));
   }
+
+  /* Stack Danger Zone & cancellation buttons cleanly on mobile — never wrap mid-word */
+  .app dialog.agreement-route-page .danger-zone-grid,
+  .app dialog.agreement-route-page .two,
+  .app dialog.agreement-route-page .action-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .app dialog.agreement-route-page button {
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    min-height: 44px;
+  }
+
+  .app dialog.agreement-route-page .row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+/* Light-mode form controls: keep inputs & selects bright and readable on light cards */
+:root[data-theme="light"] .app :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+.app[data-theme="light"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background: #f5f3ef;
+  color: #18181b;
+  border: 1px solid #dedad2;
+}
+
+:root[data-theme="light"] .app :is(input, textarea)::placeholder,
+.app[data-theme="light"] :is(input, textarea)::placeholder {
+  color: #71717a;
 }
 
 /* Floating pill bottom navigation (mobile only, inspired by reference UI) */
