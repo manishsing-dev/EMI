@@ -123,6 +123,7 @@ import { money, date, statuses } from "./src/shared/components/charts";
 type Data = ReturnType<typeof derive>;
 import { pages, icons, PLATFORM_ADMIN_HASH, type DashboardSection, mask, initials } from "./src/shell/constants";
 import { WorkersPage } from "./src/modules/workers/pages/WorkersPage";
+import { InventoryPage } from "./src/modules/inventory/pages/InventoryPage";
 export function App({
   initial,
   workspace,
@@ -1270,31 +1271,18 @@ export function App({
             />
           )}
           {page === 2 && (
-            <section className={"directory devices "+inventoryDirectory.view}>{inventoryDirectory.controls}
-              {owner && workspace.archive && <Archive kind="device" records={data.devices.filter(d=>!d.sold&&(!branch||d.branch===branch))} save={workspace.archive} reload={async()=>refresh(await snapshot())} />}
-              {owner && workspace.lookupEnrollment && (
-                <div className="row pad">
-                  <h2>Device inventory</h2>
-                  <button className="outline" onClick={() => {
-                    setRegistrationPrefill(undefined);
-                    show("Open Android registration");
-                  }}>Open Android registration</button>
-                </div>
-              )}
-              {table(
-                ["Model", "Serial", "Branch", "Status"],
-                inventoryDirectory.items
-                  .map((d) => (
-                    <tr key={d.id}>
-                      <td><strong>{d.model}</strong></td>
-                      <td data-title="Serial">{mask(d.serial)}</td>
-                      <td data-title="Branch">{d.branch}</td>
-                      <td data-title="Status"><span className="record-chip" data-status={d.tags[0]}>{d.tags[0]}</span></td>
-                    </tr>
-                  )),
-              )}
-            {inventoryDirectory.footer}
-            </section>
+            <InventoryPage
+              inventoryDirectory={inventoryDirectory}
+              owner={owner}
+              workspace={workspace}
+              archivableDevices={data.devices.filter((d) => !d.sold && (!branch || d.branch === branch))}
+              onReload={async () => refresh(await snapshot())}
+              onOpenRegistration={() => {
+                setRegistrationPrefill(undefined);
+                show("Open Android registration");
+              }}
+              renderTable={table}
+            />
           )}
           {page === 3 && (workspace.securityIncidentIndex || workspace.returns) && (
             <div className="ds-tabs ds-tabs-segmented sale-view-tabs" role="group" aria-label="Sales view">
