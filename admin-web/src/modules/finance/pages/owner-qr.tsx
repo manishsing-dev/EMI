@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
-import {QrCodeSvg} from "./src/shared/components/qr-code";
-import type {Workspace} from "./src/shared/types/model";
-import {ownerUpiUri} from "./src/shared/lib/upi";
+import {QrCodeSvg} from "../../../shared/components/qr-code";
+import type {Workspace} from "../../../shared/types/model";
+import {ownerUpiUri} from "../../../shared/lib/upi";
 
 export function OwnerQr({vpa,shop}:{vpa:string;shop:string}) {
   const uri=ownerUpiUri(vpa,shop);

@@ -9,7 +9,7 @@ import "../admin-web/retail.css";
 import "../admin-web/src/design-system/utilities/shared-components.scss";
 import { money, date } from "../admin-web/src/shared/components/charts";
 import { connect } from "../admin-web/src/shared/lib/hosted";
-import { OwnerQr } from "../admin-web/owner-qr";
+import { OwnerQr } from "../admin-web/src/modules/finance/pages/owner-qr";
 import { isValidHttpsUrl } from "../admin-web/src/shared/lib/sale-utils";
 
 type Item = { day: string; amount: number; paid: number; number: string };

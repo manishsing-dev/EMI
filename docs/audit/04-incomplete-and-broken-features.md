@@ -74,7 +74,7 @@ Every finding below is backed by direct source inspection, test execution, or li
 
 | Location | Behavior | Classification |
 | --- | --- | --- |
-| `admin-web/payments.tsx` | Razorpay Sandbox UI (never imported or wired) | Dead / Blocked (`PAY-03`) |
+| `admin-web/src/modules/finance/pages/payments.tsx` | Razorpay Sandbox UI (never imported or wired) | Dead / Blocked (`PAY-03`) |
 | `android-app/.../FinancingProvider.kt` | `OfficialDeviceLockManager` (Globetek/Trustonic) & `AuthorizedOem` contract stubs | Placeholder / Blocked (`DEV-02`) |
 | `admin-web/main.tsx:1954-1959, 2331` & `device-financing.tsx:530,549` | Generates fake client-side UUID token when API unavailable | Risky fallback (fix!) |
 | `admin-web/src/modules/devices/pages/device-financing.tsx:104` | Demo-mode fake Ahmedabad GPS coordinates | Simulation (demo only) |

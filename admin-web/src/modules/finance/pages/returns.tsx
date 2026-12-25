@@ -1,8 +1,8 @@
 import { useEffect, useState, useRef } from "react";
-import type { Row } from "./src/shared/types/model";
-import { money } from "./src/shared/components/charts";
-import { parseHundredths } from "./src/shared/lib/money-input";
-import { Grid } from "./src/shared/components/grid";
+import type { Row } from "../../../shared/types/model";
+import { money } from "../../../shared/components/charts";
+import { parseHundredths } from "../../../shared/lib/money-input";
+import { Grid } from "../../../shared/components/grid";
 type ReturnCase = {
   id: string;
   loan: string;

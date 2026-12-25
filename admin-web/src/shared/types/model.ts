@@ -291,15 +291,15 @@ export type Workspace = {
   securityIncidentIndex?: import("../../../security-incidents").IncidentIndexApi;
   securityIncidents?: import("../../../security-incidents").IncidentApi;
   branchAdmin?: import("../../modules/branches/pages/branches").BranchAdminApi;
-  returns?: import("../../../returns").ReturnApi;
-  paymentsApi?: import("../../../payments").PaymentsApi;
+  returns?: import("../../modules/finance/pages/returns").ReturnApi;
+  paymentsApi?: import("../../modules/finance/pages/payments").PaymentsApi;
   integrations?: import("../../../integrations").IntegrationApi;
   push?: import("../../../push-console").PushApi;
   summary?: import("../../modules/dashboard/components/operations").LoadSummary;
   watch?: import("../lib/realtime").Watch;
   archive?: import("../../modules/data/pages/archive").ArchiveApi;
   manageBorrowerLink?: (loan:string,revoke:boolean)=>Promise<string|null>;
-  shift?: import("../../../shifts").ShiftApi;
+  shift?: import("../../modules/finance/pages/shifts").ShiftApi;
   cashClose?: import("../../modules/finance/pages/cash-close").CloseApi;
   shop: string;
   name: string;

@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { money } from "./src/shared/components/charts";
-import { parseHundredths } from "./src/shared/lib/money-input";
-import type { Row } from "./src/shared/types/model";
-import { Grid } from "./src/shared/components/grid";
+import { money } from "../../../shared/components/charts";
+import { parseHundredths } from "../../../shared/lib/money-input";
+import type { Row } from "../../../shared/types/model";
+import { Grid } from "../../../shared/components/grid";
 type Order = {
   id: string;
   loan: string;
