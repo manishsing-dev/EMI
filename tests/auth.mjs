@@ -242,12 +242,15 @@ try {
       ]);
       return send(result.data);
     }
-    if (path.endsWith("/upsert_customer_profile")) {
-      const d = request.postDataJSON();
+    const canonicalWrite = ["upsert_customer_profile", "upsert_device_master", "complete_retail_sale", "post_sale_payment"]
+      .find((rpc) => path === `/rest/v1/rpc/${rpc}`);
+    if (canonicalWrite) {
+      const args = Object.entries(request.postDataJSON());
+      assert.ok(args.every(([name]) => /^p_[a-z][a-z0-9_]*$/.test(name)));
+      const parameters = args.map(([name], i) => `${name} => $${i + 1}`).join(", ");
       const [result] = await rows(
-        "select public.upsert_customer_profile($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) as data",
-        [d.p_shop, d.p_customer_id, d.p_name, d.p_phone, d.p_alt_phone, d.p_email,
-          d.p_address, d.p_occupation, d.p_notes, d.p_photo_path, d.p_signature_path, d.p_status],
+        `select public.${canonicalWrite}(${parameters}) as data`,
+        args.map(([, value]) => value),
       );
       return send(result.data);
     }

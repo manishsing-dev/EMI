@@ -53,13 +53,13 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   await page.setViewportSize({ width: 1440, height: 940 });
   await click("Overview");
-  await page.getByRole("button", { name: /Collected this month/ }).click();
+  await page.getByRole("region", { name: "Portfolio balance summary" }).getByRole("button", { name: /^This month/ }).click();
   await page
-    .getByRole("heading", { name: "Cash ledger · This month" })
+    .getByRole("heading", { name: "Money received · This month" })
     .waitFor();
   await click("Show all dates");
   await page
-    .getByRole("heading", { name: "Cash ledger", exact: true })
+    .getByRole("heading", { name: "Money received", exact: true })
     .waitFor();
   await click("Overview");
   await page.evaluate(() => document.fonts.ready);
