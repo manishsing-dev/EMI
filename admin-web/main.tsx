@@ -141,6 +141,7 @@ import {
 } from "./src/app/lib/portfolioFilters";
 import { usePlatformAdmin } from "./src/app/hooks/usePlatformAdmin";
 import { useRealtimeSync } from "./src/app/hooks/useRealtimeSync";
+import { useModalEffects } from "./src/app/hooks/useModalEffects";
 export function App({
   initial,
   workspace,
@@ -223,37 +224,34 @@ export function App({
     staffRevision,
     cashRevision,
   } = useRealtimeSync(workspace, refresh, Boolean(working || modal), modal, working);
-  useEffect(() => {
-    setCustomerCode(""); setPortalLink(""); setLinkNotice("");
-    if (modal !== "Agreement details") setIssuedToken("");
-    if (modal === "Agreement details" && id) {
-      const targetHash = `#/agreement/${encodeURIComponent(id)}`;
-      if (window.location.hash !== targetHash) {
-        window.history.replaceState(null, "", targetHash);
-      }
-    }
-  }, [modal,id]);
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (modal) {
-      dialog.current?.showModal();
-      dialog.current?.scrollTo(0, 0);
-      if (modal === "Agreement details" && owner && workspace.compliance) {
-        workspace.compliance.loadShop().then(
-          (s) =>
-            setShopProv({
-              apkDownloadUrl: s.apkDownloadUrl || "",
-              apkSha256: s.apkSha256 || "",
-              apiBaseUrl:
-                s.apiBaseUrl || (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "",
-            }),
-          () => {},
-        );
-      }
-    } else dialog.current?.close();
-    fail("");
-  }, [modal]);
   const { loans, payments, cases, today } = data;
+  const [saleView, setSaleView] = useState<"sales" | "incidents" | "returns">("sales");
+  const [saleTab, setSaleTab] = useState<"overview" | "payments" | "device" | "customer" | "actions" | "activity">("overview");
+  const [paymentsView, setPaymentsView] = useState<"schedule" | "history">("schedule");
+  const [releaseWizardOpen, setReleaseWizardOpen] = useState(false);
+  const [voidWizardOpen, setVoidWizardOpen] = useState(false);
+  const [revealToken, setRevealToken] = useState(false);
+  const [inventoryIntegrationEnabled, setInventoryIntegrationEnabled] = useState<boolean>(() =>
+    readInventoryIntegrationSetting(),
+  );
+  const dialog = useModalEffects({
+    modal,
+    id,
+    owner,
+    workspace,
+    loans,
+    fail,
+    pick,
+    show,
+    setSaleTab,
+    setPaymentsView,
+    setCustomerCode,
+    setPortalLink,
+    setLinkNotice,
+    setIssuedToken,
+    setShopProv,
+    setInventoryIntegrationEnabled,
+  });
   const customers = data.customers.filter(c => !c.archived_at);
   const devices = data.devices.filter(d => !d.archived_at);
   const list = loans.filter((l) => !branch || l.branch === branch);
@@ -268,53 +266,10 @@ export function App({
   );
   const current = loans.find((x) => x.id === id);
   const entry = payments.find((x) => x.id === receipt);
-  const [saleView, setSaleView] = useState<"sales" | "incidents" | "returns">("sales");
-  const [saleTab, setSaleTab] = useState<"overview" | "payments" | "device" | "customer" | "actions" | "activity">("overview");
-  const [paymentsView, setPaymentsView] = useState<"schedule" | "history">("schedule");
-  const [releaseWizardOpen, setReleaseWizardOpen] = useState(false);
-  const [voidWizardOpen, setVoidWizardOpen] = useState(false);
-  const [revealToken, setRevealToken] = useState(false);
-  const [inventoryIntegrationEnabled, setInventoryIntegrationEnabled] = useState<boolean>(() =>
-    readInventoryIntegrationSetting(),
-  );
-  useEffect(() => {
-    if (!owner || !workspace.dataManagement) return;
-    let active = true;
-    workspace.dataManagement.summary().then(
-      (s) => {
-        if (!active) return;
-        setInventoryIntegrationEnabled(s.inventory_integration_enabled);
-        writeInventoryIntegrationSetting(s.inventory_integration_enabled);
-      },
-      () => {},
-    );
-    return () => { active = false; };
-  }, [owner, workspace.dataManagement]);
   const [settingsTab, setSettingsTab] = useState<"general" | "staff" | "branches" | "integrations" | "data">("general");
   const [enrollFilter, setEnrollFilter] = useState("");
   const [showSaleDevice, setShowSaleDevice] = useState(true);
   const [releaseShortcut, setReleaseShortcut] = useState(false);
-  // Support direct deep links (?sale=<id>&tab=<tab> or /sales/:saleId) on mount
-  useEffect(() => {
-    try {
-      const pathMatch = location.pathname.match(/\/sales\/([^/]+)/);
-      const params = new URLSearchParams(location.search);
-      const deepSale = pathMatch?.[1] || params.get("sale");
-      const deepTab = params.get("tab");
-      if (deepSale && data.loans.some((l) => l.id === deepSale)) {
-        pick(deepSale);
-        if (deepTab === "schedule") {
-          setSaleTab("payments");
-          setPaymentsView("schedule");
-        } else if (deepTab && ["overview", "payments", "device", "customer", "actions", "activity"].includes(deepTab)) {
-          setSaleTab(deepTab as typeof saleTab);
-        }
-        show("Agreement details");
-      }
-    } catch {
-      // ignore invalid URL
-    }
-  }, []);
   const go = (i: number, f = "", monthly = false) => {
     if (i === 17 && (!platformAdminChecked || !isPlatformAdmin)) return;
     if (i === 17) {
