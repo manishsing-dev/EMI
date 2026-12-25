@@ -213,10 +213,21 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
             />
           </label>
         </div>
-        <small className="settings-tip">
-          Must be a public direct HTTPS download URL (no login/HTML redirect) and the exact
-          43-char URL-safe Base64 file SHA-256 checksum.
-        </small>
+        <div className="settings-tip" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <small>
+            Must be a public direct HTTPS download URL and the exact 43-char URL-safe Base64 SHA-256 checksum.
+          </small>
+          <button
+            type="button"
+            className="outline"
+            onClick={() => {
+              void navigator.clipboard?.writeText("node scripts/compute-apk-checksum.mjs path/to/SafetyGuard-MDM.apk");
+              setStatus("Checksum command copied to clipboard.");
+            }}
+          >
+            Copy checksum command
+          </button>
+        </div>
       </section>
 
       <section className="panel settings-card">

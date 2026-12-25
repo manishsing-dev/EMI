@@ -164,6 +164,11 @@ internal fun DeviceSetupScreen(
         it.status == SetupStatus.GRANTED || it.status == SetupStatus.MANAGED
     }
 
+    val completedCount = items.count {
+        it.status == SetupStatus.GRANTED || it.status == SetupStatus.MANAGED
+    }
+    val progress = if (items.isNotEmpty()) completedCount.toFloat() / items.size else 0f
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -171,21 +176,56 @@ internal fun DeviceSetupScreen(
     ) {
         item {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = if (allRequiredReady) tokens.successSoft else tokens.warningSoft,
-                border = BorderStroke(1.dp, if (allRequiredReady) tokens.success else tokens.warning),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, tokens.border),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Device Setup & Permissions", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        if (allRequiredReady) {
-                            "Active — all required checks are complete."
+                Row(
+                    modifier = Modifier.padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(64.dp)) {
+                        CircularProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxSize(),
+                            color = if (allRequiredReady) tokens.success else tokens.brandAccent,
+                            trackColor = tokens.subtleSurface,
+                            strokeWidth = 6.dp,
+                        )
+                        Text(
+                            "$completedCount/${items.size}",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Device Setup & Permissions", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (allRequiredReady) "All required permissions are ready."
+                            else "Complete the one-time permissions below.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+        if (!allRequiredReady) {
+            item {
+                Button(
+                    onClick = {
+                        if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            onRequestNotifications()
                         } else {
-                            "Complete the required items below to finish device readiness."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                            items.firstOrNull { it.onAction != null }?.onAction?.invoke()
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = tokens.brandAccent),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Text("Enable All Permissions")
                 }
             }
         }
