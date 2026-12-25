@@ -134,6 +134,12 @@ export function NewSaleWizard({
   const [customerAddress, setCustomerAddress] = useState(prefillCustomer?.address ?? "");
   const [customerNotes, setCustomerNotes] = useState(prefillCustomer?.notes ?? "");
   const [customerConsent, setCustomerConsent] = useState(Boolean(registration));
+  const [employeeCode, setEmployeeCode] = useState("");
+  const [department, setDepartment] = useState("");
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [hasSignature, setHasSignature] = useState(false);
+  const sigCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const isDrawingSigRef = useRef(false);
 
   // Step 2: Device state (auto-defaults to ad_hoc_sale if inventory is empty!)
   const [deviceSource, setDeviceSource] = useState<DeviceSource>(
@@ -1008,6 +1014,116 @@ export function NewSaleWizard({
                   placeholder="Reference note or ID check memo"
                 />
               </label>
+              <div className="two">
+                <label>
+                  Employee Code / ID (optional)
+                  <input
+                    name="employeeCode"
+                    value={employeeCode}
+                    onChange={(e) => setEmployeeCode(e.target.value)}
+                    maxLength={40}
+                    placeholder="e.g. EMP-101"
+                  />
+                </label>
+                <label>
+                  Department (optional)
+                  <input
+                    name="department"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    maxLength={80}
+                    placeholder="e.g. Sales / Field"
+                  />
+                </label>
+              </div>
+              <div className="two">
+                <label>
+                  Employee photo (camera / upload)
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="user"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) { setPhotoPreview(""); return; }
+                      const url = URL.createObjectURL(file);
+                      setPhotoPreview(url);
+                    }}
+                  />
+                  {photoPreview && (
+                    <img
+                      src={photoPreview}
+                      alt="Employee preview"
+                      style={{ marginTop: 8, width: 72, height: 72, objectFit: "cover", borderRadius: 12 }}
+                    />
+                  )}
+                </label>
+                <div>
+                  <span style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+                    Signature (draw below)
+                  </span>
+                  <canvas
+                    ref={sigCanvasRef}
+                    width={320}
+                    height={110}
+                    style={{
+                      width: "100%",
+                      height: 110,
+                      borderRadius: 12,
+                      border: "1px solid var(--border, #333)",
+                      background: "var(--surface, #1c1c1f)",
+                      touchAction: "none",
+                    }}
+                    onPointerDown={(e) => {
+                      const canvas = sigCanvasRef.current;
+                      if (!canvas) return;
+                      const rect = canvas.getBoundingClientRect();
+                      const ctx = canvas.getContext("2d");
+                      if (!ctx) return;
+                      isDrawingSigRef.current = true;
+                      ctx.strokeStyle = "#e8643a";
+                      ctx.lineWidth = 2.5;
+                      ctx.lineCap = "round";
+                      ctx.beginPath();
+                      ctx.moveTo(
+                        ((e.clientX - rect.left) / rect.width) * canvas.width,
+                        ((e.clientY - rect.top) / rect.height) * canvas.height,
+                      );
+                    }}
+                    onPointerMove={(e) => {
+                      if (!isDrawingSigRef.current) return;
+                      const canvas = sigCanvasRef.current;
+                      if (!canvas) return;
+                      const rect = canvas.getBoundingClientRect();
+                      const ctx = canvas.getContext("2d");
+                      if (!ctx) return;
+                      ctx.lineTo(
+                        ((e.clientX - rect.left) / rect.width) * canvas.width,
+                        ((e.clientY - rect.top) / rect.height) * canvas.height,
+                      );
+                      ctx.stroke();
+                      setHasSignature(true);
+                    }}
+                    onPointerUp={() => { isDrawingSigRef.current = false; }}
+                    onPointerLeave={() => { isDrawingSigRef.current = false; }}
+                  />
+                  {hasSignature && (
+                    <button
+                      type="button"
+                      className="outline"
+                      style={{ marginTop: 6 }}
+                      onClick={() => {
+                        const canvas = sigCanvasRef.current;
+                        const ctx = canvas?.getContext("2d");
+                        if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        setHasSignature(false);
+                      }}
+                    >
+                      Clear signature
+                    </button>
+                  )}
+                </div>
+              </div>
               {customerMode === "new" && (
                 <label className="check">
                   <input
