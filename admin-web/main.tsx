@@ -139,6 +139,7 @@ import {
   matchesEmiFilter,
   buildDashboardMetrics,
 } from "./src/app/lib/portfolioFilters";
+import { usePlatformAdmin } from "./src/app/hooks/usePlatformAdmin";
 export function App({
   initial,
   workspace,
@@ -150,32 +151,8 @@ export function App({
   const owner = role === "owner",
     clerk = role === "clerk";
   const [stale, setStale] = useState(false);
-  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
-  const [platformAdminChecked, setPlatformAdminChecked] = useState(false);
   const [corpTab, setCorpTab] = useState<"branding" | "setup" | "team" | "reports" | "support">("branding");
   const [platformTab, setPlatformTab] = useState<"overview" | "applications">("overview");
-
-  useEffect(() => {
-    setIsPlatformAdmin(false);
-    setPlatformAdminChecked(false);
-    const sb = connectHosted();
-    if (!sb || !owner) {
-      setPlatformAdminChecked(true);
-      return;
-    }
-    let active = true;
-    void sb.rpc("is_platform_admin").then(({ data, error }) => {
-      if (!active) return;
-      setIsPlatformAdmin(!error && data === true);
-      setPlatformAdminChecked(true);
-    }, () => {
-      if (!active) return;
-      setIsPlatformAdmin(false);
-      setPlatformAdminChecked(true);
-    });
-    return () => { active = false; };
-  }, [owner, workspace.shop]);
-
   const [data, refresh] = useState(initial),
     [page, setPage] = useState(clerk ? 2 : 0),
     [branch, setBranch] = useState(""),
@@ -211,6 +188,13 @@ export function App({
     [voidBusy, setVoidBusy] = useState(false),
     [count, limit] = useState(12),
     [selectedCustomers, setSelectedCustomers] = useState<string[]>([]);
+  const { isPlatformAdmin, platformAdminChecked } = usePlatformAdmin(
+    owner,
+    clerk,
+    workspace.shop,
+    page,
+    setPage,
+  );
   const [dashboardTab, setDashboardTab] = useState<DashboardSection>(() => {
     const requested = new URLSearchParams(window.location.search).get("dashboard");
     if (requested === "emis" || requested === "insights") return requested;
@@ -226,34 +210,6 @@ export function App({
     else url.searchParams.set("dashboard", tab);
     window.history.replaceState(null, "", url);
   };
-  useEffect(() => {
-    if (!platformAdminChecked) return;
-    if (window.location.hash === PLATFORM_ADMIN_HASH) {
-      if (isPlatformAdmin) {
-        setPage(17);
-      } else {
-        window.history.replaceState(
-          null,
-          "",
-          window.location.pathname + window.location.search,
-        );
-        setPage(clerk ? 2 : 0);
-      }
-    } else if (page === 17 && !isPlatformAdmin) {
-      setPage(clerk ? 2 : 0);
-    }
-  }, [clerk, isPlatformAdmin, page, platformAdminChecked]);
-  useEffect(() => {
-    const syncPlatformAdminRoute = () => {
-      if (window.location.hash === PLATFORM_ADMIN_HASH) {
-        if (platformAdminChecked && isPlatformAdmin) setPage(17);
-      } else if (page === 17) {
-        setPage(clerk ? 2 : 0);
-      }
-    };
-    window.addEventListener("hashchange", syncPlatformAdminRoute);
-    return () => window.removeEventListener("hashchange", syncPlatformAdminRoute);
-  }, [clerk, isPlatformAdmin, page, platformAdminChecked]);
   const { isDark: dark, themeMode, setThemeMode, toggleTheme, density, setDensity } = useDesignSystem();
   const [compact, setCompact] = useState(localStorage.navCompact === "yes");
   const [savingSale, setSavingSale] = useState(false);
