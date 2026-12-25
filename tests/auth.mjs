@@ -242,17 +242,25 @@ try {
       ]);
       return send(result.data);
     }
-    const canonicalWrite = ["upsert_customer_profile", "upsert_device_master", "complete_retail_sale", "post_sale_payment"]
+    const canonicalRpc = [
+      "upsert_customer_profile", "upsert_device_master", "complete_retail_sale", "post_sale_payment",
+      "corporate_onboarding", "corporate_workspace_notices",
+    ]
       .find((rpc) => path === `/rest/v1/rpc/${rpc}`);
-    if (canonicalWrite) {
+    if (canonicalRpc) {
       const args = Object.entries(request.postDataJSON());
       assert.ok(args.every(([name]) => /^p_[a-z][a-z0-9_]*$/.test(name)));
       const parameters = args.map(([name], i) => `${name} => $${i + 1}`).join(", ");
-      const [result] = await rows(
-        `select public.${canonicalWrite}(${parameters}) as data`,
-        args.map(([, value]) => value),
-      );
-      return send(result.data);
+      try {
+        const [result] = await rows(
+          `select public.${canonicalRpc}(${parameters}) as data`,
+          args.map(([, value]) => value),
+        );
+        return send(result.data);
+      } catch (err) {
+        if (err.code !== "42501") throw err;
+        return route.fulfill({ status: 403, json: { code: err.code, message: err.message } });
+      }
     }
     if (path.endsWith("/check_device_identifiers")) {
       const { p_shop, p_serial, p_imei1, p_imei2 } = request.postDataJSON();
@@ -584,7 +592,7 @@ try {
       // EMIA-034: Agreement MUST stay Pending Scan until a real post-save QR session is issued.
       const [{ enrollment_status }] = await rows("select enrollment_status from agreements where shop=$1", [shop]);
       assert.equal(enrollment_status, "pending_scan");
-      await form.getByRole("tab", {name:"Device",exact:true}).click();
+      await form.getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Device", exact: true }).click();
       await form.locator("#sale-enrollment").getByText("Not enrolled", {exact:true}).waitFor();
       await form.getByRole("tab", {name:"Actions",exact:true}).click();
       await form.getByRole("button", {name:/Return or replace/}).click();
@@ -604,16 +612,17 @@ try {
       await click("Security incidents");
       await page.getByRole("cell", {name:"Recovery recorded",exact:true}).waitFor();
       await click("Open sale");
-      await form.getByRole("tab", {name:"Device",exact:true}).click();
-      await form.getByText("Customer QR and statement link", {exact:true}).click();
-      await click("Create app agreement QR");
-      await form.getByText("Show code for manual entry", {exact:true}).click();
+      await form.getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Device", exact: true }).click();
+      const pairingTabs = form.getByRole("tablist", { name: "QR pairing modes" });
+      await pairingTabs.getByRole("tab", { name: "Customer app" }).click();
+      await click("Create customer QR");
       assert.match(await form.getByLabel("Customer agreement code").inputValue(), /^[a-f0-9]{64}$/);
+      await pairingTabs.getByRole("tab", { name: "Statement link" }).click();
       await click("Create 24h link");
       const link = await form.locator("input[aria-label='Read-only borrower link']").inputValue();
       assert.match(link, /#loan=[a-f0-9-]+&token=view_[a-f0-9]{64}$/);
       await click("Revoke link");
-      await form.getByText("Link revoked.", {exact:true}).waitFor();
+      await form.getByText("Statement link revoked.", {exact:true}).waitFor();
       const [agreement] = await rows(
         "select payload from financial_documents where kind='agreement'",
       );
@@ -661,6 +670,8 @@ try {
       await page.reload();
       await page.locator(".dashboard-page").waitFor();
       await click("Settings");
+      const settingsMenu = page.getByRole("navigation", { name: "Settings menu" });
+      await settingsMenu.getByRole("button", { name: "Team", exact: true }).click();
       await page.getByRole("tab", { name: "Staff" }).click();
       const panel=page.locator(".test-device");
       await panel.getByLabel("Find a sold device").fill("Test handset");
@@ -676,12 +687,13 @@ try {
       await click("View inventory");
       await page.getByRole("row").filter({hasText:"Reuse handset"}).getByText("Available").waitFor();
       await click("Settings");
-      await page.getByRole("tab", { name: "Integrations" }).click();
+      await settingsMenu.getByRole("button", { name: "Integrations", exact: true }).click();
       await page.getByLabel("Firebase project ID").fill("shivam-test");
       assert.equal(await page.getByLabel("Merchant account ID").count(),0);
       await click("Save identifiers");
       await page.getByText("Provider identifiers saved").waitFor();
       assert.equal((await rows("select public.integration_targets($1) as targets",[shop]))[0].targets.firebase,"shivam-test");
+      await settingsMenu.getByRole("button", { name: "Team", exact: true }).click();
       await page.getByRole("tab", { name: "Staff" }).click();
       await page.getByLabel("Verified staff account ID").fill(factor.id);
       await page.getByLabel(/I verified the account/).check();

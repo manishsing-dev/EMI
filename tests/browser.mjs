@@ -46,7 +46,7 @@ try {
   assert.equal(await page.getByRole("button", { name: "Ring phone", exact: true }).isDisabled(), true);
   assert.equal(await page.getByRole("button", { name: "Live location", exact: true }).isDisabled(), true);
   await page.getByRole("button", { name: "View agreement" }).first().click();
-  await page.getByRole("dialog").getByRole("tab", {name:"Device",exact:true}).click();
+  await page.getByRole("dialog").getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Device", exact: true }).click();
   await page.getByRole("dialog").locator("#sale-enrollment").waitFor();
   await click("Close");
   await page.setViewportSize({ width: 390, height: 940 });
@@ -109,7 +109,15 @@ try {
   for (const width of [360,390,768,1024,1440,1920]) {
     await page.setViewportSize({width,height:840});
     const modal = page.locator("dialog[open]");
-    assert.ok(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "Agreement overflow " + width);
+    const dimensions = await modal.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      overflow: Array.from(el.querySelectorAll("*"))
+        .filter((child) => child.getBoundingClientRect().right > el.getBoundingClientRect().right + 1)
+        .slice(0, 8).map((child) => child.getAttribute("class") || child.tagName),
+    }));
+    assert.ok(dimensions.scrollWidth <= dimensions.clientWidth + 1,
+      `Agreement overflow at ${width}px: ${JSON.stringify(dimensions)}`);
     if (process.env.AGREEMENT_PREVIEW && [390,1440].includes(width))
       await modal.screenshot({path:"docs/sales-refactor/after-agreement-"+width+".png"});
   }
@@ -149,7 +157,7 @@ try {
   await form.locator("[name=reason]").fill("Test reversal");
   await form.getByRole("checkbox").check();
   await click("Reverse payment");
-  await form.getByRole("tab", { name: "Payments", exact:true }).click();
+  await form.getByRole("tab", { name: "EMI & Payments", exact:true }).click();
   await form.getByRole("button", {name:/^History/}).click();
   await form.getByText("REV-", { exact: false }).first().waitFor();
   await form.getByRole("tab", { name: "Overview" }).click();
@@ -191,7 +199,7 @@ try {
   await form.getByRole("button",{name:/Release device/}).first().click();
   await form.getByRole("heading",{name:/Agreement review/}).waitFor();
   assert.equal(await form.getByRole("button", {name:/Choose reason/}).isDisabled(), true);
-  await form.getByRole("tab", {name:"Device",exact:true}).click();
+  await form.getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Device", exact: true }).click();
   await form.locator("#sale-enrollment").waitFor();
   const device = form.locator(".financing-detail");
   await device.waitFor({timeout:10000});
