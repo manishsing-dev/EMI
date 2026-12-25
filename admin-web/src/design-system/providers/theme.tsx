@@ -1,7 +1,9 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -14,6 +16,9 @@ export type DensityMode = "compact" | "comfortable" | "spacious";
 const THEME_KEY = "theme";
 const DENSITY_KEY = "emiguard-density";
 
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
 function getSystemTheme(): ResolvedTheme {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return "light";
@@ -21,12 +26,22 @@ function getSystemTheme(): ResolvedTheme {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+function parseThemeMode(raw: string | null): ThemeMode {
+  if (raw === "dark" || raw === "true") return "dark";
+  if (raw === "light" || raw === "false") return "light";
+  return "system";
+}
+
+function parseDensityMode(raw: string | null): DensityMode {
+  if (raw === "compact" || raw === "comfortable" || raw === "spacious") {
+    return raw;
+  }
+  return "compact";
+}
+
 export function readStoredThemeMode(): ThemeMode {
   try {
-    const raw = localStorage.getItem(THEME_KEY);
-    if (raw === "dark" || raw === "true") return "dark";
-    if (raw === "light" || raw === "false") return "light";
-    return "system";
+    return parseThemeMode(localStorage.getItem(THEME_KEY));
   } catch {
     return "system";
   }
@@ -34,16 +49,23 @@ export function readStoredThemeMode(): ThemeMode {
 
 export function readStoredDensity(): DensityMode {
   try {
-    const raw = localStorage.getItem(DENSITY_KEY);
-    if (raw === "compact" || raw === "comfortable" || raw === "spacious") return raw;
+    return parseDensityMode(localStorage.getItem(DENSITY_KEY));
   } catch {
-    // ignore storage errors
+    return "compact";
   }
-  return "compact";
 }
 
 export function resolveTheme(mode: ThemeMode): ResolvedTheme {
   return mode === "system" ? getSystemTheme() : mode;
+}
+
+function syncMetaThemeColor(root: HTMLElement): void {
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) return;
+  const computed = getComputedStyle(root).getPropertyValue("--color-bg-primary").trim();
+  if (computed) {
+    meta.setAttribute("content", computed);
+  }
 }
 
 export function applyDocumentTheme(resolved: ResolvedTheme, mode: ThemeMode): void {
@@ -51,12 +73,31 @@ export function applyDocumentTheme(resolved: ResolvedTheme, mode: ThemeMode): vo
   const root = document.documentElement;
   root.setAttribute("data-theme", resolved);
   root.setAttribute("data-theme-mode", mode);
+  root.classList.toggle("dark", resolved === "dark");
   root.style.colorScheme = resolved;
+  syncMetaThemeColor(root);
 }
 
 export function applyDocumentDensity(density: DensityMode): void {
   if (typeof document === "undefined") return;
   document.documentElement.setAttribute("data-density", density);
+}
+
+/**
+ * Call once in main.tsx before createRoot().render() to prevent any
+ * light/dark flash or density shift on initial page load.
+ */
+export function initDocumentDesignSystem(): {
+  themeMode: ThemeMode;
+  resolvedTheme: ResolvedTheme;
+  density: DensityMode;
+} {
+  const themeMode = readStoredThemeMode();
+  const resolvedTheme = resolveTheme(themeMode);
+  const density = readStoredDensity();
+  applyDocumentTheme(resolvedTheme, themeMode);
+  applyDocumentDensity(density);
+  return { themeMode, resolvedTheme, density };
 }
 
 type DesignSystemContextValue = {
@@ -88,27 +129,48 @@ export function DesignSystemProvider({
     () => defaultDensity ?? readStoredDensity(),
   );
 
+  // Follow OS theme changes (with fallback for older Android WebViews)
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const listener = (e: MediaQueryListEvent) => setSystemTheme(e.matches ? "dark" : "light");
-    mq.addEventListener("change", listener);
-    return () => mq.removeEventListener("change", listener);
+    const listener = (e: MediaQueryListEvent) =>
+      setSystemTheme(e.matches ? "dark" : "light");
+
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", listener);
+      return () => mq.removeEventListener("change", listener);
+    }
+    mq.addListener(listener);
+    return () => mq.removeListener(listener);
   }, []);
 
-  const resolvedTheme: ResolvedTheme = themeMode === "system" ? systemTheme : themeMode;
-
+  // Sync theme and density across open browser tabs
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === THEME_KEY) {
+        setThemeModeState(parseThemeMode(e.newValue));
+      } else if (e.key === DENSITY_KEY) {
+        setDensityState(parseDensityMode(e.newValue));
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const resolvedTheme: ResolvedTheme =
+    themeMode === "system" ? systemTheme : themeMode;
+
+  useIsomorphicLayoutEffect(() => {
     applyDocumentTheme(resolvedTheme, themeMode);
     try {
-      if (themeMode === "system") localStorage.setItem(THEME_KEY, "system");
-      else localStorage.setItem(THEME_KEY, themeMode);
+      localStorage.setItem(THEME_KEY, themeMode);
     } catch {
       // ignore storage errors
     }
   }, [resolvedTheme, themeMode]);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     applyDocumentDensity(density);
     try {
       localStorage.setItem(DENSITY_KEY, density);
@@ -117,35 +179,52 @@ export function DesignSystemProvider({
     }
   }, [density]);
 
+  const setThemeMode = useCallback((mode: ThemeMode) => {
+    setThemeModeState(mode);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeModeState((prev) => (resolveTheme(prev) === "dark" ? "light" : "dark"));
+  }, []);
+
+  const setDensity = useCallback((next: DensityMode) => {
+    setDensityState(next);
+  }, []);
+
   const value = useMemo<DesignSystemContextValue>(
     () => ({
       themeMode,
       resolvedTheme,
       isDark: resolvedTheme === "dark",
-      setThemeMode: setThemeModeState,
-      toggleTheme: () => setThemeModeState(resolvedTheme === "dark" ? "light" : "dark"),
+      setThemeMode,
+      toggleTheme,
       density,
-      setDensity: setDensityState,
+      setDensity,
     }),
-    [themeMode, resolvedTheme, density],
+    [themeMode, resolvedTheme, setThemeMode, toggleTheme, density, setDensity],
   );
 
   return (
-    <DesignSystemContext.Provider value={value}>{children}</DesignSystemContext.Provider>
+    <DesignSystemContext.Provider value={value}>
+      {children}
+    </DesignSystemContext.Provider>
   );
 }
+
+const NOOP = () => { };
 
 export function useDesignSystem(): DesignSystemContextValue {
   const ctx = useContext(DesignSystemContext);
   if (!ctx) {
+    const resolved = getSystemTheme();
     return {
       themeMode: "system",
-      resolvedTheme: getSystemTheme(),
-      isDark: getSystemTheme() === "dark",
-      setThemeMode: () => {},
-      toggleTheme: () => {},
+      resolvedTheme: resolved,
+      isDark: resolved === "dark",
+      setThemeMode: NOOP,
+      toggleTheme: NOOP,
       density: "compact",
-      setDensity: () => {},
+      setDensity: NOOP,
     };
   }
   return ctx;

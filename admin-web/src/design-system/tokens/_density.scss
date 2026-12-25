@@ -5,11 +5,13 @@
    Mobile viewports (<= 768px) always enforce >= 44px accessible touch targets.
    ========================================================================== */
 
+@use "./breakpoint-tools" as bp;
+
 :root,
 [data-density="compact"] {
-  --density-control-h: 40px;
-  --density-control-h-sm: 36px;
-  --density-control-h-lg: 44px;
+  --density-control-h: 36px;
+  --density-control-h-sm: 32px;
+  --density-control-h-lg: 42px;
   --density-control-px: var(--p-space-3);
   --density-card-pad: var(--p-space-4);
   --density-card-pad-sm: var(--p-space-3);
@@ -46,7 +48,7 @@
 
 [data-density="spacious"] {
   --density-control-h: 44px;
-  --density-control-h-sm: 36px;
+  --density-control-h-sm: 40px;
   --density-control-h-lg: 48px;
   --density-control-px: var(--p-space-4);
   --density-card-pad: var(--p-space-6);
@@ -64,7 +66,8 @@
 }
 
 /* Mobile & touch accessibility invariant: minimum 44px targets regardless of desktop density */
-@media (max-width: 768px) {
+@include bp.respond-down("md") {
+
   :root,
   [data-density="compact"],
   [data-density="comfortable"],

@@ -1,5 +1,8 @@
 import {
+  forwardRef,
   useId,
+  useState,
+  type DragEvent,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -52,29 +55,37 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   invalid?: boolean;
 }
 
-export function Input({ invalid, className, ...props }: InputProps) {
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
+  { invalid, className, ...props },
+  ref,
+) {
   return (
     <input
+      ref={ref}
       aria-invalid={invalid || undefined}
       className={cn("ds-input", invalid && "ds-input-invalid", className)}
       {...props}
     />
   );
-}
+});
 
-export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+export interface TextareaProps
+  extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   invalid?: boolean;
 }
 
-export function Textarea({ invalid, className, ...props }: TextareaProps) {
-  return (
-    <textarea
-      aria-invalid={invalid || undefined}
-      className={cn("ds-textarea", invalid && "ds-input-invalid", className)}
-      {...props}
-    />
-  );
-}
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
+  function Textarea({ invalid, className, ...props }, ref) {
+    return (
+      <textarea
+        ref={ref}
+        aria-invalid={invalid || undefined}
+        className={cn("ds-textarea", invalid && "ds-input-invalid", className)}
+        {...props}
+      />
+    );
+  },
+);
 
 export interface SelectOption {
   value: string;
@@ -87,23 +98,27 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   options?: SelectOption[];
 }
 
-export function Select({ invalid, options, className, children, ...props }: SelectProps) {
+export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
+  { invalid, options, className, children, ...props },
+  ref,
+) {
   return (
     <select
+      ref={ref}
       aria-invalid={invalid || undefined}
       className={cn("ds-select", invalid && "ds-input-invalid", className)}
       {...props}
     >
       {options
         ? options.map((opt) => (
-            <option key={opt.value} value={opt.value} disabled={opt.disabled}>
-              {opt.label}
-            </option>
-          ))
+          <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+            {opt.label}
+          </option>
+        ))
         : children}
     </select>
   );
-}
+});
 
 export interface MultiSelectProps {
   label: string;
@@ -113,7 +128,13 @@ export interface MultiSelectProps {
   className?: string;
 }
 
-export function MultiSelect({ label, options, values, onChange, className }: MultiSelectProps) {
+export function MultiSelect({
+  label,
+  options,
+  values,
+  onChange,
+  className,
+}: MultiSelectProps) {
   return (
     <fieldset className={cn("ds-multiselect", className)}>
       <legend className="ds-label">{label}</legend>
@@ -121,7 +142,10 @@ export function MultiSelect({ label, options, values, onChange, className }: Mul
         {options.map((opt) => {
           const checked = values.includes(opt.value);
           return (
-            <label key={opt.value} className={cn("ds-chip-option", checked && "is-selected")}>
+            <label
+              key={opt.value}
+              className={cn("ds-chip-option", checked && "is-selected")}
+            >
               <input
                 type="checkbox"
                 checked={checked}
@@ -148,95 +172,125 @@ export interface SearchInputProps {
   onChange: (value: string) => void;
   placeholder?: string;
   label: string;
+  disabled?: boolean;
   className?: string;
   id?: string;
 }
 
-export function SearchInput({
-  value,
-  onChange,
-  placeholder = "Search…",
-  label,
-  className,
-  id,
-}: SearchInputProps) {
-  return (
-    <div className={cn("ds-search", className)}>
-      <Search className="ds-search-icon" aria-hidden="true" />
-      <input
-        id={id}
-        type="search"
-        aria-label={label}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      {value && (
-        <button
-          type="button"
-          className="ds-search-clear"
-          aria-label="Clear search"
-          onClick={() => onChange("")}
-        >
-          <X size={14} />
-        </button>
-      )}
-    </div>
-  );
-}
+export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
+  function SearchInput(
+    { value, onChange, placeholder = "Search…", label, disabled, className, id },
+    ref,
+  ) {
+    return (
+      <div className={cn("ds-search", disabled && "is-disabled", className)}>
+        <Search className="ds-search-icon" aria-hidden="true" />
+        <input
+          ref={ref}
+          id={id}
+          type="search"
+          aria-label={label}
+          placeholder={placeholder}
+          disabled={disabled}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && value) {
+              e.stopPropagation();
+              onChange("");
+            }
+          }}
+        />
+        {value && !disabled && (
+          <button
+            type="button"
+            className="ds-search-clear"
+            aria-label="Clear search"
+            onClick={() => onChange("")}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    );
+  },
+);
 
-export function DatePicker(props: InputProps) {
-  return <Input type="date" {...props} />;
-}
+export const DatePicker = forwardRef<HTMLInputElement, InputProps>(
+  function DatePicker(props, ref) {
+    return <Input ref={ref} type="date" {...props} />;
+  },
+);
 
 export interface CurrencyInputProps extends Omit<InputProps, "type"> {
   currencySymbol?: string;
 }
 
-export function CurrencyInput({
-  currencySymbol = "₹",
-  className,
-  ...props
-}: CurrencyInputProps) {
-  return (
-    <div className={cn("ds-currency-input", className)}>
-      <span className="ds-currency-symbol" aria-hidden="true">
-        {currencySymbol}
-      </span>
-      <Input type="text" inputMode="decimal" className="ds-numeric" {...props} />
-    </div>
-  );
-}
+export const CurrencyInput = forwardRef<HTMLInputElement, CurrencyInputProps>(
+  function CurrencyInput(
+    { currencySymbol = "₹", invalid, className, ...props },
+    ref,
+  ) {
+    return (
+      <div
+        className={cn(
+          "ds-currency-input",
+          invalid && "is-invalid",
+          className,
+        )}
+      >
+        <span className="ds-currency-symbol" aria-hidden="true">
+          {currencySymbol}
+        </span>
+        <Input
+          ref={ref}
+          type="text"
+          inputMode="decimal"
+          invalid={invalid}
+          className="ds-numeric"
+          {...props}
+        />
+      </div>
+    );
+  },
+);
 
-export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
+export interface CheckboxProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   label: ReactNode;
 }
 
-export function Checkbox({ label, className, id, ...props }: CheckboxProps) {
+export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
+  function Checkbox({ label, className, id, ...props }, ref) {
+    const autoId = useId();
+    const fieldId = id ?? autoId;
+    return (
+      <label className={cn("ds-check", className)} htmlFor={fieldId}>
+        <input ref={ref} id={fieldId} type="checkbox" {...props} />
+        <span>{label}</span>
+      </label>
+    );
+  },
+);
+
+export interface RadioProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
+  label: ReactNode;
+}
+
+export const Radio = forwardRef<HTMLInputElement, RadioProps>(function Radio(
+  { label, className, id, ...props },
+  ref,
+) {
   const autoId = useId();
   const fieldId = id ?? autoId;
   return (
     <label className={cn("ds-check", className)} htmlFor={fieldId}>
-      <input id={fieldId} type="checkbox" {...props} />
+      <input ref={ref} id={fieldId} type="radio" {...props} />
       <span>{label}</span>
     </label>
   );
-}
-
-export interface RadioProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
-  label: ReactNode;
-}
-
-export function Radio({ label, className, id, ...props }: RadioProps) {
-  const autoId = useId();
-  const fieldId = id ?? autoId;
-  return (
-    <label className={cn("ds-check", className)} htmlFor={fieldId}>
-      <input id={fieldId} type="radio" {...props} />
-      <span>{label}</span>
-    </label>
-  );
-}
+});
 
 export interface SwitchProps {
   checked: boolean;
@@ -248,30 +302,33 @@ export interface SwitchProps {
   className?: string;
 }
 
-export function Switch({
-  checked,
-  onChange,
-  label,
-  description,
-  disabled,
-  id,
-  className,
-}: SwitchProps) {
+export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch(
+  { checked, onChange, label, description, disabled, id, className },
+  ref,
+) {
   const autoId = useId();
   const switchId = id ?? autoId;
+  const descId = description ? `${switchId}-desc` : undefined;
+
   return (
     <div className={cn("ds-switch-row", className)}>
       <div>
         <label className="ds-label" htmlFor={switchId}>
           {label}
         </label>
-        {description && <p className="ds-field-desc">{description}</p>}
+        {description && (
+          <p id={descId} className="ds-field-desc">
+            {description}
+          </p>
+        )}
       </div>
       <button
+        ref={ref}
         id={switchId}
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-describedby={descId}
         disabled={disabled}
         className={cn("ds-switch", checked && "is-on")}
         onClick={() => onChange(!checked)}
@@ -280,13 +337,14 @@ export function Switch({
       </button>
     </div>
   );
-}
+});
 
 export interface FileUploadProps {
   label: string;
   accept?: string;
   disabled?: boolean;
   hint?: string;
+  selectedFileName?: string;
   onFile: (file: File) => void;
   className?: string;
 }
@@ -296,15 +354,50 @@ export function FileUpload({
   accept,
   disabled,
   hint,
+  selectedFileName,
   onFile,
   className,
 }: FileUploadProps) {
   const id = useId();
+  const [dragging, setDragging] = useState(false);
+
+  function handleDragOver(e: DragEvent<HTMLLabelElement>) {
+    if (disabled) return;
+    e.preventDefault();
+    setDragging(true);
+  }
+
+  function handleDragLeave(e: DragEvent<HTMLLabelElement>) {
+    e.preventDefault();
+    setDragging(false);
+  }
+
+  function handleDrop(e: DragEvent<HTMLLabelElement>) {
+    e.preventDefault();
+    setDragging(false);
+    if (disabled) return;
+    const file = e.dataTransfer.files?.[0];
+    if (file) onFile(file);
+  }
+
   return (
-    <label htmlFor={id} className={cn("ds-file-upload", disabled && "is-disabled", className)}>
+    <label
+      htmlFor={id}
+      className={cn(
+        "ds-file-upload",
+        disabled && "is-disabled",
+        dragging && "is-dragging",
+        className,
+      )}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <Upload size={18} aria-hidden="true" />
       <div>
-        <span className="ds-file-upload-title">{label}</span>
+        <span className="ds-file-upload-title">
+          {selectedFileName || label}
+        </span>
         {hint && <span className="ds-field-desc">{hint}</span>}
       </div>
       <input

@@ -1,30 +1,39 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useId } from "react";
+import { LoadingIndicator, TabPanel, Tabs } from "../../../design-system";
 import { connect as connectHosted } from "../../../shared/lib/hosted";
 
 const CorporateSetupLazy = lazy(() =>
   import("../pages/corporate-setup").then((m) => ({ default: m.CompanySetup })),
 );
 const CorporateBrandingLazy = lazy(() =>
-  import("../pages/corporate-branding").then((m) => ({ default: m.CorporateBranding })),
+  import("../pages/corporate-branding").then((m) => ({
+    default: m.CorporateBranding,
+  })),
 );
 const CorporateManagementLazy = lazy(() =>
-  import("../pages/corporate-management").then((m) => ({ default: m.CorporateManagement })),
+  import("../pages/corporate-management").then((m) => ({
+    default: m.CorporateManagement,
+  })),
 );
 const CorporateComplianceReportLazy = lazy(() =>
-  import("../pages/corporate-reports").then((m) => ({ default: m.ComplianceReport })),
+  import("../pages/corporate-reports").then((m) => ({
+    default: m.ComplianceReport,
+  })),
 );
 const CorporateSupportCasesLazy = lazy(() =>
-  import("../pages/corporate-support-cases").then((m) => ({ default: m.CorporateSupportCases })),
+  import("../pages/corporate-support-cases").then((m) => ({
+    default: m.CorporateSupportCases,
+  })),
 );
 
 export type CorpTab = "branding" | "setup" | "team" | "reports" | "support";
 
-const CORP_TABS: ReadonlyArray<readonly [CorpTab, string]> = [
-  ["branding", "Branding"],
-  ["setup", "Company Setup"],
-  ["team", "Team & Org"],
-  ["reports", "Compliance Reports"],
-  ["support", "Support Cases"],
+const CORP_TABS: { key: CorpTab; label: string }[] = [
+  { key: "branding", label: "Branding" },
+  { key: "setup", label: "Company Setup" },
+  { key: "team", label: "Team & Org" },
+  { key: "reports", label: "Compliance Reports" },
+  { key: "support", label: "Support Cases" },
 ];
 
 type CorporateWorkspaceSectionProps = {
@@ -42,47 +51,71 @@ export function CorporateWorkspaceSection({
   setCorpTab,
   singleSection,
 }: CorporateWorkspaceSectionProps) {
+  const tabsId = useId();
   const sb = connectHosted();
   if (!sb) return null;
   const activeTab = singleSection ?? corpTab;
 
   const content = (
     <>
-      {activeTab === "branding" && <CorporateBrandingLazy client={sb} company={company} canManage={owner} />}
-      {activeTab === "setup" && <CorporateSetupLazy client={sb} company={company} revision={0} canManage={owner} />}
-      {activeTab === "team" && <CorporateManagementLazy client={sb} company={company} />}
-      {activeTab === "reports" && <CorporateComplianceReportLazy client={sb} company={company} revision={0} />}
-      {activeTab === "support" && <CorporateSupportCasesLazy client={sb} company={company} platform={false} />}
+      {activeTab === "branding" && (
+        <CorporateBrandingLazy client={sb} company={company} canManage={owner} />
+      )}
+      {activeTab === "setup" && (
+        <CorporateSetupLazy
+          client={sb}
+          company={company}
+          revision={0}
+          canManage={owner}
+        />
+      )}
+      {activeTab === "team" && (
+        <CorporateManagementLazy client={sb} company={company} />
+      )}
+      {activeTab === "reports" && (
+        <CorporateComplianceReportLazy
+          client={sb}
+          company={company}
+          revision={0}
+        />
+      )}
+      {activeTab === "support" && (
+        <CorporateSupportCasesLazy
+          client={sb}
+          company={company}
+          platform={false}
+        />
+      )}
     </>
   );
 
   if (singleSection) {
     return (
-      <Suspense fallback={<p className="empty">Loading workspace section…</p>}>
+      <Suspense fallback={<LoadingIndicator label="Loading workspace section…" />}>
         {content}
       </Suspense>
     );
   }
 
   return (
-    <Suspense fallback={<p className="empty">Loading SaaS modules…</p>}>
-      <section className="panel">
-        <h2>Corporate Workspace</h2>
-        <div className="ds-tabs ds-tabs-underline" role="tablist" aria-label="Corporate workspace sections">
-          {CORP_TABS.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={corpTab === key}
-              className={corpTab === key ? "ds-tab is-active" : "ds-tab"}
-              onClick={() => setCorpTab(key)}
-            >
-              {label}
-            </button>
-          ))}
+    <Suspense fallback={<LoadingIndicator label="Loading corporate modules…" />}>
+      <section className="panel corporate-workspace-section">
+        <div className="corporate-workspace-section-head">
+          <h2>Corporate Workspace</h2>
         </div>
-        {content}
+
+        <Tabs<CorpTab>
+          id={tabsId}
+          label="Corporate workspace sections"
+          variant="underline"
+          active={corpTab}
+          onChange={setCorpTab}
+          items={CORP_TABS}
+        />
+
+        <TabPanel tabsId={tabsId} tabKey={corpTab} active className="u-stack-md">
+          {content}
+        </TabPanel>
       </section>
     </Suspense>
   );

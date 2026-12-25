@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { ReceiptText } from "lucide-react";
-import { StatusBadge } from "../../../design-system";
+import { CreditCard, ReceiptText } from "lucide-react";
+import { Button, EmptyState, StatusBadge, Tabs } from "../../../design-system";
 import { date, money } from "../../../shared/components/charts";
 import { Grid } from "../../../shared/components/grid";
 import type { Row } from "../../../shared/types/model";
@@ -30,31 +30,34 @@ export function AgreementPaymentsTab({
 }: AgreementPaymentsTabProps) {
   const isCash = current.sale_type === "cash";
   const effectiveView = isCash ? "history" : paymentsView;
+
+  const viewTabs: { key: "schedule" | "history"; label: string; count: number }[] = isCash
+    ? [{ key: "history", label: "History", count: current.entries.length }]
+    : [
+      { key: "schedule", label: "Schedule", count: current.plan.length },
+      { key: "history", label: "History", count: current.entries.length },
+    ];
+
   return (
     <div id="sale-payments" className="sale-module-stack">
       <div className="u-flex-between">
-        <div className="ds-tabs ds-tabs-segmented" role="group" aria-label="Payments view">
-          {!isCash && (
-            <button
-              type="button"
-              className={effectiveView === "schedule" ? "ds-tab is-active" : "ds-tab"}
-              onClick={() => setPaymentsView("schedule")}
-            >
-              Schedule ({current.plan.length})
-            </button>
-          )}
-          <button
-            type="button"
-            className={effectiveView === "history" ? "ds-tab is-active" : "ds-tab"}
-            onClick={() => setPaymentsView("history")}
-          >
-            History ({current.entries.length})
-          </button>
-        </div>
+        <Tabs<"schedule" | "history">
+          label="Payments view"
+          variant="segmented"
+          active={effectiveView}
+          onChange={setPaymentsView}
+          items={viewTabs}
+        />
+
         {current.balance > 0 && !current.onHold && (
-          <button type="button" className="primary" onClick={onCollectPayment}>
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<CreditCard size={14} />}
+            onClick={onCollectPayment}
+          >
             Collect payment
-          </button>
+          </Button>
         )}
       </div>
 
@@ -63,12 +66,19 @@ export function AgreementPaymentsTab({
           {plan(current.plan)}
         </div>
       ) : current.entries.length === 0 ? (
-        <div className="sale-empty-card">
-          <ReceiptText size={24} aria-hidden="true" />
-          <strong>No payments yet</strong>
-          <p className="location-empty-note u-m-0">
-            Cash, UPI, and bank receipts appear here automatically.
-          </p>
+        <div className="agreement-card">
+          <EmptyState
+            icon={<ReceiptText size={22} />}
+            title="No payments recorded yet"
+            description="Cash, UPI, and bank receipts collected against this agreement will appear here automatically."
+            action={
+              current.balance > 0 && !current.onHold ? (
+                <Button variant="primary" size="sm" onClick={onCollectPayment}>
+                  Record first payment
+                </Button>
+              ) : undefined
+            }
+          />
         </div>
       ) : (
         <Grid<Row & { id: string }>
@@ -76,9 +86,27 @@ export function AgreementPaymentsTab({
           allowExport={owner}
           items={(current.entries as Row[]).map((e) => ({ ...e, id: e.id }))}
           columns={[
-            { label: "Reference", value: (e) => e.ref, priority: 1 },
-            { label: "Date", value: (e) => e.day, render: (e) => date(e.day, true), priority: 1 },
-            { label: "Amount", value: (e) => Number(e.amount), render: (e) => money(e.amount), numeric: true, priority: 1 },
+            {
+              label: "Reference",
+              value: (e) => e.ref,
+              render: (e) => <span className="ds-mono">{e.ref}</span>,
+              priority: 1,
+            },
+            {
+              label: "Date",
+              value: (e) => e.day,
+              render: (e) => date(e.day, true),
+              priority: 1,
+            },
+            {
+              label: "Amount",
+              value: (e) => Number(e.amount),
+              render: (e) => (
+                <strong className="ds-numeric">{money(e.amount)}</strong>
+              ),
+              numeric: true,
+              priority: 1,
+            },
             {
               label: "Type",
               value: (e) => (e.undo ? "Reversal" : "Payment"),
@@ -96,21 +124,21 @@ export function AgreementPaymentsTab({
               value: () => "",
               render: (e) => (
                 <div className="sale-row-actions">
-                  <button
-                    type="button"
-                    className="link"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={() => onOpenReceipt(e.loan, e.id)}
                   >
                     Receipt
-                  </button>
+                  </Button>
                   {owner && !e.undo && !payments.some((p) => p.undo === e.id) && (
-                    <button
-                      type="button"
-                      className="link"
+                    <Button
+                      variant="danger"
+                      size="sm"
                       onClick={() => onReversePayment(e.loan, e.id)}
                     >
                       Reverse
-                    </button>
+                    </Button>
                   )}
                 </div>
               ),

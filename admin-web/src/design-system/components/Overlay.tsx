@@ -12,6 +12,17 @@ const FOCUSABLE_SELECTOR = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
+function useBodyScrollLock(locked: boolean) {
+  useEffect(() => {
+    if (!locked || typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [locked]);
+}
+
 function useModalFocus(
   open: boolean,
   onClose: () => void,
@@ -19,6 +30,8 @@ function useModalFocus(
 ) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open || !panelRef.current) return;
@@ -99,7 +112,10 @@ export function Dialog({
   children,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pointerDownOnBackdrop = useRef(false);
   const titleId = useId();
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     const el = ref.current;
@@ -110,6 +126,9 @@ export function Dialog({
     } else if (!open && el.open) {
       el.close();
     }
+    return () => {
+      if (el.open) el.close();
+    };
   }, [open]);
 
   if (!open) return null;
@@ -127,8 +146,14 @@ export function Dialog({
         }
         onClose();
       }}
+      onPointerDown={(e) => {
+        pointerDownOnBackdrop.current = e.target === ref.current;
+      }}
       onClick={(e) => {
-        if (!busy && e.target === ref.current) onClose();
+        if (!busy && pointerDownOnBackdrop.current && e.target === ref.current) {
+          onClose();
+        }
+        pointerDownOnBackdrop.current = false;
       }}
     >
       <div className="ds-dialog-header">
@@ -354,19 +379,52 @@ export function DropdownMenu({
   className?: string;
 }) {
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  const summaryRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const details = detailsRef.current;
+    if (!details) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (details.open && !details.contains(event.target as Node)) {
+        details.open = false;
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (details.open && event.key === "Escape") {
+        event.preventDefault();
+        details.open = false;
+        summaryRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
   return (
     <details
       ref={detailsRef}
       className={cn("ds-menu", align === "left" && "ds-menu-left", className)}
     >
-      <summary className="ds-menu-trigger" aria-label={label}>
+      <summary
+        ref={summaryRef}
+        className="ds-menu-trigger"
+        aria-label={label}
+        aria-haspopup="menu"
+      >
         {trigger ?? label}
       </summary>
-      <div className="ds-menu-popover">
+      <div className="ds-menu-popover" role="menu" aria-label={label}>
         {items.map((item) => (
           <button
             key={item.label}
             type="button"
+            role="menuitem"
             disabled={item.disabled}
             className={cn("ds-menu-item", item.danger && "is-danger")}
             onClick={() => {

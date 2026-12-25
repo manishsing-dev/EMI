@@ -150,6 +150,7 @@ export function StatCard({
       <button
         type="button"
         onClick={onClick}
+        data-tone={tone}
         className={cn(
           "ds-stat-card ds-stat-interactive",
           featured && "ds-stat-featured",
@@ -162,6 +163,7 @@ export function StatCard({
   }
   return (
     <div
+      data-tone={tone}
       className={cn("ds-stat-card", featured && "ds-stat-featured", className)}
     >
       {inner}
@@ -285,6 +287,7 @@ export function Tabs<K extends string = string>({
     event: KeyboardEvent<HTMLButtonElement>,
     index: number,
   ) {
+    if (!items.length) return;
     let nextIndex: number | undefined;
     if (event.key === "ArrowRight") nextIndex = (index + 1) % items.length;
     if (event.key === "ArrowLeft")
@@ -301,6 +304,7 @@ export function Tabs<K extends string = string>({
     if (nextTab) {
       onChange(items[nextIndex].key);
       nextTab.focus();
+      nextTab.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
   }
 
@@ -398,11 +402,20 @@ export function Pagination({
 }) {
   const safeTotal = Math.max(1, totalPages);
   const current = Math.min(Math.max(0, page), safeTotal - 1);
+  const rangeStart =
+    totalItems > 0 && pageSize ? current * pageSize + 1 : 0;
+  const rangeEnd =
+    totalItems > 0 && pageSize
+      ? Math.min((current + 1) * pageSize, totalItems)
+      : totalItems;
+
   return (
     <div className={cn("ds-pagination", className)}>
       <span className="ds-caption ds-numeric">
-        {totalItems.toLocaleString("en-IN")} records · Page {current + 1} of{" "}
-        {safeTotal}
+        {totalItems > 0 && pageSize
+          ? `Showing ${rangeStart.toLocaleString("en-IN")}–${rangeEnd.toLocaleString("en-IN")} of ${totalItems.toLocaleString("en-IN")}`
+          : `${totalItems.toLocaleString("en-IN")} records`}
+        {" · "}Page {current + 1} of {safeTotal}
       </span>
       <div className="ds-pagination-controls">
         {onPageSizeChange && pageSize !== undefined && (

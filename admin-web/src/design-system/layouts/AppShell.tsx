@@ -1,9 +1,18 @@
-import { useRef, type KeyboardEventHandler, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type KeyboardEventHandler,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { cn } from "../utilities/format";
+import { DensityMode } from "../providers/theme";
 
 export interface AppShellProps {
   dark: boolean;
   compact: boolean;
+  density?: DensityMode;
   menuOpen: boolean;
   sidebar: ReactNode;
   header: ReactNode;
@@ -18,6 +27,7 @@ export interface AppShellProps {
 export function AppShell({
   dark,
   compact,
+  density,
   menuOpen,
   sidebar,
   header,
@@ -29,20 +39,59 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pageRef = useRef<HTMLElement>(null);
+
+  // Lock background scroll while the mobile navigation drawer is open
+  useEffect(() => {
+    if (!menuOpen || typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [menuOpen]);
+
+  const handleSkipToContent = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    pageRef.current?.focus();
+  }, []);
+
   return (
-    <div className={cn("app", "workspace-shell", dark && "dark")} data-compact={compact} onKeyDown={onKeyDown}>
-      <a className="workspace-skip" href="#workspace-content" inert={menuOpen} onClick={(event) => {
-        event.preventDefault();
-        pageRef.current?.focus();
-      }}>Skip to content</a>
+    <div
+      className={cn("app", "workspace-shell", dark && "dark")}
+      data-theme={dark ? "dark" : "light"}
+      data-compact={compact}
+      data-density={density}
+      data-menu-open={menuOpen ? "true" : "false"}
+      onKeyDown={onKeyDown}
+    >
+      <a
+        className="workspace-skip"
+        href="#workspace-content"
+        inert={menuOpen}
+        onClick={handleSkipToContent}
+      >
+        Skip to content
+      </a>
+
       {sidebar}
-      <main inert={menuOpen}>
+
+      <main className="workspace-main" inert={menuOpen}>
         {header}
-        <article ref={pageRef} id="workspace-content" tabIndex={-1} data-page={pageKey} className={pageClassName}>
+        <article
+          ref={pageRef}
+          id="workspace-content"
+          tabIndex={-1}
+          data-page={pageKey}
+          className={cn("workspace-page", pageClassName)}
+        >
           {children}
         </article>
       </main>
-      <div className="workspace-mobile-navigation" inert={menuOpen}>{navigation}</div>
+
+      <div className="workspace-mobile-navigation" inert={menuOpen}>
+        {navigation}
+      </div>
+
       {overlays}
     </div>
   );

@@ -1,5 +1,5 @@
 import { CalendarClock, CreditCard } from "lucide-react";
-import { StatusBadge, Tabs } from "../../../design-system";
+import { AlertBanner, Button, StatusBadge, Tabs } from "../../../design-system";
 import { date, money } from "../../../shared/components/charts";
 import {
   FINANCIAL_STATE_LABELS,
@@ -52,21 +52,31 @@ export function AgreementHero({
 }: AgreementHeroProps) {
   const isCash = current.sale_type === "cash";
   const statusLabel = current.onHold ? "Hold" : current.status;
+  const guarantorCount = Array.isArray(current.guarantors)
+    ? current.guarantors.length
+    : 0;
+  const paymentCount = Array.isArray(current.entries)
+    ? current.entries.length
+    : 0;
+  const disputeCount = Array.isArray(current.cases) ? current.cases.length : 0;
+
   const guidance = isCash
     ? current.balance > 0
       ? "Cash sale · Partial payment recorded"
       : "Cash sale · Paid in full"
     : paymentGuidance(
-        {
-          ...current,
-          plan: current.plan.map((row: Row) => ({
-            day: row.day,
-            amount: row.amount,
-            remaining: row.remaining,
-          })),
-        },
-        today,
-      );
+      {
+        ...current,
+        plan: current.plan.map((row: Row) => ({
+          day: row.day,
+          amount: row.amount,
+          remaining: row.remaining,
+        })),
+      },
+      today,
+    );
+
+  const clampedPct = Math.min(100, Math.max(0, breakdown.progressPct));
 
   return (
     <>
@@ -77,7 +87,8 @@ export function AgreementHero({
               {current.name} · {mask(current.phone)} · {current.branch}
             </p>
             <h2 className="agreement-device u-m-0">
-              {current.model} · {mask(current.serial)} · #{current.id.slice(0, 8)}
+              {current.model} · <span className="ds-mono">{mask(current.serial)}</span> · #
+              {current.id.slice(0, 8)}
             </h2>
           </div>
           <StatusBadge status={statusLabel} label={statusLabel} />
@@ -86,31 +97,37 @@ export function AgreementHero({
         <div className="agreement-balance-row">
           <div className="agreement-balance-wrap">
             <span className="agreement-hero-label">Outstanding balance</span>
-            <span className="agreement-balance">{money(breakdown.outstanding)}</span>
+            <span className="agreement-balance ds-numeric">
+              {money(breakdown.outstanding)}
+            </span>
           </div>
-          <div className="agreement-progress-meta">
+          <div className="agreement-progress-meta ds-numeric">
             <span>
               Paid {money(breakdown.paidTotal)} of {money(breakdown.totalRepayment)}
             </span>
-            <strong>{breakdown.progressPct}%</strong>
+            <strong>{clampedPct}%</strong>
           </div>
         </div>
 
         <div
-          className="progress-mini lg"
+          className="agreement-progress-track progress-mini lg"
           role="progressbar"
-          aria-valuenow={breakdown.progressPct}
+          aria-valuenow={clampedPct}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label="Repayment progress"
         >
-          <div style={{ width: `${breakdown.progressPct}%` }} />
+          <div style={{ width: `${clampedPct}%` }} />
         </div>
 
         <div className="agreement-hero-stats">
           <div>
             <span>{isCash ? "Sale type" : "Financial"}</span>
-            <strong>{isCash ? "Cash sale" : FINANCIAL_STATE_LABELS[deriveFinancialState(current)]}</strong>
+            <strong>
+              {isCash
+                ? "Cash sale"
+                : FINANCIAL_STATE_LABELS[deriveFinancialState(current)]}
+            </strong>
             <small>{guidance}</small>
           </div>
           {!isCash && (
@@ -122,17 +139,22 @@ export function AgreementHero({
               <div>
                 <span>Release</span>
                 <strong>
-                  {RELEASE_STATE_LABELS[(current.release_status as DeviceReleaseState) || "not_requested"] ??
-                    "Not requested"}
+                  {RELEASE_STATE_LABELS[
+                    (current.release_status as DeviceReleaseState) || "not_requested"
+                  ] ?? "Not requested"}
                 </strong>
               </div>
               <div>
                 <span>Next due</span>
-                <strong>{current.next ? date(current.next.day, true) : "Paid in full"}</strong>
+                <strong>
+                  {current.next ? date(current.next.day, true) : "Paid in full"}
+                </strong>
               </div>
               <div>
                 <span>Next amount</span>
-                <strong>{current.next ? money(current.next.remaining) : "₹0"}</strong>
+                <strong className="ds-numeric">
+                  {current.next ? money(current.next.remaining) : "₹0"}
+                </strong>
               </div>
             </>
           )}
@@ -149,22 +171,29 @@ export function AgreementHero({
         </div>
       </section>
 
-      {current.balance > 0 && !current.onHold && saleTab !== "payments" && !releaseWizardOpen && (
-        <div className="agreement-sticky-pay">
-          <div className="agreement-sticky-pay-info">
-            <CalendarClock size={16} aria-hidden="true" />
-            <span>
-              {current.next
-                ? `Next installment: ${money(current.next.remaining)} due ${date(current.next.day, true)}`
-                : `Remaining balance: ${money(current.balance)}`}
-            </span>
+      {current.balance > 0 &&
+        !current.onHold &&
+        saleTab !== "payments" &&
+        !releaseWizardOpen && (
+          <div className="agreement-sticky-pay">
+            <div className="agreement-sticky-pay-info">
+              <CalendarClock size={16} aria-hidden="true" />
+              <span>
+                {current.next
+                  ? `Next installment: ${money(current.next.remaining)} due ${date(current.next.day, true)}`
+                  : `Remaining balance: ${money(current.balance)}`}
+              </span>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<CreditCard size={15} />}
+              onClick={onCollectPayment}
+            >
+              Collect payment
+            </Button>
           </div>
-          <button type="button" className="primary" onClick={onCollectPayment}>
-            <CreditCard size={15} aria-hidden="true" />
-            Collect payment
-          </button>
-        </div>
-      )}
+        )}
 
       <Tabs<SaleTab>
         id={tabsId}
@@ -177,18 +206,28 @@ export function AgreementHero({
           { key: "overview", label: "Overview" },
           { key: "customer", label: "Device User" },
           { key: "device", label: "Device" },
-          { key: "guarantors", label: "Guarantors" },
-          { key: "payments", label: isCash ? "Payments" : "EMI & Payments" },
+          {
+            key: "guarantors",
+            label: "Guarantors",
+            count: guarantorCount > 0 ? guarantorCount : undefined,
+          },
+          {
+            key: "payments",
+            label: isCash ? "Payments" : "EMI & Payments",
+            count: paymentCount > 0 ? paymentCount : undefined,
+          },
           { key: "documents", label: "Documents" },
           { key: "actions", label: "Actions" },
-          { key: "activity", label: "Activity" },
+          {
+            key: "activity",
+            label: "Activity",
+            count: disputeCount > 0 ? disputeCount : undefined,
+          },
         ]}
       />
 
       {linkNotice && (
-        <p role="status" className="settings-alert ok u-m-0">
-          {linkNotice}
-        </p>
+        <AlertBanner tone="success">{linkNotice}</AlertBanner>
       )}
     </>
   );

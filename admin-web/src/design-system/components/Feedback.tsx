@@ -1,4 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -36,119 +42,70 @@ export function Badge({
   );
 }
 
-const STATUS_MAP: Record<string, { tone: Tone; icon: ReactNode }> = {
-  active: { tone: "info", icon: <Info size={12} aria-hidden="true" /> },
-  "on track": { tone: "info", icon: <Info size={12} aria-hidden="true" /> },
-  "coming up": { tone: "info", icon: <Info size={12} aria-hidden="true" /> },
-  qr_generated: { tone: "info", icon: <Info size={12} aria-hidden="true" /> },
-  available: {
-    tone: "success",
-    icon: <CheckCircle2 size={12} aria-hidden="true" />,
-  },
-  completed: {
-    tone: "success",
-    icon: <CheckCircle2 size={12} aria-hidden="true" />,
-  },
-  paid: {
-    tone: "success",
-    icon: <CheckCircle2 size={12} aria-hidden="true" />,
-  },
-  verified: {
-    tone: "success",
-    icon: <CheckCircle2 size={12} aria-hidden="true" />,
-  },
-  device_enrolled: {
-    tone: "success",
-    icon: <CheckCircle2 size={12} aria-hidden="true" />,
-  },
-  released: {
-    tone: "success",
-    icon: <CheckCircle2 size={12} aria-hidden="true" />,
-  },
-  approved: {
-    tone: "success",
-    icon: <CheckCircle2 size={12} aria-hidden="true" />,
-  },
-  recovered: {
-    tone: "success",
-    icon: <CheckCircle2 size={12} aria-hidden="true" />,
-  },
-  "due today": {
-    tone: "warning",
-    icon: <AlertTriangle size={12} aria-hidden="true" />,
-  },
-  partial: {
-    tone: "warning",
-    icon: <AlertTriangle size={12} aria-hidden="true" />,
-  },
-  hold: {
-    tone: "warning",
-    icon: <AlertTriangle size={12} aria-hidden="true" />,
-  },
-  "review hold": {
-    tone: "warning",
-    icon: <AlertTriangle size={12} aria-hidden="true" />,
-  },
-  pending: {
-    tone: "warning",
-    icon: <AlertTriangle size={12} aria-hidden="true" />,
-  },
-  pending_scan: {
-    tone: "warning",
-    icon: <AlertTriangle size={12} aria-hidden="true" />,
-  },
-  failed_or_skipped_with_reason: {
-    tone: "warning",
-    icon: <AlertTriangle size={12} aria-hidden="true" />,
-  },
-  overdue: {
-    tone: "danger",
-    icon: <AlertCircle size={12} aria-hidden="true" />,
-  },
-  "date passed": {
-    tone: "danger",
-    icon: <AlertCircle size={12} aria-hidden="true" />,
-  },
-  disputed: {
-    tone: "danger",
-    icon: <AlertCircle size={12} aria-hidden="true" />,
-  },
-  restricted: {
-    tone: "danger",
-    icon: <AlertCircle size={12} aria-hidden="true" />,
-  },
-  lost: { tone: "danger", icon: <AlertCircle size={12} aria-hidden="true" /> },
-  stolen: {
-    tone: "danger",
-    icon: <AlertCircle size={12} aria-hidden="true" />,
-  },
-  rejected: {
-    tone: "danger",
-    icon: <AlertCircle size={12} aria-hidden="true" />,
-  },
-  failed: {
-    tone: "danger",
-    icon: <AlertCircle size={12} aria-hidden="true" />,
-  },
+const STATUS_TONE_MAP: Record<string, Tone> = {
+  active: "info",
+  "on track": "info",
+  "coming up": "info",
+  "due in 7 days": "info",
+  qr_generated: "info",
+  available: "success",
+  completed: "success",
+  paid: "success",
+  verified: "success",
+  device_enrolled: "success",
+  unlocked: "success",
+  released: "success",
+  approved: "success",
+  recovered: "success",
+  "due today": "warning",
+  partial: "warning",
+  hold: "warning",
+  "review hold": "warning",
+  pending: "warning",
+  pending_scan: "warning",
+  failed_or_skipped_with_reason: "warning",
+  overdue: "danger",
+  "date passed": "danger",
+  disputed: "danger",
+  restricted: "danger",
+  locked: "danger",
+  suspended: "danger",
+  lost: "danger",
+  stolen: "danger",
+  rejected: "danger",
+  failed: "danger",
 };
+
+function ToneIcon({ tone, size = 12 }: { tone: Tone; size?: number }) {
+  if (tone === "success") return <CheckCircle2 size={size} aria-hidden="true" />;
+  if (tone === "warning") return <AlertTriangle size={size} aria-hidden="true" />;
+  if (tone === "danger") return <AlertCircle size={size} aria-hidden="true" />;
+  if (tone === "info") return <Info size={size} aria-hidden="true" />;
+  return null;
+}
 
 export function StatusBadge({
   status,
   label,
   tone,
+  dot = false,
   className,
 }: {
   status: string;
   label?: string;
   tone?: Tone;
+  dot?: boolean;
   className?: string;
 }) {
   const key = status.trim().toLowerCase();
-  const mapped = STATUS_MAP[key];
+  const resolvedTone: Tone = tone ?? STATUS_TONE_MAP[key] ?? "neutral";
+  const showIcon = !dot && resolvedTone !== "neutral";
+
   return (
     <Badge
-      tone={tone ?? mapped?.tone ?? "neutral"}
-      icon={mapped?.icon}
+      tone={resolvedTone}
+      dot={dot}
+      icon={showIcon ? <ToneIcon tone={resolvedTone} size={12} /> : undefined}
       className={className}
     >
       {label ?? status}
@@ -159,32 +116,41 @@ export function StatusBadge({
 export function AlertBanner({
   tone = "info",
   title,
+  actions,
+  onDismiss,
   children,
   className,
 }: {
   tone?: Tone;
   title?: string;
+  actions?: ReactNode;
+  onDismiss?: () => void;
   children: ReactNode;
   className?: string;
 }) {
-  const Icon =
-    tone === "success"
-      ? CheckCircle2
-      : tone === "warning"
-        ? AlertTriangle
-        : tone === "danger"
-          ? AlertCircle
-          : Info;
   return (
     <div
       role={tone === "danger" ? "alert" : "status"}
       className={cn("ds-alert", `ds-tone-${tone}`, className)}
     >
-      <Icon size={16} aria-hidden="true" className="ds-alert-icon" />
+      <span className="ds-alert-icon" aria-hidden="true">
+        <ToneIcon tone={tone === "neutral" ? "info" : tone} size={16} />
+      </span>
       <div className="ds-alert-body">
         {title && <strong>{title}</strong>}
         <div>{children}</div>
+        {actions && <div className="ds-alert-actions">{actions}</div>}
       </div>
+      {onDismiss && (
+        <button
+          type="button"
+          className="ds-toast-close"
+          aria-label="Dismiss alert"
+          onClick={onDismiss}
+        >
+          <X size={14} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }
@@ -246,16 +212,18 @@ export function ErrorState({
 export function Skeleton({
   width,
   height,
+  circle = false,
   className,
 }: {
   width?: string | number;
   height?: string | number;
+  circle?: boolean;
   className?: string;
 }) {
   return (
     <span
       aria-hidden="true"
-      className={cn("ds-skeleton", className)}
+      className={cn("ds-skeleton", circle && "ds-skeleton-circle", className)}
       style={{ width, height }}
     />
   );
@@ -290,9 +258,21 @@ export function Tooltip({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const tooltipId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
   return (
     <span
       className={cn("ds-tooltip-anchor", className)}
+      aria-describedby={open ? tooltipId : undefined}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
       onFocus={() => setOpen(true)}
@@ -300,7 +280,7 @@ export function Tooltip({
     >
       {children}
       {open && (
-        <span role="tooltip" className="ds-tooltip">
+        <span id={tooltipId} role="tooltip" className="ds-tooltip">
           {content}
         </span>
       )}
@@ -323,16 +303,32 @@ export function Toast({
   onDismiss: (id: string) => void;
   durationMs?: number;
 }) {
+  const [paused, setPaused] = useState(false);
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
+
   useEffect(() => {
-    const timer = window.setTimeout(() => onDismiss(toast.id), durationMs);
+    if (paused || durationMs <= 0) return;
+    const timer = window.setTimeout(() => onDismissRef.current(toast.id), durationMs);
     return () => window.clearTimeout(timer);
-  }, [toast.id, durationMs, onDismiss]);
+  }, [toast.id, durationMs, paused]);
+
+  const tone: Tone = toast.tone ?? "neutral";
 
   return (
     <div
-      className={cn("ds-toast", `ds-tone-${toast.tone ?? "neutral"}`)}
-      role={toast.tone === "danger" ? "alert" : "status"}
+      className={cn("ds-toast", `ds-tone-${tone}`)}
+      role={tone === "danger" ? "alert" : "status"}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
     >
+      {tone !== "neutral" && (
+        <span className="ds-toast-icon" aria-hidden="true">
+          <ToneIcon tone={tone} size={15} />
+        </span>
+      )}
       <span className="ds-toast-msg">{toast.message}</span>
       <button
         type="button"
@@ -340,7 +336,7 @@ export function Toast({
         aria-label="Dismiss notification"
         onClick={() => onDismiss(toast.id)}
       >
-        <X size={14} />
+        <X size={14} aria-hidden="true" />
       </button>
     </div>
   );

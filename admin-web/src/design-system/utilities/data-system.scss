@@ -1,0 +1,966 @@
+@use "../tokens/breakpoint-tools" as bp;
+
+/* ==========================================================================
+   EMIGuard Design System — Enterprise DataGrid, DataView & Card Architecture
+   100% semantic & component tokens. Works identically in light/dark & density.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. DataGrid Shell & Toolbar
+   -------------------------------------------------------------------------- */
+.ds-datagrid {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-xl);
+    background: var(--bg-surface);
+    box-shadow: var(--p-shadow-xs);
+    overflow: hidden;
+}
+
+.ds-datagrid-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-block-end: var(--border-width) solid var(--border-subtle);
+    background: var(--bg-surface);
+}
+
+.ds-datagrid-search {
+    flex: 1 1 240px;
+    max-width: 340px;
+}
+
+.ds-datagrid-field {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 136px;
+    max-width: 200px;
+    height: var(--control-field-height);
+    min-height: var(--control-field-height);
+}
+
+.ds-datagrid-extra {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.ds-datagrid-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-inline-start: auto;
+    flex-shrink: 0;
+}
+
+/* Filter Status & Bulk Selection Bars */
+.ds-datagrid-filter-bar,
+.ds-bulk-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border-block-end: var(--border-width) solid var(--border-subtle);
+}
+
+.ds-datagrid-filter-bar {
+    background: var(--bg-surface-subtle);
+    color: var(--text-secondary);
+}
+
+.ds-datagrid-filter-bar strong {
+    color: var(--text-primary);
+    font-weight: var(--p-weight-semibold);
+}
+
+.ds-datagrid-clear-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--p-space-1);
+    padding: var(--p-space-1) var(--space-2);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--accent-primary);
+    font-family: var(--font-sans);
+    font-size: var(--type-label);
+    font-weight: var(--p-weight-semibold);
+    cursor: pointer;
+    transition: background-color var(--motion-fast);
+
+    &:hover {
+        background: var(--accent-soft);
+    }
+}
+
+.ds-bulk-bar {
+    background: var(--surface-selected);
+    border-block-end-color: var(--color-accent-border, var(--border-default));
+}
+
+.ds-bulk-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.ds-bulk-count {
+    color: var(--accent-primary);
+    font-size: var(--type-body-sm);
+    font-weight: var(--p-weight-semibold);
+}
+
+.ds-bulk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.ds-datagrid-state {
+    padding: var(--space-8) var(--space-4);
+}
+
+.ds-datagrid-skeleton {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+}
+
+.ds-datagrid-grid-view .ds-datagrid-skeleton {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: var(--space-3);
+}
+
+.ds-datagrid-footer {
+    padding: var(--space-3) var(--space-4);
+    border-block-start: var(--border-width) solid var(--border-subtle);
+    background: var(--bg-surface);
+}
+
+/* --------------------------------------------------------------------------
+   2. Enterprise Data Table (Sticky Header, Sticky Columns, Crisp Alignment)
+   -------------------------------------------------------------------------- */
+.ds-datagrid-scroll {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    max-height: var(--grid-max-height);
+    overflow: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    border: 0;
+    border-radius: 0;
+    background: var(--grid-row-bg);
+}
+
+.ds-table {
+    width: 100%;
+    min-width: var(--corporate-table-min-width);
+    border-collapse: separate;
+    border-spacing: 0;
+    color: var(--text-primary);
+    font-size: var(--grid-font-size);
+    text-align: start;
+}
+
+.ds-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: calc(var(--z-sticky) + 2);
+    height: var(--grid-header-h);
+    padding: var(--space-2) var(--grid-cell-px);
+    background: var(--grid-header-bg);
+    color: var(--text-muted);
+    font-size: var(--p-text-2xs);
+    font-weight: var(--p-weight-semibold);
+    letter-spacing: var(--p-tracking-wide);
+    text-transform: uppercase;
+    white-space: nowrap;
+    border-block-end: var(--border-width) solid var(--grid-border);
+    user-select: none;
+}
+
+.ds-table thead th.is-sorted {
+    color: var(--accent-primary);
+}
+
+.ds-table tbody td {
+    height: var(--grid-row-h);
+    padding: var(--grid-cell-py) var(--grid-cell-px);
+    background: var(--grid-row-bg);
+    border-block-end: var(--border-width) solid var(--border-subtle);
+    vertical-align: middle;
+    white-space: nowrap;
+    transition: background-color var(--motion-fast);
+}
+
+.ds-table tbody tr:last-child td {
+    border-block-end: 0;
+}
+
+.ds-table tbody tr:hover td {
+    background: var(--grid-row-hover-bg);
+}
+
+.ds-table tbody tr.is-selected td {
+    background: var(--grid-row-selected-bg);
+}
+
+.ds-table tbody tr.is-clickable {
+    cursor: pointer;
+}
+
+/* Selection checkbox column */
+.ds-table :is(.ds-th-check, .ds-td-check) {
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+    padding-inline: var(--space-3);
+    text-align: center;
+}
+
+.ds-table :is(.ds-th-check, .ds-td-check) input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+/* Alignment utilities */
+.ds-table .ds-align-right {
+    text-align: end;
+}
+
+.ds-table .ds-align-center {
+    text-align: center;
+}
+
+.ds-table .ds-th-actions,
+.ds-table .ds-td-actions {
+    width: 1%;
+    white-space: nowrap;
+}
+
+/* Pinned / Sticky First Data Column */
+.ds-table .ds-col-pinned {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: var(--z-sticky);
+    box-shadow: inset -1px 0 0 var(--border-subtle);
+}
+
+.ds-table thead .ds-col-pinned {
+    z-index: calc(var(--z-sticky) + 4);
+}
+
+/* Sort Button & Column Resize Handle */
+.ds-table .ds-sort-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--p-space-1-5);
+    width: auto;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+    transition: color var(--motion-fast);
+
+    &:hover,
+    &.is-active {
+        color: var(--text-primary);
+    }
+
+    &.is-active {
+        color: var(--accent-primary);
+    }
+}
+
+.ds-table th.ds-align-right .ds-sort-btn {
+    flex-direction: row-reverse;
+}
+
+.ds-table .ds-sort-idle {
+    opacity: 0.4;
+}
+
+.ds-table .column-resize {
+    position: absolute;
+    inset-block: var(--space-1);
+    inset-inline-end: 0;
+    width: 6px;
+    cursor: col-resize;
+    touch-action: none;
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset-block: 2px;
+        inset-inline-end: 2px;
+        width: 2px;
+        border-radius: var(--radius-full);
+        background: transparent;
+        transition: background-color var(--motion-fast);
+    }
+
+    &:hover::after,
+    &[data-resizing="true"]::after {
+        background: var(--accent-primary);
+    }
+}
+
+/* --------------------------------------------------------------------------
+   3. Portaled Column Picker Menu (Unscoped so document.body portal works!)
+   -------------------------------------------------------------------------- */
+.ds-col-picker {
+    position: relative;
+    display: inline-flex;
+}
+
+.ds-col-picker-portal {
+    z-index: var(--z-popover);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface-elevated);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-popover);
+    font-family: var(--font-sans);
+}
+
+.ds-col-picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-3);
+    border-block-end: var(--border-width) solid var(--border-subtle);
+    background: var(--bg-surface-subtle);
+    color: var(--text-secondary);
+    font-size: var(--type-label);
+    font-weight: var(--p-weight-semibold);
+}
+
+.ds-col-picker-reset {
+    padding: 0;
+    min-height: auto;
+    border: 0;
+    background: transparent;
+    color: var(--accent-primary);
+    font-family: var(--font-sans);
+    font-size: var(--type-label);
+    font-weight: var(--p-weight-semibold);
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+}
+
+.ds-col-picker-list {
+    display: grid;
+    gap: var(--p-space-0-5);
+    padding: var(--space-1-5);
+    overflow-y: auto;
+}
+
+.ds-col-picker-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 34px;
+    padding: var(--p-space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: var(--type-body-sm);
+    font-weight: var(--p-weight-medium);
+    cursor: pointer;
+    transition: background-color var(--motion-fast);
+
+    &:hover {
+        background: var(--surface-hover);
+    }
+
+    input[type="checkbox"] {
+        width: 15px;
+        height: 15px;
+        margin: 0;
+        accent-color: var(--accent-primary);
+        cursor: pointer;
+    }
+
+    &:has(input:disabled) {
+        opacity: var(--opacity-disabled);
+        cursor: not-allowed;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   4. Hero-First Record Cards (DataGrid Grid View)
+   -------------------------------------------------------------------------- */
+.ds-card-grid-wrap {
+    padding: var(--space-4);
+    background: var(--bg-surface-subtle);
+}
+
+.ds-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+    gap: var(--space-3-5);
+    align-items: stretch;
+}
+
+.ds-record-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    min-width: 0;
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    box-shadow: var(--p-shadow-xs);
+    transition:
+        transform var(--motion-fast),
+        border-color var(--motion-fast),
+        box-shadow var(--motion-fast);
+
+    &:hover {
+        transform: translateY(-1px);
+        border-color: var(--color-card-hover-border, var(--border-strong));
+        box-shadow: var(--shadow-card);
+    }
+
+    &.is-selected {
+        border-color: var(--accent-primary);
+        background: var(--surface-selected);
+        box-shadow: 0 0 0 var(--border-width) var(--accent-primary);
+    }
+}
+
+.ds-record-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.ds-record-card-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ds-record-check {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--accent-primary);
+    cursor: pointer;
+}
+
+.ds-record-card-id {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ds-record-val {
+    color: var(--text-primary);
+    font-size: var(--type-card-title);
+    font-weight: var(--p-weight-semibold);
+    line-height: var(--p-leading-snug);
+    overflow-wrap: break-word;
+
+    .person,
+    .cust-person {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--text-primary);
+        font-size: var(--type-section-title);
+        font-weight: var(--p-weight-semibold);
+        text-align: start;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--accent-primary);
+        }
+    }
+}
+
+.ds-record-card-status {
+    flex: 0 0 auto;
+}
+
+.ds-record-card-subject {
+    color: var(--text-secondary);
+    font-size: var(--type-body-sm);
+    font-weight: var(--p-weight-medium);
+    line-height: var(--p-leading-snug);
+    margin-block-start: calc(var(--space-1) * -1);
+}
+
+/* Sunken Structured Detail Grid */
+.ds-record-card-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-2-5);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-subtle);
+}
+
+.ds-record-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--p-space-0-5);
+    min-width: 0;
+    padding: var(--p-space-1) var(--space-1-5);
+
+    dt {
+        color: var(--text-muted);
+        font-size: var(--p-text-2xs);
+        font-weight: var(--p-weight-medium);
+        letter-spacing: var(--p-tracking-wide);
+        text-transform: uppercase;
+        line-height: 1.25;
+    }
+
+    dd {
+        margin: 0;
+        color: var(--text-primary);
+        font-size: var(--type-body-sm);
+        font-weight: var(--p-weight-semibold);
+        line-height: var(--p-leading-snug);
+        overflow-wrap: break-word;
+    }
+
+    &.is-numeric dd {
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.ds-record-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: auto;
+    padding-top: var(--space-3);
+    border-block-start: var(--border-width) solid var(--border-subtle);
+}
+
+.ds-record-action-slot {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+
+    >.sale-row-actions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+        gap: var(--space-2);
+        width: 100%;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   5. DataView & Redesigned Zero-Clip EntityCard
+   -------------------------------------------------------------------------- */
+.ds-dataview {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.ds-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.ds-dataview-toolbar {
+    justify-content: space-between;
+    padding: var(--space-3) var(--space-4);
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    box-shadow: var(--p-shadow-xs);
+}
+
+.ds-dataview-toolbar-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* View Switcher */
+.ds-view-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--p-border-2);
+    flex: 0 0 auto;
+    padding: var(--p-space-0-5);
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-subtle);
+
+    button {
+        display: inline-grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        min-width: 32px;
+        min-height: 32px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: background-color var(--motion-fast), color var(--motion-fast), box-shadow var(--motion-fast);
+
+        &:hover {
+            color: var(--text-primary);
+        }
+
+        &:is(.is-active, [aria-pressed="true"]) {
+            background: var(--bg-surface);
+            color: var(--accent-primary);
+            box-shadow: var(--p-shadow-xs);
+        }
+    }
+}
+
+/* Entity Card Grid */
+.ds-entity-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: var(--space-4);
+    align-items: stretch;
+}
+
+.ds-entity-grid-item {
+    display: flex;
+    min-width: 0;
+}
+
+/* Clean 4-Zone Enterprise EntityCard (Zero Negative-Margin Clipping) */
+.ds-entity-card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-xl);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    box-shadow: var(--p-shadow-xs);
+    transition:
+        transform var(--motion-fast),
+        border-color var(--motion-fast),
+        box-shadow var(--motion-fast);
+
+    &:hover {
+        transform: translateY(-1px);
+        border-color: var(--color-card-hover-border, var(--border-strong));
+        box-shadow: var(--shadow-card);
+    }
+
+    &.is-selected {
+        border-color: var(--accent-primary);
+        box-shadow: 0 0 0 var(--border-width) var(--accent-primary), var(--p-shadow-xs);
+    }
+}
+
+.ds-entity-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-4);
+    border-block-end: var(--border-width) solid var(--border-subtle);
+    background: var(--bg-surface-subtle);
+}
+
+.ds-entity-card-top-left,
+.ds-entity-card-top-right {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.ds-entity-card-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    gap: var(--space-3-5);
+    padding: var(--space-4);
+    min-width: 0;
+}
+
+.ds-entity-card-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.ds-entity-card-avatar {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border: var(--border-width) solid var(--color-accent-border, var(--border-default));
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+    font-size: var(--type-body);
+    font-weight: var(--p-weight-bold);
+    letter-spacing: var(--p-tracking-snug);
+}
+
+.ds-entity-card-meta {
+    display: grid;
+    gap: var(--p-space-0-5);
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ds-entity-card-title {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--type-section-title);
+    font-weight: var(--p-weight-semibold);
+    line-height: var(--p-leading-snug);
+    overflow-wrap: break-word;
+}
+
+.ds-entity-card-subtitle {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--type-label);
+    line-height: var(--p-leading-snug);
+    overflow-wrap: break-word;
+}
+
+.ds-entity-card-head-action {
+    flex: 0 0 auto;
+    align-self: flex-start;
+}
+
+/* Inset KPI Strip Inside EntityCard */
+.ds-entity-card-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--border-width);
+    overflow: hidden;
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--border-subtle);
+}
+
+.ds-entity-card-stats[data-count="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ds-entity-card-stat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--p-space-1);
+    padding: var(--space-2-5) var(--space-3);
+    background: var(--bg-surface-subtle);
+    min-width: 0;
+}
+
+.ds-entity-card-stat-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--p-space-1);
+    color: var(--text-muted);
+    font-size: var(--p-text-2xs);
+    font-weight: var(--p-weight-medium);
+    line-height: 1.25;
+}
+
+.ds-entity-card-stat-icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--text-muted);
+}
+
+.ds-entity-card-stat-value {
+    color: var(--text-primary);
+    font-size: var(--type-body);
+    font-weight: var(--p-weight-bold);
+    line-height: var(--p-leading-snug);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ds-entity-card-stat[data-tone="success"] .ds-entity-card-stat-value {
+    color: var(--status-success-text);
+}
+
+.ds-entity-card-stat[data-tone="warning"] .ds-entity-card-stat-value {
+    color: var(--status-warning-text);
+}
+
+.ds-entity-card-stat[data-tone="danger"] .ds-entity-card-stat-value {
+    color: var(--status-danger-text);
+}
+
+.ds-entity-card-stat[data-tone="info"] .ds-entity-card-stat-value {
+    color: var(--status-info-text);
+}
+
+.ds-entity-card-extra {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.ds-entity-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: auto;
+    padding: var(--space-3) var(--space-4);
+    border-block-start: var(--border-width) solid var(--border-subtle);
+    background: var(--bg-surface);
+
+    > :first-child {
+        flex: 1 1 auto;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   6. Responsive Behavior (md -> sm -> xs)
+   -------------------------------------------------------------------------- */
+@include bp.respond-down("md") {
+    .ds-datagrid-toolbar {
+        padding: var(--space-3);
+    }
+
+    .ds-datagrid-search {
+        flex: 1 1 100%;
+        max-width: none;
+    }
+
+    .ds-datagrid-field {
+        flex: 1 1 160px;
+        max-width: none;
+    }
+
+    .ds-datagrid-actions {
+        width: 100%;
+        justify-content: space-between;
+        margin-inline-start: 0;
+    }
+
+    .ds-card-grid-wrap {
+        padding: var(--space-3);
+    }
+
+    .ds-card-grid,
+    .ds-entity-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+    }
+
+    .ds-dataview-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        padding: var(--space-3);
+    }
+
+    .ds-dataview-toolbar>.ds-view-toggle {
+        align-self: flex-end;
+    }
+
+    /* Keep mobile cards scannable by hiding desktop-only priority 3 metadata */
+    .ds-record-field[data-priority="3"] {
+        display: none;
+    }
+}
+
+@include bp.respond-down("sm") {
+    .ds-record-card {
+        padding: var(--space-3-5);
+    }
+
+    .ds-entity-card-top {
+        padding: var(--space-2) var(--space-3-5);
+    }
+
+    .ds-entity-card-body {
+        padding: var(--space-3-5);
+        gap: var(--space-3);
+    }
+
+    .ds-entity-card-stats[data-count="3"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ds-entity-card-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: var(--space-3) var(--space-3-5);
+
+        > :only-child {
+            grid-column: 1 / -1;
+        }
+
+        button {
+            width: 100%;
+        }
+    }
+
+    .ds-datagrid-footer {
+        padding: var(--space-3);
+    }
+}
+
+@media (max-width: 359px) {
+
+    .ds-record-card-fields,
+    .ds-entity-card-stats,
+    .ds-entity-card-stats[data-count="3"],
+    .ds-entity-card-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

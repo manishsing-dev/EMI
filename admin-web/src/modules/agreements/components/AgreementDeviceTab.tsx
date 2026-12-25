@@ -1,3 +1,5 @@
+import { Smartphone } from "lucide-react";
+import { Badge, Button, type Tone } from "../../../design-system";
 import {
   MANUAL_ENROLLMENT_STATUS_OPTIONS,
   type EnrollmentStatus,
@@ -45,7 +47,9 @@ interface AgreementDeviceTabProps {
   revealToken: boolean;
   setRevealToken: (updater: (v: boolean) => boolean) => void;
   customerQr: { loan: string; code: string; expires: string } | null;
-  setCustomerQr: (qr: { loan: string; code: string; expires: string } | null) => void;
+  setCustomerQr: (
+    qr: { loan: string; code: string; expires: string } | null,
+  ) => void;
   portalLink: string;
   setPortalLink: (link: string) => void;
   setIssuedToken: (tok: string) => void;
@@ -54,6 +58,14 @@ interface AgreementDeviceTabProps {
   onReload: () => Promise<void>;
   onOpenAgreement: (loan: Row, modal?: string, tab?: SaleTab) => void;
   onOpenReleaseWizard: () => void;
+}
+
+function mapLifecycleTone(tone: string): Tone {
+  if (tone === "ok" || tone === "success" || tone === "green") return "success";
+  if (tone === "warn" || tone === "warning" || tone === "amber" || tone === "orange") return "warning";
+  if (tone === "bad" || tone === "danger" || tone === "error" || tone === "red") return "danger";
+  if (tone === "info" || tone === "blue") return "info";
+  return "neutral";
 }
 
 export function AgreementDeviceTab({
@@ -96,12 +108,25 @@ export function AgreementDeviceTab({
   if (current.sale_type === "cash") {
     return (
       <div className="sale-module-stack">
-        <div className="agreement-enroll-bar">
-          <h3>Sold smartphone</h3>
+        <section className="agreement-card" aria-label="Sold smartphone">
+          <div className="agreement-card-head">
+            <div className="agreement-card-title-group">
+              <h3>
+                <Smartphone size={16} aria-hidden="true" /> Sold smartphone
+              </h3>
+              <p className="ds-caption">
+                Cash sales never require EMI device management or enrollment QR codes.
+              </p>
+            </div>
+          </div>
+
           <div className="terms-grid">
             <div>
               <small>Brand / Model</small>
-              <span>{[current.brand, current.model].filter(Boolean).join(" ") || current.model}</span>
+              <span>
+                {[current.brand, current.model].filter(Boolean).join(" ") ||
+                  current.model}
+              </span>
             </div>
             <div>
               <small>Serial</small>
@@ -113,16 +138,18 @@ export function AgreementDeviceTab({
             </div>
             <div>
               <small>Source</small>
-              <span>{current.device_source === "ad_hoc_sale" ? "Direct entry" : "Inventory stock"}</span>
+              <span>
+                {current.device_source === "ad_hoc_sale"
+                  ? "Direct entry"
+                  : "Inventory stock"}
+              </span>
             </div>
           </div>
-          <p className="location-empty-note u-m-0">
-            Cash sales never require EMI device management or enrollment QR codes.
-          </p>
-        </div>
+        </section>
       </div>
     );
   }
+
   return (
     <div className="sale-module-stack">
       {!clerk && showSaleDevice && (
@@ -144,50 +171,58 @@ export function AgreementDeviceTab({
         </div>
       )}
 
-      <div id="sale-enrollment" className="agreement-enroll-bar">
-        <div className="row">
-          <div>
-            <span className="agreement-hero-label">Enrollment</span>
-            <div className="wizard-btn-row">
-              <span className={`lifecycle-pill tone-${lifecycle.tone}`}>
+      <section id="sale-enrollment" className="agreement-card" aria-label="Device enrollment">
+        <div className="agreement-card-head">
+          <div className="agreement-card-title-group">
+            <h3>
+              Enrollment status
+              <Badge tone={mapLifecycleTone(lifecycle.tone)} dot>
                 {lifecycle.label}
-              </span>
-              {current.has_active_token && current.enrollment_token_expires_at && (
-                <span className="location-empty-note">
-                  Expires {new Date(current.enrollment_token_expires_at).toLocaleDateString("en-IN")}
-                </span>
-              )}
-            </div>
-            <p className="location-empty-note u-m-0">
+              </Badge>
+            </h3>
+            <p className="ds-caption">
               {current.enrollment_note || lifecycle.summary}
+              {current.has_active_token && current.enrollment_token_expires_at
+                ? ` · Active invite expires ${new Date(current.enrollment_token_expires_at).toLocaleDateString("en-IN")}`
+                : ""}
             </p>
           </div>
-          {owner && workspace.sales?.updateEnrollmentStatus && lifecycle.key !== "released" && (
-            <button
-              type="button"
-              className="outline"
-              onClick={() => {
-                const safeInitial =
-                  current.enrollment_status === "verified"
-                    ? "device_enrolled"
-                    : ((current.enrollment_status as Exclude<EnrollmentStatus, "verified">) ||
-                      "qr_generated");
-                setEnrollmentStatusEdit(safeInitial);
-                setEnrollmentNoteEdit(String(current.enrollment_note || ""));
-                setEnrollmentEdit((v) => !v);
-              }}
-            >
-              {enrollmentEdit ? "Cancel" : "Log status"}
-            </button>
-          )}
+
+          {owner &&
+            workspace.sales?.updateEnrollmentStatus &&
+            lifecycle.key !== "released" && (
+              <div className="agreement-card-actions">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const safeInitial =
+                      current.enrollment_status === "verified"
+                        ? "device_enrolled"
+                        : ((current.enrollment_status as Exclude<
+                          EnrollmentStatus,
+                          "verified"
+                        >) || "qr_generated");
+                    setEnrollmentStatusEdit(safeInitial);
+                    setEnrollmentNoteEdit(String(current.enrollment_note || ""));
+                    setEnrollmentEdit((v) => !v);
+                  }}
+                >
+                  {enrollmentEdit ? "Cancel" : "Log status"}
+                </Button>
+              </div>
+            )}
         </div>
 
         {enrollmentEdit && owner && workspace.sales?.updateEnrollmentStatus && (
           <div className="agreement-enroll-edit">
             <select
+              className="ds-select"
               aria-label="Enrollment status"
               value={enrollmentStatusEdit}
-              onChange={(e) => setEnrollmentStatusEdit(e.target.value as EnrollmentStatus)}
+              onChange={(e) =>
+                setEnrollmentStatusEdit(e.target.value as EnrollmentStatus)
+              }
             >
               {MANUAL_ENROLLMENT_STATUS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -196,15 +231,16 @@ export function AgreementDeviceTab({
               ))}
             </select>
             <input
+              className="ds-input"
               placeholder="Reason or note (required if failed/skipped)"
               value={enrollmentNoteEdit}
               onChange={(e) => setEnrollmentNoteEdit(e.target.value)}
               maxLength={500}
             />
-            <button
-              type="button"
-              className="primary"
-              disabled={enrollmentBusy}
+            <Button
+              variant="primary"
+              size="sm"
+              loading={enrollmentBusy}
               onClick={async () => {
                 setEnrollmentBusy(true);
                 fail("");
@@ -227,8 +263,8 @@ export function AgreementDeviceTab({
                 }
               }}
             >
-              {enrollmentBusy ? "Saving…" : "Save"}
-            </button>
+              Save status
+            </Button>
           </div>
         )}
 
@@ -257,7 +293,7 @@ export function AgreementDeviceTab({
             onReload={onReload}
           />
         )}
-      </div>
+      </section>
     </div>
   );
 }

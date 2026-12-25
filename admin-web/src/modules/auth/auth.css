@@ -1,4 +1,12 @@
+/* ==========================================================================
+   EMIGuard — Authentication, Access Portal & Account Shell Styles
+   100% design-token driven (light/dark + density aware). Zero hardcoded hex.
+   ========================================================================== */
+
+/* ---- Page Shell & Sticky Header Bar ---- */
 .access-layout {
+  display: flex;
+  flex-direction: column;
   margin: 0;
   min-height: 100dvh;
   background: var(--bg-canvas);
@@ -6,103 +14,262 @@
 }
 
 .access-bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
-  padding: max(var(--space-3), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right)) var(--space-3) max(var(--space-4), env(safe-area-inset-left));
-  border-block-end: var(--border-width) solid var(--border-default);
+  gap: var(--space-3);
+  padding:
+    max(var(--space-3), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right)) var(--space-3) max(var(--space-4), env(safe-area-inset-left));
+  border-block-end: var(--border-width) solid var(--border-subtle);
   background: var(--bg-surface);
+  box-shadow: var(--p-shadow-xs);
 }
 
-.access-brand, .access-back, .access-appearance {
+.access-brand,
+.access-back,
+.access-appearance {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-2-5);
 }
 
 .access-brand {
   color: var(--text-primary);
+  font-size: var(--type-section-title);
   font-weight: var(--p-weight-bold);
+  letter-spacing: var(--p-tracking-snug);
   text-decoration: none;
   line-height: var(--p-leading-tight);
 }
 
-.access-brand small { display: block; color: var(--text-secondary); margin-block-start: var(--space-1); }
+.access-brand small {
+  display: block;
+  margin-block-start: var(--p-space-0-5);
+  color: var(--text-muted);
+  font-size: var(--p-text-2xs);
+  font-weight: var(--p-weight-medium);
+  letter-spacing: var(--p-tracking-wide);
+  text-transform: uppercase;
+}
 
 .access-mark {
   display: grid;
   place-items: center;
   flex: none;
-  inline-size: var(--control-touch-height);
-  block-size: var(--control-touch-height);
+  inline-size: 38px;
+  block-size: 38px;
   border-radius: var(--radius-md);
-  color: var(--color-action-brand-fg);
   background: var(--color-action-brand-bg);
+  color: var(--color-action-brand-fg);
+  box-shadow: var(--p-shadow-xs);
 }
 
-.access-appearance { color: var(--text-secondary); }
-.access-appearance select { min-block-size: var(--control-touch-height); }
+.access-appearance {
+  gap: var(--space-2);
+  color: var(--text-muted);
+}
 
+.access-appearance select {
+  width: auto;
+  min-inline-size: 112px;
+  min-block-size: var(--btn-height-sm);
+  padding-inline: var(--space-2-5);
+  font-size: var(--type-label);
+}
+
+/* ---- Main Split Container ---- */
 .access-content {
   display: grid;
   justify-items: center;
   align-items: start;
   gap: var(--space-5);
+  width: 100%;
   max-inline-size: var(--access-max-width);
+  box-sizing: border-box;
   margin-inline: auto;
-  padding: var(--space-5) var(--space-4) max(var(--space-6), env(safe-area-inset-bottom));
+  margin-block: auto;
+  padding:
+    var(--space-6) var(--space-4) max(var(--space-8), env(safe-area-inset-bottom));
 }
 
+/* ---- Auth Card ---- */
 .access-layout .access-card {
   display: grid;
   gap: var(--space-4);
   inline-size: 100%;
   max-inline-size: var(--access-form-width);
   min-inline-size: 0;
-  padding: var(--space-5);
-  background: var(--bg-surface);
+  box-sizing: border-box;
+  padding: var(--space-6);
   border: var(--border-width) solid var(--border-default);
   border-radius: var(--radius-xl);
+  background: var(--bg-surface);
   box-shadow: var(--shadow-card);
 }
 
-.access-heading { display: grid; gap: var(--space-2); }
-.access-back { justify-self: start; min-block-size: var(--control-touch-height); font-size: var(--type-label); }
-.access-alternative { display: grid; gap: var(--space-2); border-block-start: var(--border-width) solid var(--border-subtle); padding-block-start: var(--space-3); }
-.access-card :is(.ds-btn, button.outline, button.primary, button.link) { min-block-size: var(--control-touch-height); white-space: normal; }
-.access-card .ds-field { min-inline-size: 0; }
-.access-card .ds-btn { justify-content: center; }
+.access-heading {
+  display: grid;
+  gap: var(--p-space-1-5);
+}
 
+.access-back {
+  justify-self: start;
+  gap: var(--space-1-5);
+  min-block-size: var(--btn-height-sm);
+  color: var(--text-secondary);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-semibold);
+  text-decoration: none;
+  transition: color var(--motion-fast);
+}
+
+.access-back:hover {
+  color: var(--accent-primary);
+}
+
+.access-alternative {
+  display: grid;
+  gap: var(--space-2-5);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--border-width) solid var(--border-subtle);
+}
+
+.access-divider-label {
+  color: var(--text-muted);
+  font-size: var(--p-text-2xs);
+  font-weight: var(--p-weight-semibold);
+  letter-spacing: var(--p-tracking-wide);
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.access-card :is(.ds-btn, button.outline, button.primary, button.link) {
+  min-block-size: var(--control-touch-height);
+  white-space: normal;
+}
+
+.access-card .ds-field {
+  min-inline-size: 0;
+}
+
+.access-card .ds-btn {
+  justify-content: center;
+}
+
+/* ---- Executive Guide Rail ---- */
 .access-guide {
   position: static;
-  display: block;
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
   inline-size: 100%;
   max-inline-size: var(--access-form-width);
   min-inline-size: 0;
-  padding: var(--space-5);
+  box-sizing: border-box;
+  padding: var(--space-6);
+  border: var(--border-width) solid var(--color-rail-border);
   border-radius: var(--radius-xl);
   background: var(--access-rail-bg);
   color: var(--access-rail-text);
-  border: 0;
+  box-shadow: var(--shadow-card);
 }
 
-.access-guide-mark { display: none; }
-.access-guide h2 { margin: 0; font-size: var(--type-section-title); color: inherit; }
-.access-guide :is(ol, ul) { display: grid; gap: var(--space-3); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
-.access-guide ol { counter-reset: access-step; }
+.access-guide-header {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.access-guide-mark {
+  display: none;
+  color: var(--color-rail-accent);
+}
+
+.access-guide-kicker {
+  color: var(--color-rail-accent);
+  font-size: var(--p-text-2xs);
+  font-weight: var(--p-weight-semibold);
+  letter-spacing: var(--p-tracking-wider);
+  text-transform: uppercase;
+}
+
+.access-guide h2 {
+  margin: 0;
+  color: inherit;
+  font-size: var(--type-page-title);
+  font-weight: var(--p-weight-bold);
+  letter-spacing: var(--p-tracking-tight);
+  line-height: var(--p-leading-tight);
+}
+
+.access-guide :is(ol, ul) {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.access-guide ol {
+  counter-reset: access-step;
+}
+
 .access-guide li {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
+  gap: var(--p-space-1) var(--space-3);
   padding-block-start: var(--space-3);
   border-block-start: var(--border-width) solid var(--access-rail-rule);
 }
-.access-guide ol li { grid-template-columns: var(--space-6) minmax(0, 1fr); counter-increment: access-step; }
-.access-guide ol li::before { content: counter(access-step); grid-row: span 2; color: var(--access-rail-muted); font-variant-numeric: tabular-nums; }
-.access-guide li strong { font-size: var(--type-body); font-weight: var(--p-weight-semibold); line-height: var(--p-leading-tight); letter-spacing: normal; }
-.access-guide li span { color: var(--access-rail-muted); font-size: var(--type-body-sm); }
 
+.access-guide ol li {
+  grid-template-columns: 28px minmax(0, 1fr);
+  counter-increment: access-step;
+}
+
+.access-guide ol li::before {
+  content: counter(access-step);
+  grid-row: span 2;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: var(--border-width) solid var(--access-rail-rule);
+  border-radius: var(--radius-full);
+  background: var(--color-rail-elevated);
+  color: var(--color-rail-accent);
+  font-size: var(--p-text-2xs);
+  font-weight: var(--p-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.access-guide li strong {
+  color: var(--access-rail-text);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-semibold);
+  line-height: var(--p-leading-snug);
+}
+
+.access-guide li span {
+  color: var(--access-rail-muted);
+  font-size: var(--type-body-sm);
+  line-height: var(--p-leading-relaxed);
+}
+
+.access-guide-foot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: auto;
+  padding-block-start: var(--space-4);
+  border-block-start: var(--border-width) solid var(--access-rail-rule);
+  color: var(--access-rail-muted);
+  font-size: var(--type-label);
+}
+
+/* ---- Borrower Portal Header ---- */
 .borrower-portal .borrower-portal-bar {
   display: flex;
   justify-content: space-between;
@@ -111,18 +278,13 @@
   margin-block-end: var(--space-5);
 }
 
-@media (min-width: 56rem) {
-  .access-content { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: var(--space-6); padding: var(--space-10) var(--space-5); }
-  .access-layout .access-card, .access-guide { max-inline-size: none; padding: var(--space-8); }
-  .access-card { align-content: start; }
-  .access-guide { display: grid; align-content: center; gap: var(--space-4); }
-  .access-guide-mark { display: block; }
-}
-
+/* ---- Auth Forms & Interactive Controls ---- */
 .auth h1 {
   margin: 0;
+  color: var(--text-primary);
   font-size: var(--type-page-title);
-  font-weight: var(--p-weight-semibold);
+  font-weight: var(--p-weight-bold);
+  letter-spacing: var(--p-tracking-tight);
   line-height: var(--p-leading-tight);
 }
 
@@ -133,57 +295,240 @@
 
 .auth label {
   display: grid;
-  gap: var(--space-1);
-  font-size: var(--type-label);
-  font-weight: var(--p-weight-medium);
+  gap: var(--p-space-1-5);
   color: var(--text-secondary);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-semibold);
 }
 
 .auth p {
   margin: 0;
+  color: var(--text-muted);
   font-size: var(--type-body-sm);
-  color: var(--color-text-muted);
   line-height: var(--p-leading-relaxed);
 }
 
-.auth [role="alert"] {
-  padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--status-danger-border);
-  border-radius: var(--radius-md);
-  background: var(--status-danger-bg);
-  color: var(--status-danger-text);
-  font-size: var(--type-label);
-}
-
-.auth [role="status"] {
-  padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--status-info-border);
-  border-radius: var(--radius-md);
-  background: var(--status-info-bg);
-  color: var(--status-info-text);
-  font-size: var(--type-label);
-}
-
-.auth img {
-  justify-self: center;
-  border-radius: var(--radius-md);
+.auth small {
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+  line-height: var(--p-leading-normal);
 }
 
 .auth input {
-  min-height: var(--control-field-height);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-touch-height);
   padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--border-default);
+  border: var(--border-width) solid var(--input-border);
   border-radius: var(--radius-md);
-  background: var(--bg-surface);
+  background: var(--input-bg);
   color: var(--text-primary);
+  font-family: var(--font-sans);
   font-size: var(--type-body);
+  transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
+}
+
+.auth input:hover:not(:disabled) {
+  border-color: var(--border-strong);
 }
 
 .auth input:focus-visible {
-  outline: var(--border-width-strong) solid var(--border-focus);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 var(--p-border-3) var(--color-focus-halo);
 }
 
+/* Password Input With Reveal Button */
+.auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-password-wrap input {
+  padding-inline-end: var(--space-10);
+}
+
+.auth-password-toggle {
+  position: absolute;
+  inset-inline-end: var(--p-space-1-5);
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color var(--motion-fast), color var(--motion-fast);
+}
+
+.auth-password-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+/* 6-Digit Authenticator OTP Input */
+.auth input.auth-otp-input {
+  font-family: var(--font-mono);
+  font-size: var(--p-text-xl);
+  font-weight: var(--p-weight-bold);
+  letter-spacing: 0.35em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Auth Loading State */
+.auth-loading-box {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-subtle);
+  text-align: center;
+}
+
+/* Workspace & Branch Selector Cards */
+.auth-workspace-list {
+  display: grid;
+  gap: var(--space-2-5);
+}
+
+.auth-workspace-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 58px;
+  padding: var(--space-3) var(--space-3-5);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  text-align: start;
+  cursor: pointer;
+  box-shadow: var(--p-shadow-xs);
+  transition:
+    transform var(--motion-fast),
+    border-color var(--motion-fast),
+    background-color var(--motion-fast),
+    box-shadow var(--motion-fast);
+}
+
+.auth-workspace-option:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--color-card-hover-border, var(--border-strong));
+  background: var(--surface-hover);
+  box-shadow: var(--shadow-card);
+}
+
+.auth-workspace-option.is-featured {
+  border-color: var(--color-accent-border, var(--accent-primary));
+  background: var(--accent-soft);
+}
+
+.auth-workspace-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+  color: var(--accent-primary);
+}
+
+.auth-workspace-option.is-featured .auth-workspace-icon {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-text);
+}
+
+.auth-workspace-copy {
+  display: grid;
+  gap: var(--p-space-0-5);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.auth-workspace-copy strong {
+  color: var(--text-primary);
+  font-size: var(--type-body);
+  font-weight: var(--p-weight-semibold);
+  line-height: var(--p-leading-snug);
+}
+
+.auth-workspace-copy span {
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+  line-height: var(--p-leading-snug);
+}
+
+.auth-workspace-arrow {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform var(--motion-fast), color var(--motion-fast);
+}
+
+.auth-workspace-option:hover .auth-workspace-arrow {
+  color: var(--accent-primary);
+  transform: translateX(2px);
+}
+
+/* Scan-Proof Authenticator QR Frame & Setup Key */
+.auth .qr-frame {
+  display: grid;
+  place-items: center;
+  width: fit-content;
+  margin-inline: auto;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--qr-bg);
+  box-shadow: var(--p-shadow-xs);
+}
+
+.auth .qr-frame img {
+  display: block;
+  justify-self: center;
+  border-radius: var(--radius-xs);
+  background: var(--qr-bg);
+}
+
+.auth .auth-setup-key {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-size: var(--type-label);
+}
+
+.auth .auth-setup-key-code {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--type-label);
+  letter-spacing: 0.06em;
+  text-align: center;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* Legacy button fallbacks inside .auth */
 .auth .primary {
   width: 100%;
   justify-content: center;
@@ -206,29 +551,10 @@
   color: var(--color-text-link);
 }
 
-.auth .qr-frame {
-  display: grid;
-  place-items: center;
-  padding: var(--space-4);
-  border: var(--border-width) solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: var(--qr-bg);
-}
-
-.auth .auth-setup-key {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface-subtle);
-  font-size: var(--type-label);
-  color: var(--text-secondary);
-}
-
+/* ---- Staff & Sidebar Profile Helpers ---- */
 .profile div,
 .shop div {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   min-width: 0;
 }
 
@@ -240,4 +566,45 @@
   display: grid;
   max-width: 520px;
   gap: var(--space-4);
+}
+
+/* ---- Desktop Split Layout (>= 56rem / 896px) ---- */
+@media (min-width: 56rem) {
+  .access-content {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    align-items: stretch;
+    gap: var(--space-6);
+    padding: var(--space-10) var(--space-6);
+  }
+
+  .access-layout .access-card,
+  .access-guide {
+    max-inline-size: none;
+    padding: var(--space-8);
+  }
+
+  .access-card {
+    align-content: start;
+  }
+
+  .access-guide {
+    align-content: center;
+    gap: var(--space-5);
+  }
+
+  .access-guide-mark {
+    display: block;
+  }
+}
+
+/* ---- Compact Mobile (<= 480px) ---- */
+@media (max-width: 480px) {
+  .access-content {
+    padding: var(--space-4) var(--space-3) max(var(--space-6), env(safe-area-inset-bottom));
+  }
+
+  .access-layout .access-card,
+  .access-guide {
+    padding: var(--space-4);
+  }
 }

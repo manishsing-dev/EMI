@@ -1,4 +1,3 @@
-import {BranchWorkspace,type BranchChoice} from "../../branches/pages/branches";
 import {
   useEffect,
   useRef,
@@ -6,21 +5,53 @@ import {
   type ComponentType,
   type FormEvent,
 } from "react";
-import { ShieldCheck, Store, ArrowRight, KeyRound } from "lucide-react";
-import { connect, hosted, memberships, type Membership } from "../../../shared/lib/hosted";
-import type { Workspace, derive, GuarantorDashboardShop } from "../../../shared/types/model";
+import {
+  ArrowRight,
+  Building2,
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  KeyRound,
+  RefreshCw,
+  ShieldCheck,
+  Store,
+  UserPlus,
+} from "lucide-react";
+import {
+  AlertBanner,
+  Button,
+  LoadingIndicator,
+} from "../../../design-system";
+import {
+  connect,
+  hosted,
+  memberships,
+  type Membership,
+} from "../../../shared/lib/hosted";
+import type {
+  Workspace,
+  derive,
+  GuarantorDashboardShop,
+} from "../../../shared/types/model";
 import {
   isPlatformAdminRouteHash,
   SUPER_ADMIN_EMAIL,
   SUPER_ADMIN_HASH,
 } from "../../../shell/constants";
+import {
+  BranchWorkspace,
+  type BranchChoice,
+} from "../../branches/pages/branches";
 import { PlatformSuperAdminPage } from "../../corporate/pages/PlatformSuperAdminPage";
 import { GuarantorPortal } from "../../guarantors/pages/guarantor-portal";
 import { AccessLayout } from "../components/AccessLayout";
+
 type DashboardProps = {
   workspace: Workspace;
   initial: ReturnType<typeof derive>;
 };
+
 type Step =
   | "loading"
   | "login"
@@ -33,33 +64,65 @@ type Step =
   | "blocked"
   | "error"
   | "ready";
+
 const client = connect();
 const recoveryKey = "emiguard-staff-recovery";
 const lastActivityKey = "emiguard-staff-last-activity";
 const SESSION_IDLE_MS = 60 * 60 * 60 * 1000; // 60 hours
+
+function fallbackCopy(text: string): boolean {
+  if (typeof document === "undefined") return false;
+  const el = document.createElement("textarea");
+  el.value = text;
+  el.setAttribute("readonly", "");
+  el.style.position = "fixed";
+  el.style.opacity = "0";
+  document.body.appendChild(el);
+  el.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  } finally {
+    el.remove();
+  }
+  return ok;
+}
 
 export function Auth({
   Dashboard,
 }: {
   Dashboard: ComponentType<DashboardProps>;
 }) {
-  const [step, set] = useState<Step>("loading"),
-    [notice, notify] = useState(""),
-    [error, fail] = useState(""),
-    [busy, lock] = useState(false);
-  const [branches,scopes]=useState<BranchChoice[]>([]);
-  const [scope,selectScope]=useState<BranchChoice>();
-  const [items, list] = useState<Membership[]>([]),
-    [guarantorShops, setGuarantorShops] = useState<GuarantorDashboardShop[]>([]),
-    [superAdmin, setSuperAdmin] = useState(false),
-    [superAdminView, setSuperAdminView] = useState(false),
-    [view, display] = useState<DashboardProps>();
+  const [step, set] = useState<Step>("loading");
+  const [notice, notify] = useState("");
+  const [error, fail] = useState("");
+  const [busy, lock] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [copiedSecret, setCopiedSecret] = useState(false);
+  const [branches, scopes] = useState<BranchChoice[]>([]);
+  const [scope, selectScope] = useState<BranchChoice>();
+  const [items, list] = useState<Membership[]>([]);
+  const [guarantorShops, setGuarantorShops] = useState<
+    GuarantorDashboardShop[]
+  >([]);
+  const [superAdmin, setSuperAdmin] = useState(false);
+  const [superAdminView, setSuperAdminView] = useState(false);
+  const [view, display] = useState<DashboardProps>();
   const [factor, challenge] = useState({ id: "", qr: "", secret: "" });
-  const recovery = useRef(false),
-    version = useRef(0),
-    identity = useRef("");
-  const auth = client?.auth;
+
+  const recovery = useRef(false);
+  const version = useRef(0);
+  const identity = useRef("");
   const account = useRef("");
+  const auth = client?.auth;
+
+  useEffect(() => {
+    setShowPassword(false);
+    setCopiedSecret(false);
+  }, [step]);
+
   useEffect(() => {
     if (!view || step !== "ready") return;
     let active = true;
@@ -72,8 +135,9 @@ export function Auth({
             (m) =>
               m.shop === view.workspace.shop && m.role === view.workspace.role,
           )
-        )
+        ) {
           clear();
+        }
       } catch {
         if (active) problem(null);
       }
@@ -86,6 +150,7 @@ export function Auth({
       window.removeEventListener("focus", validate);
     };
   }, [step, view]);
+
   function clear() {
     version.current++;
     display(undefined);
@@ -93,7 +158,8 @@ export function Auth({
     setGuarantorShops([]);
     setSuperAdmin(false);
     setSuperAdminView(false);
-    scopes([]);selectScope(undefined);
+    scopes([]);
+    selectScope(undefined);
     challenge({ id: "", qr: "", secret: "" });
     identity.current = "";
     recovery.current = false;
@@ -102,12 +168,12 @@ export function Auth({
     fail("");
     notify("");
   }
+
   async function logout() {
     clear();
     try {
       await auth?.signOut({ scope: "local" });
     } finally {
-      // Ensure a network failure can't restore this browser's session.
       if (auth) {
         sessionStorage.removeItem("emiguard-staff");
         localStorage.removeItem("emiguard-staff");
@@ -115,6 +181,7 @@ export function Auth({
       }
     }
   }
+
   async function load(m: Membership, all: Membership[], v: number) {
     set("loading");
     const workspace = hosted(
@@ -124,9 +191,9 @@ export function Auth({
       logout,
       all.length > 1
         ? () => {
-            display(undefined);
-            set("shops");
-          }
+          display(undefined);
+          set("shops");
+        }
         : undefined,
     );
     const initial = await workspace.snapshot();
@@ -135,18 +202,21 @@ export function Auth({
       set("ready");
     }
   }
+
   async function check(v: number) {
-    const { data, error } = await auth!.getUser();
+    const { data, error: userError } = await auth!.getUser();
     if (v !== version.current) return;
-    if (error || !data.user?.email) {
+    if (userError || !data.user?.email) {
       clear();
       return;
     }
     identity.current = data.user.email;
     account.current = data.user.id;
+
     const status = await auth!.mfa.getAuthenticatorAssuranceLevel();
     if (status.error) throw status.error;
     if (v !== version.current) return;
+
     if (
       status.data.currentLevel !== "aal2" ||
       status.data.nextLevel !== "aal2"
@@ -158,17 +228,23 @@ export function Auth({
       if (existing) {
         challenge({ id: existing.id, qr: "", secret: "" });
         set("verify");
-      } else set("enroll");
+      } else {
+        set("enroll");
+      }
       return;
     }
+
     challenge({ id: "", qr: "", secret: "" });
     if (recovery.current) {
       set("password");
       return;
     }
+
     const claim = await client!.rpc("claim_owner");
     if (claim.error) throw claim.error;
-    const isStrictSuperEmail = identity.current.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+
+    const isStrictSuperEmail =
+      identity.current.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
     let isVerifiedSuperAdmin = false;
     if (isStrictSuperEmail) {
       const adminRes = await client!.rpc("is_platform_admin");
@@ -176,21 +252,26 @@ export function Auth({
         isVerifiedSuperAdmin = true;
       }
     } else if (isPlatformAdminRouteHash(window.location.hash)) {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
     }
     setSuperAdmin(isVerifiedSuperAdmin);
 
     const all = await memberships(client!);
     if (v !== version.current) return;
-    const branchResult=await client!.rpc("my_branches");
-    if (v!==version.current)return;
-    if(branchResult.error&&branchResult.error.code!=="PGRST202")throw branchResult.error;
-    const assigned:BranchChoice[]=branchResult.data||[];
+
+    const branchResult = await client!.rpc("my_branches");
+    if (v !== version.current) return;
+    if (branchResult.error && branchResult.error.code !== "PGRST202") {
+      throw branchResult.error;
+    }
+    const assigned: BranchChoice[] = branchResult.data || [];
     scopes(assigned);
     list(all);
 
-    // Super Admin (msms5476@gmail.com only) lands directly on the standalone Super Admin Dashboard
-    // even on a fresh database with 0 companies, and handles approvals/keys before SaaS workspaces.
     if (isVerifiedSuperAdmin) {
       if (!isPlatformAdminRouteHash(window.location.hash)) {
         window.history.replaceState(null, "", SUPER_ADMIN_HASH);
@@ -200,12 +281,16 @@ export function Auth({
       return;
     }
 
-    if(assigned.length&&all.length===0&&assigned.length===1){selectScope(assigned[0]);set("ready");}
-    else if(assigned.length)set("shops");
-    else if (all.length === 1) await load(all[0], all, v);
-    else if (all.length) set("shops");
-    else {
-      // Check if this verified user is an invited/linked Guarantor (read-only dashboard).
+    if (assigned.length && all.length === 0 && assigned.length === 1) {
+      selectScope(assigned[0]);
+      set("ready");
+    } else if (assigned.length) {
+      set("shops");
+    } else if (all.length === 1) {
+      await load(all[0], all, v);
+    } else if (all.length) {
+      set("shops");
+    } else {
       try {
         await client!.rpc("claim_guarantor_access");
         const { data: gData } = await client!.rpc("guarantor_dashboard");
@@ -221,15 +306,21 @@ export function Auth({
       set("blocked");
     }
   }
-  function problem(e: any) {
+
+  function problem(e: unknown) {
     display(undefined);
     set("error");
+    const code =
+      e && typeof e === "object" && "code" in e
+        ? (e as { code?: string }).code
+        : undefined;
     fail(
-      e?.code === "54000"
+      code === "54000"
         ? "This workspace exceeds the current reporting limit. No partial balances were loaded."
         : "Unable to load this workspace. Check the connection and your staff access.",
     );
   }
+
   useEffect(() => {
     if (!auth) return;
     const v = version.current;
@@ -237,9 +328,11 @@ export function Auth({
       if (
         event === "SIGNED_OUT" ||
         (session && identity.current && session.user.email !== identity.current)
-      )
+      ) {
         clear();
+      }
     }).data.subscription;
+
     async function init() {
       const url = new URL(location.href);
       const code = url.searchParams.get("code");
@@ -272,10 +365,12 @@ export function Auth({
           clear();
           return;
         }
-        recovery.current = sessionStorage.getItem(recoveryKey) === result.data.session.user.id;
+        recovery.current =
+          sessionStorage.getItem(recoveryKey) === result.data.session.user.id;
       }
       await check(v);
     }
+
     const storedLast = Number(localStorage.getItem(lastActivityKey) || 0);
     let last = storedLast > 0 ? storedLast : Date.now();
     if (storedLast > 0 && Date.now() - storedLast >= SESSION_IDLE_MS) {
@@ -285,7 +380,9 @@ export function Auth({
     } else if (!storedLast) {
       localStorage.setItem(lastActivityKey, String(last));
     }
+
     init().catch(problem);
+
     const touch = () => {
       last = Date.now();
       localStorage.setItem(lastActivityKey, String(last));
@@ -297,10 +394,12 @@ export function Auth({
         notify("Session expired after 60 hours of inactivity. Sign in again.");
       }
     };
+
     const timer = setInterval(expire, 15000);
     window.addEventListener("pointerdown", touch);
     window.addEventListener("keydown", touch);
     document.addEventListener("visibilitychange", expire);
+
     return () => {
       subscription.unsubscribe();
       clearInterval(timer);
@@ -309,33 +408,38 @@ export function Auth({
       document.removeEventListener("visibilitychange", expire);
     };
   }, []);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!auth || busy) return;
     const form = new FormData(event.currentTarget);
-    const email = String(form.get("email")).trim(),
-      password = String(form.get("password")),
-      code = String(form.get("code"));
+    const email = String(form.get("email") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+    const code = String(form.get("code") ?? "").replace(/\s+/g, "");
     const v = version.current;
+
     lock(true);
     fail("");
     notify("");
+
     try {
       if (step === "signup") {
         if (password !== form.get("repeat")) {
           fail("Passwords do not match.");
           return;
         }
-        const { data, error } = await auth.signUp({
+        const { data, error: signUpErr } = await auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: location.origin + import.meta.env.BASE_URL },
+          options: {
+            emailRedirectTo: location.origin + import.meta.env.BASE_URL,
+          },
         });
-        if (error) {
+        if (signUpErr) {
           fail(
-            error.status === 429
+            signUpErr.status === 429
               ? "Too many attempts. Please wait before trying again."
-              : error.code === "weak_password"
+              : signUpErr.code === "weak_password"
                 ? "Choose a stronger password."
                 : "Could not register. If you already have an account, sign in or reset your password.",
           );
@@ -350,62 +454,101 @@ export function Auth({
         }
         return;
       }
+
       if (step === "forgot") {
-        const { error } = await auth.resetPasswordForEmail(email, {
-          redirectTo: location.origin + import.meta.env.BASE_URL + "?recovery=1",
+        const { error: resetErr } = await auth.resetPasswordForEmail(email, {
+          redirectTo:
+            location.origin + import.meta.env.BASE_URL + "?recovery=1",
         });
-        if (error) throw error;
+        if (resetErr) throw resetErr;
         set("login");
         notify("If the account exists, open the reset link in this browser.");
         return;
       }
+
       if (step === "login") {
-        const { error } = await auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        const { error: loginErr } = await auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (loginErr) throw loginErr;
       } else if (step === "enroll") {
-        const { data, error } = await auth.mfa.enroll({
+        const { data, error: enrollErr } = await auth.mfa.enroll({
           factorType: "totp",
           issuer: "EMIGuard",
           friendlyName: "Staff " + Date.now(),
         });
-        if (error) throw error;
+        if (enrollErr) throw enrollErr;
         if (v === version.current) {
-          challenge({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
+          challenge({
+            id: data.id,
+            qr: data.totp.qr_code,
+            secret: data.totp.secret,
+          });
           set("verify");
         }
         return;
       } else if (step === "verify") {
-        const { error } = await auth.mfa.challengeAndVerify({
+        const { error: verifyErr } = await auth.mfa.challengeAndVerify({
           factorId: factor.id,
           code,
         });
-        if (error) throw error;
+        if (verifyErr) throw verifyErr;
       } else if (step === "password") {
         if (password !== form.get("repeat")) {
           fail("Passwords do not match.");
           return;
         }
-        const { error } = await auth.updateUser({ password });
-        if (error) throw error;
+        const { error: pwErr } = await auth.updateUser({ password });
+        if (pwErr) throw pwErr;
         await logout();
         notify("Password updated. Sign in with your new password.");
         return;
       }
+
       if (v === version.current) await check(v).catch(problem);
-    } catch (error) {
+    } catch (err) {
       fail(
-        step === "forgot" && error && typeof error === "object" && "status" in error && error.status === 429
+        step === "forgot" &&
+          err &&
+          typeof err === "object" &&
+          "status" in err &&
+          err.status === 429
           ? "Too many reset requests. Wait before trying again."
           : step === "login"
-          ? "Sign-in failed. Check your credentials and connection."
-          : step === "verify"
-            ? "Verification failed. Try the latest six-digit code."
-            : "Request failed. Check your connection or contact the shop administrator.",
+            ? "Sign-in failed. Check your credentials and connection."
+            : step === "verify"
+              ? "Verification failed. Try the latest six-digit code."
+              : "Request failed. Check your connection or contact the shop administrator.",
       );
     } finally {
       lock(false);
     }
   }
+
+  async function handleCopySecret() {
+    if (!factor.secret) return;
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(factor.secret);
+        copied = true;
+      } catch {
+        copied = fallbackCopy(factor.secret);
+      }
+    } else {
+      copied = fallbackCopy(factor.secret);
+    }
+
+    if (copied) {
+      setCopiedSecret(true);
+      notify("Setup key copied to clipboard.");
+      window.setTimeout(() => setCopiedSecret(false), 1800);
+    } else {
+      fail("Could not copy the setup key. Select and copy it manually.");
+    }
+  }
+
   if (step === "ready" && superAdmin && superAdminView) {
     return (
       <PlatformSuperAdminPage
@@ -415,20 +558,27 @@ export function Auth({
         onOpenCorporateWorkspace={
           items.length > 0 || branches.length > 0
             ? () => {
-                setSuperAdminView(false);
-                if (items.length === 1 && branches.length === 0) {
-                  void load(items[0], items, version.current).catch(problem);
-                } else {
-                  set("shops");
-                }
+              setSuperAdminView(false);
+              if (items.length === 1 && branches.length === 0) {
+                void load(items[0], items, version.current).catch(problem);
+              } else {
+                set("shops");
               }
+            }
             : undefined
         }
       />
     );
   }
-  if(step==="ready"&&scope&&client)return <BranchWorkspace client={client} choice={scope} logout={logout}/>;
-  if (step === "ready" && view) return <Dashboard {...view} />;
+
+  if (step === "ready" && scope && client) {
+    return <BranchWorkspace client={client} choice={scope} logout={logout} />;
+  }
+
+  if (step === "ready" && view) {
+    return <Dashboard {...view} />;
+  }
+
   if (step === "ready" && guarantorShops.length > 0) {
     return (
       <GuarantorPortal
@@ -438,233 +588,342 @@ export function Auth({
       />
     );
   }
-  const titles = {
+
+  const titles: Record<Step, string> = {
     login: "Staff sign in",
     signup: "Create staff account",
     forgot: "Reset password",
-    password: "New password",
+    password: "Set new password",
     verify: "Verify your identity",
     enroll: "Set up two-step verification",
     loading: "Opening workspace…",
-    shops: "Choose a shop",
-    blocked: "Shop access required",
+    shops: "Choose a workspace",
+    blocked: "Workspace access required",
     error: "Connection unavailable",
     ready: "Opening workspace…",
   };
+
+  const descriptions: Partial<Record<Step, string>> = {
+    login: "Use your assigned work email to open your company workspace.",
+    signup:
+      "Register with your invited email, verify your address, and link an authenticator.",
+    forgot:
+      "We’ll email a reset link. Open it in this browser with your authenticator ready.",
+    enroll:
+      "Two-step verification protects customer financial records before workspace data loads.",
+    verify: factor.qr
+      ? "Scan the QR code below in Google Authenticator or Authy, then enter the 6-digit code."
+      : "Enter the current 6-digit code from your authenticator app.",
+    shops: "Select the shop, branch, or console you want to open.",
+  };
+
+  const submitLabels: Partial<Record<Step, string>> = {
+    login: "Sign in",
+    signup: "Send verification email",
+    forgot: "Send reset link",
+    verify: "Verify code",
+    enroll: "Generate QR code",
+    password: "Save new password",
+  };
+
+  const isFormStep = [
+    "login",
+    "signup",
+    "forgot",
+    "password",
+    "verify",
+    "enroll",
+  ].includes(step);
+
   return (
     <AccessLayout
       title={client ? titles[step] : "Supabase setup required"}
-      description={step === "login" ? "Use your work email to open your company workspace." : undefined}
+      description={client ? descriptions[step] : undefined}
     >
-        {!client ? (
-          <p>
-            Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local
-            (for local runs) or GitHub Actions Variables/Secrets (for GitHub Pages),
-            then rebuild. No demo data is loaded.
-          </p>
-        ) : (
-          <>
-            {step === "blocked" && (
-              <>
-                <p>
-                  No active company workspace is linked to{" "}
-                  <strong>{identity.current}</strong> yet. Submit a company
-                  registration application or ask an administrator to invite your
-                  account ID:{" "}
-                  <code className="u-wrap">{account.current}</code>.
-                </p>
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => {
-                    window.location.hash = "#/apply";
-                    window.location.reload();
-                  }}
-                >
-                  Register your company
-                </button>
-              </>
-            )}
-            {step === "shops" && superAdmin && (
-              <button
-                type="button"
-                className="primary"
+      {!client ? (
+        <AlertBanner tone="warning" title="Environment configuration missing">
+          Set <code>VITE_SUPABASE_URL</code> and{" "}
+          <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> in <code>.env.local</code>{" "}
+          (local runs) or GitHub Actions Variables/Secrets (GitHub Pages), then
+          rebuild. No demo data is loaded.
+        </AlertBanner>
+      ) : (
+        <>
+          {(step === "loading" || step === "ready") && (
+            <div className="auth-loading-box">
+              <LoadingIndicator label="Verifying credentials and loading workspace…" />
+            </div>
+          )}
+
+          {step === "blocked" && (
+            <>
+              <AlertBanner tone="warning" title="No active company linked">
+                No active company workspace is linked to{" "}
+                <strong>{identity.current}</strong> yet. Submit a company
+                registration application or ask an administrator to invite your
+                account ID:{" "}
+                <code className="ds-mono u-wrap">{account.current}</code>.
+              </AlertBanner>
+              <Button
+                variant="brand"
+                fullWidth
+                leftIcon={<Building2 size={16} />}
                 onClick={() => {
-                  window.history.replaceState(null, "", SUPER_ADMIN_HASH);
-                  setSuperAdminView(true);
-                  set("ready");
+                  window.location.hash = "#/apply";
+                  window.location.reload();
                 }}
               >
-                <ShieldCheck /> Super Admin Dashboard
-              </button>
-            )}
-            {step==="shops"&&branches.map(b=><button key={b.shop} className="outline" onClick={()=>{selectScope(b);set("ready")}}>{b.name} · {b.branch} · {b.job}</button>)}
-            {step === "shops" &&
-              items.map((m) => (
+                Register your company
+              </Button>
+            </>
+          )}
+
+          {step === "shops" && (
+            <div className="auth-workspace-list">
+              {superAdmin && (
                 <button
-                  key={m.shop}
-                  className="outline"
-                  onClick={() => load(m, items, version.current).catch(problem)}
+                  type="button"
+                  className="auth-workspace-option is-featured"
+                  onClick={() => {
+                    window.history.replaceState(null, "", SUPER_ADMIN_HASH);
+                    setSuperAdminView(true);
+                    set("ready");
+                  }}
                 >
-                  <Store />
-                  {m.name} · {m.role}
-                  <ArrowRight />
+                  <span className="auth-workspace-icon" aria-hidden="true">
+                    <ShieldCheck size={18} />
+                  </span>
+                  <span className="auth-workspace-copy">
+                    <strong>Super Admin Dashboard</strong>
+                    <span>Platform governance, approvals &amp; license seats</span>
+                  </span>
+                  <ArrowRight
+                    size={16}
+                    className="auth-workspace-arrow"
+                    aria-hidden="true"
+                  />
+                </button>
+              )}
+
+              {branches.map((b) => (
+                <button
+                  key={`${b.shop}-${b.branch}`}
+                  type="button"
+                  className="auth-workspace-option"
+                  onClick={() => {
+                    selectScope(b);
+                    set("ready");
+                  }}
+                >
+                  <span className="auth-workspace-icon" aria-hidden="true">
+                    <Building2 size={18} />
+                  </span>
+                  <span className="auth-workspace-copy">
+                    <strong>{b.name}</strong>
+                    <span>
+                      {b.branch} · {b.job}
+                    </span>
+                  </span>
+                  <ArrowRight
+                    size={16}
+                    className="auth-workspace-arrow"
+                    aria-hidden="true"
+                  />
                 </button>
               ))}
-            {step === "error" && (
-              <button className="outline" onClick={() => location.reload()}>
-                Retry
-              </button>
-            )}
-            {[
-              "login",
-              "signup",
-              "forgot",
-              "password",
-              "verify",
-              "enroll",
-            ].includes(step) && (
-              <form key={step} onSubmit={submit}>
-                {step === "login" && (
-                  <p>Use the email assigned to your shop account.</p>
-                )}
-                {step === "forgot" && (
-                  <p>We’ll email a reset link. Open it in this browser and have your authenticator ready.</p>
-                )}
-                {step === "enroll" && (
-                  <p>
-                    Use an authenticator app to protect your staff account.
-                    Verification is required before shop data can load.
-                  </p>
-                )}
-                {step === "signup" && (
-                  <p>
-                    Use your invited email. Verify your address and set up an
-                    authenticator to access your shop.
-                  </p>
-                )}
-                {["login", "signup", "forgot"].includes(step) && (
-                  <label>
-                    Work email
+
+              {items.map((m) => (
+                <button
+                  key={m.shop}
+                  type="button"
+                  className="auth-workspace-option"
+                  onClick={() => load(m, items, version.current).catch(problem)}
+                >
+                  <span className="auth-workspace-icon" aria-hidden="true">
+                    <Store size={18} />
+                  </span>
+                  <span className="auth-workspace-copy">
+                    <strong>{m.name}</strong>
+                    <span>Role: {m.role}</span>
+                  </span>
+                  <ArrowRight
+                    size={16}
+                    className="auth-workspace-arrow"
+                    aria-hidden="true"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {step === "error" && (
+            <Button
+              variant="outline"
+              fullWidth
+              leftIcon={<RefreshCw size={15} />}
+              onClick={() => location.reload()}
+            >
+              Retry connection
+            </Button>
+          )}
+
+          {isFormStep && (
+            <form key={step} onSubmit={submit}>
+              {["login", "signup", "forgot"].includes(step) && (
+                <label>
+                  Work email
+                  <input
+                    name="email"
+                    type="email"
+                    autoComplete="username"
+                    placeholder="name@company.com"
+                    required
+                  />
+                </label>
+              )}
+
+              {["login", "signup", "password"].includes(step) && (
+                <label>
+                  Password
+                  <div className="auth-password-wrap">
                     <input
-                      name="email"
-                      type="email"
-                      autoComplete="username"
-                      required
-                    />
-                  </label>
-                )}
-                {["login", "signup", "password"].includes(step) && (
-                  <label>
-                    Password
-                    <input
-                      type="password"
+                      type={showPassword ? "text" : "password"}
                       name="password"
                       minLength={step === "login" ? 1 : 12}
                       autoComplete={
                         step === "login" ? "current-password" : "new-password"
                       }
+                      placeholder={
+                        step === "login"
+                          ? "Enter your password"
+                          : "Minimum 12 characters"
+                      }
                       required
                     />
-                  </label>
-                )}
-                {step === "signup" && (
-                  <small>Use at least 12 characters.</small>
-                )}
-                {(step === "password" || step === "signup") && (
-                  <label>
-                    Confirm password
-                    <input
-                      name="repeat"
-                      type="password"
-                      minLength={12}
-                      autoComplete="new-password"
-                      required
-                    />
-                  </label>
-                )}
-                {step === "verify" && (
-                  <>
-                    {factor.qr && (
-                      <>
-                        <p>Scan this QR code in your authenticator app.</p>
-                        <div className="qr-frame">
-                          <img
-                            width="192"
-                            height="192"
-                            alt="Authenticator enrollment QR"
-                            src={factor.qr}
-                          />
+                    <button
+                      type="button"
+                      className="auth-password-toggle"
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      onClick={() => setShowPassword((v) => !v)}
+                    >
+                      {showPassword ? (
+                        <EyeOff size={16} aria-hidden="true" />
+                      ) : (
+                        <Eye size={16} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  {step === "signup" && (
+                    <small>Use at least 12 characters with mixed case and digits.</small>
+                  )}
+                </label>
+              )}
+
+              {(step === "password" || step === "signup") && (
+                <label>
+                  Confirm password
+                  <input
+                    name="repeat"
+                    type={showPassword ? "text" : "password"}
+                    minLength={12}
+                    autoComplete="new-password"
+                    placeholder="Re-enter your password"
+                    required
+                  />
+                </label>
+              )}
+
+              {step === "verify" && (
+                <>
+                  {factor.qr && (
+                    <>
+                      <div className="qr-frame">
+                        <img
+                          width="192"
+                          height="192"
+                          alt="Authenticator enrollment QR"
+                          src={factor.qr}
+                        />
+                      </div>
+                      {factor.secret && (
+                        <div className="auth-setup-key">
+                          <span>Manual setup key</span>
+                          <code className="auth-setup-key-code">
+                            {factor.secret}
+                          </code>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            fullWidth
+                            leftIcon={
+                              copiedSecret ? (
+                                <Check size={14} />
+                              ) : (
+                                <Copy size={14} />
+                              )
+                            }
+                            onClick={() => void handleCopySecret()}
+                          >
+                            {copiedSecret ? "Copied setup key" : "Copy setup key"}
+                          </Button>
                         </div>
-                        {factor.secret && (
-                          <div className="auth-setup-key">
-                            <span>Manual setup key <code>{factor.secret}</code></span>
-                            <button
-                              type="button"
-                              className="outline"
-                              onClick={async () => {
-                                try {
-                                  if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
-                                  await navigator.clipboard.writeText(factor.secret);
-                                  notify("Setup key copied.");
-                                } catch {
-                                  fail("Could not copy the setup key. Copy it manually.");
-                                }
-                              }}
-                            >
-                              Copy setup key
-                            </button>
-                          </div>
-                        )}
-                      </>
-                    )}
-                    <label>
-                      Authenticator code
-                      <input
-                        inputMode="numeric"
-                        name="code"
-                        pattern="[0-9]{6}"
-                        maxLength={6}
-                        autoComplete="one-time-code"
-                        required
-                      />
-                    </label>
-                  </>
-                )}
-                <button className="primary" disabled={busy}>
-                  <KeyRound />
-                  {busy
-                    ? "Please wait…"
-                    : (
-                        {
-                          login: "Sign in",
-                          signup: "Send verification email",
-                          forgot: "Send reset link",
-                          verify: "Verify code",
-                          enroll: "Show QR code",
-                          password: "Save password",
-                        } as Record<string, string>
-                      )[step]}
-                </button>
-              </form>
-            )}
-            {error && <p role="alert">{error}</p>}
-            {notice && <p role="status">{notice}</p>}
-            {step === "login" && (
-              <>
-                <button
-                  type="button"
-                  className="outline"
-                  onClick={() => {
-                    window.location.hash = "#/apply";
-                    window.location.reload();
-                  }}
-                >
-                  Register your company
-                </button>
-                <button
-                  className="outline"
+                      )}
+                    </>
+                  )}
+
+                  <label>
+                    Authenticator code
+                    <input
+                      className="auth-otp-input"
+                      inputMode="numeric"
+                      name="code"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      placeholder="000000"
+                      autoComplete="one-time-code"
+                      autoFocus
+                      required
+                    />
+                  </label>
+                </>
+              )}
+
+              <Button
+                type="submit"
+                variant="brand"
+                fullWidth
+                loading={busy}
+                leftIcon={<KeyRound size={16} />}
+              >
+                {submitLabels[step] ?? "Continue"}
+              </Button>
+            </form>
+          )}
+
+          {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+          {notice && <AlertBanner tone="info">{notice}</AlertBanner>}
+
+          {step === "login" && (
+            <div className="access-alternative">
+              <span className="access-divider-label">New to EMIGuard?</span>
+              <Button
+                variant="outline"
+                fullWidth
+                leftIcon={<Building2 size={15} />}
+                onClick={() => {
+                  window.location.hash = "#/apply";
+                  window.location.reload();
+                }}
+              >
+                Register your company
+              </Button>
+              <Button
+                variant="secondary"
+                fullWidth
                 disabled={busy}
+                leftIcon={<UserPlus size={15} />}
                 onClick={() => {
                   fail("");
                   notify("");
@@ -672,30 +931,31 @@ export function Auth({
                 }}
               >
                 Create staff account
-              </button>
-              </>
-            )}
-            {step !== "loading" && (
-              <button
-                className="link"
-                disabled={busy}
-                onClick={() => {
-                  fail("");
-                  notify("");
-                  if (step === "login") set("forgot");
-                  else if (step === "forgot" || step === "signup") set("login");
-                  else void logout();
-                }}
-              >
-                {step === "login"
-                  ? "Forgot password?"
-                  : step === "forgot" || step === "signup"
-                    ? "Back to sign in"
-                    : "Sign out"}
-              </button>
-            )}
-          </>
-        )}
+              </Button>
+            </div>
+          )}
+
+          {step !== "loading" && step !== "ready" && (
+            <Button
+              variant="link"
+              disabled={busy}
+              onClick={() => {
+                fail("");
+                notify("");
+                if (step === "login") set("forgot");
+                else if (step === "forgot" || step === "signup") set("login");
+                else void logout();
+              }}
+            >
+              {step === "login"
+                ? "Forgot password?"
+                : step === "forgot" || step === "signup"
+                  ? "Back to sign in"
+                  : "Sign out"}
+            </Button>
+          )}
+        </>
+      )}
     </AccessLayout>
   );
 }

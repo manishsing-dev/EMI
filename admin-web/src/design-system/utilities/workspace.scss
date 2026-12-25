@@ -1,90 +1,201 @@
 @use "../tokens/breakpoint-tools" as bp;
 
+/* ==========================================================================
+   EMIGuard Design System — Workspace Shell, Balance Strip & Platform Modules
+   100% design-token driven. Clean hairline stat bars, crisp mobile header,
+   and conflict-free responsive rules.
+   ========================================================================== */
+
+/* ---- Skip Link & Shell Foundations ---- */
 .workspace-skip {
   position: fixed;
-  z-index: var(--z-nav);
-  inset-block-start: var(--space-2);
-  inset-inline-start: var(--space-2);
-  transform: translateY(calc(-100% - var(--space-3)));
-  padding: var(--space-3);
+  z-index: var(--z-toast);
+  inset-block-start: var(--space-3);
+  inset-inline-start: var(--space-3);
+  transform: translateY(calc(-100% - var(--space-4)));
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width-strong) solid var(--accent-primary);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   color: var(--text-primary);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-semibold);
+  text-decoration: none;
+  box-shadow: var(--p-shadow-md);
+  transition: transform var(--motion-fast);
 }
 
-.workspace-skip:focus { transform: none; }
-.workspace-mobile-navigation { display: contents; }
-.workspace-shell #workspace-content { min-inline-size: 0; }
-.app.workspace-shell > aside .brand span { color: var(--color-rail-text); }
-.app.workspace-shell > aside .brand > svg { color: var(--color-rail-accent); }
-.workspace-shell aside .workspace-menu-close { margin-inline-start: auto; min-block-size: var(--control-touch-height); min-inline-size: var(--control-touch-height); }
+.workspace-skip:focus {
+  transform: none;
+}
 
-.workspace-shell main > article {
+.workspace-mobile-navigation {
+  display: contents;
+}
+
+.workspace-shell #workspace-content,
+.workspace-shell :is(.panel,
+  .mdm-card,
+  .settings-content,
+  .platform-admin-panel,
+  .mdm-details-grid,
+  .corporate-workspace-content,
+  .agreement-section) {
+  min-inline-size: 0;
+}
+
+.app.workspace-shell>aside .brand span {
+  color: var(--color-rail-text);
+}
+
+.app.workspace-shell>aside .brand>svg {
+  color: var(--color-rail-accent);
+}
+
+.workspace-shell aside .workspace-menu-close {
+  margin-inline-start: auto;
+  min-block-size: var(--control-touch-height);
+  min-inline-size: var(--control-touch-height);
+}
+
+/* Seamless transparent inner article so cards own their own elevation */
+.workspace-shell main>article {
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
 
-.workspace-shell :is(.panel, .mdm-card) { min-inline-size: 0; }
-
-.workspace-shell .hero-balance-card {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0;
-  padding: var(--space-3);
-  margin-block-end: var(--space-2);
+.workspace-shell :is(.mdm-table-wrap, .guard-table, .ds-datagrid-scroll, .table-scroll) {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
-.workspace-shell .hero-balance-top, .workspace-shell .hero-balance-split { display: contents; }
-.workspace-shell .hero-split-divider { display: none; }
+/* ---- Executive Horizontal Balance Ribbon (2x2 Mobile -> 4-Col Desktop) ---- */
+.workspace-shell .hero-balance-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding: var(--space-3);
+  margin-block-end: var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--p-shadow-xs);
+}
+
+.workspace-shell .hero-balance-top,
+.workspace-shell .hero-balance-split {
+  display: contents;
+}
+
+.workspace-shell .hero-split-divider {
+  display: none;
+}
 
 .workspace-shell .hero-balance-card :is(.hero-balance-headline, .hero-balance-collected, .hero-split-cell) {
   display: grid;
   align-content: start;
   justify-items: start;
-  gap: var(--space-1);
+  gap: var(--p-space-1);
   min-inline-size: 0;
-  padding: var(--space-2);
+  padding: var(--space-2-5, var(--space-3));
+  border-radius: var(--radius-md);
   text-align: start;
   box-shadow: none;
+  transition: background-color var(--motion-fast);
 }
 
 .app.workspace-shell .hero-balance-card :is(button.hero-balance-collected, button.hero-split-cell) {
   justify-content: start;
-  background: transparent;
   border: 0;
+  background: transparent;
   color: var(--text-primary);
+  cursor: pointer;
 }
 
-.workspace-shell .hero-balance-card button:hover { background: var(--color-surface-hover); }
-.workspace-shell :is(.hero-balance-collected-label, .hero-split-label) { color: var(--text-secondary); }
-.workspace-shell .hero-balance-collected strong { color: var(--color-success-fg); }
-.workspace-shell .hero-balance-amount { font-size: var(--type-amount-lg); overflow-wrap: anywhere; }
+.workspace-shell .hero-balance-card button:hover {
+  background: var(--surface-hover);
+}
+
+.workspace-shell :is(.hero-balance-collected-label, .hero-split-label) {
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+}
+
+.workspace-shell .hero-balance-amount {
+  font-size: var(--type-amount-lg);
+  font-weight: var(--p-weight-bold);
+  letter-spacing: var(--p-tracking-tight);
+  line-height: var(--p-leading-tight);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.workspace-shell .hero-balance-collected strong {
+  color: var(--status-success-text);
+  font-variant-numeric: tabular-nums;
+}
+
 .app.workspace-shell .hero-balance-card button.hero-balance-footer {
   grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-block-start: var(--space-1);
-  padding: var(--space-2);
-  min-block-size: var(--control-touch-height);
-  text-align: start;
-  background: transparent;
+  padding: var(--space-2) var(--space-3);
+  min-block-size: var(--control-field-height);
   border: 0;
   border-block-start: var(--border-width) solid var(--border-subtle);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: transparent;
+  color: var(--accent-primary);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-semibold);
+  text-align: start;
   box-shadow: none;
 }
 
-.workspace-shell .quick-action-grid { padding-block: var(--space-1); }
+.app.workspace-shell .hero-balance-card button.hero-balance-footer:hover {
+  background: var(--surface-hover);
+}
+
+/* ---- Quick-Action Strip ---- */
+.workspace-shell .quick-action-grid {
+  padding-block: var(--space-1);
+}
+
 .workspace-shell .quick-action-grid .quick-action-tile {
   justify-content: start;
   min-inline-size: 0;
-  padding: var(--space-2);
+  padding: var(--space-3);
   background: var(--bg-surface);
-  box-shadow: none;
+  box-shadow: var(--p-shadow-xs);
 }
-.workspace-shell .quick-action-copy :is(strong, small) { white-space: normal; overflow-wrap: anywhere; }
 
-.workspace-shell :is(.settings-content, .platform-admin-panel, .mdm-details-grid, .corporate-workspace-content) { min-inline-size: 0; }
-.workspace-shell :is(.mdm-table-wrap, .guard-table, .ds-datagrid-scroll, .table-scroll) { max-inline-size: 100%; overscroll-behavior-inline: contain; }
+.workspace-shell .quick-action-copy :is(strong, small) {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
 
+/* ---- Clean Light-Surface Agreement Hero Override ---- */
+.app.workspace-shell .agreement-hero {
+  --color-hero-fg: var(--text-primary);
+  --color-hero-muted: var(--text-secondary);
+  --color-hero-track: var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: var(--border-width) solid var(--border-default);
+  border-block-start: var(--p-border-3) solid var(--accent-primary);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--p-shadow-xs);
+  gap: var(--space-3);
+}
+
+/* ---- Platform Admin Shell & Unified Stat Strips ---- */
 .app.platform-shell {
   display: block;
   inline-size: 100%;
@@ -92,118 +203,343 @@
   margin-inline: auto;
   padding: var(--layout-page-pad);
 }
-.platform-shell > .ds-page-header { margin-block-end: var(--space-4); }
-.platform-admin-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.app .platform-overview { border: 0; background: transparent; }
-.platform-overview .sa-metrics-grid { gap: 0; margin: 0; }
+
+.platform-shell>.ds-page-header {
+  margin-block-end: var(--space-4);
+}
+
+.platform-admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.app .platform-overview {
+  padding: 0;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--p-shadow-xs);
+  overflow: hidden;
+}
+
+.platform-overview .sa-metrics-grid {
+  gap: 0;
+  margin: 0;
+}
+
 .platform-metric {
+  display: grid;
+  gap: var(--p-space-1);
   min-inline-size: 0;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3-5, var(--space-4));
+  border-inline-end: var(--border-width) solid var(--border-subtle);
   border-block-end: var(--border-width) solid var(--border-subtle);
 }
-.platform-metric dt { font-size: var(--type-label); color: var(--text-secondary); }
-.platform-metric dd { margin: 0; font-size: var(--type-amount-md); font-weight: var(--p-weight-semibold); }
-.guarantor-workspace .guarantor-identity { color: var(--text-secondary); overflow-wrap: anywhere; }
+
+.platform-metric dt {
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+  color: var(--text-muted);
+}
+
+.platform-metric dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--type-amount-md);
+  font-weight: var(--p-weight-bold);
+  letter-spacing: var(--p-tracking-tight);
+  line-height: var(--p-leading-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Guarantor Workspace ---- */
+.guarantor-workspace .guarantor-identity {
+  color: var(--text-secondary);
+  overflow-wrap: break-word;
+}
+
 .guarantor-workspace .guarantor-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-block: var(--space-3) var(--space-5);
-}
-.guarantor-workspace .guarantor-summary .platform-metric { border: 0; }
-.guarantor-workspace .guarantor-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block: var(--space-3); }
-.guarantor-record-note { display: block; color: var(--text-secondary); }
-.app .asset-recovery-panel { display: grid; gap: var(--space-4); padding: var(--card-pad); }
-.asset-recovery-panel .asset-recovery-form { display: grid; gap: var(--space-3); }
-.asset-recovery-panel .asset-recovery-fields,
-.asset-recovery-panel .asset-recovery-actions { display: grid; gap: var(--space-2); }
-.asset-recovery-panel .asset-recovery-fields > label { min-inline-size: 0; }
-.asset-recovery-panel .asset-recovery-tabs { min-inline-size: 0; overflow-x: auto; flex-wrap: nowrap; }
-.asset-recovery-panel .asset-recovery-tabs button { flex: 0 0 auto; }
-.asset-recovery-panel .asset-map-link { inline-size: fit-content; }
-.workspace-shell .agreement-section { min-inline-size: 0; }
-.app.workspace-shell .agreement-hero {
-  --color-hero-fg: var(--text-primary);
-  --color-hero-muted: var(--text-secondary);
-  --color-hero-track: var(--border-default);
-  background: var(--bg-surface);
-  color: var(--text-primary);
   border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--p-shadow-xs);
+  overflow: hidden;
+}
+
+.guarantor-workspace .guarantor-summary .platform-metric {
+  border-block-end: 0;
+}
+
+.guarantor-workspace .guarantor-summary .platform-metric:last-child {
+  border-inline-end: 0;
+}
+
+.guarantor-workspace .guarantor-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+}
+
+.guarantor-record-note {
+  display: block;
+  color: var(--text-secondary);
+  font-size: var(--type-body-sm);
+}
+
+/* ---- Asset Recovery Panel ---- */
+.app .asset-recovery-panel {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--card-pad);
+}
+
+.asset-recovery-panel .asset-recovery-form {
+  display: grid;
   gap: var(--space-3);
 }
 
-@include bp.respond-up("sm") {
-  .asset-recovery-panel .asset-recovery-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .asset-recovery-panel .asset-recovery-actions { display: flex; flex-wrap: wrap; }
+.asset-recovery-panel .asset-recovery-fields,
+.asset-recovery-panel .asset-recovery-actions {
+  display: grid;
+  gap: var(--space-3);
 }
 
+.asset-recovery-panel .asset-recovery-fields>label {
+  min-inline-size: 0;
+}
+
+.asset-recovery-panel .asset-recovery-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
+.asset-recovery-panel .asset-recovery-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.asset-recovery-panel .asset-recovery-tabs button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.asset-recovery-panel .asset-map-link {
+  inline-size: fit-content;
+}
+
+/* ==========================================================================
+   Responsive Rules
+   ========================================================================== */
+
+/* Desktop Balance Ribbon (4 columns with hairline vertical dividers) */
+@include bp.respond-up("lg") {
+  .workspace-shell .hero-balance-card {
+    grid-template-columns: 1.35fr repeat(3, minmax(0, 1fr));
+    gap: 0;
+    padding: var(--space-4);
+  }
+
+  .app.workspace-shell .hero-balance-card :is(button.hero-balance-collected, button.hero-split-cell) {
+    border-inline-start: var(--border-width) solid var(--border-subtle);
+    border-radius: 0;
+    padding-inline: var(--space-4);
+  }
+
+  .app.workspace-shell .hero-balance-card button.hero-balance-footer {
+    margin-block-start: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+}
+
+/* Tablet & Up Asset Recovery Form */
+@include bp.respond-up("sm") {
+  .asset-recovery-panel .asset-recovery-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .asset-recovery-panel .asset-recovery-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+/* Mobile & Tablet Shell (<= 1000px) */
 @include bp.respond-down("mobile-nav") {
+  .workspace-shell main {
+    padding-inline: max(var(--space-2), var(--safe-left)) max(var(--space-2), var(--safe-right));
+  }
+
+  /* 2-row workspace header: Row 1 = menu + wide search + theme + bell, Row 2 = full branch + help */
+  .app.workspace-shell main>header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "menu search theme bell"
+      "branch branch branch help";
+    height: auto;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .workspace-shell main>header .nav-collapse {
+    display: none;
+  }
+
+  .workspace-shell main>header .mobile {
+    grid-area: menu;
+    display: inline-grid;
+    place-items: center;
+  }
+
+  .workspace-shell main>header .search {
+    grid-area: search;
+    min-inline-size: 0;
+    inline-size: 100%;
+    max-inline-size: none;
+  }
+
+  .workspace-shell main>header .header-theme-btn {
+    grid-area: theme;
+  }
+
+  .workspace-shell main>header .bell {
+    grid-area: bell;
+  }
+
+  .workspace-shell main>header .header-help-btn {
+    grid-area: help;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .workspace-shell main>header .header-help-btn span {
+    display: none;
+  }
+
+  .app.workspace-shell main>header .branch {
+    grid-area: branch;
+    min-block-size: var(--control-touch-height);
+    inline-size: 100%;
+    max-inline-size: none;
+  }
+
+  .app.workspace-shell main>header .branch select {
+    inline-size: 100%;
+    min-block-size: var(--control-touch-height);
+  }
+
+  .workspace-shell main>header button:is(.mobile, .bell, .header-theme-btn, .header-help-btn, .lc-help-btn) {
+    min-block-size: var(--control-touch-height);
+    min-inline-size: var(--control-touch-height);
+  }
+
+  /* Auto-sizing mobile bottom dock (handles 4 or 5 nav items cleanly) */
+  .workspace-shell .mobile-bottom-nav {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
+  .workspace-shell .quick-action-grid .quick-action-tile strong {
+    font-size: var(--type-label);
+  }
+
+  .workspace-shell .quick-action-grid .quick-action-tile small {
+    font-size: var(--type-caption);
+  }
+
   .app.workspace-shell dialog .sale-workspace-tabs {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-1) var(--space-2);
     overflow: visible;
   }
+
   .app.workspace-shell dialog .sale-workspace-tabs .ds-tab {
     min-inline-size: 0;
     min-block-size: var(--control-touch-height);
     white-space: normal;
     text-align: start;
   }
-  .workspace-shell main { padding-inline: max(var(--space-2), env(safe-area-inset-left)) max(var(--space-2), env(safe-area-inset-right)); }
-  .app.workspace-shell main > header {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "menu search theme bell" "branch branch branch help";
-    height: auto;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2);
+
+  .app.workspace-shell .settings-side-nav {
+    flex-wrap: wrap;
   }
-  .workspace-shell main > header .nav-collapse { display: none; }
-  .workspace-shell main > header .mobile { grid-area: menu; display: inline-grid; place-items: center; }
-  .workspace-shell main > header .search { grid-area: search; min-inline-size: 0; inline-size: 100%; max-inline-size: none; }
-  .workspace-shell main > header .header-theme-btn { grid-area: theme; }
-  .workspace-shell main > header .bell { grid-area: bell; }
-  .workspace-shell main > header .header-help-btn { grid-area: help; padding: 0; justify-content: center; }
-  .workspace-shell main > header .header-help-btn span { display: none; }
-  .app.workspace-shell main > header .branch { grid-area: branch; min-block-size: var(--control-touch-height); inline-size: 100%; max-inline-size: none; }
-  .app.workspace-shell main > header .branch select { inline-size: 100%; min-block-size: var(--control-touch-height); }
-  .workspace-shell main > header button:is(.mobile, .bell, .lc-help-btn) { min-block-size: var(--control-touch-height); min-inline-size: var(--control-touch-height); }
-  .workspace-shell .mobile-bottom-nav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-  .workspace-shell .quick-action-grid .quick-action-tile strong { font-size: var(--type-label); }
-  .workspace-shell .quick-action-grid .quick-action-tile small { font-size: var(--type-caption); }
-  .app.workspace-shell .settings-side-nav { flex-wrap: wrap; }
 }
 
+/* Compact Mobile (<= 640px) */
 @include bp.respond-down("sm") {
-  .guarantor-workspace .guarantor-summary { grid-template-columns: minmax(0, 1fr); }
+  .guarantor-workspace .guarantor-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guarantor-workspace .guarantor-summary .platform-metric {
+    border-inline-end: 0;
+    border-block-end: var(--border-width) solid var(--border-subtle);
+  }
+
+  .guarantor-workspace .guarantor-summary .platform-metric:last-child {
+    border-block-end: 0;
+  }
+
   .app.workspace-shell .agreement-hero .agreement-hero-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding-block-start: var(--space-3);
   }
-  .app.workspace-shell dialog .sale-workspace-tabs {
+
+  .app.workspace-shell dialog .sale-workspace-tabs,
+  .app .platform-admin-tabs {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1) var(--space-2);
   }
-  .app .platform-admin-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .app .platform-admin-tabs .ds-tab { min-inline-size: 0; min-block-size: var(--control-touch-height); white-space: normal; text-align: start; }
+
+  .app .platform-admin-tabs .ds-tab {
+    min-inline-size: 0;
+    min-block-size: var(--control-touch-height);
+    white-space: normal;
+    text-align: start;
+  }
+
   .app.workspace-shell .settings-side-nav {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1);
     overflow: visible;
   }
-  .app.workspace-shell .settings-side-nav button { min-inline-size: 0; text-align: start; white-space: normal; }
-  .app.workspace-shell .directory .directory-tools {
+
+  .app.workspace-shell .settings-side-nav button {
+    min-inline-size: 0;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .app.workspace-shell .directory .directory-tools:not(.workers-filter-bar .directory-tools) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
     gap: var(--space-2);
     overflow: visible;
   }
-  .app.workspace-shell .directory .directory-tools select { min-inline-size: 0; max-inline-size: 100%; }
-  .app.workspace-shell .directory .directory-tools .view-switch { grid-area: 1 / 2; }
-}
 
-@include bp.respond-up("lg") {
-  .workspace-shell .hero-balance-card { grid-template-columns: 1.3fr repeat(3, minmax(0, 1fr)); padding: var(--space-4); }
-  .app.workspace-shell .hero-balance-card :is(button.hero-balance-collected, button.hero-split-cell) { border-inline-start: var(--border-width) solid var(--border-subtle); border-radius: 0; padding-inline: var(--space-4); }
+  .app.workspace-shell .directory .directory-tools:not(.workers-filter-bar .directory-tools) select {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .app.workspace-shell .directory .directory-tools:not(.workers-filter-bar .directory-tools) .view-switch {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
 }
