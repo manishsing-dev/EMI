@@ -182,8 +182,8 @@ class DeviceSyncJobService : JobService() {
                 // Report non-sensitive device health & compliance snapshot (DEV-01..20, SEC-01..12)
                 runCatching {
                     val health = DeviceHealthCollector.collect(this@DeviceSyncJobService)
-                    val baseUrl = prefs.getString("api_base_url", null) ?: BuildConfig.SUPABASE_URL
-                    val key = BuildConfig.SUPABASE_ANON_KEY
+                    val baseUrl = prefs.getString("api_base_url", null) ?: BuildConfig.BACKEND_URL
+                    val key = BuildConfig.PUBLISHABLE_KEY
                     if (baseUrl.isNotBlank() && key.isNotBlank()) {
                         val url = java.net.URL("${baseUrl.trimEnd('/')}/rest/v1/rpc/device_report_health_by_token")
                         val conn = (url.openConnection() as java.net.HttpURLConnection).apply {

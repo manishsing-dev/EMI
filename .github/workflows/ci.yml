@@ -26,11 +26,7 @@ jobs:
           cache: "npm"
       - run: npm ci
       - name: Secret pattern scan
-        run: |
-          if grep -rnE "sb_secret_|service_role.*eyJ|[0-9]{8,12}:AA[A-Za-z0-9_-]{30,}" admin-web customer-web android-app/src scripts supabase/migrations; then
-            echo "Potential secret detected!"
-            exit 1
-          fi
+        run: node scripts/check-secrets.mjs
       - name: Verify generated restriction flags
         run: node scripts/generate-restriction-flags.mjs --check
       - name: Type check
