@@ -3190,7 +3190,15 @@ root.render(
     Opening EMIGuard…
   </div>,
 );
-if (useDemo) {
+if (window.location.hash === "#/apply" && hasSupabaseConfig) {
+  root.render(
+    <DesignSystemProvider>
+      <Suspense fallback={<div className="loading"><ShieldCheck /> Loading application…</div>}>
+        <CorporateApplicationsLazy review={false} workspace={false} />
+      </Suspense>
+    </DesignSystemProvider>,
+  );
+} else if (useDemo) {
   import("./db")
     .then(async ({ demoWorkspace }) => {
       const workspace = await demoWorkspace();

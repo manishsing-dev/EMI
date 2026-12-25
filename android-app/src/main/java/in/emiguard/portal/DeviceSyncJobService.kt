@@ -179,6 +179,32 @@ class DeviceSyncJobService : JobService() {
 
                 currentStep = "heartbeat"
                 repo.sendHeartbeat(loanId, appliedState, battery, network, activeToken)
+                // Report non-sensitive device health & compliance snapshot (DEV-01..20, SEC-01..12)
+                runCatching {
+                    val health = DeviceHealthCollector.collect(this@DeviceSyncJobService)
+                    val baseUrl = prefs.getString("api_base_url", null) ?: BuildConfig.SUPABASE_URL
+                    val key = BuildConfig.SUPABASE_ANON_KEY
+                    if (baseUrl.isNotBlank() && key.isNotBlank()) {
+                        val url = java.net.URL("${baseUrl.trimEnd('/')}/rest/v1/rpc/device_report_health_by_token")
+                        val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            doOutput = true
+                            connectTimeout = 5_000
+                            readTimeout = 5_000
+                            setRequestProperty("Content-Type", "application/json")
+                            setRequestProperty("apikey", key)
+                            setRequestProperty("Authorization", "Bearer $key")
+                        }
+                        val body = org.json.JSONObject()
+                            .put("p_agreement", loanId)
+                            .put("p_enrollment_token", activeToken)
+                            .put("p_health", health)
+                            .toString()
+                        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                        conn.responseCode
+                        conn.disconnect()
+                    }
+                }
                 currentStep = "poll_commands"
                 val commands = repo.pollCommands(loanId, activeToken)
                 // Confirm only a completed authenticated read. Execution has a separate ACK.

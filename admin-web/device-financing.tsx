@@ -1,5 +1,6 @@
 import { RestorePanel } from "./restoration";
 import { CommandHistory } from "./command-history";
+import { connect as connectHosted } from "./hosted";
 import { useEffect, useRef, useState } from "react";
 import {
   Shield,
@@ -1304,6 +1305,81 @@ export function DeviceFinancing({
                   Open in Maps
                 </a>
               </div>
+            </div>
+          )}
+
+          {owner && api && (
+            <div className="financing-hero-actions">
+              <button
+                type="button"
+                className="outline"
+                disabled={busy}
+                onClick={async () => {
+                  const sb = connectHosted();
+                  if (!sb) return;
+                  setBusy(true);
+                  setError("");
+                  setFeedback("");
+                  try {
+                    const { data: incidentId, error: rpcErr } = await sb.rpc("corporate_report_recovery_incident", {
+                      p_shop: workspace.shop,
+                      p_loan: selected.loan,
+                      p_incident_type: "lost",
+                      p_reason: reason.trim().length >= 5 ? reason.trim() : "Reported lost from Device Controls",
+                    });
+                    if (rpcErr) throw rpcErr;
+                    setFeedback(`Lost-device recovery incident logged (${String(incidentId).slice(0, 8)}).`);
+                  } catch (err) {
+                    setError(errorMessage(err));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <AlertTriangle size={15} />
+                Report lost
+              </button>
+              <button
+                type="button"
+                className="outline"
+                disabled={busy}
+                onClick={async () => {
+                  const sb = connectHosted();
+                  if (!sb) return;
+                  setBusy(true);
+                  setError("");
+                  setFeedback("");
+                  try {
+                    const { data: openRows } = await sb
+                      .from("corporate_recovery_incidents")
+                      .select("id")
+                      .eq("shop", workspace.shop)
+                      .eq("loan", selected.loan)
+                      .eq("status", "open")
+                      .order("reported_at", { ascending: false })
+                      .limit(1);
+                    const openId = openRows?.[0]?.id;
+                    if (!openId) {
+                      setFeedback("No open recovery incident found for this device.");
+                      return;
+                    }
+                    const { error: rpcErr } = await sb.rpc("corporate_resolve_recovery_incident", {
+                      p_shop: workspace.shop,
+                      p_incident_id: openId,
+                      p_resolution_note: "Marked recovered from Device Controls",
+                    });
+                    if (rpcErr) throw rpcErr;
+                    setFeedback("Recovery incident marked recovered.");
+                  } catch (err) {
+                    setError(errorMessage(err));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <ShieldCheck size={15} />
+                Mark recovered
+              </button>
             </div>
           )}
 
