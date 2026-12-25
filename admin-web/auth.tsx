@@ -553,9 +553,16 @@ export function Auth({
             {notice && <p role="status">{notice}</p>}
             {step === "login" && (
               <>
-                <a className="outline" href="#/apply" style={{ textAlign: "center", display: "block", marginBottom: 8 }}>
+                <button
+                  type="button"
+                  className="outline"
+                  onClick={() => {
+                    window.location.hash = "#/apply";
+                    window.location.reload();
+                  }}
+                >
                   Register your company
-                </a>
+                </button>
                 <button
                   className="outline"
                 disabled={busy}
