@@ -1,3 +1,4 @@
+import { configuredBackendOrigin } from "../../../shared/lib/backend-config";
 import {ownerUpiUri} from "../../../shared/lib/upi";
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, MapPin, ShieldCheck, Smartphone, AlertCircle } from "lucide-react";
@@ -14,7 +15,7 @@ export function ComplianceSettings({ workspace }: { workspace: Workspace }) {
   const [apkDownloadUrl, setApkDownloadUrl] = useState("");
   const [apkSha256, setApkSha256] = useState("");
   const [apiBaseUrl, setApiBaseUrl] = useState(
-    () => import.meta.env.VITE_SUPABASE_URL || "",
+    () => configuredBackendOrigin(),
   );
   const [shopAddress, setShopAddress] = useState("");
   const [shopPhone, setShopPhone] = useState("");

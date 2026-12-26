@@ -98,3 +98,9 @@ CI 51973404775 passed both Android unit/lint/debug APK builds and web/database C
 
 ### Production packaging request
 The existing production readiness report documents separate production infrastructure, signing, Firebase and QA gates. These remain enforced. Introduced a dedicated production artifact workflow to attempt both signed APK/AAB builds using protected existing repository configuration; it rejects fixture/staging origins, validates public endpoint reachability without a staff session, requires separate admin signing material, verifies the release manifest/package/signature, and never falls back to debug signing. Customer production version becomes 0.26.0 (version code 26), with production restrictions still disabled. CI preflight and release build results determine if production files can be delivered; this does not remove outstanding staging/account/device compatibility and advanced native parity gates.
+
+### Production backend portability checkpoint
+
+- Canonical API origin/public key configuration now works for the web and both Android local build configurations, with backwards-compatible legacy environment variables. Both web build configurations and the full 147-test regression suite passed with synthetic local fixtures.
+- Existing native connected QA compilation, lint and unit tests passed; its endpoint was the explicitly separate staging backend. No live customer/device actions were executed.
+- A separately provisioned production environment, its actual migrations and service integrations, permanent admin release signing, production APK/AAB pipeline and real handset validation remain required. No production data or credentials are embedded in the apps. See [PostgreSQL portability](docs/architecture/POSTGRES_PORTABILITY.md).

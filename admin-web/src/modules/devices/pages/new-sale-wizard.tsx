@@ -1,3 +1,4 @@
+import { configuredBackendOrigin } from "../../../shared/lib/backend-config";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./new-sale-wizard.scss";
 import {
@@ -190,7 +191,7 @@ export function NewSaleWizard({
   const [shopProv, setShopProv] = useState({
     apkDownloadUrl: "",
     apkSha256: "",
-    apiBaseUrl: (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "",
+    apiBaseUrl: configuredBackendOrigin(),
   });
 
   useEffect(() => {
@@ -202,7 +203,7 @@ export function NewSaleWizard({
         setShopProv({
           apkDownloadUrl: s.apkDownloadUrl || "",
           apkSha256: s.apkSha256 || "",
-          apiBaseUrl: s.apiBaseUrl || (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "",
+          apiBaseUrl: s.apiBaseUrl || configuredBackendOrigin(),
         });
       },
       () => {},

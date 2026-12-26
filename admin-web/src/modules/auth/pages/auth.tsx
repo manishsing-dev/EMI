@@ -672,13 +672,13 @@ export function Auth({
 
   return (
     <AccessLayout
-      title={client ? titles[step] : "Supabase setup required"}
+      title={client ? titles[step] : "Backend setup required"}
       description={client ? descriptions[step] : undefined}
     >
       {!client ? (
         <AlertBanner tone="warning" title="Environment configuration missing">
-          Set <code>VITE_SUPABASE_URL</code> and{" "}
-          <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> in <code>.env.local</code>{" "}
+          Set <code>VITE_EMIGUARD_API_URL</code> and{" "}
+          <code>VITE_EMIGUARD_API_PUBLIC_KEY</code> in <code>.env.local</code>{" "}
           (local runs) or GitHub Actions Variables/Secrets (GitHub Pages), then
           rebuild. No demo data is loaded.
         </AlertBanner>

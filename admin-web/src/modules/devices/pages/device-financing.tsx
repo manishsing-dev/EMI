@@ -1,3 +1,4 @@
+import { configuredBackendOrigin } from "../../../shared/lib/backend-config";
 import { RestorePanel } from "./restoration";
 import { CommandHistory } from "./command-history";
 import { connect as connectHosted } from "../../../shared/lib/hosted";
@@ -346,7 +347,7 @@ export function DeviceFinancing({
   const [apkUrl, setApkUrl] = useState("");
   const [checksum, setChecksum] = useState("");
   const [apiBaseUrl, setApiBaseUrl] = useState(
-    () => (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "",
+    () => configuredBackendOrigin(),
   );
   const [qrLoanId, setQrLoanId] = useState("");
   const [enrollmentToken, setEnrollmentToken] = useState("");

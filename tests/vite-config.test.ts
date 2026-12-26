@@ -62,7 +62,7 @@ test("Vite rejects invalid profile values and unsafe production origins", () => 
       "https://production.example.supabase.co/private";
     assert.throws(
       () => config({ mode: "staging", command: "build" }),
-      /Production backend must be an HTTPS project origin/,
+      /Production backend must be an HTTPS origin/,
     );
   });
 });

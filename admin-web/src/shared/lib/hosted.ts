@@ -1,3 +1,4 @@
+import { configuredBackend } from "./backend-config";
 import { watchShop } from "./realtime";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -19,15 +20,9 @@ import {
 
 export function connect() {
   if (import.meta.env.MODE === "demo") return null;
-  const url = import.meta.env.VITE_SUPABASE_URL;
-  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key?.startsWith("sb_publishable_")) return null;
-  const endpoint = new URL(url);
-  if (
-    endpoint.protocol !== "https:" &&
-    !["localhost", "127.0.0.1"].includes(endpoint.hostname)
-  )
-    return null;
+  const config = configuredBackend();
+  if (!config) return null;
+  const { origin: url, publicKey: key } = config;
   // Persist verified staff session for up to 60h across reloads/tabs (Supabase server settings still apply).
   const storage = {
     getItem: (k: string) => localStorage.getItem(k),

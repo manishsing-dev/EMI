@@ -122,8 +122,9 @@ android {
   def configFile = file('../.env.local')
   def config = new Properties()
   if (configFile.exists()) configFile.withReader('UTF-8') { config.load(it) }
-  def backend = providers.environmentVariable('EMIGUARD_BACKEND_URL').orElse(config.getProperty('VITE_SUPABASE_URL', '')).get()
-  def publicKey = providers.environmentVariable('EMIGUARD_PUBLISHABLE_KEY').orElse(config.getProperty('VITE_SUPABASE_PUBLISHABLE_KEY', '')).get()
+  def canonicalApi = config.getProperty('VITE_EMIGUARD_API_URL', '').trim() || config.getProperty('VITE_EMIGUARD_API_PUBLIC_KEY', '').trim()
+  def backend = providers.environmentVariable('EMIGUARD_BACKEND_URL').orElse(config.getProperty(canonicalApi ? 'VITE_EMIGUARD_API_URL' : 'VITE_SUPABASE_URL', '')).get()
+  def publicKey = providers.environmentVariable('EMIGUARD_PUBLISHABLE_KEY').orElse(config.getProperty(canonicalApi ? 'VITE_EMIGUARD_API_PUBLIC_KEY' : 'VITE_SUPABASE_PUBLISHABLE_KEY', '')).get()
   if (!backend.matches('https://[A-Za-z0-9.-]+(:[0-9]+)?/?') || !publicKey.matches('sb_publishable_[A-Za-z0-9_-]+')) {
     throw new GradleException('Configure an HTTPS backend origin and publishable key for Android.')
   }

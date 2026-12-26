@@ -12,8 +12,9 @@ def config = { String type ->
     def url = env(type + '_URL')
     def key = env(type + '_KEY')
     if (type == 'DEVELOPMENT' && !url && !key) {
-        url = local.getProperty('VITE_SUPABASE_URL', '')
-        key = local.getProperty('VITE_SUPABASE_PUBLISHABLE_KEY', '')
+        def canonicalApi = local.getProperty('VITE_EMIGUARD_API_URL', '').trim() || local.getProperty('VITE_EMIGUARD_API_PUBLIC_KEY', '').trim()
+        url = local.getProperty(canonicalApi ? 'VITE_EMIGUARD_API_URL' : 'VITE_SUPABASE_URL', '')
+        key = local.getProperty(canonicalApi ? 'VITE_EMIGUARD_API_PUBLIC_KEY' : 'VITE_SUPABASE_PUBLISHABLE_KEY', '')
     }
     if ((url || key) && (!(url ==~ /https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?\/?/) || !(key ==~ /sb_publishable_[A-Za-z0-9_-]+/))) {
         throw new GradleException("Provide an HTTPS origin and a publishable key for ${type}.")

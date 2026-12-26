@@ -257,7 +257,7 @@ LINE: `23-25, 114-120, 185-193, 207-215, 223-227, 238-242`
 CURRENT VALUE: Falls back to `../.env.local` (`VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`) for debug; `EMIGUARD_ANDROID_ENV` defaults to `'development'`
 DEFAULT VALUE: `EMIGUARD_ANDROID_ENV='development'` (`"Development simulation"`)
 STAGING VALUE: `EMIGUARD_ANDROID_ENV='staging'` (`"Staging integration"`), staging URL/key
-PRODUCTION VALUE: `EMIGUARD_BACKEND_URL == EMIGUARD_PRODUCTION_ORIGIN` (must not contain `zemqoiraiiuchmfukirf`), prod `sb_publishable_*` key
+PRODUCTION VALUE: `EMIGUARD_BACKEND_URL == EMIGUARD_PRODUCTION_ORIGIN` (must not contain `zemqoiraiiuchmfukirf` or CI fixture), prod `sb_publishable_*` key; `EMIGUARD_STAGING_BACKEND_URL` is the explicit denied staging origin, when configured.
 ENABLE COMMAND:
 ```powershell
 $env:EMIGUARD_ANDROID_ENV = "staging"
@@ -1223,19 +1223,20 @@ VERIFICATION STATUS: `CONFIGURATION_MISSING`
 ### Customer Android Build Variants (`android-app/build.gradle`)
 | Build Type | Version | `IS_DPC_QA_BUILD` | `IS_HARDWARE_QA_BUILD` | `EMIGUARD_PROFILE` Rule | Signing / Backend Preconditions |
 | --- | --- | --- | --- | --- | --- |
-| `debug` | `0.20.0` (20) | `false` | `false` | Defaults `'production'`; `'staging'` allowed | `EMIGUARD_ANDROID_ENV` in `['development','staging']`; `.env.local` fallback allowed |
-| `stagingRelease` | `0.20.0` (20) | `false` | `false` | Must be `'production'` (lines `228-230`) | Release keystore + explicit HTTPS URL/key |
+| `debug` | `0.26.0` (26) | `false` | `false` | Defaults `'production'`; `'staging'` allowed | `EMIGUARD_ANDROID_ENV` in `['development','staging']`; `.env.local` fallback allowed |
+| `stagingRelease` | `0.26.0` (26) | `false` | `false` | Must be `'production'` (lines `228-230`) | Release keystore + explicit HTTPS URL/key |
 | `dpcQaRelease` | `0.21.1-dpc-qa` (22) | `true` | `false` | Must be `'staging'` (lines `201-203`) | Release keystore + `EMIGUARD_CONFIRM_SPARE_HANDSET_QA=YES` + origin != prod |
 | `hardwareQaRelease` | `0.23.0-hw-qa` (24) | `true` | `true` | Must be `'staging'` (lines `179-181`) | Release keystore + `EMIGUARD_CONFIRM_HARDWARE_QA=YES` + origin != prod |
-| `release` | `0.20.0` (20) | `false` | `false` | `'production'` (`true` override throws) | Release keystore + origin != `zemqoiraiiuchmfukirf` + origin == `EMIGUARD_PRODUCTION_ORIGIN` + non-staging Firebase project |
+| `release` | `0.26.0` (26) | `false` | `false` | `'production'` (`true` override throws) | Release keystore + origin != `zemqoiraiiuchmfukirf` + origin == `EMIGUARD_PRODUCTION_ORIGIN` + non-staging Firebase project |
 
 ### Admin Android Build Variants (`android-admin/build.gradle`)
 | Build Type | Suffix | Version | Backend Source | Preconditions |
 | --- | --- | --- | --- | --- |
-| `debug` | `.dev` | `0.3.1` (4) | `EMIGUARD_ADMIN_DEVELOPMENT_URL`/`KEY` (fallback `.env.local`) | Optional at build time (shows setup alert if empty) |
-| `staging` | `.staging` | `0.3.1` (4) | `EMIGUARD_ADMIN_STAGING_URL`/`KEY` | `preStagingBuild` requires staging URL |
-| `stagingRelease` | *(none)* | `0.3.1` (4) | `EMIGUARD_ADMIN_STAGING_URL`/`KEY` | `preStagingReleaseBuild` requires staging URL/key + `EMIGUARD_ADMIN_*` signing |
-| `release` | *(none)* | `0.3.1` (4) | `EMIGUARD_ADMIN_PRODUCTION_URL`/`KEY` | `preReleaseBuild` requires production URL + `EMIGUARD_ADMIN_*` signing |
+| `debug` | `.dev` | `0.3.2` (5) | `EMIGUARD_ADMIN_DEVELOPMENT_URL`/`KEY` (fallback `.env.local`) | Optional at build time (shows setup alert if empty) |
+| `connectedQa` | `.qa` | `0.3.2` (5) | `EMIGUARD_ADMIN_CONNECTED_QA_URL` / `EMIGUARD_ADMIN_CONNECTED_QA_KEY` | Non-debuggable test signing; configured endpoint, never fixture |
+| `staging` | `.staging` | `0.3.2` (5) | `EMIGUARD_ADMIN_STAGING_URL`/`KEY` | `preStagingBuild` requires staging URL |
+| `stagingRelease` | *(none)* | `0.3.2` (5) | `EMIGUARD_ADMIN_STAGING_URL`/`KEY` | `preStagingReleaseBuild` requires staging URL/key + `EMIGUARD_ADMIN_*` signing |
+| `release` | *(none)* | `0.3.2` (5) | `EMIGUARD_ADMIN_PRODUCTION_URL`/`KEY` | `preReleaseBuild` requires production URL + `EMIGUARD_ADMIN_*` signing |
 
 ### GitHub Actions Workflows (`.github/workflows/*.yml`)
 | Workflow | Trigger | Profile / Inputs | Key Env Vars & Secrets |
@@ -1284,3 +1285,5 @@ Status taxonomy: `READY` | `ENABLED_NOT_VERIFIED` | `IMPLEMENTATION_INCOMPLETE` 
 2. **External Google DLC / OEM authorization** — Required before flipping any `profiles.production.*` flag or implementing partner adapters.
 3. **Production infrastructure & signing secrets** — Dedicated production Supabase project, non-staging Firebase project/sender key, permanent Android signing keystores (Customer + Admin), SMS DLT provider, and live payment gateway approval.
 4. **Physical multi-OEM device QA** — Required to verify FCM delivery, Doze/OEM battery restrictions, emergency dialer (112/100/108), ring auto-stop (30s), foreground location consent UX, and permanent `clearDeviceOwnerApp()` release confirmation.
+
+Provider-neutral aliases: `VITE_EMIGUARD_API_URL` and `VITE_EMIGUARD_API_PUBLIC_KEY` select the configured API origin and its public client key as a pair. Legacy `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` remain valid for the current compatible API adapter. Never mix environments or use a privileged/service key.
