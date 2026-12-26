@@ -4913,22 +4913,79 @@ body,
   }
 }
 
-/* Bento cards: 24px radius, crisp 1px border, subtle shadow */
+/* Bento cards: 24px radius, crisp 1px border, subtle layered shadow */
 .app :is(.panel, .card, .hero-balance-card, .worker-card, .workers-kpi-card, .financing-hero, .financing-rules, .financing-kpis > div) {
   border-radius: var(--p-radius-2xl);
   border: var(--border-width) solid var(--color-border-default);
   background: var(--color-surface);
-  box-shadow: var(--p-shadow-xs);
+  box-shadow: var(--p-shadow-sm);
 }
 
+.app :is(.worker-card, .quick-action):hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--p-shadow-md);
+}
+
+/* Fix invisible hero heading (was white on white) */
 .app .financing-hero {
   background: var(--color-surface);
   color: var(--color-text-primary);
 }
 
-.app .financing-hero p,
-.app .financing-hero small {
+.app .financing-hero :is(h1, h2, h3, strong) {
+  color: var(--color-text-primary);
+}
+
+.app .financing-hero :is(p, small, span:not(.financing-icon):not(.financing-status)) {
   color: var(--color-text-secondary);
+}
+
+/* Balanced single-row KPI strip on All Devices */
+.app .financing-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+}
+
+/* Full-width Inventory table & 4-column KPI strip */
+.app .inv-compact-shell .workers-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  .app .inv-compact-shell .workers-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.app .inv-compact-shell .workers-main,
+.app .inv-compact-shell .cust-table-wrap,
+.app .inv-compact-shell table.cust-table {
+  width: 100%;
+}
+
+/* Clean single-surface inputs & selects (remove inner legacy fill/border artifact) */
+.app header .search input,
+.app .ds-datagrid-search input,
+.app .inv-search-wrap input,
+.app header label.branch > select,
+.app header label.header-theme-select > select {
+  background: transparent;
+  background-color: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+/* Keep Sales LEFT TO PAY proportional with row typography */
+.app .ds-datagrid table td strong.ds-amount,
+.app .ds-datagrid table td .ds-amount-lg {
+  font-size: var(--p-text-sm);
+  font-weight: var(--p-weight-bold);
 }
 
 .app .financing-hero .financing-icon {
