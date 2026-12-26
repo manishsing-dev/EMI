@@ -4818,9 +4818,82 @@ body,
   outline: none;
 }
 
-.app header .header-theme-select {
+/* Uniform single-pill header controls: icons & chevrons cleanly INSIDE each pill */
+.app header label.branch,
+.app header label.header-theme-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-field-height);
   min-width: 0;
-  padding-inline: var(--space-3);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border-default);
+  border-radius: var(--p-radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.app header label.branch:hover,
+.app header label.header-theme-select:hover {
+  background: var(--color-surface-hover);
+}
+
+.app header label.branch:focus-within,
+.app header label.header-theme-select:focus-within {
+  border-color: var(--color-focus-ring);
+}
+
+.app header label.branch > svg,
+.app header label.header-theme-select > svg {
+  position: static;
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.app header label.branch > select,
+.app header label.header-theme-select > select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  height: 100%;
+  min-width: 0;
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-medium);
+  cursor: pointer;
+}
+
+.app header button.header-help-btn,
+.app header button.bell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  height: var(--control-field-height);
+  min-width: var(--control-field-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border-default);
+  border-radius: var(--p-radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  box-shadow: none;
+}
+
+.app header button.bell {
+  padding: 0;
+  width: var(--control-field-height);
 }
 
 /* Main content breathing room: 32px horizontal, 24px top on desktop */
