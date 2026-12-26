@@ -282,6 +282,31 @@ export function DeviceFinancing({
   const [slaRows, setSlaRows] = useState<DeviceSlaEvent[]>([]);
   const [auditRows, setAuditRows] = useState<ComplianceAuditLog[]>([]);
   const [loading, setLoading] = useState(Boolean(api));
+  const [shopCorporateMdm, setShopCorporateMdm] = useState(false);
+  useEffect(() => {
+    if (!api || !workspace.shop) {
+      setShopCorporateMdm(false);
+      return;
+    }
+    const sb = connectHosted();
+    if (!sb) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { data } = await sb
+          .from("shops")
+          .select("management_mode")
+          .eq("id", workspace.shop)
+          .maybeSingle();
+        if (!cancelled) setShopCorporateMdm(data?.management_mode === "corporate_mdm");
+      } catch {
+        // Keep build-time profile fallback if metadata lookup fails.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [api, workspace.shop]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -743,7 +768,8 @@ export function DeviceFinancing({
   }
 
   const stagingProfile = import.meta.env.VITE_EMIGUARD_PROFILE === "staging";
-  const corporateMdmProfile = import.meta.env.VITE_EMIGUARD_PROFILE === "corporate_mdm";
+  const corporateMdmProfile =
+    import.meta.env.VITE_EMIGUARD_PROFILE === "corporate_mdm" || shopCorporateMdm;
   function actionAvailability(action: DeviceControlAction): string {
     if (!selected) return "Select a device.";
     if (selected.compliance_state === "RELEASED_COMPLETED") return "Device confirmed release.";
