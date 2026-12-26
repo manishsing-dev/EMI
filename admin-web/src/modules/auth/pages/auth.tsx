@@ -240,9 +240,6 @@ export function Auth({
       return;
     }
 
-    const claim = await client!.rpc("claim_owner");
-    if (claim.error) throw claim.error;
-
     const isStrictSuperEmail =
       identity.current.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
     let isVerifiedSuperAdmin = false;
@@ -260,6 +257,32 @@ export function Auth({
     }
     setSuperAdmin(isVerifiedSuperAdmin);
 
+    if (isVerifiedSuperAdmin) {
+      if (!isPlatformAdminRouteHash(window.location.hash)) {
+        window.history.replaceState(null, "", SUPER_ADMIN_HASH);
+      }
+      setSuperAdminView(true);
+      set("ready");
+      void (async () => {
+        try {
+          const all = await memberships(client!);
+          if (v !== version.current) return;
+          list(all);
+          const branchResult = await client!.rpc("my_branches");
+          if (v !== version.current) return;
+          if (!branchResult.error && Array.isArray(branchResult.data)) {
+            scopes(branchResult.data as BranchChoice[]);
+          }
+        } catch {
+          // Optional workspace switcher only; never block Super Admin entry.
+        }
+      })();
+      return;
+    }
+
+    const claim = await client!.rpc("claim_owner");
+    if (claim.error) throw claim.error;
+
     const all = await memberships(client!);
     if (v !== version.current) return;
 
@@ -271,15 +294,6 @@ export function Auth({
     const assigned: BranchChoice[] = branchResult.data || [];
     scopes(assigned);
     list(all);
-
-    if (isVerifiedSuperAdmin) {
-      if (!isPlatformAdminRouteHash(window.location.hash)) {
-        window.history.replaceState(null, "", SUPER_ADMIN_HASH);
-      }
-      setSuperAdminView(true);
-      set("ready");
-      return;
-    }
 
     if (assigned.length && all.length === 0 && assigned.length === 1) {
       selectScope(assigned[0]);
@@ -494,6 +508,7 @@ export function Auth({
           code,
         });
         if (verifyErr) throw verifyErr;
+        await auth.refreshSession().catch(() => {});
       } else if (step === "password") {
         if (password !== form.get("repeat")) {
           fail("Passwords do not match.");
