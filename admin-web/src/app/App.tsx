@@ -179,6 +179,9 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
     if (agreements.some((l) => l.onHold)) tags.push("Disputed");
     const activeAgreement = agreements.find((l) => l.next) || agreements[0];
     const nextDue = agreements.map((l) => l.next?.day).filter(Boolean).sort()[0] || "";
+    const nextDueAmount = nextDue
+      ? agreements.filter((l) => l.next?.day === nextDue).reduce((amount, l) => amount + Number(l.next?.remaining || 0), 0)
+      : null;
     return {
       ...c,
       outstanding,
@@ -191,6 +194,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
       latestModel: activeAgreement?.model || "",
       branchName: activeAgreement?.branch || "",
       nextDue,
+      nextDueAmount,
     };
   }), true, branch + "|" + search);
   const availableIds = new Set(stock.map((d) => d.id));

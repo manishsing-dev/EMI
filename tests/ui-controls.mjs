@@ -88,6 +88,43 @@ export async function checkDirectoryControls(page) {
     await page.setViewportSize({ ...phone, width });
     const tools = page.locator(".directory-tools");
     assert.ok(await tools.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    const summary = page.locator(".workers-directory-summary");
+    const directory = page.locator(".workers-directory .workers-main");
+    if (await summary.count()) {
+      const metrics = await summary.boundingBox();
+      const records = await directory.boundingBox();
+      assert.ok(metrics && records && metrics.y + metrics.height <= records.y, "KPI summary precedes directory");
+      assert.ok(await summary.locator(".workers-kpi-card").first().evaluate(el =>
+        getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"), "KPI cells stay transparent");
+      if (width <= 360) {
+        assert.ok(await summary.evaluate(el => el.scrollWidth > el.clientWidth), "KPI rail scrolls horizontally");
+        assert.equal(await summary.evaluate(el => getComputedStyle(el).scrollbarWidth), "none");
+        const add = page.getByRole("button", {name: "Add Device User", exact: true});
+        assert.equal(await add.evaluate(el => getComputedStyle(el).position), "fixed");
+        const [addBox, dockBox] = await Promise.all([add.boundingBox(), page.getByRole("navigation", {name:"Quick navigation"}).boundingBox()]);
+        assert.ok(addBox && dockBox && addBox.y + addBox.height <= dockBox.y, "Add action floats above dock");
+      }
+      const cards = directory.locator(".worker-card-rect");
+      if (await cards.count()) {
+        const first = cards.first();
+        assert.equal(await first.locator(".worker-rect-check").count(), 0, "Selection hidden until requested");
+        await directory.getByRole("button", {name: "Select users", exact: true}).click();
+        const avatar = await first.locator(".worker-rect-avatar").boundingBox();
+        const select = await first.locator(".worker-rect-check").boundingBox();
+        assert.ok(avatar && select && avatar.x + avatar.width <= select.x, "Selection never overlays avatar");
+        await directory.getByRole("button", {name: "Done", exact: true}).click();
+        await first.getByRole("button", {name: /^View profile for/}).click();
+        const profile = page.getByRole("dialog", {name: /profile/});
+        await profile.waitFor();
+        await profile.getByRole("button", {name: "Close profile"}).click();
+        await profile.waitFor({state:"hidden"});
+        const noAgreement = directory.locator('.worker-card-rect[data-status="No agreement"]');
+        if (await noAgreement.count()) {
+          assert.equal(await noAgreement.first().locator(".worker-progress-block, .worker-rect-finance").count(), 0);
+          assert.equal(await noAgreement.first().getByText("Settled", { exact: true }).count(), 0);
+        }
+      }
+    }
     for (const label of ["Filter by status", "Sort records"]) {
       const select = tools.getByLabel(label);
       const box = await select.boundingBox();
@@ -132,7 +169,16 @@ export async function checkSalesControls(page) {
   await capture(page, "sales-empty-390");
   await grid.getByRole("button", { name: "Clear filters" }).click();
   assert.equal(await search.inputValue(), "");
-  await grid.locator(".ds-record-card").first().waitFor();
+  await grid.locator(".compact-record-card").first().waitFor();
+  const add = page.getByRole("button", {name: "New sale", exact: true});
+  assert.equal(await add.evaluate(el => getComputedStyle(el).position), "fixed");
+  const rail = page.locator(".sales-summary-rail");
+  assert.equal(await rail.evaluate(el => getComputedStyle(el).scrollbarWidth), "none");
+  await grid.getByRole("button", {name: /^View sale for/}).first().click();
+  const agreement = page.getByRole("dialog", {name: "Agreement details"});
+  await agreement.waitFor();
+  await agreement.getByRole("button", {name: "Close", exact: true}).click();
+  await agreement.waitFor({state:"hidden"});
   await page.evaluate(() => scrollTo(0, 460));
   await page.locator('.workspace-toolbar[data-scrolled="true"]').waitFor();
   assert.equal((await header.boundingBox()).y, 0);

@@ -2,7 +2,7 @@ import { DataGrid, type DataGridProps } from "../../design-system";
 
 type GridProps<T extends { id: string }> = Pick<DataGridProps<T>,
   | "name" | "items" | "columns" | "allowExport" | "defaultView" | "className"
-  | "toolbarExtra" | "filterChoices" | "onClearFilters" | "totalBeforeFilters" | "emptyDescription"
+  | "renderCard" | "toolbarExtra" | "filterChoices" | "onClearFilters" | "totalBeforeFilters" | "emptyDescription"
 >;
 
 /** Shared configuration for Sales, Returns, Payments and Branch workspaces. */

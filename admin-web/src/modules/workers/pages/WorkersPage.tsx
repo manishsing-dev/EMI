@@ -1,5 +1,5 @@
-import { Camera, Check, Download, FileText, Link2, UserMinus } from "lucide-react";
-import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { Check, ChevronRight, Download, FileText, Link2, UserMinus } from "lucide-react";
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { EmptyState, StatusBadge } from "../../../design-system";
 import { Archive } from "../../data/pages/archive";
 import { WorkerProfileDialog } from "../components/WorkerProfileDialog";
@@ -8,10 +8,51 @@ import { csvCell } from "../../../design-system/utilities/format";
 import { date, money } from "../../../shared/components/charts";
 import { initials, mask } from "../../../shell/constants";
 
+type ProfilePhotoLoader = NonNullable<NonNullable<Workspace["documents"]>["profilePhoto"]>;
+
+export function UserAvatar({ customer, name, load }: { customer: string; name: string; load?: ProfilePhotoLoader }) {
+  const target = useRef<HTMLSpanElement>(null);
+  const [photo, setPhoto] = useState<{ customer: string; url: string; loader: ProfilePhotoLoader } | null>(null);
+  useEffect(() => {
+    if (!load) return;
+    let active = true;
+    let objectUrl: string | undefined;
+    let started = false;
+    const begin = () => {
+      if (started) return;
+      started = true;
+      void load(customer).then((blob) => {
+        if (!active || !blob) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPhoto({ customer, url: objectUrl, loader: load });
+      }).catch(() => {});
+    };
+    const observer = typeof IntersectionObserver === "undefined" ? null :
+      new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) { observer?.disconnect(); begin(); }
+      });
+    if (observer && target.current) observer.observe(target.current);
+    else begin();
+    return () => {
+      active = false;
+      observer?.disconnect();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [customer, load]);
+  const current = photo?.customer === customer && photo.loader === load ? photo.url : null;
+  return (
+    <span ref={target} className="worker-rect-avatar" aria-hidden="true">
+      {initials(name)}
+      {current && <img src={current} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} />}
+    </span>
+  );
+}
+
 type WorkersPageProps = {
   customerDirectory: {
     view: string;
     items: Row[];
+    summaryItems: Row[];
     controls: ReactNode;
     footer: ReactNode;
   };
@@ -42,20 +83,23 @@ export function WorkersPage({
   onOpenSalesForCustomer,
   onOpenAction,
 }: WorkersPageProps) {
+  const [selectionMode, setSelectionMode] = useState(false);
   const [profileCustomer, setProfileCustomer] = useState<{ row: Row; tab: "details" | "photos" | "sales" | "payments" } | null>(null);
   const items = customerDirectory.items;
   const visibleIds = items.map((c) => c.id);
   const activeSelected = items.filter((c) => selectedCustomers.includes(c.id));
   const allChecked = visibleIds.length > 0 && activeSelected.length === visibleIds.length;
+  const selecting = selectionMode || selectedCustomers.length > 0;
   const showActions = Boolean(owner && workspace.documents);
 
-  const totalPending = items.reduce((acc, c) => acc + Number(c.outstanding || 0), 0);
-  const totalPaid = items.reduce((acc, c) => acc + Number(c.totalPaid || 0), 0);
+  const summaryItems = customerDirectory.summaryItems;
+  const totalPending = summaryItems.reduce((acc, c) => acc + Number(c.outstanding || 0), 0);
+  const totalPaid = summaryItems.reduce((acc, c) => acc + Number(c.totalPaid || 0), 0);
   const totalRepayment = totalPaid + totalPending;
   const collectionPct = totalRepayment > 0 ? Math.round((totalPaid / totalRepayment) * 100) : 0;
-  const activeCount = items.filter((c) => c.tags.includes("Active")).length;
-  const overdueCount = items.filter((c) => c.tags.includes("Overdue")).length;
-  const completedCount = items.filter((c) => c.tags.includes("Completed")).length;
+  const activeCount = summaryItems.filter((c) => c.tags.includes("Active")).length;
+  const overdueCount = summaryItems.filter((c) => c.tags.includes("Overdue")).length;
+  const completedCount = summaryItems.filter((c) => c.tags.includes("Completed")).length;
 
   const exportSelected = () => {
     if (!activeSelected.length) return;
@@ -87,10 +131,45 @@ export function WorkersPage({
   }
 
   return (
-    <section className="directory customers workers-shell">
+    <section className="directory customers workers-shell workers-directory">
+      <div role="region" className="workers-kpi-strip workers-directory-summary" aria-label="Workers summary" tabIndex={0}>
+        <div className="workers-kpi-card" data-tone="neutral">
+          <span>Total</span>
+          <strong className="ds-numeric">{summaryItems.length}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="warning">
+          <span>Active</span>
+          <strong className="ds-numeric">{activeCount}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="success">
+          <span>Completed</span>
+          <strong className="ds-numeric">{completedCount}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="danger">
+          <span>Overdue</span>
+          <strong className="ds-numeric">{overdueCount}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone={totalPending > 0 ? "danger" : "success"}>
+          <span>Pending</span>
+          <strong className="ds-numeric">{money(totalPending)}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="info">
+          <span>Collected</span>
+          <strong className="ds-numeric">{totalRepayment > 0 ? `${collectionPct}%` : "—"}</strong>
+        </div>
+      </div>
+
       <div className="workers-main">
         <div className="workers-filter-bar" role="region" aria-label="Workers filters">
           {customerDirectory.controls}
+          {customerDirectory.view === "grid" && items.length > 0 && (
+            <button type="button" className="worker-select-mode" aria-pressed={selecting} onClick={() => {
+              if (selecting) { setSelectedCustomers([]); setSelectionMode(false); }
+              else setSelectionMode(true);
+            }}>
+              {selecting ? "Done" : "Select users"}
+            </button>
+          )}
           {owner && workspace.archive && (
             <Archive
               kind="customer"
@@ -126,17 +205,10 @@ export function WorkersPage({
           ) : (
             <div className="workers-card-grid">
               {items.map((c) => {
-                const status = String(c.tags.at(-1) || "No agreement");
+                const hasAgreement = Number(c.count || 0) > 0;
+                const status = hasAgreement ? String(c.tags.at(-1) || "Active") : "No agreement";
                 const checked = selectedCustomers.includes(c.id);
-                const avatarTone = Number(String(c.phone || "").slice(-2)) % 5;
-                const paidAmt = Number(c.totalPaid || 0);
-                const totalAmt = Number(c.totalRepayment || c.outstanding || 0);
-                const pct = totalAmt > 0 ? Math.min(100, Math.round((paidAmt / totalAmt) * 100)) : 0;
-                const dueLabel = c.outstanding > 0
-                  ? (c.nextDue ? `Due ${date(c.nextDue, true)}` : "Pending balance")
-                  : c.count > 0
-                    ? "Settled"
-                    : "No sales yet";
+
 
                 return (
                   <article
@@ -145,109 +217,50 @@ export function WorkersPage({
                     data-status={status}
                   >
                     <div className="worker-rect-main">
-                      <div className="worker-rect-thumb">
-                        <span
-                          aria-hidden="true"
-                          className={`worker-rect-avatar a${Number.isNaN(avatarTone) ? 0 : avatarTone}`}
-                        >
-                          {initials(c.name)}
+                      <button type="button" className="worker-contact-open"
+                        aria-label={selecting ? `Select ${c.name}` : `View profile for ${c.name}`}
+                        onClick={() => selecting
+                          ? toggleSelect(c.id, !checked)
+                          : setProfileCustomer({ row: c, tab: "details" })}>
+                        <span className="worker-rect-thumb">
+                          <UserAvatar customer={c.id} name={c.name}
+                            load={owner ? workspace.documents?.profilePhoto : undefined} />
                         </span>
-                        <label className="worker-rect-check" aria-label={`Select ${c.name}`}>
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e) => toggleSelect(c.id, e.target.checked)}
-                          />
-                        </label>
-                      </div>
-
-                      <div className="worker-rect-body">
-                        <div className="worker-rect-top">
-                          <h3 className="worker-rect-name">
-                            <button
-                              type="button"
-                              className="cust-person"
-                              onClick={() => setProfileCustomer({ row: c, tab: "details" })}
-                            >
-                              {c.name}
-                            </button>
-                          </h3>
-                          <strong
-                            className="worker-rect-amount ds-numeric"
-                            data-has-due={c.outstanding > 0 ? "true" : "false"}
-                          >
-                            {c.outstanding > 0 ? money(c.outstanding) : "Settled"}
-                          </strong>
-                        </div>
-                        <p className="worker-rect-contact">
-                          <span className="ds-mono">{mask(c.phone)}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="ds-numeric">{c.count} {c.count === 1 ? "sale" : "sales"}</span>
-                          {Number(c.guaranteeCount || 0) > 0 ? (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="ds-numeric">
-                                {c.guaranteeCount} {c.guaranteeCount === 1 ? "guarantee" : "guarantees"}
+                        <span className="worker-rect-body">
+                          <span className="worker-rect-name">{c.name}</span>
+                          <span className="worker-rect-contact">
+                            <span className="ds-mono">{mask(c.phone)}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{c.count} {c.count === 1 ? "sale" : "sales"}</span>
+                            {Number(c.guaranteeCount || 0) > 0 && (
+                              <span>· {c.guaranteeCount} {c.guaranteeCount === 1 ? "guarantee" : "guarantees"}</span>
+                            )}
+                          </span>
+                          <span className="worker-rect-status">
+                            <StatusBadge status={status} />
+                            {c.branchName && <span className="worker-rect-due">{c.branchName}</span>}
+                          </span>
+                          {hasAgreement && (
+                            <span className="worker-rect-finance">
+                              <span className="worker-finance-cell">
+                                <span>Balance</span>
+                                <strong className="ds-numeric" data-pending={c.outstanding > 0}>{money(c.outstanding)}</strong>
                               </span>
-                            </>
-                          ) : null}
-                          {c.branchName ? (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span>{c.branchName}</span>
-                            </>
-                          ) : null}
-                        </p>
-                        <div className="worker-rect-status">
-                          <StatusBadge status={status} />
-                          <span className="worker-rect-due">{dueLabel}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="worker-progress-block">
-                      <div className="worker-progress-label">
-                        <span>Repayment progress</span>
-                        <span className="ds-numeric">{pct}% paid</span>
-                      </div>
-                      <div className="worker-progress-track" aria-hidden="true">
-                        <div
-                          className="worker-progress-fill"
-                          data-status={status}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="worker-card-footer">
-                      <button
-                        type="button"
-                        className="primary worker-view-btn"
-                        onClick={() => setProfileCustomer({ row: c, tab: "details" })}
-                      >
-                        View profile
+                              <span className="worker-finance-cell">
+                                <span>Next EMI</span>
+                                <strong className="ds-numeric">{c.nextDue && c.nextDueAmount != null ? money(c.nextDueAmount) : "—"}</strong>
+                                {c.nextDue && <small>{date(c.nextDue, true)}</small>}
+                              </span>
+                            </span>
+                          )}
+                        </span>
+                        {!selecting && <ChevronRight className="worker-contact-chevron" size={16} aria-hidden="true" />}
                       </button>
-                      {showActions && (
-                        <button
-                          type="button"
-                          className="outline"
-                          title="Customer photo & KYC documents"
-                          onClick={() => setProfileCustomer({ row: c, tab: "photos" })}
-                        >
-                          <Camera size={14} aria-hidden="true" />
-                          <span>Photo</span>
-                        </button>
-                      )}
-                      {showActions && workspace.linkCustomer && (
-                        <button
-                          type="button"
-                          className="cust-icon-btn is-neutral"
-                          aria-label="Link customer account"
-                          title="Link customer account"
-                          onClick={() => onOpenAction(c.id, "Link customer account")}
-                        >
-                          <Link2 size={14} />
-                        </button>
+                      {selecting && (
+                        <label className="worker-rect-check" aria-label={`Select ${c.name}`}>
+                          <input type="checkbox" checked={checked}
+                            onChange={(e) => toggleSelect(c.id, e.target.checked)} />
+                        </label>
                       )}
                     </div>
                   </article>
@@ -289,7 +302,8 @@ export function WorkersPage({
               </thead>
               <tbody>
                 {items.map((c) => {
-                  const status = String(c.tags.at(-1) || "No agreement");
+                  const hasAgreement = Number(c.count || 0) > 0;
+                  const status = hasAgreement ? String(c.tags.at(-1) || "Active") : "No agreement";
                   const checked = selectedCustomers.includes(c.id);
                   const avatarTone = Number(String(c.phone || "").slice(-2)) % 5;
                   const dueLabel = c.outstanding > 0
@@ -340,7 +354,7 @@ export function WorkersPage({
                       </td>
                       <td data-title="Pending" className="ds-align-right">
                         <span className="cust-stack">
-                          <strong className="cust-amount ds-numeric">{money(c.outstanding)}</strong>
+                          <strong className="cust-amount ds-numeric">{hasAgreement ? money(c.outstanding) : "—"}</strong>
                           <small className="cust-sub">{dueLabel}</small>
                         </span>
                       </td>
@@ -400,32 +414,7 @@ export function WorkersPage({
         {customerDirectory.footer}
       </div>
 
-      <div role="region" className="workers-kpi-strip" aria-label="Workers summary">
-        <div className="workers-kpi-card" data-tone="neutral">
-          <span>Total</span>
-          <strong className="ds-numeric">{items.length}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone="warning">
-          <span>Active</span>
-          <strong className="ds-numeric">{activeCount}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone="success">
-          <span>Completed</span>
-          <strong className="ds-numeric">{completedCount}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone="danger">
-          <span>Overdue</span>
-          <strong className="ds-numeric">{overdueCount}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone={totalPending > 0 ? "danger" : "success"}>
-          <span>Pending</span>
-          <strong className="ds-numeric">{money(totalPending)}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone="info">
-          <span>Collected</span>
-          <strong className="ds-numeric">{collectionPct}%</strong>
-        </div>
-      </div>
+
 
       {profileCustomer && (
         <WorkerProfileDialog

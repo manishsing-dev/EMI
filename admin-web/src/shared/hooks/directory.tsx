@@ -41,6 +41,7 @@ export function useDirectory(
     : filtered.length === 1 ? "device" : "devices";
   return {
     items: filtered.slice(index * 12, index * 12 + 12),
+    summaryItems: records,
     view,
     viewAs,
     order,
