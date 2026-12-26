@@ -795,7 +795,65 @@
 }
 
 .app .dashboard-section-tabs {
-  margin-block-end: var(--space-3);
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-1);
+  margin: 0;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.app .dashboard-section-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.app .dashboard-section-tabs .ds-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 auto;
+  min-height: var(--control-field-height);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-fast), color var(--motion-fast);
+}
+
+.app .dashboard-section-tabs .ds-tab:hover {
+  background: var(--bg-surface-subtle);
+  color: var(--text-primary);
+}
+
+.app .dashboard-section-tabs .ds-tab:is(.is-active, [aria-selected="true"]) {
+  border: 0;
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app .dashboard-tab-panel {
+  margin-block-start: 0;
+}
+
+.app :is(.dashboard-home, .home-grid, .dashboard-overview-panels) {
+  gap: var(--space-3);
+}
+
+.app :is(.hero-balance-card, .quick-action-strip, .quick-actions-grid) {
+  margin-block: 0;
 }
 
 .app :is(
@@ -803,8 +861,7 @@
   .ds-tabs-segmented,
   .ds-tabs-pills,
   .ds-tabs-underline,
-  .sale-view-tabs,
-  .dashboard-section-tabs
+  .sale-view-tabs
 ) .ds-tab {
   display: inline-flex;
   align-items: center;
@@ -831,8 +888,7 @@
   .ds-tabs-segmented,
   .ds-tabs-pills,
   .ds-tabs-underline,
-  .sale-view-tabs,
-  .dashboard-section-tabs
+  .sale-view-tabs
 ) .ds-tab:hover {
   color: var(--text-primary);
   background: transparent;
@@ -843,8 +899,7 @@
   .ds-tabs-segmented,
   .ds-tabs-pills,
   .ds-tabs-underline,
-  .sale-view-tabs,
-  .dashboard-section-tabs
+  .sale-view-tabs
 ) .ds-tab:is(.is-active, [aria-selected="true"]) {
   border-block-end-color: var(--accent-primary);
   color: var(--accent-primary);
