@@ -126,6 +126,7 @@ internal object EnrollmentParser {
             .put("shop_phone", status.optString("shop_phone", ""))
             .put("shop_address", status.optString("shop_address", ""))
             .put("enrollment_reference", status.optString("enrollment_reference", ""))
+            .put("asset_ref", status.optString("asset_ref", ""))
             .put("management_mode", status.optString("management_mode", ""))
             .put("employee_code", status.optString("employee_code", ""))
             .put("department", status.optString("department", ""))
