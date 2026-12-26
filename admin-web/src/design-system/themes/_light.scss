@@ -22,50 +22,50 @@
   --color-surface-active: var(--p-neutral-150);
   --color-surface-selected: var(--p-brand-50);
 
-  /* ---- Navigation Rail (Consistent Deep Executive Teal Rail) ---- */
-  --color-rail-bg: var(--p-rail-900);
-  --color-rail-elevated: var(--p-rail-800);
-  --color-rail-hover: var(--p-rail-750);
-  --color-rail-active: var(--p-rail-750);
-  --color-rail-border: var(--p-rail-700);
-  --color-rail-text: var(--p-rail-50);
-  --color-rail-text-muted: var(--p-rail-300);
-  --color-rail-text-subtle: var(--p-rail-400);
-  --color-rail-accent: var(--p-amber-300);
-  --color-rail-scrollbar: var(--p-rail-600);
+  /* ---- Navigation Rail (Study Hub Clean Light Sidebar) ---- */
+  --color-rail-bg: var(--p-neutral-50);
+  --color-rail-elevated: var(--p-neutral-0);
+  --color-rail-hover: var(--p-neutral-100);
+  --color-rail-active: var(--p-neutral-0);
+  --color-rail-border: var(--p-neutral-200);
+  --color-rail-text: var(--p-neutral-900);
+  --color-rail-text-muted: var(--p-neutral-500);
+  --color-rail-text-subtle: var(--p-neutral-400);
+  --color-rail-accent: var(--p-indigo-600);
+  --color-rail-scrollbar: var(--p-neutral-300);
 
   /* ---- Text ---- */
   --color-text-primary: var(--p-neutral-900);
-  --color-text-secondary: var(--p-neutral-700);
+  --color-text-secondary: var(--p-neutral-500);
   --color-text-muted: var(--p-neutral-500);
   --color-text-subtle: var(--p-neutral-400);
   --color-text-disabled: var(--p-neutral-400);
   --color-text-inverse: var(--p-neutral-0);
   --color-text-on-accent: var(--p-neutral-0);
   --color-text-on-hero: var(--p-neutral-0);
-  --color-text-on-hero-muted: var(--p-rail-300);
-  --color-text-link: var(--p-brand-600);
+  --color-text-on-hero-muted: var(--p-neutral-300);
+  --color-text-link: var(--p-indigo-600);
 
-  /* ---- Actions & Brand ---- */
-  --color-accent: var(--p-brand-600);
-  --color-accent-bright: var(--p-brand-500);
-  --color-accent-hover: var(--p-brand-700);
-  --color-accent-soft: var(--p-brand-50);
-  --color-accent-border: var(--p-brand-200);
+  /* ---- Actions & Brand (Primary #111827, Accent Indigo #4F39F6) ---- */
+  --color-accent: var(--p-indigo-600);
+  --color-accent-bright: var(--p-indigo-500);
+  --color-accent-hover: var(--p-indigo-700);
+  --color-accent-soft: var(--p-indigo-50);
+  --color-accent-border: var(--p-indigo-200);
 
-  --color-action-primary-bg: var(--p-brand-600);
-  --color-action-primary-hover: var(--p-brand-700);
+  --color-action-primary-bg: var(--p-neutral-900);
+  --color-action-primary-hover: var(--p-neutral-800);
   --color-action-primary-fg: var(--p-neutral-0);
-  --color-action-primary-border: var(--p-brand-600);
-  --color-action-primary-icon: var(--p-amber-300);
+  --color-action-primary-border: var(--p-neutral-900);
+  --color-action-primary-icon: var(--p-neutral-0);
 
-  --color-action-brand-bg: var(--p-brand-600);
-  --color-action-brand-hover: var(--p-brand-700);
+  --color-action-brand-bg: var(--p-indigo-600);
+  --color-action-brand-hover: var(--p-indigo-700);
   --color-action-brand-fg: var(--p-neutral-0);
 
   --color-action-secondary-bg: var(--p-neutral-0);
   --color-action-secondary-hover: var(--p-neutral-50);
-  --color-action-secondary-fg: var(--p-neutral-800);
+  --color-action-secondary-fg: var(--p-neutral-900);
   --color-action-secondary-border: var(--p-neutral-200);
 
   --color-action-danger-bg: var(--p-rose-600);
@@ -76,17 +76,17 @@
 
   /* ---- Borders & Focus ---- */
   --color-border-default: var(--p-neutral-200);
-  --color-border-subtle: var(--p-neutral-150);
+  --color-border-subtle: var(--p-neutral-200);
   --color-border-strong: var(--p-neutral-300);
-  --color-focus-ring: var(--p-brand-600);
-  --color-focus-halo: var(--p-brand-focus-halo);
+  --color-focus-ring: var(--p-indigo-600);
+  --color-focus-halo: var(--p-indigo-focus-halo);
 
   /* ---- Inputs ---- */
   --color-input-bg: var(--p-neutral-0);
   --color-input-bg-alt: var(--p-neutral-50);
   --color-input-border: var(--p-neutral-200);
   --color-input-border-hover: var(--p-neutral-300);
-  --color-input-border-focus: var(--p-brand-600);
+  --color-input-border-focus: var(--p-indigo-600);
   --color-input-placeholder: var(--p-neutral-400);
   --color-input-disabled-bg: var(--p-neutral-100);
 

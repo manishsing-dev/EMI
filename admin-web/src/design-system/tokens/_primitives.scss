@@ -6,25 +6,60 @@
    ========================================================================== */
 
 :root {
-  /* ---- Neutral Slate Palette (crisp enterprise fintech) ---- */
+  /* ---- Neutral Gray Palette (Study Hub Clean Light SaaS/Bento) ---- */
   --p-neutral-0: #ffffff;
   --p-qr-white: #ffffff;
   --p-qr-black: #000000;
-  --p-neutral-25: #fcfcfb;
-  --p-neutral-50: #f6f7f8;
-  --p-neutral-100: #eef1f2;
-  --p-neutral-150: #e4e8ea;
-  --p-neutral-200: #dadfe3;
-  --p-neutral-300: #b8c0c5;
-  --p-neutral-400: #7c878f;
-  --p-neutral-500: #66737e;
-  --p-neutral-600: #55626e;
-  --p-neutral-700: #3f4b55;
-  --p-neutral-750: #313d47;
-  --p-neutral-800: #27333d;
-  --p-neutral-850: #202c35;
-  --p-neutral-900: #17212b;
-  --p-neutral-950: #101820;
+  --p-neutral-25: #fafbfc;
+  --p-neutral-50: #f4f5f7;
+  --p-neutral-100: #eef0f3;
+  --p-neutral-150: #e5e7eb;
+  --p-neutral-200: #e5e7eb;
+  --p-neutral-300: #d1d5db;
+  --p-neutral-400: #9ca3af;
+  --p-neutral-500: #6b7280;
+  --p-neutral-600: #4b5563;
+  --p-neutral-700: #374151;
+  --p-neutral-750: #1f2937;
+  --p-neutral-800: #1f2937;
+  --p-neutral-850: #18202c;
+  --p-neutral-900: #111827;
+  --p-neutral-950: #0b0f17;
+
+  /* ---- Study Hub Indigo Accent Palette ---- */
+  --p-indigo-50: #eef2ff;
+  --p-indigo-100: #e0e7ff;
+  --p-indigo-200: #c7d2fe;
+  --p-indigo-300: #a5b4fc;
+  --p-indigo-400: #818cf8;
+  --p-indigo-500: #6366f1;
+  --p-indigo-600: #4f39f6;
+  --p-indigo-700: #4338ca;
+  --p-indigo-800: #3730a3;
+  --p-indigo-900: #1e1b4b;
+  --p-indigo-focus-halo: rgba(79, 57, 246, 0.22);
+
+  /* ---- Ocean Theme Primitives ---- */
+  --p-ocean-canvas: #eef5fb;
+  --p-ocean-surface: #f8fbff;
+  --p-ocean-subtle: #e4eff8;
+  --p-ocean-border: #cfe0ee;
+  --p-ocean-ink: #0f2942;
+  --p-ocean-muted: #4b6b88;
+  --p-ocean-accent: #0284c7;
+  --p-ocean-accent-hover: #0369a1;
+  --p-ocean-soft: #e0f2fe;
+
+  /* ---- Editorial Theme Primitives ---- */
+  --p-editorial-canvas: #f7f3eb;
+  --p-editorial-surface: #fdfbf7;
+  --p-editorial-subtle: #efe9dc;
+  --p-editorial-border: #dfd6c4;
+  --p-editorial-ink: #1f1b16;
+  --p-editorial-muted: #6b6154;
+  --p-editorial-accent: #c2552d;
+  --p-editorial-accent-hover: #a64320;
+  --p-editorial-soft: #faeae2;
 
   /* ---- Warm-Obsidian Navigation Rail Palette ---- */
   --p-rail-950: #092c29;
@@ -131,8 +166,9 @@
 
   /* ---- Typography Primitives ---- */
   --p-font-sans:
-    "Inter Variable", "Inter", system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+    "Plus Jakarta Sans", "Inter Variable", "Inter", system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --p-font-serif: "Newsreader", Georgia, Cambria, "Times New Roman", serif;
   --p-font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
     monospace;
@@ -203,14 +239,14 @@
   --p-border-2: 2px;
   --p-border-3: 3px;
 
-  /* ---- Border Radius Primitives ---- */
+  /* ---- Border Radius Primitives (Study Hub Bento Radii) ---- */
   --p-radius-none: 0px;
-  --p-radius-xs: 4px;
-  --p-radius-sm: 6px;
-  --p-radius-md: 10px;
-  --p-radius-lg: 14px;
-  --p-radius-xl: 16px;
-  --p-radius-2xl: 20px;
+  --p-radius-xs: 6px;
+  --p-radius-sm: 8px;
+  --p-radius-md: 12px;
+  --p-radius-lg: 16px;
+  --p-radius-xl: 20px;
+  --p-radius-2xl: 24px;
   --p-radius-full: 9999px;
 
   /* ---- Elevation / Shadow Primitives ---- */

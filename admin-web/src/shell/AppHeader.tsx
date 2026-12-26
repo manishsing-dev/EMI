@@ -1,4 +1,5 @@
-import { Bell, ChevronDown, HelpCircle, MapPin, Menu, Moon, Search, Sun, X } from "lucide-react";
+import { Bell, ChevronDown, HelpCircle, MapPin, Menu, Palette, Search, X } from "lucide-react";
+import { useDesignSystem, type ThemeMode } from "../design-system";
 
 interface AppHeaderProps {
   compact: boolean;
@@ -28,12 +29,11 @@ export function AppHeader({
   branch,
   branches,
   onBranchChange,
-  dark,
-  toggleTheme,
   onHelpClick,
   hasAlerts,
   onOpenAlerts,
 }: AppHeaderProps) {
+  const { themeMode, setThemeMode } = useDesignSystem();
   return (
     <header>
       <button
@@ -86,15 +86,21 @@ export function AppHeader({
         <HelpCircle aria-hidden="true" />
         <span>Help</span>
       </button>
-      <button
-        type="button"
-        className="lc-help-btn header-theme-btn"
-        aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
-        title={dark ? "Light theme" : "Dark theme"}
-        onClick={toggleTheme}
-      >
-        {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-      </button>
+      <label className="branch header-theme-select" aria-label="Appearance theme" title="Theme">
+        <Palette aria-hidden="true" />
+        <select
+          value={themeMode}
+          aria-label="Theme"
+          onChange={(e) => setThemeMode(e.target.value as ThemeMode)}
+        >
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+          <option value="ocean">Ocean</option>
+          <option value="editorial">Editorial</option>
+          <option value="system">System</option>
+        </select>
+        <ChevronDown aria-hidden="true" />
+      </label>
       <button type="button" className="bell" aria-label="Collection alerts" onClick={onOpenAlerts}>
         <Bell aria-hidden="true" />
         {hasAlerts && <i />}

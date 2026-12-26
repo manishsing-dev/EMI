@@ -9,8 +9,8 @@ import {
   type ReactNode,
 } from "react";
 
-export type ThemeMode = "light" | "dark" | "system";
-export type ResolvedTheme = "light" | "dark";
+export type ThemeMode = "light" | "dark" | "ocean" | "editorial" | "system";
+export type ResolvedTheme = "light" | "dark" | "ocean" | "editorial";
 export type DensityMode = "compact" | "comfortable" | "spacious";
 
 const THEME_KEY = "theme";
@@ -28,8 +28,10 @@ function getSystemTheme(): ResolvedTheme {
 
 function parseThemeMode(raw: string | null): ThemeMode {
   if (raw === "dark" || raw === "true") return "dark";
-  if (raw === "light" || raw === "false") return "light";
-  return "system";
+  if (raw === "ocean") return "ocean";
+  if (raw === "editorial") return "editorial";
+  if (raw === "system") return "system";
+  return "light";
 }
 
 function parseDensityMode(raw: string | null): DensityMode {
@@ -74,7 +76,7 @@ export function applyDocumentTheme(resolved: ResolvedTheme, mode: ThemeMode): vo
   root.setAttribute("data-theme", resolved);
   root.setAttribute("data-theme-mode", mode);
   root.classList.toggle("dark", resolved === "dark");
-  root.style.colorScheme = resolved;
+  root.style.colorScheme = resolved === "dark" ? "dark" : "light";
   syncMetaThemeColor(root);
 }
 

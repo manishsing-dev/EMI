@@ -11,6 +11,9 @@
     <meta name="apple-mobile-web-app-title" content="EMIGuard" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Newsreader:wght@600;700&display=swap" rel="stylesheet" />
     <title>EMIGuard — Company Workspace</title>
     <meta name="description" content="Manage company devices, asset recovery, device sales and payments." />
     <meta property="og:title" content="EMIGuard — Company Workspace" />
@@ -20,11 +23,16 @@
         try {
           var t = localStorage.getItem("theme");
           var sys = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-          var mode = t === "dark" || t === "true" ? "dark" : t === "light" || t === "false" ? "light" : "system";
+          var mode = (t === "dark" || t === "true") ? "dark"
+            : (t === "ocean") ? "ocean"
+            : (t === "editorial") ? "editorial"
+            : (t === "system") ? "system"
+            : "light";
           var resolved = mode === "system" ? (sys ? "dark" : "light") : mode;
           document.documentElement.setAttribute("data-theme", resolved);
-          document.documentElement.style.colorScheme = resolved;
+          document.documentElement.style.colorScheme = resolved === "dark" ? "dark" : "light";
           document.documentElement.setAttribute("data-theme-mode", mode);
+          if (resolved === "dark") document.documentElement.classList.add("dark");
         } catch (e) {}
       })();
     </script>

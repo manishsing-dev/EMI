@@ -4698,3 +4698,166 @@
     border-block-start-color: var(--status-danger);
   }
 }
+
+/* ==========================================================================
+   17. Study Hub Clean Light SaaS / Bento Layer (Light / Dark / Ocean / Editorial)
+   ========================================================================== */
+:root {
+  --p-font-sans: "Plus Jakarta Sans", "Inter Variable", "Inter", system-ui, -apple-system, sans-serif;
+}
+
+body,
+.app {
+  font-family: var(--font-sans);
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+}
+
+/* Fixed 256px light/theme-aware sidebar with white rounded active nav item */
+@media (min-width: 901px) {
+  .app:not(.is-nav-collapsed) aside#workspace-sidebar {
+    width: 256px;
+    padding: var(--space-5);
+    background: var(--color-rail-bg);
+    border-inline-end: var(--border-width) solid var(--color-rail-border);
+    color: var(--color-rail-text);
+  }
+}
+
+.app aside#workspace-sidebar :is(a, button.nav-item, nav button) {
+  border-radius: var(--p-radius-md);
+  color: var(--color-rail-text-muted);
+  font-weight: var(--p-weight-medium);
+  transition: background var(--motion-fast), color var(--motion-fast), box-shadow var(--motion-fast);
+}
+
+.app aside#workspace-sidebar :is(a, button.nav-item, nav button):hover {
+  background: var(--color-rail-hover);
+  color: var(--color-rail-text);
+}
+
+.app aside#workspace-sidebar :is(a[aria-current="page"], button[aria-current="page"], .active, .is-active) {
+  background: var(--color-rail-active);
+  color: var(--color-rail-text);
+  font-weight: var(--p-weight-semibold);
+  box-shadow: var(--p-shadow-xs);
+}
+
+.app aside#workspace-sidebar :is(a[aria-current="page"], button[aria-current="page"], .active, .is-active) svg {
+  color: var(--color-rail-accent);
+}
+
+/* Slim 60px top header with theme selector */
+.app > div > header,
+.app header {
+  min-height: 60px;
+  background: var(--color-surface);
+  border-block-end: var(--border-width) solid var(--color-border-default);
+}
+
+.app header .header-theme-select {
+  min-width: 0;
+}
+
+/* Main content breathing room: 32px horizontal, 24px top on desktop */
+@media (min-width: 901px) {
+  .app main {
+    padding: var(--space-6) var(--space-8) var(--space-8);
+    background: var(--color-bg-primary);
+  }
+}
+
+/* Bento cards: 24px radius, crisp 1px border, subtle shadow */
+.app :is(.panel, .card, .hero-balance-card, .worker-card, .workers-kpi-card, .financing-hero, .financing-rules, .financing-kpis > div) {
+  border-radius: var(--p-radius-2xl);
+  border: var(--border-width) solid var(--color-border-default);
+  background: var(--color-surface);
+  box-shadow: var(--p-shadow-xs);
+}
+
+.app .financing-hero {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.app .financing-hero p,
+.app .financing-hero small {
+  color: var(--color-text-secondary);
+}
+
+.app .financing-hero .financing-icon {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  border-radius: var(--p-radius-lg);
+}
+
+.app .financing-hero .financing-status {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  border: var(--border-width) solid var(--color-accent-border);
+  border-radius: var(--p-radius-full);
+}
+
+/* Buttons & fields: 12px radius; primary CTA #111827 with white text */
+.app :is(button.primary, a.primary) {
+  background: var(--color-action-primary-bg);
+  color: var(--color-action-primary-fg);
+  border: var(--border-width) solid var(--color-action-primary-border);
+  border-radius: var(--p-radius-md);
+  font-weight: var(--p-weight-semibold);
+}
+
+.app :is(button.primary, a.primary):hover:not(:disabled) {
+  background: var(--color-action-primary-hover);
+  border-color: var(--color-action-primary-hover);
+}
+
+.app :is(button.outline, a.outline) {
+  background: var(--color-action-secondary-bg);
+  color: var(--color-action-secondary-fg);
+  border: var(--border-width) solid var(--color-action-secondary-border);
+  border-radius: var(--p-radius-md);
+}
+
+.app :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
+  border-radius: var(--p-radius-md);
+}
+
+/* Active tabs & selected filter pills use Indigo accent */
+.app .dashboard-section-tabs {
+  border-radius: var(--p-radius-lg);
+  border: var(--border-width) solid var(--color-border-default);
+  background: var(--color-surface);
+}
+
+.app .dashboard-section-tabs .ds-tab:is(.is-active, [aria-selected="true"]) {
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border-radius: var(--p-radius-md);
+}
+
+.app :is(.pill, .ds-pill, .status-filter-pill):is(.active, .is-active, [aria-pressed="true"]) {
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border-color: var(--color-accent);
+  border-radius: var(--p-radius-full);
+}
+
+/* Headings hierarchy: 20px/700 page, 24px/900 section */
+.app .titlebar h1,
+.app h1 {
+  font-size: var(--p-text-xl);
+  font-weight: var(--p-weight-bold);
+  color: var(--color-text-primary);
+}
+
+/* Clean rounded cards for auth screens */
+.auth :is(.card, .auth-card, form) {
+  border-radius: var(--p-radius-2xl);
+}
+
+.auth button.primary {
+  background: var(--color-action-primary-bg);
+  color: var(--color-action-primary-fg);
+  border-radius: var(--p-radius-md);
+}

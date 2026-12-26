@@ -47,21 +47,21 @@
   --color-text-on-hero-muted: var(--p-rail-300);
   --color-text-link: var(--p-brand-300);
 
-  /* ---- Actions & Brand ---- */
-  --color-accent: var(--p-brand-300);
-  --color-accent-bright: var(--p-brand-200);
-  --color-accent-hover: var(--p-brand-200);
-  --color-accent-soft: var(--p-brand-900);
-  --color-accent-border: var(--p-brand-700);
+  /* ---- Actions & Brand (Indigo Accent on Midnight Slate) ---- */
+  --color-accent: var(--p-indigo-400);
+  --color-accent-bright: var(--p-indigo-300);
+  --color-accent-hover: var(--p-indigo-300);
+  --color-accent-soft: var(--p-indigo-900);
+  --color-accent-border: var(--p-indigo-700);
 
-  --color-action-primary-bg: var(--p-brand-600);
-  --color-action-primary-hover: var(--p-brand-500);
+  --color-action-primary-bg: var(--p-indigo-600);
+  --color-action-primary-hover: var(--p-indigo-500);
   --color-action-primary-fg: var(--p-neutral-0);
-  --color-action-primary-border: var(--p-brand-500);
+  --color-action-primary-border: var(--p-indigo-500);
   --color-action-primary-icon: var(--p-neutral-0);
 
-  --color-action-brand-bg: var(--p-brand-600);
-  --color-action-brand-hover: var(--p-brand-500);
+  --color-action-brand-bg: var(--p-indigo-600);
+  --color-action-brand-hover: var(--p-indigo-500);
   --color-action-brand-fg: var(--p-neutral-0);
 
   --color-action-secondary-bg: var(--p-neutral-800);

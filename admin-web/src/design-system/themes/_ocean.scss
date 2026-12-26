@@ -1,0 +1,61 @@
+/* ==========================================================================
+   EMIGuard Design System — Ocean Theme (Soft Blue-Tinted Bento)
+   Applied on [data-theme="ocean"]
+   ========================================================================== */
+
+[data-theme="ocean"],
+[data-theme="ocean"] .app {
+  color-scheme: light;
+
+  --color-bg-primary: var(--p-ocean-canvas);
+  --color-bg-secondary: var(--p-ocean-subtle);
+  --color-bg-tertiary: var(--p-ocean-border);
+  --color-bg-inverse: var(--p-ocean-ink);
+
+  --color-surface: var(--p-ocean-surface);
+  --color-surface-subtle: var(--p-ocean-canvas);
+  --color-surface-sunken: var(--p-ocean-canvas);
+  --color-surface-elevated: var(--p-neutral-0);
+  --color-surface-hover: var(--p-ocean-subtle);
+  --color-surface-active: var(--p-ocean-border);
+  --color-surface-selected: var(--p-ocean-soft);
+
+  --color-rail-bg: var(--p-ocean-canvas);
+  --color-rail-elevated: var(--p-ocean-surface);
+  --color-rail-hover: var(--p-ocean-subtle);
+  --color-rail-active: var(--p-neutral-0);
+  --color-rail-border: var(--p-ocean-border);
+  --color-rail-text: var(--p-ocean-ink);
+  --color-rail-text-muted: var(--p-ocean-muted);
+  --color-rail-text-subtle: var(--p-ocean-muted);
+  --color-rail-accent: var(--p-ocean-accent);
+  --color-rail-scrollbar: var(--p-ocean-border);
+
+  --color-text-primary: var(--p-ocean-ink);
+  --color-text-secondary: var(--p-ocean-muted);
+  --color-text-muted: var(--p-ocean-muted);
+  --color-text-link: var(--p-ocean-accent);
+
+  --color-accent: var(--p-ocean-accent);
+  --color-accent-bright: var(--p-ocean-accent);
+  --color-accent-hover: var(--p-ocean-accent-hover);
+  --color-accent-soft: var(--p-ocean-soft);
+  --color-accent-border: var(--p-ocean-border);
+
+  --color-action-primary-bg: var(--p-ocean-ink);
+  --color-action-primary-hover: var(--p-ocean-accent-hover);
+  --color-action-primary-fg: var(--p-neutral-0);
+  --color-action-primary-border: var(--p-ocean-ink);
+
+  --color-action-brand-bg: var(--p-ocean-accent);
+  --color-action-brand-hover: var(--p-ocean-accent-hover);
+  --color-action-brand-fg: var(--p-neutral-0);
+
+  --color-border-default: var(--p-ocean-border);
+  --color-border-subtle: var(--p-ocean-border);
+  --color-focus-ring: var(--p-ocean-accent);
+
+  --color-input-bg: var(--p-neutral-0);
+  --color-input-border: var(--p-ocean-border);
+  --color-input-border-focus: var(--p-ocean-accent);
+}

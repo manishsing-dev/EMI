@@ -1,0 +1,65 @@
+/* ==========================================================================
+   EMIGuard Design System — Editorial Theme (Warm Cream, Terracotta & Serif)
+   Applied on [data-theme="editorial"]
+   ========================================================================== */
+
+[data-theme="editorial"],
+[data-theme="editorial"] .app {
+  color-scheme: light;
+
+  --color-bg-primary: var(--p-editorial-canvas);
+  --color-bg-secondary: var(--p-editorial-subtle);
+  --color-bg-tertiary: var(--p-editorial-border);
+  --color-bg-inverse: var(--p-editorial-ink);
+
+  --color-surface: var(--p-editorial-surface);
+  --color-surface-subtle: var(--p-editorial-canvas);
+  --color-surface-sunken: var(--p-editorial-canvas);
+  --color-surface-elevated: var(--p-neutral-0);
+  --color-surface-hover: var(--p-editorial-subtle);
+  --color-surface-active: var(--p-editorial-border);
+  --color-surface-selected: var(--p-editorial-soft);
+
+  --color-rail-bg: var(--p-editorial-canvas);
+  --color-rail-elevated: var(--p-editorial-surface);
+  --color-rail-hover: var(--p-editorial-subtle);
+  --color-rail-active: var(--p-editorial-surface);
+  --color-rail-border: var(--p-editorial-border);
+  --color-rail-text: var(--p-editorial-ink);
+  --color-rail-text-muted: var(--p-editorial-muted);
+  --color-rail-text-subtle: var(--p-editorial-muted);
+  --color-rail-accent: var(--p-editorial-accent);
+  --color-rail-scrollbar: var(--p-editorial-border);
+
+  --color-text-primary: var(--p-editorial-ink);
+  --color-text-secondary: var(--p-editorial-muted);
+  --color-text-muted: var(--p-editorial-muted);
+  --color-text-link: var(--p-editorial-accent);
+
+  --color-accent: var(--p-editorial-accent);
+  --color-accent-bright: var(--p-editorial-accent);
+  --color-accent-hover: var(--p-editorial-accent-hover);
+  --color-accent-soft: var(--p-editorial-soft);
+  --color-accent-border: var(--p-editorial-border);
+
+  --color-action-primary-bg: var(--p-editorial-ink);
+  --color-action-primary-hover: var(--p-editorial-accent-hover);
+  --color-action-primary-fg: var(--p-editorial-surface);
+  --color-action-primary-border: var(--p-editorial-ink);
+
+  --color-action-brand-bg: var(--p-editorial-accent);
+  --color-action-brand-hover: var(--p-editorial-accent-hover);
+  --color-action-brand-fg: var(--p-neutral-0);
+
+  --color-border-default: var(--p-editorial-border);
+  --color-border-subtle: var(--p-editorial-border);
+  --color-focus-ring: var(--p-editorial-accent);
+
+  --color-input-bg: var(--p-neutral-0);
+  --color-input-border: var(--p-editorial-border);
+  --color-input-border-focus: var(--p-editorial-accent);
+}
+
+[data-theme="editorial"] :is(h1, h2, h3, .ds-page-title, .ds-section-title) {
+  font-family: var(--p-font-serif);
+}
