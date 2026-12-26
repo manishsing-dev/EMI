@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowRight, Camera, FileText, Link2, Receipt, User, UserMinus, X } from "lucide-react";
 import { StatusBadge } from "../../../design-system";
 import { KycFiles } from "../../documents/pages/documents";
@@ -34,25 +35,30 @@ export function WorkerProfileDialog({
   initialTab = "details",
 }: WorkerProfileDialogProps) {
   const [tab, setTab] = useState<ProfileTab>(initialTab);
-  const personLoans = loans.filter((l) => l.customer === customer.id);
+  const personLoans = loans.filter(
+    (l) => l.customer === customer.id || l.customer_id === customer.id,
+  );
   const loanIds = new Set(personLoans.map((l) => l.id));
   const personPayments = ledger.filter((p) => loanIds.has(p.loan || p.agreement || p.agreement_id));
-  const status = String(customer.tags?.at?.(-1) || (personLoans.length ? "Active" : "No agreement"));
+  const status = String(
+    customer.tags?.at?.(-1) || (personLoans.length ? "Active" : "No agreement"),
+  );
   const avatarTone = Number(String(customer.phone || "").slice(-2)) % 5;
   const paidAmt = Number(customer.totalPaid || 0);
   const pendingAmt = Number(customer.outstanding || 0);
 
-  return (
+  return createPortal(
     <div
-      className="modal-backdrop"
+      className="worker-profile-backdrop"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <dialog
-        open
-        className="agreement-route-page worker-profile-dialog"
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="worker-profile-sheet"
         aria-label={`${customer.name} profile`}
       >
         <div className="row">
@@ -316,7 +322,8 @@ export function WorkerProfileDialog({
             View all in Sales <ArrowRight size={14} />
           </button>
         </div>
-      </dialog>
-    </div>
+      </div>
+    </div>,
+    document.body,
   );
 }

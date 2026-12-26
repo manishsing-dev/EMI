@@ -921,6 +921,62 @@
   min-height: 0;
 }
 
+/* Portal-rendered Device User Profile dialog (always above sidebar & topbar) */
+.worker-profile-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) + 10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--bg-overlay);
+}
+
+.worker-profile-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(100%, 52rem);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.worker-profile-sheet .sale-workspace-tabs {
+  position: static;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.worker-profile-sheet .workers-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 640px) {
+  .worker-profile-backdrop {
+    padding: var(--space-2);
+    align-items: flex-end;
+  }
+
+  .worker-profile-sheet {
+    padding: var(--space-4);
+    max-height: 92vh;
+  }
+
+  .worker-profile-sheet .workers-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .app :is(
   .ds-tabs,
   .ds-tabs-segmented,
