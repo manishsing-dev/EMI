@@ -277,8 +277,11 @@ internal fun DeviceSetupScreen(
                         }
                     },
                     shape = RoundedCornerShape(EmiRadius.md),
-                    colors = ButtonDefaults.buttonColors(containerColor = tokens.brandAccent),
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
                     Text("Fix Next Required Item", style = MaterialTheme.typography.labelLarge)
                 }
@@ -323,12 +326,12 @@ private fun SetupChecklistRowCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(EmiRadius.md),
+        shape = RoundedCornerShape(EmiRadius.lg),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, if (needsAction) tokens.warning.copy(alpha = 0.4f) else tokens.border),
+        border = BorderStroke(1.dp, if (needsAction) tokens.warning.copy(alpha = 0.45f) else tokens.border),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -90,7 +90,8 @@ internal fun QrScannerOverlay(
         }
     }
 
-    val accentOrange = Color(0xFFE8590C)
+    val accentIndigo = Color(0xFF4F39F6)
+    val accentIndigoSoft = Color(0xFFA5B4FC)
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -113,7 +114,7 @@ internal fun QrScannerOverlay(
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8BEC9))
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Close", color = Color(0xFFFB923C), style = MaterialTheme.typography.labelLarge)
+                    Text("Close", color = accentIndigoSoft, style = MaterialTheme.typography.labelLarge)
                 }
             }
 
@@ -140,17 +141,17 @@ internal fun QrScannerOverlay(
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.White,
                                 unfocusedTextColor = Color.White,
-                                focusedBorderColor = accentOrange,
+                                focusedBorderColor = accentIndigo,
                                 unfocusedBorderColor = Color(0xFF4B5563),
-                                focusedLabelColor = Color(0xFFFB923C),
+                                focusedLabelColor = accentIndigoSoft,
                                 unfocusedLabelColor = Color(0xFF9CA3AF),
                             ),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Button(
                             enabled = `in`.emiguard.portal.CustomerInvitation.code(manualCode) != null,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = accentOrange),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accentIndigo),
                             modifier = Modifier.fillMaxWidth().height(50.dp),
                             onClick = {
                                 val code = manualCode.trim()
@@ -167,7 +168,7 @@ internal fun QrScannerOverlay(
                         EmiIcon(EmiIconKind.WARNING, Color(0xFFFCA5A5), 32.dp)
                         Text(cameraError.orEmpty(), color = Color(0xFFFCA5A5), style = MaterialTheme.typography.bodyMedium)
                         Button(
-                            colors = ButtonDefaults.buttonColors(containerColor = accentOrange),
+                            colors = ButtonDefaults.buttonColors(containerColor = accentIndigo),
                             onClick = {
                                 cameraError = null
                                 permissionLauncher.launch(Manifest.permission.CAMERA)
@@ -182,7 +183,7 @@ internal fun QrScannerOverlay(
                         EmiIcon(EmiIconKind.QR, Color.White, 34.dp)
                         Text("Allow camera access to scan the agreement QR code.", color = Color.White, style = MaterialTheme.typography.bodyMedium)
                         Button(
-                            colors = ButtonDefaults.buttonColors(containerColor = accentOrange),
+                            colors = ButtonDefaults.buttonColors(containerColor = accentIndigo),
                             onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                         ) { Text("Allow camera", color = Color.White) }
                     }
@@ -192,12 +193,12 @@ internal fun QrScannerOverlay(
                             onScanned = onScanned,
                             onError = { cameraError = it },
                         )
-                        ScannerViewfinderOverlay(accent = accentOrange)
+                        ScannerViewfinderOverlay(accent = accentIndigo)
                         // Floating Torch Toggle
                         Surface(
                             onClick = { torchOn = !torchOn },
                             shape = CircleShape,
-                            color = if (torchOn) accentOrange else Color(0xCC11161F),
+                            color = if (torchOn) accentIndigo else Color(0xCC11161F),
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
                             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp).size(52.dp),
                         ) {

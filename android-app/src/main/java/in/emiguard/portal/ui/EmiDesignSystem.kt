@@ -58,12 +58,12 @@ internal object EmiSpacing {
 }
 
 internal object EmiRadius {
-    val xs = EmiGeneratedTokens.Radius.rxs
-    val sm = EmiGeneratedTokens.Radius.rlg
-    val md = EmiGeneratedTokens.Radius.rxl
-    val lg = EmiGeneratedTokens.Radius.r2Xl
+    val xs = 6.dp
+    val sm = 8.dp
+    val md = 12.dp
+    val lg = 20.dp
     val xl = 24.dp
-    val pill = EmiGeneratedTokens.Radius.rfull
+    val pill = 999.dp
 }
 
 @Immutable
@@ -89,85 +89,85 @@ internal data class EmiSemanticColors(
 )
 
 private val LightTokens = EmiSemanticColors(
-    border = EmiGeneratedTokens.Light.border,
-    hero = Color(0xFF181B22),
-    heroEnd = Color(0xFF2B2420),
-    onHero = EmiGeneratedTokens.Light.onHero,
-    heroMuted = EmiGeneratedTokens.Light.heroMuted,
-    brandAccent = EmiGeneratedTokens.Light.accentBright,
-    brandBright = EmiGeneratedTokens.Light.accent,
-    brandSoft = EmiGeneratedTokens.Light.accentSoft,
-    success = EmiGeneratedTokens.Light.success,
-    successSoft = EmiGeneratedTokens.Light.successSoft,
-    warning = EmiGeneratedTokens.Light.warning,
-    warningSoft = EmiGeneratedTokens.Light.warningSoft,
-    danger = EmiGeneratedTokens.Light.danger,
-    dangerSoft = EmiGeneratedTokens.Light.dangerSoft,
-    info = EmiGeneratedTokens.Light.info,
-    infoSoft = EmiGeneratedTokens.Light.infoSoft,
-    subtleSurface = Color(0xFFF1F2F4),
-    elevatedSurface = EmiGeneratedTokens.Light.surfaceSubtle,
+    border = Color(0xFFE5E7EB),
+    hero = Color(0xFF111827),
+    heroEnd = Color(0xFF1E1B4B),
+    onHero = Color.White,
+    heroMuted = Color(0xFFD1D5DB),
+    brandAccent = Color(0xFF4F39F6),
+    brandBright = Color(0xFF4338CA),
+    brandSoft = Color(0xFFEEF2FF),
+    success = Color(0xFF059669),
+    successSoft = Color(0xFFECFDF5),
+    warning = Color(0xFFB45309),
+    warningSoft = Color(0xFFFFFBEB),
+    danger = Color(0xFFDC2626),
+    dangerSoft = Color(0xFFFEF2F2),
+    info = Color(0xFF2563EB),
+    infoSoft = Color(0xFFEFF6FF),
+    subtleSurface = Color(0xFFEEF0F3),
+    elevatedSurface = Color(0xFFFAFBFD),
 )
 
 private val DarkTokens = EmiSemanticColors(
-    border = EmiGeneratedTokens.Dark.border,
-    hero = Color(0xFF1E2430),
-    heroEnd = Color(0xFF2D221C),
-    onHero = EmiGeneratedTokens.Dark.onHero,
-    heroMuted = EmiGeneratedTokens.Dark.heroMuted,
-    brandAccent = EmiGeneratedTokens.Dark.accentBright,
-    brandBright = EmiGeneratedTokens.Dark.accent,
-    brandSoft = EmiGeneratedTokens.Dark.accentSoft,
-    success = EmiGeneratedTokens.Dark.success,
-    successSoft = EmiGeneratedTokens.Dark.successSoft,
-    warning = EmiGeneratedTokens.Dark.warning,
-    warningSoft = EmiGeneratedTokens.Dark.warningSoft,
-    danger = EmiGeneratedTokens.Dark.danger,
-    dangerSoft = EmiGeneratedTokens.Dark.dangerSoft,
-    info = EmiGeneratedTokens.Dark.info,
-    infoSoft = EmiGeneratedTokens.Dark.infoSoft,
-    subtleSurface = EmiGeneratedTokens.Dark.surfaceSubtle,
-    elevatedSurface = Color(0xFF252E3C),
+    border = Color(0xFF1F2937),
+    hero = Color(0xFF18202C),
+    heroEnd = Color(0xFF1E1B4B),
+    onHero = Color(0xFFF4F5F7),
+    heroMuted = Color(0xFF9CA3AF),
+    brandAccent = Color(0xFF818CF8),
+    brandBright = Color(0xFF6366F1),
+    brandSoft = Color(0xFF1E1B4B),
+    success = Color(0xFF6EE7B7),
+    successSoft = Color(0xFF064E3B),
+    warning = Color(0xFFFCD34D),
+    warningSoft = Color(0xFF451A03),
+    danger = Color(0xFFFCA5A5),
+    dangerSoft = Color(0xFF450A0A),
+    info = Color(0xFF93C5FD),
+    infoSoft = Color(0xFF172554),
+    subtleSurface = Color(0xFF111827),
+    elevatedSurface = Color(0xFF1F2937),
 )
 
 private val LightScheme: ColorScheme = lightColorScheme(
-    primary = EmiGeneratedTokens.Light.accentBright,
+    primary = Color(0xFF111827),
     onPrimary = Color.White,
-    primaryContainer = EmiGeneratedTokens.Light.accentSoft,
-    onPrimaryContainer = EmiGeneratedTokens.Light.accent,
-    secondary = EmiGeneratedTokens.Light.hero,
-    onSecondary = EmiGeneratedTokens.Light.onHero,
-    background = EmiGeneratedTokens.Light.background,
-    onBackground = EmiGeneratedTokens.Light.textPrimary,
-    surface = EmiGeneratedTokens.Light.surface,
-    onSurface = EmiGeneratedTokens.Light.textPrimary,
-    surfaceVariant = EmiGeneratedTokens.Light.surfaceSunken,
-    onSurfaceVariant = EmiGeneratedTokens.Light.textMuted,
-    outline = EmiGeneratedTokens.Light.border,
-    outlineVariant = EmiGeneratedTokens.Light.border,
-    error = EmiGeneratedTokens.Light.danger,
-    errorContainer = EmiGeneratedTokens.Light.dangerSoft,
-    onErrorContainer = EmiGeneratedTokens.Light.danger,
+    primaryContainer = Color(0xFFEEF2FF),
+    onPrimaryContainer = Color(0xFF4F39F6),
+    secondary = Color(0xFF4F39F6),
+    onSecondary = Color.White,
+    background = Color(0xFFF4F5F7),
+    onBackground = Color(0xFF111827),
+    surface = Color.White,
+    onSurface = Color(0xFF111827),
+    surfaceVariant = Color(0xFFEEF0F3),
+    onSurfaceVariant = Color(0xFF6B7280),
+    outline = Color(0xFFE5E7EB),
+    outlineVariant = Color(0xFFE5E7EB),
+    error = Color(0xFFDC2626),
+    errorContainer = Color(0xFFFEF2F2),
+    onErrorContainer = Color(0xFFDC2626),
 )
 
 private val DarkScheme: ColorScheme = darkColorScheme(
-    primary = EmiGeneratedTokens.Dark.accentBright,
-    onPrimary = Color(0xFF2A1404),
-    primaryContainer = EmiGeneratedTokens.Dark.accentSoft,
-    onPrimaryContainer = EmiGeneratedTokens.Dark.accent,
-    secondary = EmiGeneratedTokens.Dark.textSecondary,
-    onSecondary = EmiGeneratedTokens.Dark.background,
-    background = EmiGeneratedTokens.Dark.background,
-    onBackground = EmiGeneratedTokens.Dark.textPrimary,
-    surface = EmiGeneratedTokens.Dark.surface,
-    onSurface = EmiGeneratedTokens.Dark.textPrimary,
-    surfaceVariant = EmiGeneratedTokens.Dark.surfaceSubtle,
-    onSurfaceVariant = EmiGeneratedTokens.Dark.textMuted,
-    outline = EmiGeneratedTokens.Dark.border,
-    outlineVariant = EmiGeneratedTokens.Dark.border,
-    error = EmiGeneratedTokens.Dark.danger,
-    errorContainer = EmiGeneratedTokens.Dark.dangerSoft,
-    onErrorContainer = EmiGeneratedTokens.Dark.danger,
+    primary = Color(0xFF4F39F6),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF1E1B4B),
+    onPrimaryContainer = Color(0xFFA5B4FC),
+    secondary = Color(0xFF818CF8),
+    onSecondary = Color(0xFF0B0F17),
+    background = Color(0xFF0B0F17),
+    onBackground = Color(0xFFF4F5F7),
+    surface = Color(0xFF18202C),
+    onSurface = Color(0xFFF4F5F7),
+    surfaceVariant = Color(0xFF111827),
+    onSurfaceVariant = Color(0xFF9CA3AF),
+    outline = Color(0xFF1F2937),
+    outlineVariant = Color(0xFF1F2937),
+    error = Color(0xFFFCA5A5),
+    errorContainer = Color(0xFF450A0A),
+    onErrorContainer = Color(0xFFFCA5A5),
 )
 
 /** Tabular numerals ("tnum") keep rupee values aligned; +2..4sp line-height prevents Hindi/Gujarati clipping. */

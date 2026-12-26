@@ -62,14 +62,18 @@ internal fun EmiLockScreen(
         }
     }
 
-    val darkBg = Color(0xFF0F131A)
-    val cardBg = Color(0xFF171D27)
-    val border = Color(0xFF283141)
-    val accent = Color(0xFFE8590C)
-    val amber = Color(0xFFF59E0B)
-    val muted = Color(0xFF9CA3AF)
+    val bg = Color(0xFFF4F5F7)
+    val cardBg = Color.White
+    val subtleBg = Color(0xFFEEF0F3)
+    val border = Color(0xFFE5E7EB)
+    val ink = Color(0xFF111827)
+    val muted = Color(0xFF6B7280)
+    val indigo = Color(0xFF4F39F6)
+    val amber = Color(0xFFB45309)
+    val amberSoft = Color(0xFFFFFBEB)
+    val danger = Color(0xFFDC2626)
 
-    Surface(color = darkBg, modifier = Modifier.fillMaxSize()) {
+    Surface(color = bg, modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -85,17 +89,21 @@ internal fun EmiLockScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ShopLogo(40.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                ) {
+                    ShopLogo(42.dp)
                     Column {
-                        Text(shopName.ifBlank { "Shivam Electronics" }, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                        Text(shopName.ifBlank { "Shivam Electronics" }, style = MaterialTheme.typography.titleSmall, color = ink)
                         Text("Agreement #$agreementRef", style = MaterialTheme.typography.labelSmall, color = muted)
                     }
                 }
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = amber.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, amber.copy(alpha = 0.4f)),
+                    color = amberSoft,
+                    border = BorderStroke(1.dp, amber.copy(alpha = 0.28f)),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -116,12 +124,12 @@ internal fun EmiLockScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Box(
-                        modifier = Modifier.size(54.dp).clip(CircleShape).background(amber.copy(alpha = 0.14f)),
+                        modifier = Modifier.size(56.dp).clip(CircleShape).background(amberSoft),
                         contentAlignment = Alignment.Center,
                     ) {
                         EmiIcon(EmiIconKind.LOCK, amber, 26.dp)
@@ -129,7 +137,7 @@ internal fun EmiLockScreen(
                     Text(
                         "Device Temporarily Paused",
                         style = MaterialTheme.typography.headlineSmall,
-                        color = Color.White,
+                        color = ink,
                         textAlign = TextAlign.Center,
                     )
                     Text(
@@ -142,20 +150,20 @@ internal fun EmiLockScreen(
 
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = darkBg,
+                        color = subtleBg,
                         border = BorderStroke(1.dp, border),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
-                            modifier = Modifier.padding(vertical = 14.dp, horizontal = 16.dp),
+                            modifier = Modifier.padding(vertical = 16.dp, horizontal = 16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text("Amount due now", style = MaterialTheme.typography.labelSmall, color = muted)
                             Text(
                                 EmiFormat.inr(overdueAmountPaise),
                                 style = MaterialTheme.typography.headlineLarge,
-                                color = Color.White,
+                                color = ink,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -164,8 +172,8 @@ internal fun EmiLockScreen(
                     // Primary CTA: Toggle UPI QR
                     Button(
                         onClick = { showQr = !showQr },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = Color.White),
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) {
                         EmiIcon(EmiIconKind.UPI, Color.White, 18.dp)
@@ -182,21 +190,25 @@ internal fun EmiLockScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             if (uri == null) {
-                                Text("Shop UPI QR not configured. Call the store below.", style = MaterialTheme.typography.bodySmall, color = amber)
+                                Text("Shop UPI QR not configured. Call the store below.", style = MaterialTheme.typography.bodySmall, color = amber, textAlign = TextAlign.Center)
                             } else {
                                 val bmp = remember(uri) {
                                     val m = OwnerUpi.matrix(uri)
                                     val px = IntArray(512 * 512) { if (m[it % 512, it / 512]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
                                     android.graphics.Bitmap.createBitmap(px, 512, 512, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
                                 }
-                                Surface(shape = RoundedCornerShape(18.dp), color = Color.White) {
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, border),
+                                ) {
                                     Column(
                                         modifier = Modifier.padding(16.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         Image(bmp, "Owner UPI QR", Modifier.size(200.dp), filterQuality = FilterQuality.None)
-                                        Text(upiVpa, style = MaterialTheme.typography.labelMedium, color = Color(0xFF11161F))
+                                        Text(upiVpa, style = MaterialTheme.typography.labelMedium, color = ink)
                                     }
                                 }
                                 OutlinedButton(
@@ -208,9 +220,9 @@ internal fun EmiLockScreen(
                                     shape = RoundedCornerShape(999.dp),
                                     border = BorderStroke(1.dp, border),
                                 ) {
-                                    EmiIcon(if (copied) EmiIconKind.CHECK else EmiIconKind.COPY, Color.White, 14.dp)
+                                    EmiIcon(if (copied) EmiIconKind.CHECK else EmiIconKind.COPY, ink, 14.dp)
                                     Spacer(Modifier.width(6.dp))
-                                    Text(if (copied) "Copied UPI ID" else "Copy UPI ID", color = Color.White)
+                                    Text(if (copied) "Copied UPI ID" else "Copy UPI ID", color = ink)
                                 }
                             }
                         }
@@ -221,30 +233,30 @@ internal fun EmiLockScreen(
                         OutlinedButton(
                             onClick = onRefreshStatus,
                             enabled = !busy,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, border),
                             modifier = Modifier.weight(1f).height(48.dp),
                         ) {
                             if (busy) {
-                                CircularProgressIndicator(strokeWidth = 2.dp, color = Color.White, modifier = Modifier.size(16.dp))
+                                CircularProgressIndicator(strokeWidth = 2.dp, color = ink, modifier = Modifier.size(16.dp))
                             } else {
-                                EmiIcon(EmiIconKind.REFRESH, Color.White, 16.dp)
+                                EmiIcon(EmiIconKind.REFRESH, ink, 16.dp)
                             }
                             Spacer(Modifier.width(6.dp))
-                            Text("Verify Paid", color = Color.White)
+                            Text("Verify Paid", color = ink)
                         }
                         if (shopPhone.isNotBlank()) {
                             OutlinedButton(
                                 onClick = {
                                     runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$shopPhone"))) }
                                 },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, border),
                                 modifier = Modifier.weight(1f).height(48.dp),
                             ) {
-                                EmiIcon(EmiIconKind.PHONE, Color.White, 16.dp)
+                                EmiIcon(EmiIconKind.PHONE, ink, 16.dp)
                                 Spacer(Modifier.width(6.dp))
-                                Text("Call Shop", color = Color.White)
+                                Text("Call Shop", color = ink)
                             }
                         }
                     }
@@ -257,36 +269,37 @@ internal fun EmiLockScreen(
                 TextButton(onClick = { showOfflineUnlock = !showOfflineUnlock; unlockError = false }) {
                     Text(
                         if (showOfflineUnlock) "Hide offline unlock code" else "Have an offline unlock code?",
-                        color = muted,
+                        color = indigo,
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
                 AnimatedVisibility(visible = showOfflineUnlock) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = cardBg,
                         border = BorderStroke(1.dp, border),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedTextField(
                                 value = unlockCode,
                                 onValueChange = { unlockCode = it.filter { c -> c.isLetterOrDigit() }.take(24); unlockError = false },
                                 label = { Text("24-character unlock code") },
                                 singleLine = true,
                                 isError = unlockError,
+                                shape = RoundedCornerShape(12.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White,
-                                    focusedBorderColor = accent,
+                                    focusedTextColor = ink,
+                                    unfocusedTextColor = ink,
+                                    focusedBorderColor = indigo,
                                     unfocusedBorderColor = border,
-                                    focusedLabelColor = accent,
+                                    focusedLabelColor = indigo,
                                     unfocusedLabelColor = muted,
                                 ),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             if (unlockError) {
-                                Text("Code did not match. Ask your shop to confirm.", color = Color(0xFFFCA5A5), style = MaterialTheme.typography.bodySmall)
+                                Text("Code did not match. Ask your shop to confirm.", color = danger, style = MaterialTheme.typography.bodySmall)
                             }
                             Button(
                                 enabled = unlockCode.length == 24,
@@ -296,8 +309,8 @@ internal fun EmiLockScreen(
                                     if (ok) unlockCode = ""
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = accent),
-                                modifier = Modifier.fillMaxWidth().height(46.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = indigo, contentColor = Color.White),
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
                             ) { Text("Unlock Device", color = Color.White) }
                         }
                     }
@@ -316,12 +329,13 @@ internal fun EmiLockScreen(
                         OutlinedButton(
                             onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$num"))) } },
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, border),
+                            border = BorderStroke(1.dp, danger.copy(alpha = 0.28f)),
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = cardBg),
                             contentPadding = PaddingValues(vertical = 8.dp),
-                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 50.dp),
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(num, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                Text(num, style = MaterialTheme.typography.titleSmall, color = danger)
                                 Text(label, style = MaterialTheme.typography.labelSmall, color = muted)
                             }
                         }

@@ -14,20 +14,28 @@ import androidx.activity.viewModels
 import `in`.emiguard.portal.ui.QaHardwareHome
 import `in`.emiguard.portal.ui.ShopHeader
 import `in`.emiguard.portal.ui.ShopWallpaper
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -51,8 +59,13 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import `in`.emiguard.portal.ui.DeviceSetupScreen
+import `in`.emiguard.portal.ui.EmiBadgeTone
 import `in`.emiguard.portal.ui.EmiCustomerApp
+import `in`.emiguard.portal.ui.EmiIcon
+import `in`.emiguard.portal.ui.EmiIconKind
 import `in`.emiguard.portal.ui.EmiLockScreen
+import `in`.emiguard.portal.ui.EmiRadius
+import `in`.emiguard.portal.ui.EmiStatusIndicator
 import `in`.emiguard.portal.ui.EmiThemeMode
 import `in`.emiguard.portal.ui.EmiguardTheme
 import `in`.emiguard.portal.ui.TheftModeScreen
@@ -496,7 +509,7 @@ class CustomerActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val uiPrefs = getSharedPreferences("emiguard_ui_prefs", MODE_PRIVATE)
-        val initialMode = EmiThemeMode.entries.firstOrNull { it.wire == uiPrefs.getString("theme_mode", "system") } ?: EmiThemeMode.SYSTEM
+        val initialMode = EmiThemeMode.entries.firstOrNull { it.wire == uiPrefs.getString("theme_mode", "light") } ?: EmiThemeMode.LIGHT
         setContent {
             var themeMode by remember { mutableStateOf(initialMode) }
             EmiguardTheme(mode = themeMode) {
@@ -674,37 +687,87 @@ private fun Portal(
                 "Enrollment credential rejected" to
                     "This device's stored enrollment credential was rejected by the server (HTTP 401 / 42501). Sign in with your customer account below to view live balances and receipts — no factory reset is required."
         }
-        Column(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            ShopHeader()
-            Text(title, style = MaterialTheme.typography.headlineSmall, color = tokens.danger)
-            Text(
-                body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (cachedSyncText != null) {
+            Column(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ShopHeader()
                 Surface(
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(EmiRadius.xl),
                     color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, tokens.border),
+                    border = BorderStroke(1.dp, tokens.border),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Saved agreement data preserved", style = MaterialTheme.typography.titleSmall)
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(tokens.dangerSoft),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            EmiIcon(EmiIconKind.WARNING, tokens.danger, 26.dp)
+                        }
                         Text(
-                            "Last successful sync: $cachedSyncText. Sign in with your customer account below to view live balances, schedules, and receipts.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
                         )
+                        Text(
+                            body,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        if (cachedSyncText != null) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = tokens.subtleSurface,
+                                border = BorderStroke(1.dp, tokens.border),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        EmiIcon(EmiIconKind.CHECK, tokens.success, 15.dp)
+                                        Text(
+                                            "Saved agreement data preserved",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    Text(
+                                        "Last successful sync: $cachedSyncText. Sign in with your customer account below to view live balances, schedules, and receipts.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        EmiPrimaryButton("Continue to account sign-in", modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                            model.continueWithCustomerAccount()
+                        }
                     }
                 }
-            }
-            EmiPrimaryButton("Continue to account sign-in", modifier = Modifier.fillMaxWidth()) {
-                model.continueWithCustomerAccount()
             }
         }
         return
@@ -766,15 +829,37 @@ private fun Portal(
                                 ?: "This device is a registered company-owned asset and has been reported lost or stolen. Please contact the company using the information below to arrange its safe return.",
                         )
                     } else if (BuildConfig.IS_CORPORATE_MDM && state.enrolledByDevice) {
+                        val corpTokens = emiTokens(themeMode)
                         var restoreCode by remember { mutableStateOf("") }
                         var showPermissions by remember { mutableStateOf(false) }
                         if (showPermissions) {
                             Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-                                TextButton(
-                                    onClick = { showPermissions = false },
-                                    modifier = Modifier.padding(horizontal = EmiSpacing.sm, vertical = EmiSpacing.xs),
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text("← Back to device status")
+                                    Column {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = EmiSpacing.sm, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            TextButton(
+                                                onClick = { showPermissions = false },
+                                                modifier = Modifier.defaultMinSize(minHeight = 44.dp),
+                                            ) {
+                                                Text("← Back", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
+                                            }
+                                            Text(
+                                                "Permissions & Setup",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                        HorizontalDivider(color = corpTokens.border, thickness = 1.dp)
+                                    }
                                 }
                                 Box(modifier = Modifier.weight(1f)) {
                                     DeviceSetupScreen(
@@ -797,79 +882,285 @@ private fun Portal(
                         val cachedDeviceLabel = firstAgreement?.optString("device").orEmpty()
                             .ifBlank { dpcPrefs.getString("cached_device_label", "").orEmpty() }
                         val corporateEnrollment = firstPolicy?.optString("management_mode") == "corporate_mdm"
+                        val batteryExempt = remember(state.lastSync) {
+                            val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+                            runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
+                        }
+                        val assetIdText = dpcPrefs.getString("asset_ref", null)?.takeIf { it.isNotBlank() } ?: firstId.take(8).uppercase()
                         LazyColumn(
                             modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
-                            contentPadding = PaddingValues(EmiSpacing.xl),
-                            verticalArrangement = Arrangement.spacedBy(EmiSpacing.xl),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             item {
-                                Card(Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(EmiSpacing.xl), verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
-                                        Text("Safety Guard", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                                        Text(cachedShopName.ifBlank { "Company device" },
-                                            style = MaterialTheme.typography.headlineSmall)
-                                        Text("Asset ${dpcPrefs.getString("asset_ref", null) ?: firstId.take(8).uppercase()}",
-                                            style = MaterialTheme.typography.labelLarge)
-                                        cachedDeviceLabel.takeIf(String::isNotBlank)?.let { Text(it) }
-                                        if (deviceUser.isNotBlank()) Text("Device User · $deviceUser")
+                                Surface(
+                                    shape = RoundedCornerShape(EmiRadius.xl),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, corpTokens.border),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
+                                        Modifier.padding(20.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(EmiRadius.pill),
+                                                color = corpTokens.brandSoft,
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                ) {
+                                                    EmiIcon(EmiIconKind.SHIELD, corpTokens.brandAccent, 13.dp, filled = true)
+                                                    Text("Safety Guard", style = MaterialTheme.typography.labelSmall, color = corpTokens.brandAccent)
+                                                }
+                                            }
+                                            EmiStatusIndicator(
+                                                label = if (isFullLock) "Restricted" else if (state.deviceOwner) "Protected" else "Setup needed",
+                                                tone = if (isFullLock) EmiBadgeTone.WARNING else if (state.deviceOwner) EmiBadgeTone.SUCCESS else EmiBadgeTone.NEUTRAL,
+                                                tokens = corpTokens,
+                                            )
+                                        }
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(
+                                                cachedShopName.ifBlank { "Company device" },
+                                                style = MaterialTheme.typography.headlineSmall,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                            cachedDeviceLabel.takeIf(String::isNotBlank)?.let {
+                                                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                        HorizontalDivider(color = corpTokens.border)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text("Asset ID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text("#$assetIdText", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                                            }
+                                            if (deviceUser.isNotBlank()) {
+                                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text("Device User", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(deviceUser, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
                             item {
-                                Text("Enrollment and management", style = MaterialTheme.typography.titleMedium)
-                                ManagedDeviceStatus("Company registration", if (corporateEnrollment) "Confirmed" else "Waiting for confirmation")
-                                ManagedDeviceStatus("Android Device Owner", if (state.deviceOwner) "Active" else "Unavailable")
-                                ManagedDeviceStatus("Server communication", when {
-                                    state.offline -> "Unavailable"
-                                    state.lastSync != null -> "Confirmed"
-                                    else -> "Waiting for first check-in"
-                                })
-                                ManagedDeviceStatus("Push delivery", if (BuildConfig.PUSH_CONFIGURED) "Client configured · delivery check pending" else "Client configuration missing")
-                                ManagedDeviceStatus("Recovery", if (isFullLock) "Company restriction requested" else "IT verification required")
-                                OutlinedButton(onClick = model::refresh, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Refresh status") }
-                                Button(onClick = { showPermissions = true }, modifier = Modifier.fillMaxWidth()) { Text("Permissions & Setup") }
+                                Surface(
+                                    shape = RoundedCornerShape(EmiRadius.xl),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, corpTokens.border),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(18.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Text("Enrollment and management", style = MaterialTheme.typography.titleMedium)
+                                        HorizontalDivider(color = corpTokens.border)
+                                        ManagedDeviceStatus(
+                                            label = "Company registration",
+                                            status = if (corporateEnrollment) "Confirmed" else "Waiting",
+                                            tone = if (corporateEnrollment) EmiBadgeTone.SUCCESS else EmiBadgeTone.WARNING,
+                                            tokens = corpTokens,
+                                        )
+                                        ManagedDeviceStatus(
+                                            label = "Android Device Owner",
+                                            status = if (state.deviceOwner) "Active" else "Unavailable",
+                                            tone = if (state.deviceOwner) EmiBadgeTone.SUCCESS else EmiBadgeTone.DANGER,
+                                            tokens = corpTokens,
+                                        )
+                                        ManagedDeviceStatus(
+                                            label = "Server communication",
+                                            status = when {
+                                                state.offline -> "Unavailable"
+                                                state.lastSync != null -> "Confirmed"
+                                                else -> "Pending"
+                                            },
+                                            tone = when {
+                                                state.offline -> EmiBadgeTone.DANGER
+                                                state.lastSync != null -> EmiBadgeTone.SUCCESS
+                                                else -> EmiBadgeTone.WARNING
+                                            },
+                                            tokens = corpTokens,
+                                        )
+                                        ManagedDeviceStatus(
+                                            label = "Push delivery",
+                                            status = if (BuildConfig.PUSH_CONFIGURED) "Configured" else "Missing",
+                                            tone = if (BuildConfig.PUSH_CONFIGURED) EmiBadgeTone.INFO else EmiBadgeTone.WARNING,
+                                            tokens = corpTokens,
+                                        )
+                                        ManagedDeviceStatus(
+                                            label = "Recovery",
+                                            status = if (isFullLock) "Restriction active" else "IT ready",
+                                            tone = if (isFullLock) EmiBadgeTone.WARNING else EmiBadgeTone.NEUTRAL,
+                                            tokens = corpTokens,
+                                            showDivider = false,
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = model::refresh,
+                                                enabled = !state.busy,
+                                                shape = RoundedCornerShape(EmiRadius.md),
+                                                border = BorderStroke(1.dp, corpTokens.border),
+                                                modifier = Modifier.weight(1f).height(48.dp),
+                                            ) {
+                                                if (state.busy) {
+                                                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                                                    Spacer(Modifier.width(6.dp))
+                                                }
+                                                Text("Refresh", maxLines = 1)
+                                            }
+                                            Button(
+                                                onClick = { showPermissions = true },
+                                                shape = RoundedCornerShape(EmiRadius.md),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = MaterialTheme.colorScheme.primary,
+                                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                ),
+                                                modifier = Modifier.weight(1.3f).height(48.dp),
+                                            ) {
+                                                Text("Permissions & Setup", maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                             item {
-                                Text("Management disclosure", style = MaterialTheme.typography.titleMedium)
-                                Text("Your company manages this device. Recovery alerts are visible. A recovery location request requires your approval and permission from Android.")
-                                if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    TextButton(onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Allow recovery alerts") }
-                                }
-                                if (!locationGranted) {
-                                    TextButton(onClick = {
-                                        locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                                    }) { Text("Allow location while using Safety Guard") }
-                                }
-                                val batteryExempt = remember(state.lastSync) {
-                                    val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
-                                    runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
-                                }
-                                if (!batteryExempt) {
-                                    TextButton(onClick = {
-                                        val req = Intent(
-                                            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                            Uri.parse("package:${context.packageName}"),
-                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        val fallback = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        runCatching { context.startActivity(req) }
-                                            .onFailure { runCatching { context.startActivity(fallback) } }
-                                    }) { Text("Allow background activity (unrestricted battery)") }
+                                Surface(
+                                    shape = RoundedCornerShape(EmiRadius.xl),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, corpTokens.border),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(18.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.size(30.dp).clip(CircleShape).background(corpTokens.infoSoft),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                EmiIcon(EmiIconKind.INFO, corpTokens.info, 16.dp)
+                                            }
+                                            Text("Management disclosure", style = MaterialTheme.typography.titleMedium)
+                                        }
+                                        Text(
+                                            "Your company manages this device. Recovery alerts are visible. A recovery location request requires your approval and permission from Android.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            FilledTonalButton(
+                                                onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                                                shape = RoundedCornerShape(EmiRadius.md),
+                                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                            ) { Text("Allow recovery alerts") }
+                                        }
+                                        if (!locationGranted) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                                },
+                                                shape = RoundedCornerShape(EmiRadius.md),
+                                                border = BorderStroke(1.dp, corpTokens.border),
+                                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                            ) { Text("Allow location while using Safety Guard") }
+                                        }
+                                        if (!batteryExempt) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val req = Intent(
+                                                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                                        Uri.parse("package:${context.packageName}"),
+                                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    val fallback = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    runCatching { context.startActivity(req) }
+                                                        .onFailure { runCatching { context.startActivity(fallback) } }
+                                                },
+                                                shape = RoundedCornerShape(EmiRadius.md),
+                                                border = BorderStroke(1.dp, corpTokens.border),
+                                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                            ) { Text("Allow unrestricted background activity") }
+                                        }
+                                    }
                                 }
                             }
                             item {
-                                Text("Support and recovery", style = MaterialTheme.typography.titleMedium)
-                                if (support.isNotBlank()) TextButton(onClick = {
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", support, null))) }
-                                }) { Text("Call company support · $support") }
-                                TextButton(onClick = {
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "112", null))) }
-                                }) { Text("Emergency dialer") }
-                                if (isFullLock && context is ComponentActivity) {
-                                    OutlinedTextField(value = restoreCode, onValueChange = { restoreCode = it },
-                                        label = { Text("IT recovery code") }, singleLine = true)
-                                    TextButton(onClick = { model.tryEmergencyUnlock(context, restoreCode) },
-                                        enabled = restoreCode.isNotBlank() && !state.busy) { Text("Restore access") }
+                                Surface(
+                                    shape = RoundedCornerShape(EmiRadius.xl),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, corpTokens.border),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(18.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Text("Support and recovery", style = MaterialTheme.typography.titleMedium)
+                                        if (support.isNotBlank()) {
+                                            Button(
+                                                onClick = {
+                                                    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", support, null))) }
+                                                },
+                                                shape = RoundedCornerShape(EmiRadius.md),
+                                                modifier = Modifier.fillMaxWidth().height(46.dp),
+                                            ) {
+                                                EmiIcon(EmiIconKind.PHONE, MaterialTheme.colorScheme.onPrimary, 16.dp)
+                                                Spacer(Modifier.width(8.dp))
+                                                Text("Call company support · $support")
+                                            }
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "112", null))) }
+                                            },
+                                            shape = RoundedCornerShape(EmiRadius.md),
+                                            border = BorderStroke(1.dp, corpTokens.danger.copy(alpha = 0.35f)),
+                                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                                        ) {
+                                            EmiIcon(EmiIconKind.PHONE, corpTokens.danger, 16.dp)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Emergency dialer (112)", color = corpTokens.danger)
+                                        }
+                                        if (isFullLock && context is ComponentActivity) {
+                                            HorizontalDivider(color = corpTokens.border)
+                                            EmiTextField(
+                                                value = restoreCode,
+                                                onValueChange = { restoreCode = it },
+                                                label = "IT recovery code",
+                                            )
+                                            EmiPrimaryButton(
+                                                label = "Restore access",
+                                                enabled = restoreCode.isNotBlank() && !state.busy,
+                                                busy = state.busy,
+                                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                            ) {
+                                                model.tryEmergencyUnlock(context, restoreCode)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -924,14 +1215,26 @@ private fun Portal(
     val tokens = emiTokens(themeMode)
     LazyColumn(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        item { ShopHeader() }
+        item { Box(Modifier.fillMaxWidth().widthIn(max = 460.dp)) { ShopHeader() } }
         item {
             var expanded by rememberSaveable { mutableStateOf(false) }
-            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide wallpaper options" else "Shivam lock screen wallpaper") }
-            if (expanded) ShopWallpaper()
+            Column(Modifier.fillMaxWidth().widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide wallpaper options" else "Shivam lock screen wallpaper") }
+                if (expanded) {
+                    Surface(
+                        shape = RoundedCornerShape(EmiRadius.xl),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, tokens.border),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(Modifier.padding(16.dp)) { ShopWallpaper() }
+                    }
+                }
+            }
         }
         if (state.busy) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
         state.error?.let { error -> item { Text(stringResource(error), color = tokens.danger) } }
@@ -941,10 +1244,10 @@ private fun Portal(
         } else {
             if (showDeviceActivation) item {
                 Surface(
-                    Modifier.fillMaxWidth(),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    Modifier.fillMaxWidth().widthIn(max = 460.dp),
+                    shape = RoundedCornerShape(EmiRadius.xl),
                     color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, tokens.border),
+                    border = BorderStroke(1.dp, tokens.border),
                 ) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Managed-device activation", style = MaterialTheme.typography.titleLarge)
@@ -983,7 +1286,8 @@ private fun Portal(
                         )
                         OutlinedButton(
                             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(50.dp),
+                            shape = RoundedCornerShape(EmiRadius.md),
+                            border = BorderStroke(1.dp, tokens.border),
                             enabled = !state.busy && activationCode.trim().length >= 12,
                             onClick = { model.activateDevice(activationCode, activationAgreement) },
                         ) {
@@ -996,7 +1300,8 @@ private fun Portal(
                         )
                         OutlinedButton(
                             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(50.dp),
+                            shape = RoundedCornerShape(EmiRadius.md),
+                            border = BorderStroke(1.dp, tokens.border),
                             enabled = !state.busy,
                             onClick = { setup = true },
                         ) {
@@ -1013,10 +1318,10 @@ private fun Portal(
             }
             if (!showDeviceActivation) item {
                 Surface(
-                    Modifier.fillMaxWidth(),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    Modifier.fillMaxWidth().widthIn(max = 460.dp),
+                    shape = RoundedCornerShape(EmiRadius.xl),
                     color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, tokens.border),
+                    border = BorderStroke(1.dp, tokens.border),
                 ) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(if (creatingAccount) R.string.create_customer_account else R.string.customer_sign_in),
@@ -1089,7 +1394,8 @@ private fun Portal(
                             }
                             HorizontalDivider(color = tokens.border)
                             OutlinedButton(modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(50.dp),
+                                shape = RoundedCornerShape(EmiRadius.md),
+                                border = BorderStroke(1.dp, tokens.border),
                                 enabled = !state.busy, onClick = { email = ""; password = ""; setup = true }) {
                                 Text(stringResource(R.string.retail_setup))
                             }
@@ -1127,7 +1433,8 @@ private fun Portal(
                             }
                         }
                         OutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(50.dp),
+                            shape = RoundedCornerShape(EmiRadius.md),
+                            border = BorderStroke(1.dp, tokens.border),
                             onClick = {
                                 creatingAccount = !creatingAccount
                                 password = ""; repeatPassword = ""; formError = null
@@ -1139,7 +1446,8 @@ private fun Portal(
                             }) { Text(stringResource(R.string.forgot_password)) }
                             HorizontalDivider(color = tokens.border)
                             OutlinedButton(modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(50.dp),
+                                shape = RoundedCornerShape(EmiRadius.md),
+                                border = BorderStroke(1.dp, tokens.border),
                                 enabled = !state.busy, onClick = { email = ""; password = ""; setup = true }) {
                                 Text(stringResource(R.string.retail_setup))
                             }
@@ -1156,10 +1464,27 @@ private fun Portal(
 }
 
 @Composable
-private fun ManagedDeviceStatus(label: String, status: String) {
-    Column(Modifier.fillMaxWidth().padding(vertical = EmiSpacing.sm)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(status, style = MaterialTheme.typography.bodyMedium)
+private fun ManagedDeviceStatus(
+    label: String,
+    status: String,
+    tone: EmiBadgeTone,
+    tokens: `in`.emiguard.portal.ui.EmiSemanticColors,
+    showDivider: Boolean = true,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).padding(end = 10.dp),
+        )
+        `in`.emiguard.portal.ui.EmiStatusIndicator(label = status, tone = tone, tokens = tokens)
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    if (showDivider) {
+        HorizontalDivider(color = tokens.border, thickness = 0.75.dp)
+    }
 }

@@ -279,7 +279,7 @@ internal fun EmiBalanceCard(
                         "${(progress * 100).toInt()}% paid",
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (progress >= 1f) Color(0xFF6EE7B7) else Color(0xFFFFD6B8),
+                        color = if (progress >= 1f) Color(0xFF6EE7B7) else Color(0xFFC7D2FE),
                     )
                 }
             }
@@ -644,7 +644,12 @@ internal fun EmiEmptyState(
                 EmiIcon(icon, MaterialTheme.colorScheme.onSurfaceVariant, 22.dp)
             }
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
             if (actionLabel != null && onAction != null) {
                 Spacer(Modifier.height(4.dp))
                 OutlinedButton(onClick = onAction, shape = RoundedCornerShape(EmiRadius.pill), modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {

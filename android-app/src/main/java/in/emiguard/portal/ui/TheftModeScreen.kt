@@ -49,32 +49,33 @@ internal fun TheftModeScreen(
         label = "pulse-alpha",
     )
 
-    val obsidianBg = Color(0xFF0B0E14)
-    val cardBg = Color(0xFF151A24)
-    val cardBorder = Color(0xFF283040)
-    val crimson = Color(0xFFEF4444)
-    val crimsonSoft = Color(0xFF3B1219)
-    val mutedText = Color(0xFF9CA3AF)
+    val canvasBg = Color(0xFFF4F5F7)
+    val cardBg = Color.White
+    val cardBorder = Color(0xFFE5E7EB)
+    val ink = Color(0xFF111827)
+    val crimson = Color(0xFFDC2626)
+    val crimsonSoft = Color(0xFFFEF2F2)
+    val mutedText = Color(0xFF6B7280)
 
-    Surface(color = obsidianBg, modifier = Modifier.fillMaxSize()) {
+    Surface(color = canvasBg, modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(horizontal = 20.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier
-                    .size(76.dp)
+                    .size(80.dp)
                     .clip(CircleShape)
-                    .background(crimson.copy(alpha = pulse)),
+                    .background(crimson.copy(alpha = pulse * 0.45f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    modifier = Modifier.size(56.dp).clip(CircleShape).background(crimsonSoft),
+                    modifier = Modifier.size(58.dp).clip(CircleShape).background(crimsonSoft),
                     contentAlignment = Alignment.Center,
                 ) {
                     EmiIcon(EmiIconKind.SHIELD, crimson, 28.dp, filled = true)
@@ -91,7 +92,7 @@ internal fun TheftModeScreen(
                 Text(
                     companyName.ifBlank { "Company Asset" },
                     style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White,
+                    color = ink,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -99,7 +100,7 @@ internal fun TheftModeScreen(
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = crimsonSoft,
-                border = BorderStroke(1.dp, crimson.copy(alpha = 0.55f)),
+                border = BorderStroke(1.dp, crimson.copy(alpha = 0.28f)),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -109,36 +110,48 @@ internal fun TheftModeScreen(
                     Box(Modifier.size(8.dp).clip(CircleShape).background(crimson))
                     Text(
                         recoveryStatus,
-                        color = Color(0xFFFCA5A5),
+                        color = crimson,
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
             }
 
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = cardBg,
                 border = BorderStroke(1.dp, cardBorder),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(recoveryMessage, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE5E7EB))
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(recoveryMessage, style = MaterialTheme.typography.bodyMedium, color = ink)
                     HorizontalDivider(color = cardBorder)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text("Asset ID:", style = MaterialTheme.typography.labelMedium, color = mutedText)
-                        Text(assetId, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                        Text(assetId, style = MaterialTheme.typography.titleSmall, color = ink)
                     }
                     if (companyAddress.isNotBlank()) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top,
+                        ) {
                             Text("Return address", style = MaterialTheme.typography.labelMedium, color = mutedText)
                             Spacer(Modifier.width(16.dp))
-                            Text(companyAddress, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE5E7EB), textAlign = TextAlign.End)
+                            Text(companyAddress, style = MaterialTheme.typography.bodySmall, color = ink, textAlign = TextAlign.End)
                         }
                     }
                     if (supportPhone.isNotBlank()) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text("IT Support", style = MaterialTheme.typography.labelMedium, color = mutedText)
-                            Text(supportPhone, style = MaterialTheme.typography.titleSmall, color = Color(0xFFFCA5A5))
+                            Text(supportPhone, style = MaterialTheme.typography.titleSmall, color = crimson)
                         }
                     }
                 }
@@ -149,7 +162,7 @@ internal fun TheftModeScreen(
                     onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$supportPhone"))) }
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = Color.White),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
@@ -172,12 +185,13 @@ internal fun TheftModeScreen(
                                 runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$num"))) }
                             },
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, cardBorder),
+                            border = BorderStroke(1.dp, crimson.copy(alpha = 0.25f)),
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = cardBg),
                             contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = 50.dp),
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(num, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                Text(num, style = MaterialTheme.typography.titleSmall, color = crimson)
                                 Text(label, style = MaterialTheme.typography.labelSmall, color = mutedText)
                             }
                         }

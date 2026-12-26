@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
@@ -178,8 +179,8 @@ private fun AssistanceStatusTile(
     ok: Boolean,
     onClick: () -> Unit,
 ) {
-    val bg = if (ok) EmiGeneratedTokens.Light.successSoft else EmiGeneratedTokens.Light.warningSoft
-    val fg = if (ok) EmiGeneratedTokens.Light.success else EmiGeneratedTokens.Light.warning
+    val bg = if (ok) Color(0xFFECFDF5) else Color(0xFFFFFBEB)
+    val fg = if (ok) Color(0xFF059669) else Color(0xFFB45309)
     Surface(
         modifier = modifier.clip(RoundedCornerShape(EmiRadius.md)).clickable(onClick = onClick),
         shape = RoundedCornerShape(EmiRadius.md),
