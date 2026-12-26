@@ -165,6 +165,30 @@ set demo.uid='${platformAdmin}';`,
         await q(`select public.corporate_assign_device($1,$2,$3,'Corporate test assignment')`, [shopA,loanId,emp]);
         const [{notice}] = await q(`select public.corporate_publish_consent_version($1,'Recovery notice','Company-owned spare device recovery policy') as notice`, [shopA]);
         await q(`select public.corporate_accept_consent_by_token($1,$2,$3)`, [loanId,notice.version,deviceToken]);
+        // Dynamic policy stays off until company owner explicitly opts in.
+        const effective = async () => (await q(`select public.corporate_effective_policy_by_token($1,$2) as result`,[loanId,deviceToken]))[0].result;
+        assert.equal((await effective()).enforce,false);
+        await assert.rejects(q(`select public.corporate_set_offline_review_hours($1,1)`, [shopA]), {code:"22023"});
+        const [{hours}] = await q(`select public.corporate_set_offline_review_hours($1,72) as hours`, [shopA]);
+        assert.equal(hours,72);
+        const saveManaged = (scope: string|null, policy: object, enabled: boolean, confirm: boolean) =>
+          q(`select public.corporate_save_managed_policy($1,$2,$3::jsonb,$4,$5) as result`,[shopA,scope,JSON.stringify(policy),enabled,confirm]);
+        await assert.rejects(saveManaged(null,{camera_disabled:true},true,false),{code:"22023"});
+        await saveManaged(null,{camera_disabled:true},true,true);
+        const companyPolicy=await effective();
+        assert.equal(companyPolicy.enforce,true);
+        assert.equal(companyPolicy.policies.camera_disabled,true);
+        assert.equal(companyPolicy.policies.factory_reset_disabled,false);
+        assert.equal("wifi_config_disabled" in companyPolicy.policies,false);
+        await saveManaged(loanId,{camera_disabled:false,screenshots_disabled:true},true,true);
+        const devicePolicyOverride=await effective();
+        assert.equal(devicePolicyOverride.policies.camera_disabled,false);
+        assert.equal(devicePolicyOverride.policies.screenshots_disabled,true);
+        assert.notEqual(devicePolicyOverride.revision,companyPolicy.revision);
+        await saveManaged(loanId,{},false,false);
+        assert.equal((await effective()).enforce,false);
+        assert.deepEqual((await effective()).policies,{});
+
         await assert.rejects(q(`select public.corporate_prepare_enterprise_recovery($1,$2,$3,false)`, [shopA,loanId,recoveryIds]), {code:"22023"});
         const [{result: prepared}] = await prepare();
         assert.equal(prepared.state,"pending");

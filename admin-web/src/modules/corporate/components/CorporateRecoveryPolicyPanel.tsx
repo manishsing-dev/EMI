@@ -15,6 +15,8 @@ type RecoveryStatus = {
   readiness: string | null;
   result: string | null;
   probe_status: Record<string, string> | null;
+  capability_inspector?: { manufacturer?: string; model?: string; sdk_int?: number; gms_available?: boolean; efrp_prerequisites_present?: boolean } | null;
+  dynamic_policy?: { status?: string; verified_revision?: string; controls?: Record<string, string> } | null;
 };
 
 export function CorporateRecoveryPolicyPanel({ shop, loanId, released }: {
@@ -70,6 +72,8 @@ export function CorporateRecoveryPolicyPanel({ shop, loanId, released }: {
     } finally { setBusy(false); }
   }
 
+  const supported = status?.fresh === true && status.capability_inspector?.efrp_prerequisites_present === true &&
+    ["ACTIVE", "INACTIVE"].includes(status.probe_status?.frp_policy_active ?? "");
   const validIds = [accountA, accountB].every((v) => /^[1-9][0-9]{9,29}$/.test(v.trim())) &&
     accountA.trim() !== accountB.trim();
   return (
@@ -92,6 +96,11 @@ export function CorporateRecoveryPolicyPanel({ shop, loanId, released }: {
           <span>Device evidence: <strong>{!status.fresh ? "Stale / unverified" : status.frp_reported ? "Policy reported" : "Not reported active"}</strong></span>
           {status.evidence_at && <span>Last report: {formatDateTimeIST(status.evidence_at)}</span>}
         </div>
+        {status.capability_inspector && <p className="mdm-muted">{status.capability_inspector.manufacturer} {status.capability_inspector.model} · SDK {status.capability_inspector.sdk_int ?? "Unknown"} · GMS {status.capability_inspector.gms_available ? "reported available" : "not reported"}</p>}
+        {!supported && <AlertBanner tone="warning">FRP preparation requires recent Device Owner evidence, Android 11+ and Google services. Unsupported or unverified phones cannot opt in here.</AlertBanner>}
+        {status.dynamic_policy && <div className="mdm-card-meta-row"><span>Dynamic policy: <strong>{status.fresh ? status.dynamic_policy.status?.replaceAll("_"," ").toLowerCase() || "Unverified" : "Stale / unverified"}</strong></span>
+          {status.fresh && status.dynamic_policy.controls && Object.entries(status.dynamic_policy.controls).map(([key,value]) =>
+            <span key={key}>{key.replaceAll("_"," ")}: <strong>{String(value).replaceAll("_"," ").toLowerCase()}</strong></span>)}</div>}
         {status.readiness && <p className="mdm-muted">Readiness: {status.readiness.replaceAll("_", " ").toLowerCase()}</p>}
         {status.result && <p className="mdm-muted">Last reconciliation: {status.result.replaceAll("_", " ").toLowerCase()}</p>}
         {!status.assignment_eligible && <AlertBanner tone="warning">An active company assignment with the current employee notice accepted is required.</AlertBanner>}
@@ -108,7 +117,7 @@ export function CorporateRecoveryPolicyPanel({ shop, loanId, released }: {
             <label className="mdm-field">
               <span><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> I confirm this is a company-owned asset, the two corporate recovery accounts are verified and accessible, and the employee notice covers recovery.</span>
             </label>
-            <Button variant="primary" disabled={!validIds || !confirmed || busy} loading={busy} onClick={() => void save()}>
+            <Button variant="primary" disabled={!supported || !validIds || !confirmed || busy} loading={busy} onClick={() => void save()}>
               Prepare for independent approval
             </Button>
           </div>
@@ -120,7 +129,7 @@ export function CorporateRecoveryPolicyPanel({ shop, loanId, released }: {
               <input type="checkbox" checked={decisionConfirmed} onChange={(e) => setDecisionConfirmed(e.target.checked)} />
               I independently verified corporate ownership and both recovery accounts, and approve only this assigned device.
             </span></label>
-            <Button variant="primary" disabled={!decisionConfirmed || busy} onClick={() => void save(true)}>Approve per-device policy</Button>
+            <Button variant="primary" disabled={!supported || !decisionConfirmed || busy} onClick={() => void save(true)}>Approve per-device policy</Button>
           </div>
         )}
         {status.revision && status.state !== "disabled" && (

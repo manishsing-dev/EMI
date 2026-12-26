@@ -1,0 +1,78 @@
+name: Safety Guard original development QA artifact
+
+on:
+  push:
+    branches: ["gpt"]
+    paths:
+      - ".github/workflows/safety-guard-original-development-qa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  safety-guard-original-development-qa:
+    if: github.ref == 'refs/heads/gpt'
+    runs-on: ubuntu-latest
+    env:
+      EMIGUARD_BACKEND_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
+      EMIGUARD_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || vars.EMIGUARD_PUBLISHABLE_KEY || secrets.EMIGUARD_PUBLISHABLE_KEY }}
+      EMIGUARD_PROFILE: corporate_mdm
+      EMIGUARD_ENABLE_REAL_RESTRICTIONS: "false"
+      EMIGUARD_ANDROID_ENV: staging
+      EMIGUARD_FIREBASE_APP_ID: ${{ vars.EMIGUARD_FIREBASE_APP_ID }}
+      EMIGUARD_FIREBASE_API_KEY: ${{ vars.EMIGUARD_FIREBASE_API_KEY }}
+      EMIGUARD_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_FIREBASE_PROJECT_ID }}
+      EMIGUARD_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_FIREBASE_SENDER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify existing development endpoint only
+        run: |
+          set -euo pipefail
+          test "${EMIGUARD_BACKEND_URL%/}" = "https://zemqoiraiiuchmfukirf.supabase.co"
+          [[ "$EMIGUARD_PUBLISHABLE_KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]]
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 25 --output /dev/null \
+            --header "apikey: $EMIGUARD_PUBLISHABLE_KEY" "${EMIGUARD_BACKEND_URL%/}/auth/v1/settings"
+      - name: Build and test signed development artifact (no deployment)
+        working-directory: android-app
+        env:
+          EMIGUARD_KEYSTORE_BASE64_INPUT: ${{ secrets.EMIGUARD_KEYSTORE_BASE64 || secrets.EMIGUARD_KEYSTORE }}
+          EMIGUARD_STORE_PASSWORD: ${{ secrets.EMIGUARD_STORE_PASSWORD }}
+          EMIGUARD_KEY_ALIAS: ${{ secrets.EMIGUARD_KEY_ALIAS }}
+          EMIGUARD_KEY_PASSWORD: ${{ secrets.EMIGUARD_KEY_PASSWORD }}
+          EXPECTED_SIGNER: ${{ vars.EMIGUARD_APK_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$EMIGUARD_KEYSTORE_BASE64_INPUT"
+          export EMIGUARD_KEYSTORE="$RUNNER_TEMP/safety-guard-development.jks"
+          trap 'rm -f -- "$EMIGUARD_KEYSTORE"' EXIT
+          printf '%s' "$EMIGUARD_KEYSTORE_BASE64_INPUT" | base64 --decode > "$EMIGUARD_KEYSTORE"
+          chmod 600 "$EMIGUARD_KEYSTORE"
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest lintDebug assembleCorporateDevelopmentRelease --stacktrace
+          apk=$(find build/outputs/apk/corporateDevelopmentRelease -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$apk"
+          mkdir -p ../safety-guard-original-development-qa
+          cp "$apk" ../safety-guard-original-development-qa/SafetyGuard-Corporate-Development-QA.apk
+          cd ../safety-guard-original-development-qa
+          apksigner=$(find "${ANDROID_HOME}/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -n "$apksigner"
+          "$apksigner" verify --print-certs SafetyGuard-Corporate-Development-QA.apk > signing-verification.txt
+          if [ -n "$EXPECTED_SIGNER" ]; then
+            actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' signing-verification.txt | tr -d ':' | tr '[:upper:]' '[:lower:]')
+            expected=$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+            test "$actual" = "$expected"
+          fi
+          sha256sum SafetyGuard-Corporate-Development-QA.apk > SHA256SUMS.txt
+          printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SafetyGuard-Corporate-Development-QA
+          path: safety-guard-original-development-qa/
+          retention-days: 7

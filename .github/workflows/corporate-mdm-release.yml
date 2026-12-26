@@ -20,13 +20,15 @@ jobs:
     env:
       EMIGUARD_PROFILE: corporate_mdm
       EMIGUARD_ENABLE_REAL_RESTRICTIONS: "true"
-      EMIGUARD_PRODUCTION_ORIGIN: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN }}
+      EMIGUARD_PRODUCTION_ORIGIN: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+      EMIGUARD_STAGING_BACKEND_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
+      EMIGUARD_STAGING_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_PROJECT_ID }}
       VITE_EMIGUARD_PROFILE: corporate_mdm
-      EMIGUARD_BACKEND_URL: ${{ vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
-      EMIGUARD_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_PUBLISHABLE_KEY || secrets.EMIGUARD_PUBLISHABLE_KEY }}
-      VITE_SUPABASE_URL: ${{ vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_PUBLISHABLE_KEY || secrets.EMIGUARD_PUBLISHABLE_KEY }}
-      VITE_EMIGUARD_PRODUCTION_URL: ${{ vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
+      EMIGUARD_BACKEND_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+      EMIGUARD_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_PRODUCTION_PUBLISHABLE_KEY || secrets.EMIGUARD_PRODUCTION_PUBLISHABLE_KEY }}
+      VITE_SUPABASE_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_PRODUCTION_PUBLISHABLE_KEY || secrets.EMIGUARD_PRODUCTION_PUBLISHABLE_KEY }}
+      VITE_EMIGUARD_PRODUCTION_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
       EMIGUARD_RESTORE_SIGNING_PUBLIC_KEY: ${{ vars.EMIGUARD_RESTORE_SIGNING_PUBLIC_KEY || secrets.EMIGUARD_RESTORE_SIGNING_PUBLIC_KEY }}
       EMIGUARD_FIREBASE_APP_ID: ${{ vars.EMIGUARD_FIREBASE_APP_ID || secrets.EMIGUARD_FIREBASE_APP_ID }}
       EMIGUARD_FIREBASE_API_KEY: ${{ vars.EMIGUARD_FIREBASE_API_KEY || secrets.EMIGUARD_FIREBASE_API_KEY }}
@@ -46,6 +48,14 @@ jobs:
           java-version: "17"
 
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: Validate approved production configuration
+        env:
+          EMIGUARD_KEYSTORE_BASE64_INPUT: ${{ secrets.EMIGUARD_KEYSTORE_BASE64 || secrets.EMIGUARD_KEYSTORE }}
+          EMIGUARD_STORE_PASSWORD: ${{ secrets.EMIGUARD_STORE_PASSWORD }}
+          EMIGUARD_KEY_ALIAS: ${{ secrets.EMIGUARD_KEY_ALIAS }}
+          EMIGUARD_KEY_PASSWORD: ${{ secrets.EMIGUARD_KEY_PASSWORD }}
+        run: node scripts/validate-android-production-env.mjs customer
 
       - name: Install dependencies & verify flags/secrets
         run: |
@@ -73,7 +83,7 @@ jobs:
         if: env.EMIGUARD_PUBLISHABLE_KEY != ''
         working-directory: android-app
         env:
-          MDM_KEYSTORE_BASE64: ${{ secrets.EMIGUARD_KEYSTORE }}
+          MDM_KEYSTORE_BASE64: ${{ secrets.EMIGUARD_KEYSTORE_BASE64 || secrets.EMIGUARD_KEYSTORE }}
           EMIGUARD_STORE_PASSWORD: ${{ secrets.EMIGUARD_STORE_PASSWORD }}
           EMIGUARD_KEY_ALIAS: ${{ secrets.EMIGUARD_KEY_ALIAS }}
           EMIGUARD_KEY_PASSWORD: ${{ secrets.EMIGUARD_KEY_PASSWORD }}
@@ -81,18 +91,13 @@ jobs:
           set -euo pipefail
           chmod +x ./gradlew
           test -n "$EMIGUARD_FIREBASE_APP_ID" && test -n "$EMIGUARD_FIREBASE_PROJECT_ID"
-          if [ -n "$MDM_KEYSTORE_BASE64" ] && [ -n "$EMIGUARD_STORE_PASSWORD" ]; then
-            umask 077
-            export EMIGUARD_KEYSTORE="$RUNNER_TEMP/safety-guard-production.jks"
-            trap 'rm -f -- "$EMIGUARD_KEYSTORE"' EXIT
-            printf '%s' "$MDM_KEYSTORE_BASE64" | base64 --decode > "$EMIGUARD_KEYSTORE"
-            ./gradlew --no-daemon testReleaseUnitTest assembleRelease lintRelease --stacktrace
-            APK=$(find build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)
-          else
-            echo "::warning::EMIGUARD_KEYSTORE / EMIGUARD_STORE_PASSWORD not configured yet — building debug-signed corporate_mdm test APK."
-            ./gradlew --no-daemon testDebugUnitTest assembleDebug --stacktrace
-            APK=$(find build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)
-          fi
+          test -n "$MDM_KEYSTORE_BASE64" && test -n "$EMIGUARD_STORE_PASSWORD"
+          umask 077
+          export EMIGUARD_KEYSTORE="$RUNNER_TEMP/safety-guard-production.jks"
+          trap 'rm -f -- "$EMIGUARD_KEYSTORE"' EXIT
+          printf '%s' "$MDM_KEYSTORE_BASE64" | base64 --decode > "$EMIGUARD_KEYSTORE"
+          ./gradlew --no-daemon testCorporateProductionReleaseUnitTest assembleCorporateProductionRelease lintCorporateProductionRelease --stacktrace
+          APK=$(find build/outputs/apk/corporateProductionRelease -maxdepth 1 -name '*.apk' | head -n 1)
           test -n "$APK"
           cp "$APK" ../SafetyGuard-MDM.apk
           node ../scripts/compute-apk-checksum.mjs ../SafetyGuard-MDM.apk
@@ -114,8 +119,8 @@ jobs:
         if: hashFiles('SafetyGuard-MDM.apk') != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          SUPABASE_URL: ${{ vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.EMIGUARD_PRODUCTION_SERVICE_ROLE_KEY }}
           EMIGUARD_SHOP_ID: ${{ vars.EMIGUARD_SHOP_ID || secrets.EMIGUARD_SHOP_ID }}
         run: |
           set -euo pipefail

@@ -58,6 +58,7 @@ internal object DeviceControlManager {
             .put("safe_boot_blocked", protection.getValue("safe_boot_blocked").active)
             .put("factory_reset_blocked", protection.getValue("factory_reset_blocked").active)
             .put("frp_policy_active", protection.getValue("frp_policy_active").active)
+            .put("device_capability_inspector", DeviceCapabilityInspector.collect(context, isOwner, protection.getValue("frp_policy_active")))
             .put("protection_probe_status", org.json.JSONObject().apply {
                 protection.forEach { (key, value) -> put(key, value.name) }
             })
@@ -278,7 +279,9 @@ internal object DeviceControlManager {
      * during an active, unpaid, non-disputed EMI enrollment. Always cleared on RELEASE_DEVICE / ₹0 balance.
      */
     fun applyActiveEmiProtection(context: Context): Boolean {
-        if (!EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) return false
+        // Safety Guard uses separately opted-in, server-verified corporate policy.
+        // Do not automatically reapply the EMI baseline at corporate boot or provisioning.
+        if (BuildConfig.IS_CORPORATE_MDM || BuildConfig.DEBUG || !EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) return false
         val manager = dpm(context)
         if (!manager.isDeviceOwnerApp(context.packageName)) return false
         val component = admin(context)
@@ -448,6 +451,7 @@ internal object DeviceControlManager {
                 manager.setLockTaskPackages(component, emptyArray())
                 activity?.runCatching { stopLockTask() }
                 updateReminderNotification(context, false, "")
+                EnterprisePolicyManager.clearBeforeRelease(context, manager, component)
                 CorporateRecoveryPolicy.clearExistingPolicyBeforeRelease(context, manager, component)
                 manager.clearDeviceOwnerApp(context.packageName)
 

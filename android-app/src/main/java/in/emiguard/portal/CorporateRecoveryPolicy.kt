@@ -70,7 +70,7 @@ internal object CorporateRecoveryPolicy {
     ): String {
         val manager = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         val owner = runCatching { manager.isDeviceOwnerApp(context.packageName) }.getOrDefault(false)
-        if (!activationAllowed(BuildConfig.IS_CORPORATE_MDM, verifiedAssignment,
+        if (BuildConfig.DEBUG || !activationAllowed(BuildConfig.IS_CORPORATE_MDM, verifiedAssignment,
                 EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED, owner,
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)) return "NOT_AUTHORIZED"
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return "UNAVAILABLE"
@@ -88,6 +88,8 @@ internal object CorporateRecoveryPolicy {
                 return "CLEARED"
             }
             if (action != "approved") return "NOT_CONFIGURED"
+            if (!DeviceCapabilityInspector.collect(context, owner, ProtectionEvidence.UNVERIFIED)
+                    .optBoolean("gms_available", false)) return "UNAVAILABLE"
             val revision = response.optString("revision")
             if (runCatching { java.util.UUID.fromString(revision) }.isFailure) return "INVALID_CONFIGURATION"
             val items = response.optJSONArray("account_ids") ?: return "INVALID_CONFIGURATION"
@@ -130,6 +132,12 @@ internal object CorporateRecoveryPolicy {
         } catch (_: Exception) {
             "OS_POLICY_ERROR"
         }
+    }
+
+    fun clearOnVerifiedModeExit(context: Context, agreementId: String, manager: DevicePolicyManager, admin: ComponentName) {
+        val marker = context.getSharedPreferences("corporate_recovery_policy", Context.MODE_PRIVATE)
+            .getString("assignment", null)
+        if (marker == agreementId) clearExistingPolicyBeforeRelease(context, manager, admin)
     }
 
     private fun notifyFrpChanged(context: Context) {

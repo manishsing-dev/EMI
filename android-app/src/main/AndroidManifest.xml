@@ -15,6 +15,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Scoped Android 11+ package visibility for keeping dialer, settings, home, and UPI apps accessible. -->
     <queries>
+        <package android:name="com.google.android.gms" />
         <intent>
             <action android:name="android.intent.action.DIAL" />
         </intent>

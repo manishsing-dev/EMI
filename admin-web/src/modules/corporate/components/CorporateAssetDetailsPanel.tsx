@@ -124,11 +124,13 @@ export function CorporateAssetDetailsPanel({
   loanId,
   revision,
   owner,
+  offlineReviewHours = 48,
 }: {
   shop: string;
   loanId: string;
   revision?: number;
   owner: boolean;
+  offlineReviewHours?: number;
 }) {
   const client = connect();
   const tabsId = useId();
@@ -769,7 +771,9 @@ export function CorporateAssetDetailsPanel({
           {owner && data.management_mode === "corporate_mdm" &&
             <CorporateRecoveryPolicyPanel shop={shop} loanId={loanId} released={released} />}
           {!released && avail.state !== "online" && (
-            <AlertBanner tone="warning">Management is not currently verified. A missing heartbeat does not prove a reset or tampering, and does not release this asset.</AlertBanner>
+            <AlertBanner tone="warning">{avail.ageMinutes !== null && avail.ageMinutes >= offlineReviewHours * 60
+                ? "Offline – manual review due. " : "Management is not currently verified. "}
+              A missing heartbeat does not prove a reset or tampering, and does not release this asset.</AlertBanner>
           )}
           <div className="mdm-table-wrap">
             <table className="mdm-table">

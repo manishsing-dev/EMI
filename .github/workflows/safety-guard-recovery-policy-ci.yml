@@ -6,6 +6,10 @@ on:
     paths:
       - "android-app/src/main/java/in/emiguard/portal/CorporateRecoveryPolicy.kt"
       - "android-app/src/test/java/in/emiguard/portal/CorporateRecoveryPolicyTest.kt"
+      - "android-app/src/main/java/in/emiguard/portal/EnterprisePolicyManager.kt"
+      - "android-app/src/main/java/in/emiguard/portal/DeviceCapabilityInspector.kt"
+      - "android-app/src/test/java/in/emiguard/portal/EnterprisePolicyManagerTest.kt"
+      - "android-app/build.gradle"
       - ".github/workflows/safety-guard-recovery-policy-ci.yml"
   workflow_dispatch:
 

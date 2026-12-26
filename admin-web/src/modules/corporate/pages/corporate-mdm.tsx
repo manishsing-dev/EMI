@@ -85,6 +85,9 @@ const POLICY_META: Array<{ key: string; label: string; desc: string }> = [
   { key: "unknown_sources_disabled", label: "Block unknown APK installs", desc: "Prevents sideloading unauthorized apps." },
   { key: "add_user_disabled", label: "Block adding users", desc: "Locks phone to the assigned employee profile." },
   { key: "modify_accounts_disabled", label: "Block account changes", desc: "Prevents adding/removing device accounts." },
+  { key: "apps_control_disabled", label: "Restrict app controls", desc: "Company-managed app control restrictions; clears on policy change." },
+  { key: "uninstall_apps_disabled", label: "Restrict app uninstall", desc: "Prevents app uninstall on managed company devices." },
+  { key: "config_date_time_disabled", label: "Restrict date and time changes", desc: "Prevents changing system date/time during company management." },
   { key: "camera_disabled", label: "Disable camera", desc: "Turns off camera hardware system-wide." },
   { key: "screenshots_disabled", label: "Block screenshots", desc: "Blocks screen capture & recording." },
   { key: "usb_file_transfer_disabled", label: "Block USB file transfer", desc: "Prevents copying files over USB." },
@@ -94,6 +97,14 @@ const POLICY_META: Array<{ key: string; label: string; desc: string }> = [
   { key: "hotspot_disabled", label: "Block mobile hotspot", desc: "Prevents tethering company data." },
   { key: "wifi_config_disabled", label: "Lock Wi-Fi settings", desc: "Stops changing configured Wi-Fi networks." },
 ];
+
+const POLICY_GROUPS = [
+  {title: "Security & reset", keys: ["factory_reset_disabled","safe_boot_disabled","debugging_features_disabled","unknown_sources_disabled"]},
+  {title: "Apps & accounts", keys: ["apps_control_disabled","uninstall_apps_disabled","add_user_disabled","modify_accounts_disabled"]},
+  {title: "Hardware & privacy", keys: ["camera_disabled","screenshots_disabled","usb_file_transfer_disabled","external_storage_disabled"]},
+  {title: "Connectivity & peripherals", keys: ["bluetooth_sharing_disabled","printing_disabled","hotspot_disabled","wifi_config_disabled"]},
+  {title: "System", keys: ["config_date_time_disabled"]},
+] as const;
 
 const LOCK_FIELD_META: Array<{ key: string; label: string; desc: string }> = [
   { key: "show_company_name", label: "Company name", desc: "Display organization header." },
@@ -195,16 +206,23 @@ export function CorporateMdmConsole({
     external_storage_disabled: false,
     bluetooth_sharing_disabled: false,
     printing_disabled: false,
-    unknown_sources_disabled: true,
+    unknown_sources_disabled: false,
     hotspot_disabled: false,
     wifi_config_disabled: false,
-    factory_reset_disabled: true,
-    safe_boot_disabled: true,
-    debugging_features_disabled: true,
-    add_user_disabled: true,
+    factory_reset_disabled: false,
+    safe_boot_disabled: false,
+    debugging_features_disabled: false,
+    add_user_disabled: false,
     modify_accounts_disabled: false,
   });
   const [policyMinPwd, setPolicyMinPwd] = useState(6);
+  const [policyScope, setPolicyScope] = useState("");
+  const [policyEnabled, setPolicyEnabled] = useState(false);
+  const [policyConfirmed, setPolicyConfirmed] = useState(false);
+  const [policyLoading, setPolicyLoading] = useState(false);
+  const [policyLoadFailed, setPolicyLoadFailed] = useState(false);
+  const [offlineReviewHours, setOfflineReviewHours] = useState(48);
+  const [offlineReviewDraft, setOfflineReviewDraft] = useState(48);
 
   const [consentTitle, setConsentTitle] = useState(
     "Company Phone Acceptable Use & Device Management",
@@ -258,22 +276,44 @@ export function CorporateMdmConsole({
     setApps((data as ManagedAppReq[]) ?? []);
   }
 
+  useEffect(() => {
+    if (!client) return;
+    const controller = new AbortController();
+    setPolicyLoading(true); setPolicyLoadFailed(false); setPolicyConfirmed(false); setPolicyEnabled(false);
+    setPolicyFlags(Object.fromEntries(POLICY_META.map((item) => [item.key, false])));
+    setPolicyMinPwd(6);
+    const query = client.from("corporate_device_policies").select("*").eq("shop", workspace.shop);
+    const scoped = policyScope ? query.eq("loan", policyScope) : query.is("loan", null);
+    void (async () => {
+      try {
+        const { data: p, error: err } = await scoped.abortSignal(controller.signal).maybeSingle();
+        if (controller.signal.aborted) return;
+        if (err) throw err;
+        if (p) {
+          setPolicyFlags(Object.fromEntries(POLICY_META.map((item) => [item.key, p[item.key] === true])));
+          setPolicyEnabled(p.enforce_policy === true);
+          if (typeof p.password_min_length === "number") setPolicyMinPwd(p.password_min_length);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setPolicyLoadFailed(true);
+          setError("Could not load the selected company policy. Refresh before editing.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setPolicyLoading(false);
+      }
+    })();
+    return () => controller.abort();
+  }, [client, workspace.shop, policyScope]);
+
   async function loadSettingsAndPolicy() {
     if (!client) return;
-    const [{ data: s }, { data: p }] = await Promise.all([
-      client
-        .from("corporate_company_settings")
-        .select("*")
-        .eq("shop", workspace.shop)
-        .maybeSingle(),
-      client
-        .from("corporate_device_policies")
-        .select("*")
-        .eq("shop", workspace.shop)
-        .is("loan", null)
-        .maybeSingle(),
-    ]);
+    const { data: s } = await client
+      .from("corporate_company_settings").select("*").eq("shop", workspace.shop).maybeSingle();
     if (s) {
+      if (typeof s.offline_review_hours === "number") {
+        setOfflineReviewHours(s.offline_review_hours); setOfflineReviewDraft(s.offline_review_hours);
+      }
       if (typeof s.company_name === "string" && s.company_name) {
         setCompanyName(s.company_name);
       }
@@ -287,18 +327,6 @@ export function CorporateMdmConsole({
           ...prev,
           ...(s.lock_screen_fields as Record<string, boolean>),
         }));
-      }
-    }
-    if (p) {
-      const next: Record<string, boolean> = {};
-      for (const meta of POLICY_META) {
-        if (typeof (p as Record<string, unknown>)[meta.key] === "boolean") {
-          next[meta.key] = Boolean((p as Record<string, unknown>)[meta.key]);
-        }
-      }
-      setPolicyFlags((prev) => ({ ...prev, ...next }));
-      if (typeof p.password_min_length === "number") {
-        setPolicyMinPwd(p.password_min_length);
       }
     }
   }
@@ -1000,6 +1028,7 @@ export function CorporateMdmConsole({
                     </div>
 
                     <CorporateAssetDetailsPanel
+                      offlineReviewHours={offlineReviewHours}
                       key={`${workspace.shop}:${selected.loan}`}
                       shop={workspace.shop}
                       loanId={selected.loan}
@@ -1193,18 +1222,34 @@ export function CorporateMdmConsole({
               <div>
                 <h2>Device Owner Policy Controls</h2>
                 <p>
-                  Company-wide default restrictions applied on enrolled Device
-                  Owner handsets.
+                  Opt-in company policy for verified company-owned Device Owner assets.
+                  Development and retail EMI builds never enforce this policy.
                 </p>
               </div>
             </div>
 
-            <div className="mdm-toggle-grid">
-              {POLICY_META.map((item) => (
+            <div className="mdm-fields">
+              <label className="mdm-field">Policy scope
+                <select className="ds-input" value={policyScope} disabled={policyLoading || busy} onChange={(e) => setPolicyScope(e.target.value)}>
+                  <option value="">Company default</option>
+                  {rows.map((row) => <option key={row.loan} value={row.loan}>Asset {row.loan.slice(0, 8)} (full override)</option>)}
+                </select>
+              </label>
+              <label className="mdm-field"><span><input type="checkbox" checked={policyEnabled}
+                disabled={!owner || policyLoading} onChange={(e) => { setPolicyEnabled(e.target.checked); setPolicyConfirmed(false); }} /> Enable these controls for eligible company assets</span></label>
+              {policyEnabled && <label className="mdm-field"><span><input type="checkbox" checked={policyConfirmed}
+                 onChange={(e) => setPolicyConfirmed(e.target.checked)} /> I confirm company ownership, employee notice and recovery checks for this scope.</span></label>}
+            </div>
+            {policyLoading && <AlertBanner tone="info">Loading selected policy…</AlertBanner>}
+            {POLICY_GROUPS.map((group) => <div key={group.title} className="mdm-card">
+              <h3>{group.title}</h3>
+              <div className="mdm-toggle-grid">
+              {POLICY_META.filter((item) => (group.keys as readonly string[]).includes(item.key)).map((item) => (
                 <label key={item.key} className="mdm-toggle-card">
                   <input
                     type="checkbox"
                     checked={Boolean(policyFlags[item.key])}
+                    disabled={!owner || policyLoading || item.key === "wifi_config_disabled"}
                     onChange={(e) =>
                       setPolicyFlags((prev) => ({
                         ...prev,
@@ -1214,15 +1259,29 @@ export function CorporateMdmConsole({
                   />
                   <span>
                     <strong>{item.label}</strong>
-                    <small>{item.desc}</small>
+                    <small>{item.key === "wifi_config_disabled" ? "Not enforced: keep recovery network configuration accessible." : item.desc}</small>
                   </span>
                 </label>
               ))}
-            </div>
+              </div>
+            </div>)}
 
             <div className="mdm-fields">
+              <label className="mdm-field">Offline review threshold (hours)
+                <input type="number" className="ds-input ds-numeric" min={24} max={168}
+                  value={offlineReviewDraft} disabled={!owner || busy}
+                  onChange={(e) => setOfflineReviewDraft(Number(e.target.value))}/>
+              </label>
+              {owner && <Button variant="secondary" disabled={!client || busy || !Number.isInteger(offlineReviewDraft) || offlineReviewDraft < 24 || offlineReviewDraft > 168} onClick={async () => {
+                if (!client) return; setBusy(true); setError("");
+                try {
+                  const {error: err} = await client.rpc("corporate_set_offline_review_hours", {p_shop: workspace.shop,p_hours: offlineReviewDraft});
+                  if (err) throw err;
+                  setOfflineReviewHours(offlineReviewDraft); setFeedback("Offline review threshold saved. No device state was changed.");
+                } catch {setError("Could not save review threshold; owner MFA is required.");} finally {setBusy(false);}
+              }}>Save review threshold</Button>}
               <label className="mdm-field">
-                Minimum password length (4–16)
+                Minimum password length (stored preference; not applied by dynamic policy)
                 <input
                   className="ds-input ds-numeric"
                   type="number"
@@ -1235,9 +1294,7 @@ export function CorporateMdmConsole({
             </div>
 
             <AlertBanner tone="info">
-              Website filtering requires Managed Google Play or a VPN/proxy
-              policy and is marked unsupported on standalone
-              DevicePolicyManager.
+              Website and app allowlists require a validated managed provider. Arbitrary kiosk, always-on VPN, firmware/OEM unlock, system updates, volume, airplane-mode and location-setting restrictions are not enabled by this dynamic editor. Emergency calls, support and recovery connectivity remain accessible.
             </AlertBanner>
 
             {owner && (
@@ -1246,7 +1303,7 @@ export function CorporateMdmConsole({
                   variant="primary"
                   size="sm"
                   loading={busy}
-                  disabled={!client}
+                  disabled={!client || policyLoading || policyLoadFailed || (policyEnabled && !policyConfirmed)}
                   onClick={async () => {
                     if (!client) return;
                     setBusy(true);
@@ -1254,18 +1311,21 @@ export function CorporateMdmConsole({
                     setFeedback("");
                     try {
                       const { error: err } = await client.rpc(
-                        "corporate_upsert_policy",
+                        "corporate_save_managed_policy",
                         {
                           p_shop: workspace.shop,
-                          p_loan: null,
+                          p_loan: policyScope || null,
                           p_policy: {
                             ...policyFlags,
                             password_min_length: policyMinPwd,
                           },
+                          p_enforce: policyEnabled,
+                          p_confirmed: policyConfirmed,
                         },
                       );
                       if (err) throw err;
-                      setFeedback("Company default policy saved.");
+                      setFeedback("Company policy saved. Device enforcement remains unverified until a fresh OS report.");
+                      setPolicyConfirmed(false);
                     } catch (e) {
                       setError(
                         e instanceof Error
