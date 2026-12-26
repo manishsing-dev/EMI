@@ -464,9 +464,7 @@ internal object DeviceControlManager {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                         manager.setLockTaskFeatures(
                             component,
-                            DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
-                                DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO or
-                                DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or
+                            DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or
                                 DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS,
                         )
                     }

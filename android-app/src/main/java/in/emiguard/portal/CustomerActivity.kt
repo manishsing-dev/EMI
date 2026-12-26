@@ -285,11 +285,25 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
         val loan = prefs.getString("loan_id", null) ?: return
         val policy = mutable.value.policies[loan] ?: return
-        val expired = DevicePolicyEngine.isLockLeaseExpired(prefs.getLong("last_verified_lock_at", 0L), System.currentTimeMillis())
-        if (expired || policy.optBoolean("on_hold") || policy.optLong("balance", -1L) == 0L ||
-            policy.optString("policy_tier") == "unrestricted") {
+        val isCorporate = BuildConfig.IS_CORPORATE_MDM || policy.optString("management_mode") == "corporate_mdm"
+        val expired = DevicePolicyEngine.isLockLeaseExpiredMonotonic(
+            lastVerifiedElapsedMs = prefs.getLong("last_verified_lock_elapsed", 0L),
+            currentElapsedMs = android.os.SystemClock.elapsedRealtime(),
+            lastVerifiedWallMs = prefs.getLong("last_verified_lock_at", 0L),
+            currentWallMs = System.currentTimeMillis(),
+        )
+        val consumerShouldRestore = !isCorporate && (
+            policy.optBoolean("on_hold") ||
+                policy.optLong("balance", -1L) == 0L ||
+                policy.optString("policy_tier") == "unrestricted"
+            )
+        if (expired || consumerShouldRestore) {
             if (DeviceControlManager.forceEmergencyUnlock(context, activity)) {
-                prefs.edit().remove("last_verified_lock_at").putString("applied_state", "ACTIVE_UNRESTRICTED").apply()
+                prefs.edit()
+                    .remove("last_verified_lock_at")
+                    .remove("last_verified_lock_elapsed")
+                    .putString("applied_state", "ACTIVE_UNRESTRICTED")
+                    .apply()
             }
         }
     }
@@ -317,7 +331,10 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val ok = DeviceControlManager.forceEmergencyUnlock(context, activity)
         if (ok) {
             val pending = prefs.getStringSet("restoration_reports", emptySet()).orEmpty() + deadline.toString()
-            prefs.edit().remove("last_verified_lock_at").putString("applied_state", "ACTIVE_UNRESTRICTED")
+            prefs.edit()
+                .remove("last_verified_lock_at")
+                .remove("last_verified_lock_elapsed")
+                .putString("applied_state", "ACTIVE_UNRESTRICTED")
                 .putLong("last_restoration", deadline).putStringSet("restoration_reports", pending).commit()
             DeviceSyncJobService.wake(context)
             mutable.value = mutable.value.copy(notice = R.string.emergency_unlock_done, error = null)
@@ -819,18 +836,64 @@ private fun Portal(
                         },
                     )
                 } else {
-                    val dpcPrefs = remember(state.lastSync, state.busy) {
+                    val dpcPrefs = remember(context) {
                         context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                     }
-                    val appliedState = remember(state.lastSync, state.busy) {
-                        dpcPrefs.getString("applied_state", null)
+                    var appliedState by remember { mutableStateOf(dpcPrefs.getString("applied_state", null)) }
+                    var recoveryActive by remember {
+                        mutableStateOf(BuildConfig.IS_CORPORATE_MDM && dpcPrefs.getBoolean("recovery_active", false))
+                    }
+                    DisposableEffect(dpcPrefs) {
+                        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+                        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+                            mainHandler.post {
+                                if (key == "applied_state") {
+                                    appliedState = p.getString("applied_state", null)
+                                } else if (key == "recovery_active") {
+                                    recoveryActive = BuildConfig.IS_CORPORATE_MDM && p.getBoolean("recovery_active", false)
+                                }
+                            }
+                        }
+                        dpcPrefs.registerOnSharedPreferenceChangeListener(listener)
+                        onDispose { dpcPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+                    }
+                    LaunchedEffect(state.lastSync, state.busy) {
+                        appliedState = dpcPrefs.getString("applied_state", null)
+                        recoveryActive = BuildConfig.IS_CORPORATE_MDM && dpcPrefs.getBoolean("recovery_active", false)
                     }
                     val firstAgreement = state.agreements.optJSONObject(0)
                     val firstId = firstAgreement?.optString("id").orEmpty()
                     val firstPolicy = state.policies[firstId]
-                    val recoveryActive = BuildConfig.IS_CORPORATE_MDM &&
-                        dpcPrefs.getBoolean("recovery_active", false)
                     val isFullLock = appliedState == "FULL_RESTRICTED"
+                    LaunchedEffect(isFullLock, recoveryActive) {
+                        val host = context as? Activity ?: return@LaunchedEffect
+                        val lockNow = isFullLock || recoveryActive
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                            host.setShowWhenLocked(lockNow)
+                            host.setTurnScreenOn(lockNow)
+                        }
+                        if (!EmiguardFeatureFlags.AUTO_ENTER_LOCK_TASK_ON_RESUME || !EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) return@LaunchedEffect
+                        if (!DeviceControlManager.isDeviceOwner(host)) return@LaunchedEffect
+                        host.runCatching {
+                            val dpm = getSystemService(android.app.admin.DevicePolicyManager::class.java)
+                            val admin = android.content.ComponentName(this, EmiguardDeviceAdminReceiver::class.java)
+                            if (lockNow) {
+                                val allowed = DeviceControlManager.essentialPackages(this).toTypedArray()
+                                dpm?.setLockTaskPackages(admin, allowed)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                    dpm?.setLockTaskFeatures(
+                                        admin,
+                                        android.app.admin.DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or
+                                            android.app.admin.DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS,
+                                    )
+                                }
+                                startLockTask()
+                            } else {
+                                stopLockTask()
+                                dpm?.setLockTaskPackages(admin, emptyArray())
+                            }
+                        }
+                    }
                     if (recoveryActive) {
                         val resolvedCompany = firstPolicy?.optString("shop_name")?.takeIf { it.isNotBlank() && it != "null" }
                             ?: firstAgreement?.optString("shop")?.takeIf { it.isNotBlank() && it != "null" }
