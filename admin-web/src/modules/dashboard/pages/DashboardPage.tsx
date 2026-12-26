@@ -250,6 +250,8 @@ export function DashboardPage({
               onDateChange={setPortfolioDate}
               periodDays={insightsPeriod}
               onPeriodChange={setInsightsPeriod}
+              compactSummary
+              onOpenInsights={() => changeDashboardTab("insights")}
             />
             {owner && workspace.summary && (
               <section className="dashboard-widget dashboard-operations">
@@ -304,7 +306,7 @@ export function DashboardPage({
             onDateChange={setPortfolioDate}
             periodDays={insightsPeriod}
             onPeriodChange={setInsightsPeriod}
-            showSummary={false}
+            showSummary
             showInsights
           />
         )}

@@ -271,6 +271,14 @@ export async function checkOwnerSales(page) {
   assert.equal(await incidents.getAttribute("aria-pressed"), "true");
   await page.locator(".security-incident-index").waitFor();
   await capture(page, "incidents");
+  for (const width of [320,390]) {
+    await page.setViewportSize({width,height:820});
+    const status = page.locator(".security-incident-filters").getByLabel("Status",{exact:true});
+    const sale = page.locator(".security-incident-filters").getByLabel("Find by sale",{exact:true});
+    const [a,b] = await Promise.all([status.boundingBox(),sale.boundingBox()]);
+    assert.ok(a && b && Math.abs(a.y-b.y)<=1 && a.x+a.width<=b.x && b.x+b.width<=width && Math.min(a.height,b.height)>=44,"Incident filters stay on one touch-friendly row");
+  }
+  await page.setViewportSize(desktop);
   await tabs.getByRole("button", { name: "All sales" }).click();
   await theme.selectOption(previousTheme);
   await page.setViewportSize(previousSize);

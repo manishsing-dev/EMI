@@ -298,6 +298,12 @@ try {
     });
     await page.locator(".dashboard-page").waitFor();
     await checkView(page, "dashboard", theme);
+    const portfolioSummary = page.getByRole("region",{name:"Portfolio metrics",exact:true});
+    assert.equal(await portfolioSummary.getByRole("button").count(),3,"Overview exposes only three nonduplicative metrics");
+    await page.getByRole("button",{name:/View insights/}).click();
+    await page.getByRole("tabpanel",{name:"Insights",exact:true}).waitFor();
+    assert.equal(await page.getByRole("region",{name:"Portfolio metrics",exact:true}).getByRole("button").count(),6,"All metrics remain available under Insights");
+    await page.getByRole("tab",{name:"Overview",exact:true}).click();
     if (theme === "light") {
       for (const mode of ["ocean", "editorial", "system"]) {
         await page.getByLabel("Theme", { exact: true }).selectOption(mode);
