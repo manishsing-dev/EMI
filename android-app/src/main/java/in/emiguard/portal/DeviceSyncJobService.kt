@@ -234,9 +234,9 @@ class DeviceSyncJobService : JobService() {
                 if (shopAddress.isNotBlank()) editor.putString("cached_shop_address", shopAddress)
                 if (shopPhone.isNotBlank()) editor.putString("cached_shop_phone", shopPhone)
                 if (deviceLabel.isNotBlank()) editor.putString("cached_device_label", deviceLabel)
-                if (deviceUser.isNotBlank()) editor.putString("cached_device_user", deviceUser)
-                if (employeeCode.isNotBlank()) editor.putString("cached_employee_code", employeeCode)
-                if (department.isNotBlank()) editor.putString("cached_department", department)
+                editor.putString("cached_device_user", deviceUser.takeUnless { it == "null" }.orEmpty())
+                editor.putString("cached_employee_code", employeeCode.takeUnless { it == "null" }.orEmpty())
+                editor.putString("cached_department", department.takeUnless { it == "null" }.orEmpty())
                 if (upiVpa.isNotBlank()) editor.putString("cached_upi_vpa", upiVpa)
                 if (logoUrl.isNotBlank()) editor.putString("cached_logo_url", logoUrl)
                 // Download company logo image strictly once per URL.

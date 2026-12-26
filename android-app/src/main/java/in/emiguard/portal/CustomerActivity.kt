@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.os.Build
 import android.content.pm.PackageManager
 import android.util.Patterns
+import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
@@ -38,6 +39,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -58,6 +62,8 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import `in`.emiguard.portal.ui.CorporateDeviceHome
+import `in`.emiguard.portal.ui.visibleWorkValue
 import `in`.emiguard.portal.ui.DeviceSetupScreen
 import `in`.emiguard.portal.ui.EmiBadgeTone
 import `in`.emiguard.portal.ui.EmiCustomerApp
@@ -91,6 +97,7 @@ internal data class PortalState(
     val deviceOwner: Boolean = false,
     val error: Int? = null,
     val lastSync: Long? = null,
+    val lastSyncAttempt: Long? = null,
     val notice: Int? = null,
 )
 
@@ -377,6 +384,7 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun sync() {
+        mutable.value = mutable.value.copy(lastSyncAttempt = System.currentTimeMillis())
         val context = getApplication<Application>()
         val enrolled = secureStore.readEnrolledAgreement()
         if (enrolled != null && mutable.value.enrolledByDevice) {
@@ -406,9 +414,9 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 if (shopPhone.isNotBlank()) dpcEditor.putString("cached_shop_phone", shopPhone)
                 if (upiVpa.isNotBlank()) dpcEditor.putString("cached_upi_vpa", upiVpa)
                 if (deviceLabel.isNotBlank()) dpcEditor.putString("cached_device_label", deviceLabel)
-                if (deviceUser.isNotBlank()) dpcEditor.putString("cached_device_user", deviceUser)
-                if (employeeCode.isNotBlank()) dpcEditor.putString("cached_employee_code", employeeCode)
-                if (department.isNotBlank()) dpcEditor.putString("cached_department", department)
+                dpcEditor.putString("cached_device_user", deviceUser)
+                dpcEditor.putString("cached_employee_code", employeeCode)
+                dpcEditor.putString("cached_department", department)
                 dpcEditor.apply()
                 // Delivery and execution acknowledgements are tracked separately.
                 runCatching { DeviceSyncJobService.wake(context) }
@@ -641,6 +649,19 @@ private fun Portal(
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { locationGranted = DeviceLocationHelper.hasPermission(context) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsGranted = context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true &&
+                    (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+                locationGranted = DeviceLocationHelper.hasPermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(state.policies, state.deviceOwner, state.lastSync) {
         val host = context as? Activity
         if (host != null && state.deviceOwner && state.policies.isNotEmpty()) {
@@ -933,8 +954,8 @@ private fun Portal(
                         )
                     } else if (BuildConfig.IS_CORPORATE_MDM && state.enrolledByDevice) {
                         val corpTokens = emiTokens(themeMode)
-                        var restoreCode by remember { mutableStateOf("") }
                         var showPermissions by remember { mutableStateOf(false) }
+                        BackHandler(enabled = showPermissions) { showPermissions = false }
                         if (showPermissions) {
                             Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                                 Surface(
@@ -976,349 +997,37 @@ private fun Portal(
                                 }
                             }
                         } else {
-                        val support = firstPolicy?.optString("shop_phone")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_shop_phone", "").orEmpty()
-                        val shopAddress = firstPolicy?.optString("shop_address")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_shop_address", "").orEmpty()
-                        val deviceUser = firstAgreement?.optString("customer")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_device_user", "").orEmpty()
-                        val employeeCode = firstPolicy?.optString("employee_code")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_employee_code", "").orEmpty()
-                        val department = firstPolicy?.optString("department")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_department", "").orEmpty()
-                        val cachedShopName = firstPolicy?.optString("shop_name")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_shop_name", "").orEmpty()
-                        val cachedDeviceLabel = firstAgreement?.optString("device")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_device_label", "").orEmpty()
-                        val corporateEnrollment = firstPolicy?.optString("management_mode") == "corporate_mdm"
-                        val batteryExempt = remember(state.lastSync) {
-                            val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
-                            runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
-                        }
-                        val assetIdText = dpcPrefs.getString("asset_ref", null)?.takeIf { it.isNotBlank() } ?: firstId.take(8).uppercase()
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            item {
-                                Surface(
-                                    shape = RoundedCornerShape(EmiRadius.xl),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, corpTokens.border),
-                                    shadowElevation = 1.dp,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Column(
-                                        Modifier.padding(20.dp),
-                                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                            ) {
-                                                `in`.emiguard.portal.ui.ShopLogo(48.dp)
-                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(EmiRadius.pill),
-                                                        color = corpTokens.brandSoft,
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                        ) {
-                                                            EmiIcon(EmiIconKind.SHIELD, corpTokens.brandAccent, 11.dp, filled = true)
-                                                            Text("Safety Guard", style = MaterialTheme.typography.labelSmall, color = corpTokens.brandAccent)
-                                                        }
-                                                    }
-                                                    Text(
-                                                        cachedShopName.ifBlank { "Company device" },
-                                                        style = MaterialTheme.typography.titleLarge,
-                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                    )
-                                                }
-                                            }
-                                            EmiStatusIndicator(
-                                                label = if (isFullLock) "Restricted" else if (state.deviceOwner) "Protected" else "Setup needed",
-                                                tone = if (isFullLock) EmiBadgeTone.WARNING else if (state.deviceOwner) EmiBadgeTone.SUCCESS else EmiBadgeTone.NEUTRAL,
-                                                tokens = corpTokens,
-                                            )
-                                        }
-                                        cachedDeviceLabel.takeIf(String::isNotBlank)?.let {
-                                            Surface(
-                                                shape = RoundedCornerShape(EmiRadius.md),
-                                                color = corpTokens.subtleSurface,
-                                                modifier = Modifier.fillMaxWidth(),
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                ) {
-                                                    EmiIcon(EmiIconKind.DEVICE, MaterialTheme.colorScheme.onSurface, 16.dp)
-                                                    Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                                                }
-                                            }
-                                        }
-                                        HorizontalDivider(color = corpTokens.border)
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text("Asset ID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                Text("#$assetIdText", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                                            }
-                                            if (deviceUser.isNotBlank()) {
-                                                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Text("Assigned employee", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                    Text(deviceUser, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                                                }
-                                            }
-                                        }
-                                        if (employeeCode.isNotBlank() || department.isNotBlank()) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            ) {
-                                                if (employeeCode.isNotBlank()) {
-                                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        Text("Employee ID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                        Text(employeeCode, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
-                                                    }
-                                                }
-                                                if (department.isNotBlank()) {
-                                                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        Text("Department", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                        Text(department, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        if (shopAddress.isNotBlank()) {
-                                            HorizontalDivider(color = corpTokens.border)
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text("Company location", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                Text(shopAddress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            item {
-                                Surface(
-                                    shape = RoundedCornerShape(EmiRadius.xl),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, corpTokens.border),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(18.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        Text("Enrollment and management", style = MaterialTheme.typography.titleMedium)
-                                        HorizontalDivider(color = corpTokens.border)
-                                        ManagedDeviceStatus(
-                                            label = "Company registration",
-                                            status = if (corporateEnrollment) "Confirmed" else "Waiting",
-                                            tone = if (corporateEnrollment) EmiBadgeTone.SUCCESS else EmiBadgeTone.WARNING,
-                                            tokens = corpTokens,
-                                        )
-                                        ManagedDeviceStatus(
-                                            label = "Android Device Owner",
-                                            status = if (state.deviceOwner) "Active" else "Unavailable",
-                                            tone = if (state.deviceOwner) EmiBadgeTone.SUCCESS else EmiBadgeTone.DANGER,
-                                            tokens = corpTokens,
-                                        )
-                                        ManagedDeviceStatus(
-                                            label = "Server communication",
-                                            status = when {
-                                                state.offline -> "Unavailable"
-                                                state.lastSync != null -> "Confirmed"
-                                                else -> "Pending"
-                                            },
-                                            tone = when {
-                                                state.offline -> EmiBadgeTone.DANGER
-                                                state.lastSync != null -> EmiBadgeTone.SUCCESS
-                                                else -> EmiBadgeTone.WARNING
-                                            },
-                                            tokens = corpTokens,
-                                        )
-                                        ManagedDeviceStatus(
-                                            label = "Push delivery",
-                                            status = if (BuildConfig.PUSH_CONFIGURED) "Configured" else "Missing",
-                                            tone = if (BuildConfig.PUSH_CONFIGURED) EmiBadgeTone.INFO else EmiBadgeTone.WARNING,
-                                            tokens = corpTokens,
-                                        )
-                                        ManagedDeviceStatus(
-                                            label = "Recovery",
-                                            status = if (isFullLock) "Restriction active" else "IT ready",
-                                            tone = if (isFullLock) EmiBadgeTone.WARNING else EmiBadgeTone.NEUTRAL,
-                                            tokens = corpTokens,
-                                            showDivider = false,
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            OutlinedButton(
-                                                onClick = model::refresh,
-                                                enabled = !state.busy,
-                                                shape = RoundedCornerShape(EmiRadius.md),
-                                                border = BorderStroke(1.dp, corpTokens.border),
-                                                modifier = Modifier.weight(1f).height(48.dp),
-                                            ) {
-                                                if (state.busy) {
-                                                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                                                    Spacer(Modifier.width(6.dp))
-                                                }
-                                                Text("Refresh", maxLines = 1)
-                                            }
-                                            Button(
-                                                onClick = { showPermissions = true },
-                                                shape = RoundedCornerShape(EmiRadius.md),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = MaterialTheme.colorScheme.primary,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                                ),
-                                                modifier = Modifier.weight(1.3f).height(48.dp),
-                                            ) {
-                                                Text("Permissions & Setup", maxLines = 1)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            item {
-                                Surface(
-                                    shape = RoundedCornerShape(EmiRadius.xl),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, corpTokens.border),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(18.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier.size(30.dp).clip(CircleShape).background(corpTokens.infoSoft),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                EmiIcon(EmiIconKind.INFO, corpTokens.info, 16.dp)
-                                            }
-                                            Text("Management disclosure", style = MaterialTheme.typography.titleMedium)
-                                        }
-                                        Text(
-                                            "Your company manages this device. Recovery alerts are visible. A recovery location request requires your approval and permission from Android.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                            FilledTonalButton(
-                                                onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                                                shape = RoundedCornerShape(EmiRadius.md),
-                                                modifier = Modifier.fillMaxWidth().height(44.dp),
-                                            ) { Text("Allow recovery alerts") }
-                                        }
-                                        if (!locationGranted) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                                                },
-                                                shape = RoundedCornerShape(EmiRadius.md),
-                                                border = BorderStroke(1.dp, corpTokens.border),
-                                                modifier = Modifier.fillMaxWidth().height(44.dp),
-                                            ) { Text("Allow location while using Safety Guard") }
-                                        }
-                                        if (!batteryExempt) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    val req = Intent(
-                                                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                                        Uri.parse("package:${context.packageName}"),
-                                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                    val fallback = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                    runCatching { context.startActivity(req) }
-                                                        .onFailure { runCatching { context.startActivity(fallback) } }
-                                                },
-                                                shape = RoundedCornerShape(EmiRadius.md),
-                                                border = BorderStroke(1.dp, corpTokens.border),
-                                                modifier = Modifier.fillMaxWidth().height(44.dp),
-                                            ) { Text("Allow unrestricted background activity") }
-                                        }
-                                    }
-                                }
-                            }
-                            item {
-                                Surface(
-                                    shape = RoundedCornerShape(EmiRadius.xl),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, corpTokens.border),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(18.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        Text("Support and recovery", style = MaterialTheme.typography.titleMedium)
-                                        if (support.isNotBlank()) {
-                                            Button(
-                                                onClick = {
-                                                    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", support, null))) }
-                                                },
-                                                shape = RoundedCornerShape(EmiRadius.md),
-                                                modifier = Modifier.fillMaxWidth().height(46.dp),
-                                            ) {
-                                                EmiIcon(EmiIconKind.PHONE, MaterialTheme.colorScheme.onPrimary, 16.dp)
-                                                Spacer(Modifier.width(8.dp))
-                                                Text("Call company support · $support")
-                                            }
-                                        }
-                                        OutlinedButton(
-                                            onClick = {
-                                                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "112", null))) }
-                                            },
-                                            shape = RoundedCornerShape(EmiRadius.md),
-                                            border = BorderStroke(1.dp, corpTokens.danger.copy(alpha = 0.35f)),
-                                            modifier = Modifier.fillMaxWidth().height(46.dp),
-                                        ) {
-                                            EmiIcon(EmiIconKind.PHONE, corpTokens.danger, 16.dp)
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("Emergency dialer (112)", color = corpTokens.danger)
-                                        }
-                                        if (isFullLock && context is ComponentActivity) {
-                                            HorizontalDivider(color = corpTokens.border)
-                                            EmiTextField(
-                                                value = restoreCode,
-                                                onValueChange = { restoreCode = it },
-                                                label = "IT recovery code",
-                                            )
-                                            EmiPrimaryButton(
-                                                label = "Restore access",
-                                                enabled = restoreCode.isNotBlank() && !state.busy,
-                                                busy = state.busy,
-                                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                            ) {
-                                                model.tryEmergencyUnlock(context, restoreCode)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        // Use only the current normalized assignment, never stale loose employee preferences.
+                        val currentEnrollment = EmiguardDeviceAdminReceiver.enrolledAgreement(context)?.first
+                        val sameCachedProfile = currentEnrollment != null &&
+                            dpcPrefs.getString("cached_profile_loan_id", null) == currentEnrollment
+                        fun publicProfileValue(key: String, cached: String): String =
+                            visibleWorkValue(firstPolicy?.optString(key))
+                                ?: (if (firstPolicy == null && sameCachedProfile) visibleWorkValue(dpcPrefs.getString(cached, null)) else null)
+                                ?: ""
+                        val support = publicProfileValue("shop_phone", "cached_shop_phone")
+                        val company = publicProfileValue("shop_name", "cached_shop_name")
+                        val address = publicProfileValue("shop_address", "cached_shop_address")
+                        val asset = visibleWorkValue(firstPolicy?.optString("asset_ref"))
+                            ?: visibleWorkValue(firstPolicy?.optString("enrollment_reference"))
+                            ?: firstId.take(8).uppercase()
+                        val host = context as? ComponentActivity
+                        CorporateDeviceHome(
+                            state = state, themeMode = themeMode, company = company, address = address,
+                            employee = visibleWorkValue(firstAgreement?.optString("customer")),
+                            employeeCode = visibleWorkValue(firstPolicy?.optString("employee_code")),
+                            department = visibleWorkValue(firstPolicy?.optString("department")),
+                            device = visibleWorkValue(firstAgreement?.optString("device")).orEmpty(),
+                            asset = asset, restricted = isFullLock,
+                            registrationConfirmed = firstPolicy?.optString("management_mode") == "corporate_mdm",
+                            pushConfigured = BuildConfig.PUSH_CONFIGURED, supportPhone = support,
+                            onRefresh = model::refresh, onSetup = { showPermissions = true },
+                            onSupport = if (support.isBlank()) null else {
+                                { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", support, null))) }; Unit }
+                            },
+                            onEmergency = { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "112", null))) }; Unit },
+                            onRestore = if (host == null) null else { code: String -> model.tryEmergencyUnlock(host, code) },
+                        )
                         }
                     } else if (isFullLock) {
                         val lockShopName = firstPolicy?.optString("shop_name")?.takeIf { it.isNotBlank() && it != "null" }
@@ -1345,6 +1054,8 @@ private fun Portal(
                                     .format(java.util.Date(it))
                             } ?: "Waiting for sync",
                             busy = state.busy,
+                            showSavedData = state.offline || state.error != null,
+                            themeMode = themeMode,
                             onRefreshStatus = model::refresh,
                             onSubmitEmergencyCode = (context as? ComponentActivity)?.let { act ->
                                 { code -> model.tryEmergencyUnlock(act, code) }
