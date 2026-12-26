@@ -79,6 +79,19 @@ export const formatDisplayName = (raw: string): string => {
     .join(" ");
 };
 
+export const formatTitleCase = (raw: string): string => {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  return trimmed
+    .split(/\s+/)
+    .map((word) => {
+      if (!word) return word;
+      if (word.length > 1 && word === word.toUpperCase()) return word;
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(" ");
+};
+
 export const initials = (s: string) => {
   const source = formatDisplayName(s);
   return source

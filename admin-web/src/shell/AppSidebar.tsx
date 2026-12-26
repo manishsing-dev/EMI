@@ -1,7 +1,7 @@
 import { ChevronRight, ShieldCheck, Store, UserCheck, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Workspace } from "../shared/types/model";
-import { formatDisplayName, icons, initials, pages } from "./constants";
+import { formatDisplayName, formatTitleCase, icons, initials, pages } from "./constants";
 
 interface AppSidebarProps {
   menu: boolean;
@@ -40,6 +40,8 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const { signOut } = workspace;
   const displayName = formatDisplayName(workspace.user);
+  const workspaceLabel = formatTitleCase(workspace.name);
+  const roleLabel = formatTitleCase(role);
   const closeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -115,7 +117,7 @@ export function AppSidebar({
         <div className="shop">
           <Store aria-hidden="true" />
           <div>
-            {workspace.name}
+            {workspaceLabel}
             <small>{signOut ? "Staff workspace" : "Ahmedabad, IN"}</small>
           </div>
         </div>
@@ -161,7 +163,7 @@ export function AppSidebar({
           </span>
           <div title={workspace.user}>
             {displayName}
-            <small>{role}</small>
+            <small>{roleLabel}</small>
           </div>
           <ChevronRight aria-hidden="true" />
         </button>

@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Building2,
   Database,
   Headphones,
   Palette,
   Plug,
+  RotateCcw,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -14,12 +15,13 @@ import type { Row, Workspace } from "../../../shared/types/model";
 import { BranchAdmin } from "../../branches/pages/branches";
 import { CorporateWorkspaceSection } from "../../corporate/components/CorporateWorkspaceSection";
 import { DataManagement } from "../../data/pages/data-management";
+import { soleOwner, TestDevice } from "../../devices/pages/test-device";
 import { Staff } from "../../staff/pages/staff";
 import { GeneralSettingsPanel } from "../components/GeneralSettingsPanel";
 import { ComplianceSettings } from "./compliance-settings";
 import { Integrations } from "./integrations";
 
-type SettingsTab = "general" | "staff" | "branches" | "integrations" | "data";
+type SettingsTab = "general" | "staff" | "branches" | "test-device" | "integrations" | "data";
 type CorpTab = "branding" | "setup" | "team" | "reports" | "support";
 type SideMenuKey =
   | "company"
@@ -27,6 +29,7 @@ type SideMenuKey =
   | "team"
   | "integrations"
   | "data"
+  | "test-device"
   | "compliance"
   | "support";
 
@@ -85,9 +88,39 @@ export function SettingsPage({
   onReload,
   onGoInventory,
 }: SettingsPageProps) {
+  const [canReuseTestDevice, setCanReuseTestDevice] = useState(false);
+
+  const testDeviceEligible = Boolean(
+    owner &&
+      workspace.role === "owner" &&
+      workspace.staff &&
+      workspace.sales?.voidWrongSale &&
+      workspace.deviceFinancing,
+  );
+
+  useEffect(() => {
+    let active = true;
+    if (!testDeviceEligible || !workspace.staff) {
+      setCanReuseTestDevice(false);
+      return;
+    }
+    workspace.staff
+      .list()
+      .then((people) => {
+        if (active) setCanReuseTestDevice(soleOwner(people, workspace.user));
+      })
+      .catch(() => {
+        if (active) setCanReuseTestDevice(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [testDeviceEligible, workspace.staff, workspace.user, staffRevision]);
+
   const [sideKey, setSideKey] = useState<SideMenuKey>(() => {
     if (settingsTab === "integrations") return "integrations";
     if (settingsTab === "data") return "data";
+    if (settingsTab === "test-device") return "test-device";
     if (settingsTab === "staff" || settingsTab === "branches") return "team";
     return "company";
   });
@@ -108,6 +141,7 @@ export function SettingsPage({
     },
     { key: "integrations", label: "Integrations", icon: Plug, show: Boolean(workspace.integrations) },
     { key: "data", label: "Data management", icon: Database, show: owner },
+    { key: "test-device", label: "Reuse test device", icon: RotateCcw, show: canReuseTestDevice },
     { key: "compliance", label: "Compliance", icon: ShieldCheck, show: owner },
     { key: "support", label: "Support", icon: Headphones, show: owner },
   ];
@@ -123,6 +157,8 @@ export function SettingsPage({
       setSettingsTab("integrations");
     } else if (next === "data") {
       setSettingsTab("data");
+    } else if (next === "test-device") {
+      setSettingsTab("test-device");
     } else if (next === "team") {
       if (teamSub === "branches" && workspace.branchAdmin) setSettingsTab("branches");
       else if (workspace.staff) setSettingsTab("staff");
@@ -245,9 +281,6 @@ export function SettingsPage({
                 key={shop + "-" + branch}
                 revision={staffRevision}
                 workspace={workspace}
-                loans={list}
-                reload={onReload}
-                inventory={onGoInventory}
               />
             )}
             {teamSub === "branches" && workspace.branchAdmin && (
@@ -289,6 +322,15 @@ export function SettingsPage({
             }}
             onOpenAgreement={onOpenAgreement}
             onReload={onReload}
+          />
+        )}
+
+        {activeKey === "test-device" && canReuseTestDevice && (
+          <TestDevice
+            workspace={workspace}
+            loans={list}
+            reload={onReload}
+            inventory={onGoInventory}
           />
         )}
 

@@ -1717,8 +1717,8 @@
 }
 
 /* Light-mode form controls: keep inputs & selects bright and readable on light cards */
-:root[data-theme="light"] .app :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
-.app[data-theme="light"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+:root[data-theme="light"] .app :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):not(header input, header select, .ds-search input),
+.app[data-theme="light"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):not(header input, header select, .ds-search input) {
   background: var(--color-input-bg-alt);
   color: var(--text-primary);
   border: var(--border-width) solid var(--border-default);

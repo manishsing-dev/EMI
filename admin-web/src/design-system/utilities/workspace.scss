@@ -58,12 +58,383 @@
   min-inline-size: var(--control-touch-height);
 }
 
-/* Seamless transparent inner article so cards own their own elevation */
-.workspace-shell main>article {
+/* Seamless transparent inner article with compact, single-source vertical rhythm */
+.app.workspace-shell main>article {
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+  scroll-padding-block-start: calc(var(--header-h) + var(--space-4));
+}
+
+.app.workspace-shell main>article>.title {
+  padding-block-end: var(--space-3);
+  margin-block-end: 0;
+}
+
+.app.workspace-shell main>article.dashboard-page {
+  gap: var(--space-3);
+}
+
+/* ---- Unified Sticky Top Header Bar (One seamless container with hairline dividers) ---- */
+.app.workspace-shell main>header {
+  position: sticky;
+  inset-block-start: var(--space-2);
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  block-size: var(--header-h);
+  min-block-size: var(--header-h);
+  margin-block-end: var(--space-3);
+  padding: 0;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--p-shadow-sm);
+  overflow: hidden;
+}
+
+.app.workspace-shell main>header :is(.search, .branch, .header-theme-select) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  block-size: auto;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0 var(--space-3-5);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.app.workspace-shell main>header .search {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: none;
+  margin-inline-end: 0;
+  border-inline-start: var(--border-width) solid var(--border-subtle);
+}
+
+.app.workspace-shell main>header :is(.branch, .header-theme-select) {
+  position: relative;
+  flex: 0 0 auto;
+  gap: var(--space-1-5);
+  min-inline-size: 0;
+  max-inline-size: 220px;
+  padding-inline: var(--space-3-5) var(--space-3);
+  border-inline-start: var(--border-width) solid var(--border-subtle);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.app.workspace-shell main>header :is(.search, .branch, .header-theme-select):hover {
+  background: var(--surface-hover);
+}
+
+.app.workspace-shell main>header :is(.search, .branch, .header-theme-select):focus-within {
+  position: relative;
+  z-index: 1;
+  border-radius: 0;
+  background: var(--bg-surface-subtle);
+  box-shadow: inset 0 0 0 var(--border-width-strong) var(--border-focus);
+}
+
+.app.workspace-shell main>header :is(.search, .branch, .header-theme-select)>svg {
+  position: static;
+  flex: 0 0 auto;
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.app.workspace-shell main>header :is(.branch, .header-theme-select)>svg:last-child {
+  position: absolute;
+  inset-inline-end: var(--space-3);
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+}
+
+:root .app.workspace-shell main>header .search :is(input, input[type="search"]) {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1 1 auto;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 100%;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-width: 0;
+  border-radius: 0;
+  background: transparent;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  outline: none;
+  color: var(--text-primary);
+  font-size: var(--type-body-sm);
+  line-height: var(--p-leading-normal);
+}
+
+.app.workspace-shell main>header .search :is(input, input[type="search"])::placeholder {
+  color: var(--text-muted);
+}
+
+:root .app.workspace-shell main>header :is(.branch, .header-theme-select) select {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1 1 auto;
+  inline-size: auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  padding-inline-end: var(--space-6);
+  border: 0;
+  border-width: 0;
+  border-radius: 0;
+  background: transparent;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  outline: none;
+  color: var(--text-primary);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-medium);
+  line-height: var(--p-leading-normal);
+  cursor: pointer;
+}
+
+:root .app.workspace-shell main>header :is(.search input, .branch select, .header-theme-select select):hover,
+:root .app.workspace-shell main>header :is(.search input, .branch select, .header-theme-select select):focus,
+:root .app.workspace-shell main>header :is(.search input, .branch select, .header-theme-select select):focus-visible {
+  border: 0;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+}
+
+.app.workspace-shell main>header .search button[aria-label="Clear search"] {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  min-inline-size: var(--space-6);
+  min-block-size: var(--space-6);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+.app.workspace-shell main>header .search button[aria-label="Clear search"]:hover {
+  background: var(--surface-active);
+  color: var(--text-primary);
+}
+
+.app.workspace-shell main>header button:is(.nav-collapse, .mobile, .header-help-btn, .header-theme-btn, .bell) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  flex: 0 0 auto;
+  block-size: auto;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0 var(--space-3-5);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  box-shadow: none;
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-medium);
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.app.workspace-shell main>header button:is(.nav-collapse, .mobile) {
+  inline-size: calc(var(--control-touch-height) + var(--space-1));
+  min-inline-size: var(--control-touch-height);
+  padding: 0;
+}
+
+.app.workspace-shell main>header button.header-help-btn {
+  padding-inline: var(--space-3-5);
+  border-inline-start: var(--border-width) solid var(--border-subtle);
+}
+
+.app.workspace-shell main>header button.header-help-btn span {
+  color: inherit;
+  white-space: nowrap;
+}
+
+.app.workspace-shell main>header button:is(.header-theme-btn, .bell) {
+  inline-size: calc(var(--control-touch-height) + var(--space-1));
+  min-inline-size: var(--control-touch-height);
+  padding: 0;
+  border-inline-start: var(--border-width) solid var(--border-subtle);
+}
+
+.app.workspace-shell main>header button:is(.nav-collapse, .mobile, .header-help-btn, .header-theme-btn, .bell)>svg {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+}
+
+.app.workspace-shell main>header button:is(.nav-collapse, .mobile, .header-help-btn, .header-theme-btn, .bell):hover {
+  z-index: 1;
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.app.workspace-shell main>header button:is(.nav-collapse, .mobile, .header-help-btn, .header-theme-btn, .bell):focus-visible {
+  z-index: 2;
+  border-radius: 0;
+  outline: var(--border-width-strong) solid var(--border-focus);
+  outline-offset: calc(var(--p-border-2) * -1);
+}
+
+.app.workspace-shell main>header button:is(.nav-collapse, .mobile):focus-visible {
+  border-start-start-radius: var(--radius-lg);
+  border-end-start-radius: var(--radius-lg);
+}
+
+.app.workspace-shell main>header button.bell:focus-visible {
+  border-start-end-radius: var(--radius-lg);
+  border-end-end-radius: var(--radius-lg);
+}
+
+.app.workspace-shell main>header .bell i {
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-3);
+  border-color: var(--bg-surface);
+}
+
+@include bp.respond-up("mobile-nav") {
+  .app.workspace-shell main>header button.mobile {
+    display: none;
+  }
+
+  .app.workspace-shell .workspace-mobile-navigation > nav.mobile-bottom-nav {
+    display: none;
+  }
+}
+
+/* ---- Dashboard Section Tabs & Operations Snapshot Tightening ---- */
+.app.workspace-shell .dashboard-section-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  margin: 0;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-subtle);
+  box-shadow: none;
+}
+
+.app.workspace-shell .dashboard-section-tabs .ds-tab {
+  flex: 1 1 0;
+  justify-content: center;
+  min-inline-size: 0;
+  min-block-size: var(--tab-h);
+  padding: var(--space-1-5) var(--space-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-medium);
+  white-space: nowrap;
+}
+
+.app.workspace-shell .dashboard-section-tabs .ds-tab:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.app.workspace-shell .dashboard-section-tabs .ds-tab:is(.is-active, [aria-selected="true"]) {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+  color: var(--accent-text);
+  font-weight: var(--p-weight-semibold);
+  box-shadow: var(--p-shadow-xs);
+}
+
+.app.workspace-shell .dashboard-tab-panel {
+  margin-block-start: 0;
+}
+
+.app.workspace-shell .dashboard-overview-panels {
+  gap: var(--space-3);
+}
+
+.app.workspace-shell :is(.dashboard-portfolio, .dashboard-operations) {
+  gap: var(--space-2-5);
+  padding: var(--space-3-5);
+}
+
+.app.workspace-shell .dashboard-operations .ops-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  border-block-end: var(--border-width) solid var(--border-subtle);
+}
+
+.app.workspace-shell .dashboard-operations .ops-header-title {
+  display: grid;
+  gap: var(--space-0-5);
+  min-inline-size: 0;
+}
+
+.app.workspace-shell .dashboard-operations .ops-header h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--type-card-title);
+  font-weight: var(--p-weight-semibold);
+  line-height: var(--p-leading-snug);
+}
+
+.app.workspace-shell .dashboard-operations .ops .pulse-stats.ops-stats-rail {
+  gap: var(--space-2);
+  padding: var(--space-2) 0 0;
+}
+
+.app.workspace-shell .dashboard-operations .ops .pulse-stats.ops-stats-rail>button {
+  min-block-size: 0;
+  padding: var(--space-2-5) var(--space-3);
+  gap: var(--space-1);
+}
+
+.app.workspace-shell .dashboard-operations .ops-note {
+  padding-block-start: var(--space-2);
 }
 
 .workspace-shell :is(.mdm-table-wrap, .guard-table, .ds-datagrid-scroll, .table-scroll) {
@@ -79,7 +450,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-1);
   padding: var(--space-3);
-  margin-block-end: var(--space-3);
+  margin-block-end: 0;
   border: var(--border-width) solid var(--border-default);
   border-radius: var(--radius-xl);
   background: var(--bg-surface);
@@ -379,76 +750,198 @@
     padding-inline: max(var(--space-2), var(--safe-left)) max(var(--space-2), var(--safe-right));
   }
 
-  /* 2-row workspace header: Row 1 = menu + wide search + theme + bell, Row 2 = full branch + help */
+  /* Unified 2-row sticky workspace header: Row 1 = menu | search | help | bell, Row 2 = branch | theme */
   .app.workspace-shell main>header {
+    position: sticky;
+    inset-block-start: 0;
+    top: 0;
+    z-index: var(--z-sticky);
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "menu search theme bell"
-      "branch branch branch help";
-    height: auto;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2);
+      "menu search help bell"
+      "branch branch theme theme";
+    block-size: auto;
+    align-items: stretch;
+    gap: 0;
+    margin-block-end: var(--space-2);
+    padding: 0;
+    border-block-start: 0;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    background: var(--bg-surface);
+    box-shadow: var(--p-shadow-sm);
+    overflow: hidden;
   }
 
-  .workspace-shell main>header .nav-collapse {
+  .app.workspace-shell main>article {
+    padding: var(--space-3) var(--space-2) calc(var(--mobile-nav-clearance) + var(--safe-bottom));
+    scroll-padding-block-start: calc(var(--mobile-nav-clearance) + var(--space-4));
+    scroll-padding-block-end: calc(var(--mobile-nav-clearance) + var(--safe-bottom));
+  }
+
+  .app.workspace-shell .dashboard-section-tabs .ds-tab {
+    flex: 0 0 auto;
+    min-block-size: var(--control-touch-height);
+    padding-inline: var(--space-3);
+  }
+
+  .app.workspace-shell main>header .nav-collapse {
     display: none;
   }
 
-  .workspace-shell main>header .mobile {
+  .app.workspace-shell main>header .mobile {
     grid-area: menu;
     display: inline-grid;
     place-items: center;
+    border-radius: 0;
   }
 
-  .workspace-shell main>header .search {
+  .app.workspace-shell main>header .search {
     grid-area: search;
     min-inline-size: 0;
     inline-size: 100%;
     max-inline-size: none;
+    margin-inline-end: 0;
+    block-size: var(--control-touch-height);
+    min-block-size: var(--control-touch-height);
+    padding-inline: var(--space-2-5);
+    border-inline-start: var(--border-width) solid var(--border-subtle);
   }
 
-  .workspace-shell main>header .header-theme-btn {
-    grid-area: theme;
-  }
-
-  .workspace-shell main>header .bell {
-    grid-area: bell;
-  }
-
-  .workspace-shell main>header .header-help-btn {
+  .app.workspace-shell main>header .header-help-btn {
     grid-area: help;
     padding: 0;
     justify-content: center;
+    border-inline-start: var(--border-width) solid var(--border-subtle);
+    border-radius: 0;
   }
 
-  .workspace-shell main>header .header-help-btn span {
+  .app.workspace-shell main>header .header-help-btn span {
     display: none;
+  }
+
+  .app.workspace-shell main>header .bell {
+    grid-area: bell;
+    margin-inline-start: 0;
+    border-inline-start: var(--border-width) solid var(--border-subtle);
+    border-radius: 0;
   }
 
   .app.workspace-shell main>header .branch {
     grid-area: branch;
+    block-size: var(--control-touch-height);
     min-block-size: var(--control-touch-height);
     inline-size: 100%;
     max-inline-size: none;
+    padding-inline: var(--space-3);
+    border-inline-start: 0;
+    border-block-start: var(--border-width) solid var(--border-subtle);
   }
 
-  .app.workspace-shell main>header .branch select {
+  .app.workspace-shell main>header .header-theme-select {
+    grid-area: theme;
+    block-size: var(--control-touch-height);
+    min-block-size: var(--control-touch-height);
     inline-size: 100%;
-    min-block-size: var(--control-touch-height);
+    max-inline-size: none;
+    padding-inline: var(--space-3);
+    border-inline-start: var(--border-width) solid var(--border-subtle);
+    border-block-start: var(--border-width) solid var(--border-subtle);
   }
 
-  .workspace-shell main>header button:is(.mobile, .bell, .header-theme-btn, .header-help-btn, .lc-help-btn) {
+  :root .app.workspace-shell main>header :is(.branch, .header-theme-select) select {
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
+  .app.workspace-shell main>header button:is(.mobile, .bell, .header-theme-btn, .header-help-btn, .lc-help-btn) {
+    block-size: var(--control-touch-height);
     min-block-size: var(--control-touch-height);
+    inline-size: var(--control-touch-height);
     min-inline-size: var(--control-touch-height);
   }
 
-  /* Auto-sizing mobile bottom dock (handles 4 or 5 nav items cleanly) */
+  /* Flush viewport-bottom mobile navigation dock (overrides legacy retail.css pill offsets & blur) */
+  .app.workspace-shell .workspace-mobile-navigation > nav.mobile-bottom-nav,
   .workspace-shell .mobile-bottom-nav {
+    position: fixed;
+    inset-block-start: auto;
+    inset-block-end: 0;
+    inset-inline: 0;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: var(--z-nav);
+    display: grid;
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: var(--p-space-0-5);
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-block-size: var(--mobile-nav-h);
+    margin: 0;
+    padding: var(--space-1-5) var(--space-2) calc(var(--space-1-5) + var(--safe-bottom));
+    border: 0;
+    border-block-start: var(--border-width) solid var(--border-default);
+    border-radius: 0;
+    background: var(--bg-surface);
+    box-shadow: var(--p-shadow-md);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transform: none;
+  }
+
+  .app.workspace-shell .workspace-mobile-navigation > nav.mobile-bottom-nav .mobile-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--p-space-0-5);
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--control-touch-height);
+    padding: var(--space-1) var(--space-1);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--type-micro);
+    font-weight: var(--p-weight-medium);
+    line-height: var(--p-leading-tight);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: none;
+    transition:
+      background-color var(--motion-fast),
+      color var(--motion-fast);
+  }
+
+  .app.workspace-shell .workspace-mobile-navigation > nav.mobile-bottom-nav .mobile-nav-item span {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .app.workspace-shell .workspace-mobile-navigation > nav.mobile-bottom-nav .mobile-nav-item:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+  }
+
+  .app.workspace-shell .workspace-mobile-navigation > nav.mobile-bottom-nav .mobile-nav-item.is-active {
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+    font-weight: var(--p-weight-semibold);
+    box-shadow: inset 0 var(--p-border-2) 0 var(--accent-primary);
+  }
+
+  .app.workspace-shell .workspace-mobile-navigation > nav.mobile-bottom-nav .mobile-nav-item:focus-visible {
+    outline: var(--border-width-strong) solid var(--border-focus);
+    outline-offset: calc(var(--p-border-2) * -1);
   }
 
   .workspace-shell .quick-action-grid .quick-action-tile strong {
@@ -548,5 +1041,373 @@
   .app.workspace-shell .directory .directory-tools:not(.workers-filter-bar .directory-tools) .view-switch {
     grid-area: 1 / 2;
     justify-self: end;
+  }
+}
+
+/* ==========================================================================
+   Payments Page — KPI Strip, Unified Cards, Scrollable Chips & Toolbar
+   Strictly token-driven (0 or var(--*) only) for Light/Dark & Density modes.
+   ========================================================================== */
+.app.workspace-shell .workers-kpi-strip.payments-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  inline-size: 100%;
+  max-inline-size: 100%;
+}
+
+.app.workspace-shell .workers-kpi-card.payments-kpi-card {
+  display: grid;
+  grid-template-rows: auto auto auto;
+  align-content: space-between;
+  justify-items: stretch;
+  gap: var(--space-1-5);
+  min-inline-size: 0;
+  padding: var(--card-pad-sm);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-align: start;
+  box-shadow: var(--p-shadow-xs);
+  transition:
+    border-color var(--motion-fast),
+    background-color var(--motion-fast),
+    box-shadow var(--motion-fast);
+}
+
+.app.workspace-shell button.workers-kpi-card.payments-kpi-card {
+  cursor: pointer;
+}
+
+.app.workspace-shell button.workers-kpi-card.payments-kpi-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.app.workspace-shell button.workers-kpi-card.payments-kpi-card[aria-pressed="true"] {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 var(--p-border-2) var(--color-focus-halo);
+}
+
+.app.workspace-shell .payments-kpi-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1-5);
+  min-inline-size: 0;
+}
+
+.app.workspace-shell .payments-kpi-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-inline-size: 0;
+  color: var(--text-secondary);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+  white-space: normal;
+}
+
+.app.workspace-shell .payments-kpi-icon {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.app.workspace-shell .payments-kpi-icon[data-tone="warning"] {
+  color: var(--status-warning-text);
+}
+
+.app.workspace-shell .payments-kpi-icon[data-tone="danger"] {
+  color: var(--status-danger-text);
+}
+
+.app.workspace-shell .payments-kpi-icon[data-tone="success"] {
+  color: var(--status-success-text);
+}
+
+.app.workspace-shell .payments-kpi-icon[data-tone="info"] {
+  color: var(--status-info-text);
+}
+
+.app.workspace-shell .payments-kpi-badge {
+  flex: 0 1 auto;
+  max-inline-size: 100%;
+  white-space: nowrap;
+}
+
+.app.workspace-shell .payments-kpi-card strong.payments-kpi-value {
+  color: var(--text-primary);
+  font-size: var(--type-amount-md);
+  font-weight: var(--p-weight-bold);
+  line-height: var(--p-leading-tight);
+  letter-spacing: var(--p-tracking-tight);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.app.workspace-shell .payments-kpi-card span.payments-kpi-sub {
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+  font-weight: var(--p-weight-regular);
+  white-space: normal;
+}
+
+/* Unified Payments Cards (Header + Filter Rail + Toolbar + Content) */
+.app.workspace-shell section.panel.payments-card {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--p-shadow-xs);
+}
+
+.app.workspace-shell .payments-card-head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  padding: var(--card-pad);
+  border-block-end: var(--border-width) solid var(--border-subtle);
+}
+
+.app.workspace-shell .payments-card-head-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.app.workspace-shell .payments-card-head h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--type-card-title);
+  font-weight: var(--p-weight-semibold);
+  line-height: var(--p-leading-snug);
+}
+
+/* Horizontally scrollable status pills with accessible focus padding */
+.app.workspace-shell .payments-filter-pills {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  max-inline-size: 100%;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-0-5, var(--p-space-0-5));
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline: var(--space-2);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.app.workspace-shell .payments-filter-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.app.workspace-shell .payments-filter-pills .filter-pill:focus-visible,
+.app.workspace-shell .payments-filter-pills .filter-reset-btn:focus-visible {
+  outline: var(--border-width-strong) solid var(--border-focus);
+  outline-offset: var(--p-border-2);
+}
+
+/* Payments DataView Toolbar — single-row desktop, stacked mobile */
+.app.workspace-shell .payments-dataview {
+  gap: 0;
+  min-inline-size: 0;
+}
+
+.app.workspace-shell .payments-dataview .ds-dataview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2-5, var(--space-3));
+  padding: var(--space-3) var(--card-pad);
+  border-block-end: var(--border-width) solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.app.workspace-shell .payments-dataview .ds-dataview-toolbar-main,
+.app.workspace-shell .payments-dataview .payments-toolbar-group {
+  display: contents;
+}
+
+.app.workspace-shell .payments-dataview .payments-toolbar-count {
+  order: 1;
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  white-space: nowrap;
+}
+
+.app.workspace-shell .payments-dataview .payments-toolbar-search {
+  order: 2;
+  flex: 1 1 220px;
+  min-inline-size: 0;
+  max-inline-size: 320px;
+  min-block-size: var(--control-field-height);
+  border-color: var(--border-default);
+}
+
+.app.workspace-shell .payments-dataview .ds-dataview-toolbar > .ds-view-toggle {
+  order: 3;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.app.workspace-shell .payments-dataview .payments-toolbar-sort {
+  order: 4;
+  flex: 0 0 auto;
+  inline-size: auto;
+  min-inline-size: 132px;
+  max-inline-size: 200px;
+  min-block-size: var(--control-field-height);
+}
+
+/* Flush inner tables & grid cards inside Payments cards */
+.app.workspace-shell .payments-dataview > .scroll {
+  border: 0;
+  border-radius: 0;
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.app.workspace-shell .payments-dataview > .ds-entity-grid {
+  padding: var(--card-pad);
+}
+
+.app.workspace-shell .payments-dataview > .ds-state-box {
+  padding: var(--space-8) var(--card-pad);
+}
+
+.app.workspace-shell .payments-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.app.workspace-shell .payments-more-btn {
+  margin: var(--space-3) var(--card-pad);
+  justify-self: center;
+}
+
+@include bp.respond-up("lg") {
+  .app.workspace-shell .payments-filter-pills {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
+@include bp.respond-down("mobile-nav") {
+  .app.workspace-shell .workers-kpi-strip.payments-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .app.workspace-shell .payments-filter-pills :is(.filter-pill, .filter-reset-btn) {
+    min-block-size: var(--control-touch-height);
+    padding-inline: var(--space-3);
+  }
+
+  .app.workspace-shell .payments-dataview .ds-dataview-toolbar > .ds-view-toggle button {
+    inline-size: var(--control-touch-height);
+    block-size: var(--control-touch-height);
+    min-block-size: var(--control-touch-height);
+  }
+}
+
+@include bp.respond-down("sm") {
+  .app.workspace-shell .workers-kpi-card.payments-kpi-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-3);
+    gap: var(--space-1);
+  }
+
+  .app.workspace-shell .payments-kpi-head {
+    display: contents;
+  }
+
+  .app.workspace-shell .payments-kpi-label {
+    order: 1;
+  }
+
+  .app.workspace-shell .payments-kpi-card strong.payments-kpi-value {
+    order: 2;
+    font-size: var(--type-section-title);
+  }
+
+  .app.workspace-shell .payments-kpi-card span.payments-kpi-sub {
+    order: 3;
+  }
+
+  .app.workspace-shell .payments-kpi-badge {
+    order: 4;
+    justify-self: start;
+    margin-block-start: var(--space-1);
+  }
+
+  .app.workspace-shell .payments-card-head {
+    padding: var(--space-3);
+  }
+
+  .app.workspace-shell .payments-dataview .ds-dataview-toolbar {
+    padding: var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .app.workspace-shell .payments-dataview .payments-toolbar-search {
+    order: 1;
+    flex: 1 0 100%;
+    max-inline-size: none;
+    min-block-size: var(--control-touch-height);
+  }
+
+  .app.workspace-shell .payments-dataview .payments-toolbar-count {
+    order: 2;
+    margin-inline-end: auto;
+  }
+
+  .app.workspace-shell .payments-dataview .ds-dataview-toolbar > .ds-view-toggle {
+    order: 3;
+    margin-inline-start: 0;
+  }
+
+  .app.workspace-shell .payments-dataview .payments-toolbar-sort {
+    order: 4;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 160px;
+    min-block-size: var(--control-touch-height);
+  }
+
+  .app.workspace-shell .payments-dataview > .ds-state-box {
+    padding: var(--space-6) var(--space-3);
+  }
+
+  .app.workspace-shell .payments-dataview .ds-state-action,
+  .app.workspace-shell .payments-empty-actions {
+    inline-size: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .app.workspace-shell .payments-empty-actions .ds-btn {
+    inline-size: 100%;
+    min-block-size: var(--control-touch-height);
+    justify-content: center;
+  }
+
+  .app.workspace-shell main > article > .title button.primary {
+    min-block-size: var(--control-touch-height);
   }
 }

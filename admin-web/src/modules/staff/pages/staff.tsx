@@ -1,4 +1,3 @@
-import { soleOwner, TestDevice } from "../../devices/pages/test-device";
 import { useEffect, useState, type FormEvent } from "react";
 import { Shield, UserCog } from "lucide-react";
 import { StatusBadge } from "../../../design-system";
@@ -7,15 +6,9 @@ import type { Workspace, Row } from "../../../shared/types/model";
 export function Staff({
   workspace,
   revision,
-  loans,
-  reload,
-  inventory,
 }: {
   workspace: Workspace;
   revision: number;
-  loans: Row[];
-  reload: () => Promise<void>;
-  inventory: () => void;
 }) {
   const [people, show] = useState<Row[]>([]);
   const [error, fail] = useState("");
@@ -56,17 +49,6 @@ export function Staff({
 
   return (
     <div className="admin-section-stack">
-      {workspace.role === "owner" &&
-        workspace.sales?.voidWrongSale &&
-        workspace.deviceFinancing &&
-        soleOwner(people, workspace.user) && (
-          <TestDevice
-            workspace={workspace}
-            loans={loans}
-            reload={reload}
-            inventory={inventory}
-          />
-        )}
       <section className="panel admin-card-panel">
         <div className="admin-panel-head">
           <div>

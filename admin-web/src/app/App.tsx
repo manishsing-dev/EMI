@@ -95,7 +95,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
   const [voidWizardOpen, setVoidWizardOpen] = useState(false);
   const [revealToken, setRevealToken] = useState(false);
   const [inventoryIntegrationEnabled, setInventoryIntegrationEnabled] = useState<boolean>(() => readInventoryIntegrationSetting());
-  const [settingsTab, setSettingsTab] = useState<"general" | "staff" | "branches" | "integrations" | "data">("general");
+  const [settingsTab, setSettingsTab] = useState<"general" | "staff" | "branches" | "test-device" | "integrations" | "data">("general");
   const [enrollFilter, setEnrollFilter] = useState("");
   const [showSaleDevice, setShowSaleDevice] = useState(true);
   const [releaseShortcut, setReleaseShortcut] = useState(false);
@@ -220,6 +220,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
     <AppShell
       dark={dark}
       compact={compact}
+      density={density}
       menuOpen={menu}
       pageKey={page}
       pageClassName={page === 0 ? "dashboard-page" : undefined}
@@ -310,7 +311,15 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
         page={page} saleView={saleView} setSaleView={setSaleView} workspace={workspace} rows={rows} list={list} today={today}
         weekOut={weekOut} filter={filter} select={select} count={count} limit={limit} owner={owner} clerk={clerk}
         enrollFilter={enrollFilter} setEnrollFilter={setEnrollFilter} currentMonthOnly={currentMonthOnly}
-        setCurrentMonthOnly={setCurrentMonthOnly} visibleLedger={visibleLedger} person={person} accounts={accounts}
+        setCurrentMonthOnly={setCurrentMonthOnly} visibleLedger={visibleLedger} ledger={ledger}
+        emiCount={emiList.length} branch={branch} search={search}
+        onSearchChange={(val) => { find(val); limit(12); }}
+        onClearBranch={() => { setBranch(""); limit(12); }}
+        onRecordPayment={launch}
+        onCreateSale={() => { pick(""); setRegistrationPrefill(undefined); setIssuedToken(""); setEnrollmentEdit(false); show("New sale"); }}
+        onViewSales={() => go(3)}
+        onOpenDataImport={() => { setSettingsTab("data"); go(7); }}
+        person={person} accounts={accounts}
         history={history} open={open} onShowSaleDevice={() => setShowSaleDevice(true)}
       />
       {page === 5 && <DisputesPage cases={cases} list={list} renderTable={renderTable} renderPerson={person} />}

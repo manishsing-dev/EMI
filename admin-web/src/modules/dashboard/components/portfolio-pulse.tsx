@@ -153,8 +153,8 @@ export function PortfolioPulse({
           <h2>{showInsights ? "Collections & reports" : "Your shop summary"}</h2>
           <p>
             {showInsights
-              ? "See how much each branch collected and how plans are doing."
-              : "Tap any box below to open that list."}
+              ? "Branch collection totals and agreement health."
+              : "Select a metric to filter records."}
           </p>
         </div>
       </div>

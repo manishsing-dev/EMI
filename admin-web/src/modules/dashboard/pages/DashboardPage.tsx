@@ -247,12 +247,6 @@ export function DashboardPage({
             />
             {owner && workspace.summary && (
               <section className="dashboard-widget dashboard-operations">
-                <div className="dashboard-widget-heading">
-                  <div>
-                    <span className="dashboard-eyebrow">DEVICE &amp; CASH</span>
-                    <h2>Operations snapshot</h2>
-                  </div>
-                </div>
                 <Operations
                   key={branch}
                   branch={branch}

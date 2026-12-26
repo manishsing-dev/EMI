@@ -81,8 +81,11 @@ export function Operations({
   ];
   return (
     <section className="pulse ops">
-      <div className="row pad ops-header">
-        <h2>Phones &amp; cash tills</h2>
+      <div className="ops-header">
+        <div className="ops-header-title">
+          <span className="dashboard-eyebrow">Device &amp; cash</span>
+          <h2>Operations snapshot</h2>
+        </div>
         <small className="ops-timestamp">
           {branch || "All branches"} ·{" "}
           {new Date(data.asOf).toLocaleTimeString("en-IN", {
@@ -100,7 +103,7 @@ export function Operations({
         ))}
       </div>
       <small className="ops-note">
-        Shows recorded setup status only. A missing signal does not mean a phone is locked.
+        Recorded setup status only · missing signal does not confirm lock.
       </small>
     </section>
   );

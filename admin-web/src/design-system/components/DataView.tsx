@@ -269,6 +269,7 @@ export interface DataViewProps<T> {
   loading?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
+  emptyState?: ReactNode;
   footer?: ReactNode;
   className?: string;
 }
@@ -287,6 +288,7 @@ export function DataView<T>({
   loading = false,
   emptyTitle = "No matching records",
   emptyDescription,
+  emptyState,
   footer,
   className,
 }: DataViewProps<T>) {
@@ -329,7 +331,7 @@ export function DataView<T>({
           </div>
         )
       ) : items.length === 0 ? (
-        <EmptyState title={emptyTitle} description={emptyDescription} />
+        emptyState ?? <EmptyState title={emptyTitle} description={emptyDescription} />
       ) : activeView === "grid" ? (
         <div className="ds-entity-grid">
           {items.map((item) => (
