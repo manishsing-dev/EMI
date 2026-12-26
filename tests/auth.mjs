@@ -101,6 +101,11 @@ try {
     }
     if (path.endsWith("/token")) {
       const body = request.postDataJSON();
+      // Refresh keeps the level reached by the fixture's last verified challenge.
+      if (body.refresh_token) {
+        assert.equal(body.refresh_token, "fixture-only");
+        return send(session(access ? "aal2" : "aal1"));
+      }
       if (body.password === "wrong-password")
         return route.fulfill({
           status: 400,
@@ -427,7 +432,7 @@ try {
   await click("Send verification email");
   await page.getByRole("status").waitFor();
   await page.goto(server.resolvedUrls.local[0] + "?code=test-signup");
-  await click("Show QR code");
+  await click("Generate QR code");
   await page.getByLabel("Authenticator code").fill("123456");
   await click("Verify code");
   await page.locator(".dashboard-page").waitFor();
@@ -475,14 +480,14 @@ try {
   );
   await page.getByLabel("Authenticator code").fill("123456");
   await click("Verify code");
-  await page.getByRole("heading", { name: "New password" }).waitFor();
+  await page.getByRole("heading", { name: "Set new password" }).waitFor();
   await page.reload();
-  await page.getByRole("heading", { name: "New password" }).waitFor();
+  await page.getByRole("heading", { name: "Set new password" }).waitFor();
   await page
     .getByLabel("Password", { exact: true })
     .fill("new-fictional-password");
   await page.getByLabel("Confirm password").fill("new-fictional-password");
-  await click("Save password");
+  await click("Save new password");
   await page.getByText("Staff sign in").waitFor();
   assert.ok(changedPassword);
   assert.equal(reads, 0);
@@ -509,7 +514,7 @@ try {
     assert.equal(access, false);
     await click("Verify code");
     if (role === "revoked") {
-      await page.getByText("Shop access required").waitFor();
+      await page.getByText("Workspace access required").waitFor();
       assert.equal(await page.locator(".shop").count(), 0);
       await click("Sign out");
       await page.reload();
@@ -685,7 +690,7 @@ try {
       await panel.getByText(/test sale archived/).waitFor();
       assert.equal((await rows("select sold from devices where id=$1",[trial.device_id]))[0].sold,false);
       await click("View inventory");
-      await page.getByLabel("Filter by status").selectOption("Available");
+      await page.getByRole("group", { name: "Filter by status" }).getByRole("button", { name: "Available", exact: true }).click();
       await page.getByText("Reuse handset", { exact: true }).waitFor();
       await click("Settings");
       await settingsMenu.getByRole("button", { name: "Integrations", exact: true }).click();

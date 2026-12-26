@@ -9,7 +9,11 @@ const server = await createServer({
   server: { watch: null, hmr: false, host: "127.0.0.1", port: 5199 },
 });
 await server.listen();
-const browser = await chromium.launch({ channel: "msedge" });
+const browser = await chromium.launch(
+  process.env.TEST_BROWSER_PATH
+    ? { executablePath: process.env.TEST_BROWSER_PATH }
+    : { channel: "msedge" },
+);
 try {
   const page = await browser.newPage();
   page.on("pageerror", (e) => console.log(e.message));
@@ -158,7 +162,7 @@ try {
   await form.getByRole("checkbox").check();
   await click("Reverse payment");
   await form.getByRole("tab", { name: "EMI & Payments", exact:true }).click();
-  await form.getByRole("button", {name:/^History/}).click();
+  await form.getByRole("tab", {name:"History", exact:true}).click();
   await form.getByText("REV-", { exact: false }).first().waitFor();
   await form.getByRole("tab", { name: "Overview" }).click();
   await form.getByRole("tab", {name:"Actions",exact:true}).click();
