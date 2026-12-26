@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "../utilities/format";
-import { DensityMode } from "../providers/theme";
+import { DensityMode, useDesignSystem } from "../providers/theme";
 
 export interface AppShellProps {
   dark: boolean;
@@ -39,6 +39,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pageRef = useRef<HTMLElement>(null);
+  const { resolvedTheme } = useDesignSystem();
 
   // Lock background scroll while the mobile navigation drawer is open
   useEffect(() => {
@@ -57,8 +58,8 @@ export function AppShell({
 
   return (
     <div
-      className={cn("app", "workspace-shell", dark && "dark")}
-      data-theme={dark ? "dark" : "light"}
+      className={cn("app", "workspace-shell", resolvedTheme === "dark" && "dark")}
+      data-theme={resolvedTheme}
       data-compact={compact}
       data-density={density}
       data-menu-open={menuOpen ? "true" : "false"}

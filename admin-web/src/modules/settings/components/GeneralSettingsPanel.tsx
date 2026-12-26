@@ -48,9 +48,11 @@ export function GeneralSettingsPanel({
             value={themeMode}
             onChange={(e) => setThemeMode(e.target.value as ThemeMode)}
           >
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="ocean">Ocean</option>
+            <option value="editorial">Editorial</option>
             <option value="system">System default</option>
-            <option value="light">Light theme</option>
-            <option value="dark">Dark theme</option>
           </Select>
         </Field>
         <Field label="Display density" htmlFor="settings-density">

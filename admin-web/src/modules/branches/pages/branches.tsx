@@ -434,7 +434,7 @@ export function BranchWorkspace({
   logout: () => void;
 }) {
   const tabsId = useId();
-  const { isDark, toggleTheme } = useDesignSystem();
+  const { isDark, resolvedTheme, toggleTheme } = useDesignSystem();
   const [data, set] = useState<BranchData>();
   const [busy, lock] = useState(false);
   const [error, fail] = useState("");
@@ -607,7 +607,7 @@ export function BranchWorkspace({
   return (
     <div
       className={`app branch-app${isDark ? " dark" : ""}`}
-      data-theme={isDark ? "dark" : "light"}
+      data-theme={resolvedTheme}
     >
       <header className="branch-topbar">
         <div className="branch-topbar-brand">

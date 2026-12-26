@@ -58,7 +58,7 @@ export function PlatformSuperAdminPage({
 }: PlatformSuperAdminPageProps) {
   const tabsId = useId();
   const [localTab, setLocalTab] = useState<PlatformTab>("overview");
-  const { isDark } = useDesignSystem();
+  const { isDark, resolvedTheme } = useDesignSystem();
   const platformTab = controlledTab ?? localTab;
   const setPlatformTab = setControlledTab ?? setLocalTab;
 
@@ -168,7 +168,7 @@ export function PlatformSuperAdminPage({
     return (
       <main
         className={isDark ? "app platform-shell dark" : "app platform-shell"}
-        data-theme={isDark ? "dark" : "light"}
+        data-theme={resolvedTheme}
       >
         <PageHeader
           title="EMIGuard"

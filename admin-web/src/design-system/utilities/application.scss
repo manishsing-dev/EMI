@@ -4713,57 +4713,130 @@ body,
   color: var(--color-text-primary);
 }
 
-/* Fixed 256px light/theme-aware sidebar with white rounded active nav item */
+/* Fixed 256px light/theme-aware sidebar cleanly docked with zero overlap */
 @media (min-width: 901px) {
-  .app:not(.is-nav-collapsed) aside#workspace-sidebar {
+  .app:not(.is-nav-collapsed):not([data-compact="true"]) aside#workspace-sidebar {
     width: 256px;
     padding: var(--space-5);
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
     background: var(--color-rail-bg);
     border-inline-end: var(--border-width) solid var(--color-rail-border);
     color: var(--color-rail-text);
   }
+
+  .app:not(.is-nav-collapsed):not([data-compact="true"]) > main.workspace-main {
+    margin-inline-start: 256px;
+    width: calc(100% - 256px);
+  }
 }
 
-.app aside#workspace-sidebar :is(a, button.nav-item, nav button) {
+.app aside#workspace-sidebar {
+  background: var(--color-rail-bg);
+  color: var(--color-rail-text);
+  border-inline-end: var(--border-width) solid var(--color-rail-border);
+}
+
+.app aside#workspace-sidebar :is(.brand, .shop, .account, .account-btn) {
+  color: var(--color-rail-text);
+}
+
+.app aside#workspace-sidebar :is(.shop, .account) {
+  background: var(--color-rail-elevated);
+  border: var(--border-width) solid var(--color-rail-border);
+  border-radius: var(--p-radius-md);
+}
+
+.app aside#workspace-sidebar :is(.brand svg, .shop svg) {
+  color: var(--color-rail-accent);
+}
+
+.app aside#workspace-sidebar :is(small, .nav-group-label, h6, h5) {
+  color: var(--color-rail-text-muted);
+}
+
+.app aside#workspace-sidebar :is(a, button:not(.signout):not(.workspace-menu-close)) {
   border-radius: var(--p-radius-md);
   color: var(--color-rail-text-muted);
   font-weight: var(--p-weight-medium);
   transition: background var(--motion-fast), color var(--motion-fast), box-shadow var(--motion-fast);
 }
 
-.app aside#workspace-sidebar :is(a, button.nav-item, nav button):hover {
+.app aside#workspace-sidebar :is(a, button:not(.signout):not(.workspace-menu-close)):hover {
   background: var(--color-rail-hover);
   color: var(--color-rail-text);
 }
 
-.app aside#workspace-sidebar :is(a[aria-current="page"], button[aria-current="page"], .active, .is-active) {
+.app aside#workspace-sidebar :is(a[aria-current="page"], button[aria-current="page"], button.active, .is-active),
+.app aside#workspace-sidebar :is(a[aria-current="page"], button[aria-current="page"], button.active, .is-active) span {
   background: var(--color-rail-active);
   color: var(--color-rail-text);
   font-weight: var(--p-weight-semibold);
+}
+
+.app aside#workspace-sidebar :is(a[aria-current="page"], button[aria-current="page"], button.active, .is-active) {
   box-shadow: var(--p-shadow-xs);
 }
 
-.app aside#workspace-sidebar :is(a[aria-current="page"], button[aria-current="page"], .active, .is-active) svg {
+.app aside#workspace-sidebar :is(a[aria-current="page"], button[aria-current="page"], button.active, .is-active) span {
+  box-shadow: none;
+  background: transparent;
+}
+
+.app aside#workspace-sidebar :is(a[aria-current="page"], button[aria-current="page"], button.active, .is-active) svg {
   color: var(--color-rail-accent);
 }
 
+.app aside#workspace-sidebar button.signout {
+  background: var(--color-rail-elevated);
+  color: var(--color-rail-text);
+  border: var(--border-width) solid var(--color-rail-border);
+  border-radius: var(--p-radius-md);
+}
+
 /* Slim 60px top header with theme selector */
+.app > main > header,
 .app > div > header,
 .app header {
   min-height: 60px;
+  padding-inline: var(--space-6);
   background: var(--color-surface);
   border-block-end: var(--border-width) solid var(--color-border-default);
 }
 
+.app header .search {
+  border: var(--border-width) solid var(--color-border-default);
+  border-radius: var(--p-radius-md);
+  background: var(--color-input-bg);
+}
+
+.app header .search input {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
 .app header .header-theme-select {
   min-width: 0;
+  padding-inline: var(--space-3);
 }
 
 /* Main content breathing room: 32px horizontal, 24px top on desktop */
+.app,
+.app > main,
+.app .workspace-main,
+.app #workspace-content {
+  background: var(--color-bg-primary);
+  background-image: none;
+  color: var(--color-text-primary);
+}
+
 @media (min-width: 901px) {
-  .app main {
+  .app .workspace-page,
+  .app #workspace-content {
     padding: var(--space-6) var(--space-8) var(--space-8);
-    background: var(--color-bg-primary);
   }
 }
 
@@ -4798,8 +4871,10 @@ body,
   border-radius: var(--p-radius-full);
 }
 
-/* Buttons & fields: 12px radius; primary CTA #111827 with white text */
-.app :is(button.primary, a.primary) {
+/* Buttons & fields: 12px radius; primary CTA #111827 (Indigo in dark) with white text */
+.app :is(button.primary, a.primary),
+.app.dark :is(button.primary, a.primary),
+.app.dark .primary {
   background: var(--color-action-primary-bg);
   color: var(--color-action-primary-fg);
   border: var(--border-width) solid var(--color-action-primary-border);
@@ -4807,7 +4882,14 @@ body,
   font-weight: var(--p-weight-semibold);
 }
 
-.app :is(button.primary, a.primary):hover:not(:disabled) {
+.app :is(button.primary, a.primary) svg,
+.app.dark :is(button.primary, a.primary) svg,
+.app.dark .primary svg {
+  color: var(--color-action-primary-fg);
+}
+
+.app :is(button.primary, a.primary):hover:not(:disabled),
+.app.dark :is(button.primary, a.primary):hover:not(:disabled) {
   background: var(--color-action-primary-hover);
   border-color: var(--color-action-primary-hover);
 }
@@ -4823,17 +4905,41 @@ body,
   border-radius: var(--p-radius-md);
 }
 
-/* Active tabs & selected filter pills use Indigo accent */
+/* Active tabs & selected filter pills use Indigo accent with crisp padding */
 .app .dashboard-section-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1-5);
   border-radius: var(--p-radius-lg);
   border: var(--border-width) solid var(--color-border-default);
   background: var(--color-surface);
+}
+
+.app .dashboard-section-tabs .ds-tab {
+  flex: 1 0 auto;
+  justify-content: center;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--p-radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-sm);
+  font-weight: var(--p-weight-medium);
+  white-space: nowrap;
+}
+
+.app .dashboard-section-tabs .ds-tab:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
 }
 
 .app .dashboard-section-tabs .ds-tab:is(.is-active, [aria-selected="true"]) {
   background: var(--color-accent);
   color: var(--color-text-on-accent);
   border-radius: var(--p-radius-md);
+  font-weight: var(--p-weight-semibold);
 }
 
 .app :is(.pill, .ds-pill, .status-filter-pill):is(.active, .is-active, [aria-pressed="true"]) {

@@ -3,8 +3,10 @@
    Applied on [data-theme="editorial"]
    ========================================================================== */
 
+:root[data-theme="editorial"],
+:root[data-theme="editorial"] .app,
 [data-theme="editorial"],
-[data-theme="editorial"] .app {
+.app[data-theme="editorial"] {
   color-scheme: light;
 
   --color-bg-primary: var(--p-editorial-canvas);
@@ -34,6 +36,11 @@
   --color-text-primary: var(--p-editorial-ink);
   --color-text-secondary: var(--p-editorial-muted);
   --color-text-muted: var(--p-editorial-muted);
+  --color-text-subtle: var(--p-editorial-muted);
+  --color-text-inverse: var(--p-editorial-surface);
+  --color-text-on-accent: var(--p-neutral-0);
+  --color-text-on-hero: var(--p-editorial-surface);
+  --color-text-on-hero-muted: var(--p-editorial-border);
   --color-text-link: var(--p-editorial-accent);
 
   --color-accent: var(--p-editorial-accent);
@@ -46,18 +53,44 @@
   --color-action-primary-hover: var(--p-editorial-accent-hover);
   --color-action-primary-fg: var(--p-editorial-surface);
   --color-action-primary-border: var(--p-editorial-ink);
+  --color-action-primary-icon: var(--p-editorial-surface);
 
   --color-action-brand-bg: var(--p-editorial-accent);
   --color-action-brand-hover: var(--p-editorial-accent-hover);
   --color-action-brand-fg: var(--p-neutral-0);
 
+  --color-action-secondary-bg: var(--p-editorial-surface);
+  --color-action-secondary-hover: var(--p-editorial-subtle);
+  --color-action-secondary-fg: var(--p-editorial-ink);
+  --color-action-secondary-border: var(--p-editorial-border);
+
   --color-border-default: var(--p-editorial-border);
   --color-border-subtle: var(--p-editorial-border);
+  --color-border-strong: var(--p-editorial-muted);
   --color-focus-ring: var(--p-editorial-accent);
 
   --color-input-bg: var(--p-neutral-0);
+  --color-input-bg-alt: var(--p-editorial-canvas);
   --color-input-border: var(--p-editorial-border);
+  --color-input-border-hover: var(--p-editorial-muted);
   --color-input-border-focus: var(--p-editorial-accent);
+  --color-input-placeholder: var(--p-editorial-muted);
+
+  --color-hero-bg: var(--p-editorial-ink);
+  --color-hero-fg: var(--p-editorial-surface);
+  --color-hero-muted: var(--p-editorial-border);
+  --color-hero-border: var(--p-editorial-ink);
+  --color-hero-track: var(--p-editorial-muted);
+
+  --surface-canvas-glow: none;
+  --color-card-glass: var(--p-editorial-surface);
+  --color-card-inset: var(--p-editorial-canvas);
+  --color-card-hairline: var(--p-editorial-border);
+  --color-nav-glass: var(--p-editorial-surface);
+  --shadow-card: var(--p-shadow-xs);
+  --shadow-soft-card: var(--p-shadow-xs);
+  --shadow-pill-active: var(--p-shadow-xs);
+  --entity-card-banner-bg: linear-gradient(135deg, var(--p-editorial-soft) 0%, var(--p-editorial-canvas) 100%);
 }
 
 [data-theme="editorial"] :is(h1, h2, h3, .ds-page-title, .ds-section-title) {

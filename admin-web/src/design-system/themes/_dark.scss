@@ -23,17 +23,17 @@
   --color-surface-active: var(--p-neutral-750);
   --color-surface-selected: var(--p-brand-900);
 
-  /* ---- Navigation Rail ---- */
-  --color-rail-bg: var(--p-rail-950);
-  --color-rail-elevated: var(--p-rail-900);
-  --color-rail-hover: var(--p-rail-800);
-  --color-rail-active: var(--p-rail-750);
-  --color-rail-border: var(--p-rail-700);
-  --color-rail-text: var(--p-rail-50);
-  --color-rail-text-muted: var(--p-rail-300);
-  --color-rail-text-subtle: var(--p-rail-400);
-  --color-rail-accent: var(--p-amber-300);
-  --color-rail-scrollbar: var(--p-rail-600);
+  /* ---- Navigation Rail (Midnight Slate) ---- */
+  --color-rail-bg: var(--p-neutral-950);
+  --color-rail-elevated: var(--p-neutral-900);
+  --color-rail-hover: var(--p-neutral-850);
+  --color-rail-active: var(--p-neutral-800);
+  --color-rail-border: var(--p-neutral-800);
+  --color-rail-text: var(--p-neutral-50);
+  --color-rail-text-muted: var(--p-neutral-400);
+  --color-rail-text-subtle: var(--p-neutral-500);
+  --color-rail-accent: var(--p-indigo-400);
+  --color-rail-scrollbar: var(--p-neutral-700);
 
   /* ---- Text (Clear 4-Tier Contrast Hierarchy) ---- */
   --color-text-primary: var(--p-neutral-50);
@@ -42,7 +42,7 @@
   --color-text-subtle: var(--p-neutral-400);
   --color-text-disabled: var(--p-neutral-500);
   --color-text-inverse: var(--p-neutral-900);
-  --color-text-on-accent: var(--p-brand-950);
+  --color-text-on-accent: var(--p-neutral-0);
   --color-text-on-hero: var(--p-neutral-50);
   --color-text-on-hero-muted: var(--p-rail-300);
   --color-text-link: var(--p-brand-300);
@@ -127,21 +127,21 @@
   --color-skeleton-base: var(--p-neutral-800);
   --color-skeleton-shine: var(--p-neutral-700);
 
-  --color-hero-bg: var(--p-rail-800);
+  --color-hero-bg: var(--p-neutral-850);
   --color-hero-fg: var(--color-text-on-hero);
   --color-hero-muted: var(--color-text-on-hero-muted);
-  --color-hero-border: var(--p-rail-700);
-  --color-hero-track: var(--p-rail-700);
-  --color-hero-glow: rgba(255, 189, 82, 0.22);
+  --color-hero-border: var(--p-neutral-700);
+  --color-hero-track: var(--p-neutral-700);
+  --color-hero-glow: var(--p-brand-focus-halo-dark);
 
-  --color-card-hover-border: var(--p-brand-400);
+  --color-card-hover-border: var(--p-indigo-400);
   --shadow-card: var(--p-shadow-dark-sm);
   --shadow-elevated: var(--p-shadow-dark-md);
   --shadow-popover: var(--p-shadow-dark-lg);
   --shadow-dialog: var(--p-shadow-dark-xl);
 
   /* ---- Charts ---- */
-  --color-chart-1: var(--p-brand-400);
+  --color-chart-1: var(--p-indigo-400);
   --color-chart-2: var(--p-amber-300);
   --color-chart-3: var(--p-rose-400);
   --color-chart-4: var(--p-emerald-400);
@@ -164,26 +164,22 @@
 
   /* ---- Entity Card Banner ---- */
   --entity-card-banner-bg: linear-gradient(135deg,
-      var(--p-rail-800) 0%,
-      var(--p-brand-900) 52%,
-      var(--p-teal-900) 100%);
-  --entity-card-chip-bg: rgba(16, 24, 32, 0.78);
+      var(--p-neutral-900) 0%,
+      var(--p-indigo-900) 100%);
+  --entity-card-chip-bg: rgba(16, 24, 32, 0.85);
   --entity-card-chip-fg: var(--p-neutral-50);
   --entity-card-chip-border: var(--p-neutral-700);
   --entity-card-avatar-ring: var(--p-neutral-850);
   --entity-card-shadow: var(--p-shadow-dark-sm);
 
   /* ---- Glass & Atmosphere Compatibility Tokens ---- */
-  --surface-canvas-glow:
-    radial-gradient(ellipse 80% 48% at 15% -5%, rgba(35, 107, 96, 0.22), transparent 62%),
-    radial-gradient(ellipse 68% 42% at 92% 8%, rgba(168, 132, 58, 0.12), transparent 58%),
-    radial-gradient(ellipse 60% 45% at 55% 100%, rgba(15, 76, 69, 0.18), transparent 64%);
-  --color-card-glass: rgba(32, 44, 53, 0.94);
-  --color-card-inset: rgba(16, 24, 32, 0.55);
-  --color-card-hairline: rgba(128, 181, 170, 0.14);
-  --color-nav-glass: rgba(23, 33, 43, 0.96);
+  --surface-canvas-glow: none;
+  --color-card-glass: var(--p-neutral-850);
+  --color-card-inset: var(--p-neutral-900);
+  --color-card-hairline: var(--p-neutral-700);
+  --color-nav-glass: var(--p-neutral-950);
   --color-on-primary-soft: rgba(255, 255, 255, 0.2);
   --shadow-soft-card: var(--p-shadow-soft-dark);
-  --shadow-pill-active: var(--p-shadow-pill-active);
+  --shadow-pill-active: var(--p-shadow-dark-sm);
   --radius-card-soft: var(--p-radius-2xl);
 }

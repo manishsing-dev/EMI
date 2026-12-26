@@ -21,9 +21,11 @@ export function AppearanceSelect() {
         value={themeMode}
         onChange={(event) => setThemeMode(event.target.value as ThemeMode)}
       >
-        <option value="system">System</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
+        <option value="ocean">Ocean</option>
+        <option value="editorial">Editorial</option>
+        <option value="system">System</option>
       </Select>
     </div>
   );

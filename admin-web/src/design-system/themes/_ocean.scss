@@ -3,8 +3,10 @@
    Applied on [data-theme="ocean"]
    ========================================================================== */
 
+:root[data-theme="ocean"],
+:root[data-theme="ocean"] .app,
 [data-theme="ocean"],
-[data-theme="ocean"] .app {
+.app[data-theme="ocean"] {
   color-scheme: light;
 
   --color-bg-primary: var(--p-ocean-canvas);
@@ -34,6 +36,11 @@
   --color-text-primary: var(--p-ocean-ink);
   --color-text-secondary: var(--p-ocean-muted);
   --color-text-muted: var(--p-ocean-muted);
+  --color-text-subtle: var(--p-ocean-muted);
+  --color-text-inverse: var(--p-neutral-0);
+  --color-text-on-accent: var(--p-neutral-0);
+  --color-text-on-hero: var(--p-neutral-0);
+  --color-text-on-hero-muted: var(--p-ocean-soft);
   --color-text-link: var(--p-ocean-accent);
 
   --color-accent: var(--p-ocean-accent);
@@ -46,16 +53,42 @@
   --color-action-primary-hover: var(--p-ocean-accent-hover);
   --color-action-primary-fg: var(--p-neutral-0);
   --color-action-primary-border: var(--p-ocean-ink);
+  --color-action-primary-icon: var(--p-neutral-0);
 
   --color-action-brand-bg: var(--p-ocean-accent);
   --color-action-brand-hover: var(--p-ocean-accent-hover);
   --color-action-brand-fg: var(--p-neutral-0);
 
+  --color-action-secondary-bg: var(--p-ocean-surface);
+  --color-action-secondary-hover: var(--p-ocean-subtle);
+  --color-action-secondary-fg: var(--p-ocean-ink);
+  --color-action-secondary-border: var(--p-ocean-border);
+
   --color-border-default: var(--p-ocean-border);
   --color-border-subtle: var(--p-ocean-border);
+  --color-border-strong: var(--p-ocean-muted);
   --color-focus-ring: var(--p-ocean-accent);
 
   --color-input-bg: var(--p-neutral-0);
+  --color-input-bg-alt: var(--p-ocean-canvas);
   --color-input-border: var(--p-ocean-border);
+  --color-input-border-hover: var(--p-ocean-muted);
   --color-input-border-focus: var(--p-ocean-accent);
+  --color-input-placeholder: var(--p-ocean-muted);
+
+  --color-hero-bg: var(--p-ocean-ink);
+  --color-hero-fg: var(--p-neutral-0);
+  --color-hero-muted: var(--p-ocean-soft);
+  --color-hero-border: var(--p-ocean-ink);
+  --color-hero-track: var(--p-ocean-accent-hover);
+
+  --surface-canvas-glow: none;
+  --color-card-glass: var(--p-ocean-surface);
+  --color-card-inset: var(--p-ocean-canvas);
+  --color-card-hairline: var(--p-ocean-border);
+  --color-nav-glass: var(--p-ocean-surface);
+  --shadow-card: var(--p-shadow-xs);
+  --shadow-soft-card: var(--p-shadow-xs);
+  --shadow-pill-active: var(--p-shadow-xs);
+  --entity-card-banner-bg: linear-gradient(135deg, var(--p-ocean-soft) 0%, var(--p-ocean-canvas) 100%);
 }
