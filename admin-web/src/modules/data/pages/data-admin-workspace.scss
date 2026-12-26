@@ -1,0 +1,58 @@
+.app .data-admin-workspace {
+  min-inline-size: 0;
+  .data-summary-panel { min-inline-size: 0; }
+  .dm-summary-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(calc(var(--space-10) * 3), 1fr);
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    background: var(--bg-surface);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    gap: 0;
+    &::-webkit-scrollbar { display: none; }
+  }
+  .dm-summary-cell {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    scroll-snap-align: start;
+    & + .dm-summary-cell { border-inline-start: var(--border-width) solid var(--border-subtle); }
+    strong { font-size: var(--type-card-title); }
+  }
+  .dm-toolbar { flex-wrap: nowrap; gap: var(--space-2); }
+  .dm-toolbar .ds-search { flex: 1; min-inline-size: 0; }
+  .dm-toolbar .ds-search input { min-inline-size: 0; inline-size: 100%; }
+  .dm-toolbar button { flex-shrink: 0; }
+  .ds-tabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; &::-webkit-scrollbar { display: none; } }
+  .dm-row {
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    overflow-wrap: anywhere;
+    gap: var(--space-2);
+  }
+  .dm-row-title { font-size: var(--type-body); }
+}
+.app .data-archive-dialog {
+  border-radius: var(--radius-xl);
+  padding: var(--space-4);
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-subtle);
+  max-inline-size: calc(100% - var(--space-4));
+  max-block-size: calc(100dvh - var(--space-4));
+  h2 { margin: 0; font-size: var(--type-section-title); }
+  > p { color: var(--text-secondary); font-size: var(--type-label); }
+  .archive-fields { gap: var(--space-3); }
+  .archive-list { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+  .archive-list .check { padding: var(--space-2); margin: 0; align-items: flex-start; }
+}
+@media (max-width: 700px) {
+  .app .data-admin-workspace {
+    .dm-toggle-row button { inline-size: 100%; }
+    .dm-row { align-items: flex-start; }
+  }
+}

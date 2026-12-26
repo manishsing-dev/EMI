@@ -1,3 +1,4 @@
+import "./data-admin-workspace.scss";
 import { useRef, useState } from "react";
 import type { Row } from "../../../shared/types/model";
 type Kind = "customer" | "device";
@@ -51,6 +52,7 @@ export function Archive({
       </button>
       {notice && <p role="status">{notice}</p>}
       <dialog
+        className="data-archive-dialog"
         ref={dialog}
         aria-label={action + " records"}
         onCancel={(e) => {

@@ -754,3 +754,61 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Keep assets and section navigation compact on a handheld display. */
+.mdm-body {
+  min-inline-size: 0;
+  gap: var(--space-3);
+}
+
+.mdm-tab-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.mdm-tab-toolbar > * {
+  min-inline-size: 0;
+}
+
+@media (max-width: 900px) {
+  .mdm-kpis {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(var(--corporate-nav-min-width), 1fr);
+    gap: var(--space-2);
+    min-inline-size: 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: none;
+  }
+
+  .mdm-kpis::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mdm-kpis > * {
+    scroll-snap-align: start;
+  }
+}
+
+@media (max-width: 560px) {
+  .mdm-body {
+    padding-block-start: var(--space-2);
+  }
+
+  .mdm-card {
+    padding: var(--space-3);
+  }
+}
+
+.mdm-tab-toolbar .ds-tabs {
+  max-inline-size: 100%;
+  scrollbar-width: none;
+}
+
+.mdm-tab-toolbar .ds-tabs::-webkit-scrollbar {
+  display: none;
+}

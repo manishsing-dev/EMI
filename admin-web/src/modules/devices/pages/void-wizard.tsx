@@ -1,3 +1,4 @@
+import "./device-operations.scss";
 import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, ShieldCheck, X } from "lucide-react";
 import type { Row, Workspace } from "../../../shared/types/model";

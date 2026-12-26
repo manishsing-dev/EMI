@@ -7,6 +7,7 @@ import "../admin-web/src/design-system/utilities/design-system.css";
 import "../admin-web/src/styles/style.css";
 import "../admin-web/src/styles/retail.css";
 import "../admin-web/src/design-system/utilities/shared-components.scss";
+import "./portal.css";
 import { money, date } from "../admin-web/src/shared/components/charts";
 import { connect } from "../admin-web/src/shared/lib/hosted";
 import { OwnerQr } from "../admin-web/src/modules/finance/pages/owner-qr";
@@ -186,7 +187,7 @@ function Portal() {
 
         {mode === "live" && supabase ? (
           <>
-            <section className="panel">
+            <section className="panel borrower-access-panel">
               <h1>My EMI &amp; Device Status</h1>
               <p>
                 Enter the Agreement ID and read-only access code provided by your shop (no email or
@@ -222,8 +223,8 @@ function Portal() {
 
             {live && (
               <>
-                <section className="panel">
-                  <div className="row">
+                <section className="panel borrower-balance-panel">
+                  <div className="row borrower-device-heading">
                     <div>
                       <small>{live.shop_name} · As of {date(live.as_of, true)}</small>
                       <h2>
@@ -270,7 +271,7 @@ function Portal() {
                 <section className="panel">
                   <h2>Installment schedule</h2>
                   {live.schedule.map((x) => (
-                    <p className="row" key={x.seq}>
+                    <p className="row borrower-ledger-row" key={x.seq}>
                       <span>#{x.seq} · {date(x.day, true)}</span>
                       <b>{money(x.amount)}</b>
                     </p>
@@ -281,7 +282,7 @@ function Portal() {
                   <h2>Recorded payments &amp; reversals</h2>
                   {!live.entries.length && <p>No payments recorded yet.</p>}
                   {live.entries.map((x) => (
-                    <p className="row" key={x.reference}>
+                    <p className="row borrower-ledger-row" key={x.reference}>
                       <span>
                         {date(x.day, true)} · {x.reference}
                         {x.mode ? ` · ${x.mode.toUpperCase()}` : ""}
@@ -324,7 +325,7 @@ function Portal() {
           </>
         ) : (
           <>
-            <section className="panel">
+            <section className="panel borrower-access-panel">
               <h1>My statement</h1>
               <p>
                 Offline demo viewer · Open a fictional statement exported from EMIGuard
@@ -360,7 +361,7 @@ function Portal() {
             </section>
             {data && (
               <>
-                <section className="panel">
+                <section className="panel borrower-balance-panel">
                   <small>Outstanding as of {date(data.asOf, true)}</small>
                   <strong className="statement-balance">
                     {money(
@@ -374,9 +375,11 @@ function Portal() {
                     Price {money(data.price)} · Down {money(data.deposit)} · Fees{" "}
                     {money(data.fee)} · {data.rate} annually
                   </p>
+                </section>
+                <section className="panel">
                   <h2>Installments</h2>
                   {data.schedule.map((x, i) => (
-                    <p className="row" key={i}>
+                    <p className="row borrower-ledger-row" key={i}>
                       {date(x.day, true)}
                       <span>
                         {money(x.amount)}
@@ -389,7 +392,7 @@ function Portal() {
                   <h2>Receipts and reversals</h2>
                   {!data.receipts.length && <p>No payments recorded.</p>}
                   {data.receipts.map((x, i) => (
-                    <p className="row" key={i}>
+                    <p className="row borrower-ledger-row" key={i}>
                       {date(x.day, true)} · {x.number}
                       <b>{money(x.amount)}</b>
                     </p>

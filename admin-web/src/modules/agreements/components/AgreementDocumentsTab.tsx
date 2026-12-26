@@ -39,11 +39,9 @@ export function AgreementDocumentsTab({
               </p>
             </div>
           </div>
-          <FinancialCopy
-            api={workspace.documents}
-            kind="agreement"
-            source={current.id}
-          />
+          <div className="agreement-document-content">
+            <FinancialCopy api={workspace.documents} kind="agreement" source={current.id} />
+          </div>
         </section>
       )}
 
@@ -149,11 +147,9 @@ export function AgreementDocumentsTab({
               </h3>
             </div>
           </div>
-          <KycFiles
-            key={current.customer}
-            customer={current.customer}
-            api={workspace.documents}
-          />
+          <div className="agreement-document-content agreement-kyc-content">
+            <KycFiles key={current.customer} customer={current.customer} api={workspace.documents} />
+          </div>
         </section>
       )}
     </div>

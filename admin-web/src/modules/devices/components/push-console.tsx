@@ -1,3 +1,4 @@
+import "../pages/device-operations.scss";
 import { useState, useEffect, useRef } from "react";
 import type { Row } from "../../../shared/types/model";
 type Dispatch = {
@@ -84,7 +85,7 @@ export function PushConsole({
   }
   return (
     <>
-      <section className="panel">
+      <section className="panel push-diagnostics-workspace">
         <div className="row">
           <h2>Push diagnostics</h2>
           <button
@@ -109,6 +110,11 @@ export function PushConsole({
             available.
           </p>
         )}
+        {data && <div className="push-diagnostics-metrics">
+          <div><span>Registered</span><strong>{registered.length}</strong></div>
+          <div><span>Recent requests</span><strong>{jobs.length}</strong></div>
+          <div><span>Authenticated reads</span><strong>{jobs.filter((job) => job.synced_at).length}</strong></div>
+        </div>}
         {registered.length > 0 && (
           <div className="shift-tools">
             <label>
@@ -144,13 +150,13 @@ export function PushConsole({
           authenticated read. Check Device financing for command results.
         </small>
       </section>
-      <section>
-        <div className="pad">
+      <section className="push-diagnostics-workspace">
+        <div className="push-diagnostics-heading">
           <h2>Latest delivery attempts</h2>
           <small>Filtered from the 50 most recent shop requests · IST</small>
         </div>
         {jobs.length ? (
-          <div className="scroll">
+          <div className="scroll device-operations-table">
             <table>
               <thead>
                 <tr>
@@ -172,19 +178,19 @@ export function PushConsole({
               <tbody>
                 {jobs.map((j) => (
                   <tr key={j.id}>
-                    <td>{models.get(j.loan)}</td>
-                    <td>{j.reason}</td>
-                    <td>{stamp(j.requested)}</td>
-                    <td>{j.state}</td>
-                    <td>{j.attempts}</td>
-                    <td>
+                    <td data-label="Device">{models.get(j.loan)}</td>
+                    <td data-label="Trigger">{j.reason}</td>
+                    <td data-label="Requested">{stamp(j.requested)}</td>
+                    <td data-label="State">{j.state}</td>
+                    <td data-label="Attempts">{j.attempts}</td>
+                    <td data-label="Next retry">
                       {j.state === "waiting" && j.attempts
                         ? stamp(j.next_attempt)
                         : "—"}
                     </td>
-                    <td>{stamp(j.accepted_at)}</td>
-                    <td>{stamp(j.synced_at)}</td>
-                    <td>{j.error_code || "—"}</td>
+                    <td data-label="Accepted">{stamp(j.accepted_at)}</td>
+                    <td data-label="Authenticated read">{stamp(j.synced_at)}</td>
+                    <td data-label="Error">{j.error_code || "—"}</td>
                   </tr>
                 ))}
               </tbody>

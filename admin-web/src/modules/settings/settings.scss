@@ -1,0 +1,235 @@
+@use "../../design-system/tokens/breakpoint-tools" as bp;
+
+/* Settings sections share the same compact, theme-aware workspace rhythm. */
+.app .settings-shell.settings-polished {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+
+  .settings-side-nav {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: var(--space-1);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    box-shadow: none;
+  }
+
+  .settings-side-nav::-webkit-scrollbar,
+  .settings-subnav::-webkit-scrollbar { display: none; }
+
+  .settings-side-nav > button {
+    flex: 0 0 auto;
+    justify-content: center;
+    inline-size: auto;
+    min-inline-size: min-content;
+    min-block-size: var(--control-touch-height);
+    padding: var(--space-2) var(--space-3);
+    white-space: nowrap;
+    overflow-wrap: normal;
+    border-radius: var(--radius-md);
+  }
+
+  .settings-side-nav > button:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: calc(-1 * var(--focus-ring-offset));
+  }
+
+  .settings-content {
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .settings-content > *,
+  .settings-content :is(.settings-card, .provider-card, .settings-grid, .settings-card-head) > * {
+    min-inline-size: 0;
+  }
+
+  .settings-content > :is(.settings-stack, form) {
+    max-inline-size: none;
+  }
+
+  .settings-account {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    border: var(--border-width) solid var(--border-subtle);
+    background: var(--entity-card-banner-bg);
+    overflow-wrap: anywhere;
+  }
+
+  .settings-account-summary,
+  .settings-account-footer {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .settings-account-footer {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding-block-start: var(--space-3);
+    border-top: var(--border-width) solid var(--border-subtle);
+  }
+
+  .settings-account-avatar {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    inline-size: var(--control-touch-height);
+    block-size: var(--control-touch-height);
+    color: var(--accent-primary);
+    border-radius: var(--radius-full);
+    background: var(--bg-surface);
+    border: var(--border-width) solid var(--border-subtle);
+  }
+
+  .settings-general-head h2 {
+    font-size: var(--type-section-title);
+    font-weight: var(--p-weight-semibold);
+  }
+
+  .settings-general-status {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    margin: 0;
+    line-height: var(--p-leading-snug);
+    font-size: var(--type-label);
+    color: var(--status-success-text);
+
+    svg { flex-shrink: 0; }
+    &[data-connected="false"] { color: var(--text-secondary); }
+  }
+
+  .settings-card, .settings-stack, .integrations {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .settings-card, .integrations {
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    border-color: var(--border-subtle);
+  }
+
+  .settings-card-head {
+    align-items: center;
+    gap: var(--space-3);
+    padding-block-end: var(--space-3);
+    border-color: var(--border-subtle);
+
+    h2 {
+      font-size: var(--type-card-title);
+      line-height: var(--p-leading-snug);
+      font-weight: var(--p-weight-semibold);
+      color: var(--text-primary);
+    }
+    p {
+      margin-block-start: var(--space-1);
+      font-size: var(--type-body-sm);
+      line-height: var(--p-leading-normal);
+      color: var(--text-secondary);
+    }
+  }
+
+  .settings-icon {
+    inline-size: var(--control-field-height);
+    block-size: var(--control-field-height);
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+  }
+
+  .settings-grid {
+    gap: var(--space-3);
+    label {
+      gap: var(--space-1);
+      font-size: var(--type-label);
+      color: var(--text-secondary);
+    }
+  }
+
+  .settings-inline-field {
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+
+  .settings-tip,
+  .settings-footer {
+    border-radius: var(--radius-md);
+    border: var(--border-width) solid var(--border-subtle);
+    padding: var(--space-3);
+    gap: var(--space-3);
+  }
+
+  .settings-tip {
+    background: var(--bg-surface-subtle);
+    color: var(--text-secondary);
+    font-size: var(--type-body-sm);
+    line-height: var(--p-leading-normal);
+  }
+
+  .settings-footer {
+    background: var(--bg-surface);
+    .settings-feedback { flex: 1 1 auto; }
+    .settings-save-btn {
+      min-inline-size: var(--control-touch-height);
+      height: auto;
+      min-block-size: var(--control-touch-height);
+      padding-inline: var(--space-4);
+      margin-inline-start: auto;
+    }
+    .settings-alert {
+      font-size: var(--type-body-sm);
+      gap: var(--space-2);
+    }
+  }
+
+  .integrations {
+    > :is(h2,p), fieldset, .provider-actions { margin: 0; }
+    .provider-list { gap: var(--space-3); }
+    .provider-card {
+      gap: var(--space-2);
+      padding: var(--space-3);
+      border-radius: var(--radius-md);
+    }
+
+    .provider-actions {
+      margin-block-start: var(--space-3);
+      gap: var(--space-2);
+    }
+
+    details {
+      margin: 0;
+      padding-block-start: var(--space-3);
+    }
+  }
+
+  @include bp.respond-down("sm") {
+    .settings-card, .settings-account, .integrations { padding: var(--space-3); }
+    .settings-grid { grid-template-columns: minmax(0, 1fr); }
+    .settings-card-head {
+      align-items: flex-start;
+      flex-wrap: nowrap;
+
+      .settings-head-main { flex: 1 1 auto; }
+      &:has(.financing-state-pill) { flex-wrap: wrap; }
+    }
+    .settings-side-nav > button { padding-inline: var(--space-3); }
+    .settings-account-footer > button { margin-inline-start: auto; }
+    .settings-footer .settings-feedback { flex-basis: 100%; }
+    .provider-actions > button { flex: 1 1 auto; }
+  }
+}

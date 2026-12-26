@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import "./new-sale-wizard.scss";
 import {
   Camera,
   Check,
@@ -70,11 +71,11 @@ type NewSaleWizardProps = {
   onCancel: () => void;
 };
 
-const STEP_TITLES: Array<{ step: WizardStep; label: string }> = [
-  { step: 1, label: "Device User" },
-  { step: 2, label: "Device" },
-  { step: 3, label: "Enrollment QR" },
-  { step: 4, label: "Review & Save" },
+const STEP_TITLES: Array<{ step: WizardStep; label: string; shortLabel: string; description: string }> = [
+  { step: 1, label: "Device User", shortLabel: "User", description: "Find an existing user or enter the new user's details." },
+  { step: 2, label: "Device", shortLabel: "Device", description: "Choose a device from stock or capture its details." },
+  { step: 3, label: "Enrollment QR", shortLabel: "QR", description: "Select the sale type and prepare device setup." },
+  { step: 4, label: "Review & Save", shortLabel: "Review", description: "Confirm the sale, payment terms and customer acceptance." },
 ];
 
 const ENROLLMENT_STATES: EnrollmentStatus[] = [
@@ -173,6 +174,8 @@ export function NewSaleWizard({
   useEffect(() => {
     const dialog = wizardRef.current?.closest("dialog");
     if (dialog) dialog.scrollTop = 0;
+    const panel = wizardRef.current?.querySelector(".wizard-panel");
+    if (panel) panel.scrollTop = 0;
   }, [step]);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -885,11 +888,11 @@ export function NewSaleWizard({
       : serial.trim().toUpperCase();
 
   return (
-    <div ref={wizardRef} className="wizard-shell">
+    <div ref={wizardRef} className="wizard-shell new-sale-polished">
       <progress className="sale-progress" value={step} max={STEP_TITLES.length}
         aria-label="Sale progress" aria-valuetext={`Step ${step} of ${STEP_TITLES.length}`} />
       <nav className="sale-wizard-stepper" aria-label="New sale steps">
-        {STEP_TITLES.map(({ step: s, label }) => {
+        {STEP_TITLES.map(({ step: s, label, shortLabel }) => {
           const active = step === s;
           const done = step > s;
           return (
@@ -898,6 +901,7 @@ export function NewSaleWizard({
               type="button"
               className={`sale-wizard-step ${active ? "active" : ""} ${done ? "done" : ""}`}
               aria-current={active ? "step" : undefined}
+              aria-label={`Step ${s}: ${label}${done ? ", completed" : ""}`}
               onClick={() => {
                 if (s <= step || !validateStep(step)) {
                   setError("");
@@ -907,6 +911,7 @@ export function NewSaleWizard({
             >
               <span className="sale-wizard-step-number">{done ? <Check size={13} /> : s}</span>
               <span className="sale-wizard-step-label">{label}</span>
+              <span className="sale-wizard-step-short" aria-hidden="true">{shortLabel}</span>
             </button>
           );
         })}
@@ -914,6 +919,11 @@ export function NewSaleWizard({
 
       {step === 1 && (
         <section className="wizard-panel" aria-label="Device User lookup and entry">
+          <div className="wizard-stage-head">
+            <span className="wizard-kicker">Step 1 of 4</span>
+            <h3>{STEP_TITLES[0].label}</h3>
+            <p>{STEP_TITLES[0].description}</p>
+          </div>
           {registration ? (
             <div className="returning-card">
               <div className="row">
@@ -1060,6 +1070,7 @@ export function NewSaleWizard({
                 </div>
               )}
 
+              <h4 className="wizard-section-title">Contact details</h4>
               <div className="fields">
                 <label>
                   Full name
@@ -1117,7 +1128,8 @@ export function NewSaleWizard({
                   placeholder="e.g. Sales / Field"
                 />
               </label>
-              <div className="two">
+              <h4 className="wizard-section-title">Photo &amp; signature</h4>
+              <div className="two wizard-capture-grid">
                 <label>
                   Device User photo (camera or upload)
                   <input
@@ -1214,6 +1226,11 @@ export function NewSaleWizard({
 
       {step === 2 && (
         <section className="wizard-panel" aria-label="Device capture">
+          <div className="wizard-stage-head">
+            <span className="wizard-kicker">Step 2 of 4</span>
+            <h3>{STEP_TITLES[1].label}</h3>
+            <p>{STEP_TITLES[1].description}</p>
+          </div>
           {registration ? (
             <div className="returning-card">
               <span className="wizard-kicker">
@@ -1488,6 +1505,11 @@ export function NewSaleWizard({
 
       {step === 3 && (
         <section className="wizard-panel" aria-label="Device enrollment and lock permission QR">
+          <div className="wizard-stage-head">
+            <span className="wizard-kicker">Step 3 of 4</span>
+            <h3>{STEP_TITLES[2].label}</h3>
+            <p>{STEP_TITLES[2].description}</p>
+          </div>
           {registration && (
             <div className="returning-card">
               <div className="row">
@@ -1506,7 +1528,7 @@ export function NewSaleWizard({
           )}
           <div className="row">
             <div className="wizard-head-group">
-              <span className="wizard-kicker">Step 3 of 4 · Sale Type &amp; Device Setup</span>
+              <span className="wizard-kicker">Sale type &amp; device setup</span>
               <b>
                 {saleType === "cash"
                   ? "Cash sale selected — no EMI lock or enrollment QR needed."
@@ -1563,6 +1585,7 @@ export function NewSaleWizard({
               </small>
             )}
 
+            <h4 className="wizard-section-title">Enrollment status</h4>
             <div className="wizard-status-grid" role="group" aria-label="Update enrollment status">
               {ENROLLMENT_STATES.map((st) => {
                 const allowed = canTransitionEnrollment(enrollmentStatus, st);
@@ -1633,6 +1656,11 @@ export function NewSaleWizard({
 
       {step === 4 && (
         <section className="wizard-panel" aria-label="Review and link sale">
+          <div className="wizard-stage-head">
+            <span className="wizard-kicker">Step 4 of 4</span>
+            <h3>{STEP_TITLES[3].label}</h3>
+            <p>{STEP_TITLES[3].description}</p>
+          </div>
           <div className="wizard-summary-grid">
             <div>
               <small>Customer</small>
@@ -1852,7 +1880,7 @@ export function NewSaleWizard({
                   {money(totalInstallments + depositPaise)}
                 </b>
               </div>
-              <div className="scroll">
+              <div className="wizard-schedule scroll">
                 <table>
                   <thead>
                     <tr>
@@ -1882,6 +1910,7 @@ export function NewSaleWizard({
             buyerCustomerId={customerId}
           />
 
+          <h4 className="wizard-section-title">Customer acceptance</h4>
           <label>
             Type the customer&apos;s full name to record acceptance
             <input
@@ -1910,7 +1939,7 @@ export function NewSaleWizard({
         </section>
       )}
 
-      {error && <div role="alert">{error}</div>}
+      {error && <div className="wizard-submit-error" role="alert">{error}</div>}
 
       <div className="wizard-footer">
         <button

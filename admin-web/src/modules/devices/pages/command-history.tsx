@@ -1,3 +1,4 @@
+import "./device-operations.scss";
 import { useEffect, useState } from "react";
 import { COMMAND_STATUS_LABELS, normalizeCommandStatus } from "../../../shared/lib/sale-utils";
 

@@ -1,3 +1,4 @@
+import "./secondary-finance.scss";
 import { useEffect, useState } from "react";
 import { StatusBadge } from "../../../design-system";
 import { money } from "../../../shared/components/charts";
@@ -139,7 +140,7 @@ export function Shifts({
     );
   }
   return (
-    <section className="panel shift-panel">
+    <section className="panel shift-panel secondary-finance">
       <h2>Branch cash shifts</h2>
       <p>
         Open one till before collecting. It records your cash EMI entries and
@@ -177,6 +178,7 @@ export function Shifts({
       {rows && (
         <>
           {!rows.some((t) => t.mine && t.state === "open") && editor(["open"])}
+          <div className="secondary-metrics"><div><span>Loaded shifts</span><strong>{rows.length}</strong></div><div><span>Open</span><strong>{rows.filter((shift) => shift.state === "open").length}</strong></div><div><span>Approved</span><strong>{rows.filter((shift) => shift.state === "approved").length}</strong></div></div>
           <p>Up to 50 shifts · Open and pending shifts first · All times IST</p>
           {!rows.length && <p>No shifts for this branch.</p>}
           {rows.map((t) => {
@@ -218,7 +220,7 @@ export function Shifts({
                     </span>
                   )}
                 </p>
-                <div className="pulse-table">
+                <div className="pulse-table secondary-shift-events">
                   <table>
                     <thead>
                       <tr>
@@ -231,17 +233,17 @@ export function Shifts({
                     <tbody>
                       {t.events.map((e) => (
                         <tr key={e.revision}>
-                          <td>{when(e.at_time)}</td>
-                          <td>
+                          <td data-label="Time">{when(e.at_time)}</td>
+                          <td data-label="Event">
                             {e.kind}
                             <small>{e.actor.slice(0, 8)}</small>
                           </td>
-                          <td className="ds-align-right ds-numeric">
+                          <td data-label="Amount" className="ds-align-right ds-numeric">
                             {["approve", "reopen"].includes(e.kind)
                               ? "—"
                               : money(e.amount)}
                           </td>
-                          <td>{e.note}</td>
+                          <td data-label="Note">{e.note}</td>
                         </tr>
                       ))}
                     </tbody>

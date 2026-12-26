@@ -1,0 +1,77 @@
+/* Read-only guarantor dashboard: lightweight overview and a swipeable status rail. */
+.guarantor-workspace .guarantor-identity {
+  margin-block: var(--space-2);
+  font-size: var(--type-caption);
+}
+
+.guarantor-workspace .guarantor-filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  padding-block: var(--space-1);
+}
+
+.guarantor-workspace .guarantor-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.guarantor-workspace .guarantor-filters > button {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  white-space: nowrap;
+}
+
+.guarantor-workspace .guarantor-progress {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.guarantor-workspace .guarantor-progress progress {
+  width: 100%;
+  height: var(--space-1-5);
+  accent-color: var(--accent-primary);
+}
+
+@media (max-width: 640px) {
+  .app.guarantor-workspace .guarantor-summary {
+    display: flex;
+    gap: var(--space-2);
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+    background: transparent;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    margin-block: var(--space-3);
+  }
+
+  .app.guarantor-workspace .guarantor-summary::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app.guarantor-workspace .guarantor-summary .platform-metric {
+    flex: 1 0 38%;
+    min-width: 0;
+    border: var(--border-width) solid var(--border-subtle);
+    background: var(--bg-surface);
+    border-radius: var(--radius-lg);
+    padding: var(--space-3);
+    scroll-snap-align: start;
+  }
+
+  .app.guarantor-workspace .guarantor-summary .platform-metric:nth-child(2) {
+    flex-basis: 50%;
+    background: var(--accent-soft);
+  }
+
+  .app.guarantor-workspace .guarantor-summary .platform-metric dd {
+    font-size: var(--type-section-title);
+    overflow-wrap: anywhere;
+  }
+
+  .guarantor-workspace .guarantor-filters > button {
+    min-height: var(--control-touch-height);
+  }
+}

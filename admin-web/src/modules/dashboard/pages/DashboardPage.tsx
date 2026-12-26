@@ -54,6 +54,7 @@ interface DashboardPageProps {
     tab?: "overview" | "payments" | "device" | "customer" | "actions" | "activity",
   ) => void;
   onManageStaff: () => void;
+  onOpenPaymentHistory: () => void;
 }
 
 export function DashboardPage({
@@ -79,6 +80,7 @@ export function DashboardPage({
   go,
   open,
   onManageStaff,
+  onOpenPaymentHistory,
 }: DashboardPageProps) {
   const collected = metrics.find(([label]) => label === "Collected this month") ?? metrics[0];
   const dueToday = metrics.find(([label]) => label === "Due today") ?? metrics[1];
@@ -187,7 +189,7 @@ export function DashboardPage({
         <button
           type="button"
           className="hero-balance-footer"
-          onClick={() => go(4)}
+          onClick={onOpenPaymentHistory}
         >
           <span>Payment history</span>
           <ChevronRight size={16} aria-hidden="true" />

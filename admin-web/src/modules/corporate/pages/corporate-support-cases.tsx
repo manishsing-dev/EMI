@@ -107,7 +107,7 @@ export function CorporateSupportCases({
   if (!cases) return null;
 
   return (
-    <section className="panel corp-card">
+    <section className="panel corp-card corp-support-cases">
       <div className="corp-card-head">
         <div>
           <h2>
@@ -126,45 +126,47 @@ export function CorporateSupportCases({
       {error && <AlertBanner tone="danger">{error}</AlertBanner>}
 
       {!platform && (
-        <form
-          className="corp-subcard"
-          onSubmit={(event) => void submit(event)}
-        >
-          <h3>Open a support case</h3>
-          <label className="ds-field">
-            <span className="ds-label">Subject</span>
-            <input
-              className="ds-input"
-              name="subject"
-              minLength={5}
-              maxLength={140}
-              placeholder="Brief summary of the issue"
-              required
-            />
-          </label>
-          <label className="ds-field">
-            <span className="ds-label">Support request</span>
-            <textarea
-              className="ds-textarea"
-              name="body"
-              minLength={5}
-              maxLength={4000}
-              placeholder="Describe what happened and any relevant asset reference IDs…"
-              required
-            />
-          </label>
-          <div className="ds-form-actions">
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              loading={busy}
-              leftIcon={<Send size={14} />}
-            >
-              Open support case
-            </Button>
-          </div>
-        </form>
+        <details className="corp-support-compose">
+          <summary>Open a support case</summary>
+          <form
+            className="corp-subcard"
+            onSubmit={(event) => void submit(event)}
+          >
+            <label className="ds-field">
+              <span className="ds-label">Subject</span>
+              <input
+                className="ds-input"
+                name="subject"
+                minLength={5}
+                maxLength={140}
+                placeholder="Brief summary of the issue"
+                required
+              />
+            </label>
+            <label className="ds-field">
+              <span className="ds-label">Support request</span>
+              <textarea
+                className="ds-textarea"
+                name="body"
+                minLength={5}
+                maxLength={4000}
+                placeholder="Describe what happened and any relevant asset reference IDs…"
+                required
+              />
+            </label>
+            <div className="ds-form-actions">
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                loading={busy}
+                leftIcon={<Send size={14} />}
+              >
+                Open support case
+              </Button>
+            </div>
+          </form>
+        </details>
       )}
 
       {cases.length === 0 ? (
@@ -185,6 +187,7 @@ export function CorporateSupportCases({
               <button
                 key={item.id}
                 type="button"
+                aria-pressed={isSelected}
                 className={
                   isSelected ? "corp-case-item is-selected" : "corp-case-item"
                 }
@@ -194,6 +197,7 @@ export function CorporateSupportCases({
                   setSelected(item);
                 }}
               >
+                <span className="corp-case-icon"><MessageSquare size={18} aria-hidden="true" /></span>
                 <div className="corp-case-item-copy">
                   <strong>{item.subject}</strong>
                   <span className="ds-caption ds-numeric">

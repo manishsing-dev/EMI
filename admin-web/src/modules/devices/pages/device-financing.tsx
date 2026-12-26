@@ -1,10 +1,11 @@
 import { RestorePanel } from "./restoration";
 import { CommandHistory } from "./command-history";
 import { connect as connectHosted } from "../../../shared/lib/hosted";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BottomSheet } from "../../../design-system";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { BottomSheet, TabPanel, Tabs } from "../../../design-system";
 import {
-  Shield,
+  Smartphone,
+  ChevronRight,
   LockKeyhole,
   ShieldCheck,
   RefreshCw,
@@ -281,6 +282,10 @@ export function DeviceFinancing({
   onOpenFullControls?: () => void;
   onOpenReleaseWizard?: () => void;
 }) {
+  const fullMode = !embedded && !compact;
+  type DeviceWorkspaceTab = "fleet" | "provisioning" | "compliance";
+  const [workspaceTab, setWorkspaceTab] = useState<DeviceWorkspaceTab>("fleet");
+  const workspaceTabsId = useId();
   const api = workspace.deviceFinancing;
   const owner = workspace.role === "owner";
   const [rows, setRows] = useState<DeviceFinancingRow[]>([]);
@@ -338,7 +343,6 @@ export function DeviceFinancing({
   useEffect(() => {
     if (compact && initialLoan) setSelectedId(initialLoan);
   }, [compact, initialLoan]);
-  const [showQr, setShowQr] = useState(false);
   const [apkUrl, setApkUrl] = useState("");
   const [checksum, setChecksum] = useState("");
   const [apiBaseUrl, setApiBaseUrl] = useState(
@@ -912,74 +916,30 @@ export function DeviceFinancing({
           <button type="button" className="link" onClick={onOpenFullControls}>Full controls</button>
         </div>
       )}
-      {!embedded && <>
-      <section className="financing-hero">
-        <span className="financing-icon">
-          <Shield />
-        </span>
-        <div>
-          <h2>{corporateMdmProfile ? "Company device fleet" : "Device control centre"}</h2>
-          <p>
-            {corporateMdmProfile
-              ? "Manage enrolled company devices — Lock, Unlock, Ring, Locate, and Lost/Recovered status."
-              : "Self-managed Android Device Owner controls with RBI-2026 guardrails (no 3rd-party lock SaaS)."}
-          </p>
-        </div>
-        <span className="financing-status">
-          {corporateMdmProfile ? "Safety Guard MDM" : api ? "RBI-2026 rules active" : "Local simulation"}
-        </span>
-      </section>
-
-      <section className="financing-rules">
-        <ShieldCheck size={18} aria-hidden="true" />
-        <p>
-          {corporateMdmProfile ? (
-            <>
-              <strong>Company asset controls</strong> · Select any device below to apply Partial lock,
-              Full lock, Unlock, Ring, Live location, or Lost/Recovered mode. Actions wake enrolled devices via push.
-            </>
-          ) : (
-            <>
-              <strong>Customer assistance</strong> · The customer controls local ringing and one-time
-              location sharing from Support on their phone. This console cannot request coordinates.
-              Device restrictions require 30+/60+ DPD and formal notices. A payment status never confirms device execution.
-            </>
-          )}
-        </p>
-        <div className="financing-hero-actions">
-          <button type="button" className="outline" onClick={() => setShowQr((v) => !v)}>
-            <QrCode size={15} />
-            {showQr ? "Hide setup payload" : "QR provisioning"}
-          </button>
-          {owner && api && (
-            <>
-              <button type="button" className="outline" onClick={exportAuditCsv}>
-                <Download size={15} />
-                Audit CSV
-              </button>
-              <button type="button" className="outline" onClick={exportAuditPdf}>
-                <Download size={15} />
-                Audit PDF
-              </button>
-            </>
-          )}
-          <button type="button" className="outline" disabled={loading || busy} onClick={() => void reload()}>
-            <RefreshCw size={15} />
-            Refresh
+      {fullMode && <>
+        <div className="fleet-toolbar">
+          <span className="financing-status">{corporateMdmProfile ? "Safety Guard MDM" : api ? "RBI-2026 rules active" : "Local simulation"}</span>
+          <button type="button" className="outline fleet-refresh" disabled={loading || busy} onClick={() => void reload()}>
+            <RefreshCw size={15} /> Refresh
           </button>
         </div>
-      </section>
-
-      {showQr && (
+        <Tabs<DeviceWorkspaceTab> id={workspaceTabsId} label="Device workspace sections"
+          active={workspaceTab} onChange={(next) => {
+            if (busy) return;
+            setWorkspaceTab(next);
+            setSheetOpen(false);
+            setConfirmAction(null);
+          }} className="fleet-tabs"
+          items={[
+            {key:"fleet",label:"Fleet"},
+            {key:"provisioning",label:"Provisioning"},
+            {key:"compliance",label:"Compliance"},
+          ]} />
+        {workspaceTab === "provisioning" && (
+          <TabPanel tabsId={workspaceTabsId} tabKey="provisioning" active className="fleet-tab-panel">
         <section className="panel financing-qr-panel">
-          <h3>Android Enterprise Device Owner QR Provisioning (factory-reset device)</h3>
-          <p>
-            Lab test command (spare wiped phone):{" "}
-            <code>adb shell dpm set-device-owner in.emiguard.portal/.EmiguardDeviceAdminReceiver</code>
-          </p>
-          <p>
-            Compute APK file SHA-256 checksum with <code>node scripts/compute-apk-checksum.mjs path/to/EMIGuard.apk</code>.
-          </p>
+          <h3>Android setup</h3>
+          <p>QR provisioning for an authorized factory-reset device.</p>
           <div className="fields">
             <label>
               Direct HTTPS APK Download URL (public, no login)
@@ -1091,8 +1051,55 @@ export function DeviceFinancing({
           ) : (
             <small>Enter a valid public direct HTTPS APK download URL (no login/HTML redirect) and 43-character URL-safe Base64 SHA-256 checksum.</small>
           )}
+          <details className="fleet-provision-help">
+            <summary>Technical setup notes</summary>
+            <p>Lab test command (spare wiped phone):{" "}
+              <code>adb shell dpm set-device-owner in.emiguard.portal/.EmiguardDeviceAdminReceiver</code>
+            </p>
+            <p>Compute APK file SHA-256 checksum with <code>node scripts/compute-apk-checksum.mjs path/to/EMIGuard.apk</code>.</p>
+          </details>
         </section>
-      )}
+      
+          </TabPanel>
+        )}
+        {workspaceTab === "compliance" && (
+          <TabPanel tabsId={workspaceTabsId} tabKey="compliance" active className="fleet-tab-panel">
+      <div className="fleet-compliance-intro">
+        <h2>Compliance &amp; audit</h2>
+        <p>{corporateMdmProfile ? "Company asset policies and verified device state." : "Device Owner controls with RBI-2026 guardrails; no third-party lock SaaS."}</p>
+      </div>
+
+      <section className="financing-rules">
+        <ShieldCheck size={18} aria-hidden="true" />
+        <p>
+          {corporateMdmProfile ? (
+            <>
+              <strong>Company asset controls</strong> · Select any device below to apply Partial lock,
+              Full lock, Unlock, Ring, Live location, or Lost/Recovered mode. Actions wake enrolled devices via push.
+            </>
+          ) : (
+            <>
+              <strong>Customer assistance</strong> · The customer controls local ringing and one-time
+              location sharing from Support on their phone. This console cannot request coordinates.
+              Device restrictions require 30+/60+ DPD and formal notices. A payment status never confirms device execution.
+            </>
+          )}
+        </p>
+        <div className="financing-hero-actions">
+          {owner && api && (
+            <>
+              <button type="button" className="outline" onClick={exportAuditCsv}>
+                <Download size={15} />
+                Audit CSV
+              </button>
+              <button type="button" className="outline" onClick={exportAuditPdf}>
+                <Download size={15} />
+                Audit PDF
+              </button>
+            </>
+          )}
+        </div>
+      </section>
 
       {corporateMdmProfile ? (
         <div className="financing-kpis">
@@ -1195,6 +1202,9 @@ export function DeviceFinancing({
         </section>
       )}
 
+
+          </TabPanel>
+        )}
       </>}
       {embedded && loading && <p role="status">Loading device status…</p>}
       {embedded && !loading && !selected && !error && <p className="empty">No eligible device record is linked to this sale.</p>}
@@ -1203,7 +1213,7 @@ export function DeviceFinancing({
       {!(useSheet && sheetOpen && selected) && error && <div className="financing-alert" role="alert">{error}</div>}
       {!(useSheet && sheetOpen && selected) && feedback && <div className="financing-notice financing-pending" role="status">{feedback}</div>}
 
-      {selected && (
+      {selected && (!fullMode || workspaceTab === "fleet") && (
         <DeviceDetailsPresentation sheet={useSheet} open={sheetOpen} close={closeDetails}>
         <section ref={detailRef} className={embedded ? "financing-detail is-embedded" : "panel financing-detail"}>
           {!embedded && (
@@ -1825,12 +1835,44 @@ export function DeviceFinancing({
         </DeviceDetailsPresentation>
       )}
 
-      {!embedded && <section className="panel">
+      {fullMode && workspaceTab === "fleet" && (
+        <TabPanel tabsId={workspaceTabsId} tabKey="fleet" active className="fleet-tab-panel">
+          <div className="fleet-summary" role="region" aria-label="Device fleet summary">
+            <div><span>Devices</span><strong className="ds-numeric">{visible.length}</strong></div>
+            <div><span>{corporateMdmProfile ? "Recent check-in" : "Active EMI"}</span><strong className="ds-numeric">{corporateMdmProfile ? visible.filter(r => { const ts = Date.parse(r.latest_heartbeat?.recorded_at ?? ""); return Number.isFinite(ts) && nowMs - ts >= -60_000 && nowMs - ts <= 1_800_000; }).length : counts.current + counts.dpd1to29 + counts.dpd30to59 + counts.dpd60plus}</strong></div>
+            <div><span>{corporateMdmProfile ? "Released" : "Past due"}</span><strong className="ds-numeric" data-attention={!corporateMdmProfile && counts.dpd1to29 + counts.dpd30to59 + counts.dpd60plus > 0}>{corporateMdmProfile ? visible.filter(r => r.compliance_state === "RELEASED_COMPLETED").length : counts.dpd1to29 + counts.dpd30to59 + counts.dpd60plus}</strong></div>
+          </div>
+          <section className="panel fleet-directory">
         <div className="financing-panel-title">
-          <h2>Financed devices</h2>
-          <p>Select an agreement to log formal notices, send IST-guarded reminders, or issue DPC commands.</p>
+          <h2>{corporateMdmProfile ? "Company devices" : "Financed devices"}</h2>
+          <p>Tap a device for actions.</p>
         </div>
-        <div className="scroll">
+        {mobile ? (
+          <div className="fleet-mobile-list">
+            {visible.slice(0, visibleCount).map((item) => {
+              const state = (item.compliance_state || "UNCONFIRMED").toLowerCase().replaceAll("_"," ");
+              const stateTone = item.compliance_state === "RELEASED_COMPLETED" ? "success" :
+                item.compliance_state === "PARTIAL_RESTRICTED" || item.compliance_state === "FULL_RESTRICTED" ? "warning" : "neutral";
+              return <button key={item.loan} type="button" className="fleet-device-card"
+                aria-label={`Manage ${item.model} for ${item.customer_name}`}
+                onClick={() => openDetails(item.loan)}>
+                <span className="fleet-device-thumb" aria-hidden="true"><Smartphone size={25} strokeWidth={1.6}/></span>
+                <span className="fleet-device-info">
+                  <strong>{item.brand ? `${item.brand} ` : ""}{item.model}</strong>
+                  <small>{item.customer_name} · {item.branch}</small>
+                  <span className="fleet-card-status" data-tone={stateTone}>{state}</span>
+                  <span className="fleet-card-meta">
+                    {!corporateMdmProfile && <span><small>Outstanding</small><strong>{money(item.balance)}</strong></span>}
+                    <span><small>{corporateMdmProfile ? "Check-in" : "Past due"}</small><strong>{corporateMdmProfile ? (item.latest_heartbeat ? "Reported" : "No check-in") : `${item.dpd} DPD`}</strong></span>
+                    <span><small>Serial</small><strong className="ds-mono">••••{item.serial_tail}</strong></span>
+                  </span>
+                </span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>;
+            })}
+            {!loading && !visible.length && <p className="empty">No financed devices match this filter.</p>}
+          </div>
+        ) : <div className="scroll">
           <table>
             <thead>
               <tr>
@@ -1922,7 +1964,7 @@ export function DeviceFinancing({
             </tbody>
           </table>
           {!loading && !visible.length && <p className="empty">No financed devices match this filter.</p>}
-        </div>
+        </div>}
         {visible.length > visibleCount && (
           <div className="financing-more">
             <small>Showing {visibleCount} of {visible.length} financed devices</small>
@@ -1935,7 +1977,9 @@ export function DeviceFinancing({
             </button>
           </div>
         )}
-      </section>}
+          </section>
+        </TabPanel>
+      )}
     </div>
   );
 }

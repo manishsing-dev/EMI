@@ -713,7 +713,7 @@ export function SeatRequests({
 
   return (
     <details
-      className="panel"
+      className="panel corp-seat-requests"
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
@@ -800,7 +800,7 @@ export function SeatRequests({
             )}
 
             {rows.map((row) => (
-              <article key={row.id} className="corp-subcard">
+              <article key={row.id} className="corp-subcard corp-seat-row">
                 <div className="u-flex-between">
                   <strong>
                     {row.company_name} ·{" "}

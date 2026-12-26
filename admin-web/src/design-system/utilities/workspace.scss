@@ -2170,3 +2170,379 @@
     select { inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; min-block-size: var(--control-touch-height); }
   }
 }
+
+/* Fleet first: setup and compliance tools have their own panels, not a stack
+   above the device directory. Device status and authorization remain unchanged. */
+.app.workspace-shell .financing-center {
+  .fleet-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    .financing-status { min-inline-size: 0; overflow-wrap: anywhere; }
+    .fleet-refresh { min-block-size: var(--control-touch-height); flex: none; }
+  }
+  .fleet-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); width: 100%; }
+  .fleet-tabs .ds-tab { min-inline-size: 0; min-block-size: var(--control-touch-height); padding-inline: var(--space-1); white-space: normal; overflow-wrap: anywhere; }
+  .fleet-tab-panel { display: grid; min-inline-size: 0; gap: var(--space-3); }
+  .fleet-summary {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    background: var(--bg-surface);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    > div { display: grid; gap: var(--space-1); padding: var(--space-3); min-inline-size: 0; }
+    > div + div { border-inline-start: var(--border-width) solid var(--border-subtle); }
+    span { font-size: var(--type-label); color: var(--text-secondary); }
+    strong { font-size: var(--type-card-title); color: var(--text-primary); }
+    strong[data-attention="true"] { color: var(--status-warning-text); }
+  }
+  .fleet-directory {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    .financing-panel-title { margin: 0 0 var(--space-3); padding: 0; border: 0; }
+  }
+  .fleet-mobile-list { display: grid; gap: var(--space-2); min-inline-size: 0; }
+  .fleet-device-card {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    width: 100%;
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    text-align: start;
+    white-space: normal;
+    box-shadow: none;
+    &:hover { background: var(--surface-hover); }
+    > svg { flex: none; color: var(--text-muted); }
+  }
+  .fleet-device-thumb {
+    flex: 0 0 var(--space-12);
+    block-size: var(--space-12);
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-lg);
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+    svg { inline-size: var(--space-6); block-size: var(--space-6); }
+  }
+  .fleet-device-info {
+    display: grid;
+    flex: 1;
+    min-inline-size: 0;
+    gap: var(--space-1);
+    > strong { font-size: var(--type-body); overflow-wrap: anywhere; }
+    > small { font-size: var(--type-label); color: var(--text-secondary); overflow-wrap: anywhere; }
+  }
+  .fleet-card-status {
+    justify-self: start;
+    max-inline-size: 100%;
+    border-radius: var(--radius-pill);
+    padding: var(--p-space-0-5) var(--space-2);
+    background: var(--bg-surface-subtle);
+    color: var(--text-secondary);
+    font-size: var(--type-label);
+    text-transform: capitalize;
+    &[data-tone="success"] { background: var(--status-success-bg); color: var(--status-success-text); }
+    &[data-tone="warning"] { background: var(--status-warning-bg); color: var(--status-warning-text); }
+  }
+  .fleet-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    > span { display: grid; gap: var(--p-space-0-5); min-inline-size: 0; }
+    small { font-size: var(--type-caption); color: var(--text-muted); }
+    strong { font-size: var(--type-label); overflow-wrap: anywhere; }
+  }
+}
+.app.workspace-shell .financing-center .fleet-directory {
+  border-radius: 0;
+  overflow: visible;
+  .financing-panel-title { gap: var(--space-1); margin: 0 0 var(--space-2); }
+  .financing-panel-title p { margin: var(--p-space-0-5) 0 0; font-size: var(--type-label); }
+}
+.app.workspace-shell .financing-center .fleet-tab-panel {
+  .financing-qr-panel {
+    display: grid;
+    gap: var(--space-3);
+    h3, p { margin: 0; }
+    .fleet-provision-help {
+      border-block-start: var(--border-width) solid var(--border-subtle);
+      padding-block-start: var(--space-2);
+      summary { min-block-size: var(--control-touch-height); color: var(--accent-primary); cursor: pointer; font-size: var(--type-label); }
+      p + p { margin-block-start: var(--space-2); }
+    }
+  }
+  .fleet-compliance-intro {
+    h2 { margin: 0; font-size: var(--type-section-title); }
+    p { margin: var(--space-1) 0 0; color: var(--text-secondary); font-size: var(--type-label); }
+  }
+  .financing-rules { box-shadow: none; }
+  .financing-kpis {
+    gap: 0;
+    grid-template-columns: repeat(6,minmax(0,1fr));
+    background: var(--bg-surface);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    > div {
+      min-inline-size: 0;
+      min-block-size: 0;
+      padding: var(--space-3);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      & + div { border-inline-start: var(--border-width) solid var(--border-subtle); }
+      strong { font-size: var(--type-card-title); }
+      span { font-size: var(--type-label); }
+    }
+  }
+}
+@include bp.respond-down("md") {
+  .app.workspace-shell .financing-center .fleet-tab-panel .financing-kpis {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(calc(var(--space-10) * 3),1fr);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    scroll-snap-type: inline proximity;
+    &::-webkit-scrollbar { display: none; }
+    > div { scroll-snap-align: start; }
+  }
+}
+
+/* Native mobile viewport: only the workspace article scrolls. The toolbar,
+   sticky page title, bottom navigation and floating actions retain their place. */
+@include bp.respond-down("mobile-nav") {
+  html:has(.app.workspace-shell) { overflow: hidden; overscroll-behavior: none; }
+  .app.workspace-shell {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    .workspace-main {
+      display: flex;
+      flex-direction: column;
+      block-size: calc(100dvh - var(--mobile-nav-h) - var(--safe-bottom));
+      min-block-size: 0;
+      overflow: hidden;
+      > .workspace-toolbar { flex: none; position: relative; inset-block-start: auto; }
+      > article.workspace-page {
+        flex: 1 1 auto;
+        min-block-size: 0;
+        min-inline-size: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior-y: contain;
+        scrollbar-width: none;
+        padding-block-end: var(--space-4);
+        &::-webkit-scrollbar { display: none; }
+        &:has(.list-primary-action) {
+          padding-block-end: calc(var(--space-16) + var(--space-4));
+        }
+        > .row.title {
+          position: sticky;
+          inset-block-start: 0;
+          z-index: var(--z-sticky);
+          padding-block: var(--space-1) var(--space-2);
+          background: var(--bg-canvas);
+        }
+        &[data-content-scrolled="true"] > .row.title {
+          box-shadow: 0 var(--border-width) var(--border-subtle);
+        }
+      }
+    }
+  }
+}
+
+/* Payments: one financial summary, focused collect/history tabs, quick compact records. */
+.app.workspace-shell {
+  .payments-hero {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    align-items: stretch;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    padding: var(--space-1);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    background: var(--bg-surface);
+  }
+  .payments-hero-main {
+    display: grid;
+    align-content: center;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent-primary) 16%, var(--bg-surface)), var(--bg-surface-subtle));
+    color: var(--text-primary);
+    min-inline-size: 0;
+    .payments-hero-eyebrow { display: flex; align-items: center; gap: var(--space-1); color: var(--text-secondary); font-size: var(--type-label); font-weight: var(--p-weight-medium); }
+    .payments-hero-value { font-size: var(--type-amount-lg); font-weight: var(--p-weight-bold); letter-spacing: var(--p-tracking-tight); overflow-wrap: anywhere; }
+    .payments-hero-caption { color: var(--text-secondary); font-size: var(--type-label); }
+  }
+  .payments-hero-metrics {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    border-radius: var(--radius-lg);
+    > button {
+      display: grid;
+      justify-items: start;
+      align-content: center;
+      min-inline-size: 0;
+      gap: var(--space-1);
+      padding: var(--space-3);
+      text-align: start;
+      white-space: normal;
+      background: transparent;
+      color: var(--text-primary);
+      box-shadow: none;
+      border: var(--border-width) solid transparent;
+      border-radius: var(--radius-lg);
+      &:hover { background: var(--surface-hover); }
+      &[aria-pressed="true"] { border-color: var(--accent-primary); background: var(--accent-soft); }
+      > span { display: flex; align-items: center; gap: var(--space-1); font-size: var(--type-label); color: var(--text-secondary); }
+      strong { font-size: var(--type-section-title); overflow-wrap: anywhere; }
+      small { font-size: var(--type-caption); color: var(--text-secondary); }
+      &[data-tone="warning"] strong { color: var(--status-warning-text); }
+      &[data-tone="danger"] strong { color: var(--status-danger-text); }
+    }
+  }
+  .payment-workspace-tabs {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    width: 100%;
+    .ds-tab { min-block-size: var(--control-touch-height); justify-content: center; }
+  }
+  .payment-tab-panel { min-inline-size: 0; }
+  section.panel.payments-card {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    .payments-card-head { padding: 0; margin-block-end: var(--space-2); border: 0; gap: var(--space-2); }
+    .payments-dataview .ds-dataview-toolbar { background: transparent; padding: 0; border: 0; margin-block-end: var(--space-2); }
+    .payments-dataview > .ds-entity-grid { padding: 0; gap: var(--space-2); }
+  }
+  .payment-account-card {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+  }
+  .payment-account-identity {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    width: 100%;
+    padding: 0;
+    border: 0;
+    color: var(--text-primary);
+    background: transparent;
+    box-shadow: none;
+    text-align: start;
+    white-space: normal;
+    > svg { flex: none; color: var(--text-muted); }
+  }
+  .payment-account-avatar, .payment-transaction-avatar {
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+    flex: 0 0 var(--control-touch-height);
+    block-size: var(--control-touch-height);
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+    font-weight: var(--p-weight-semibold);
+    .worker-rect-avatar { display: grid; place-items: center; position: relative; width: 100%; height: 100%; border: 0; background: transparent; color: inherit; font: inherit; }
+    img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    img[hidden] { display: none; }
+  }
+  .payment-account-name {
+    display: grid;
+    justify-items: start;
+    flex: 1;
+    min-inline-size: 0;
+    gap: var(--p-space-0-5);
+    > strong { font-size: var(--type-body); overflow-wrap: anywhere; }
+    > small { font-size: var(--type-label); color: var(--text-secondary); }
+  }
+  .payment-account-values {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto;
+    gap: var(--space-2);
+    border-block-start: var(--border-width) solid var(--border-subtle);
+    padding-block-start: var(--space-2);
+    > span { display: grid; gap: var(--p-space-0-5); min-width: 0; }
+    small { font-size: var(--type-label); color: var(--text-secondary); }
+    strong { font-size: var(--type-body); overflow-wrap: anywhere; }
+    > button { min-block-size: var(--control-touch-height); }
+  }
+  .payment-transaction-card {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-width: 0;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    text-align: start;
+    white-space: normal;
+    box-shadow: none;
+    > svg { color: var(--text-muted); flex: none; }
+    .payment-transaction-text, .payment-transaction-amount { display: grid; min-width: 0; gap: var(--p-space-0-5); }
+    .payment-transaction-text { flex: 1; }
+    .payment-transaction-amount { text-align: end; }
+    strong { overflow-wrap: anywhere; font-size: var(--type-body); }
+    .payment-transaction-amount strong { color: var(--status-success-text); }
+    .payment-transaction-amount strong[data-negative="true"] { color: var(--status-danger-text); }
+    small { color: var(--text-secondary); font-size: var(--type-label); overflow-wrap: anywhere; }
+    &:hover { background: var(--surface-hover); }
+  }
+}
+@include bp.respond-down("md") {
+  .app.workspace-shell {
+    .payments-hero { grid-template-columns: minmax(0,1fr); }
+    .payments-hero-main { padding: var(--space-3); }
+    .payments-hero-main .payments-hero-value { font-size: var(--type-amount-md); }
+    .payments-hero-metrics > button { padding: var(--space-2) var(--space-3); }
+    .payments-hero-metrics > button + button { border-inline-start-color: var(--border-subtle); }
+    .payment-account-values { grid-template-columns: repeat(2,minmax(0,1fr)) auto; gap: var(--space-1); }
+    .payment-account-values > button { padding-inline: var(--space-2); }
+    .payments-dataview .ds-dataview-toolbar { gap: var(--space-1); }
+    .payments-dataview .payments-toolbar-count { margin-inline-end: 0; }
+    .payments-dataview .payments-toolbar-sort { flex: 1 1 auto; min-width: 0; }
+  }
+}
+/* Scroll articles size each child to its content rather than shrinking
+   summary rows to fit the viewport. */
+@include bp.respond-down("mobile-nav") {
+  .app.workspace-shell .workspace-main > article.workspace-page {
+    grid-auto-rows: max-content;
+    align-content: start;
+  }
+}
+.app.workspace-shell .payments-dataview .payment-account-card {
+  flex: 1 1 auto;
+  width: 100%;
+}

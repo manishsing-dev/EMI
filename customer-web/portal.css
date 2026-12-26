@@ -1,0 +1,117 @@
+/* Borrower statement, intentionally read-only; prioritize balance and readable records. */
+.app.borrower-portal {
+  background: var(--bg-canvas);
+  min-height: 100dvh;
+}
+
+.borrower-portal .u-portal-container {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  margin-inline: auto;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--space-3) max(var(--space-3), env(safe-area-inset-right)) max(var(--space-6), env(safe-area-inset-bottom)) max(var(--space-3), env(safe-area-inset-left));
+}
+
+.borrower-portal .u-portal-container .borrower-portal-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-sticky);
+  margin: 0;
+  border-block-end: var(--border-width) solid var(--border-subtle);
+  padding-block: var(--space-2);
+  background: var(--bg-canvas);
+}
+
+.borrower-portal .u-portal-container > .panel {
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.borrower-portal .borrower-access-panel .staff {
+  width: 100%;
+  max-width: none;
+  gap: var(--space-3);
+}
+
+.borrower-portal .borrower-access-panel label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.borrower-portal .borrower-access-panel input,
+.borrower-portal .borrower-access-panel button {
+  min-block-size: var(--control-touch-height);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.borrower-portal .u-portal-container > .borrower-balance-panel {
+  background: var(--accent-soft);
+  border-color: var(--color-accent-border);
+}
+
+.borrower-portal .borrower-device-heading {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
+}
+
+.borrower-portal .borrower-device-heading h2 {
+  margin-block: var(--space-1) 0;
+}
+
+.borrower-portal .panel .borrower-ledger-row {
+  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.borrower-portal .panel .borrower-ledger-row > :first-child {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.borrower-portal .panel .borrower-ledger-row > :last-child {
+  text-align: end;
+}
+
+.borrower-portal .wizard-toggle-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.borrower-portal .wizard-toggle-row::-webkit-scrollbar {
+  display: none;
+}
+
+.borrower-portal .wizard-toggle-row > button {
+  flex: 0 0 auto;
+  min-height: var(--control-touch-height);
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .borrower-portal .u-portal-container .access-appearance > svg {
+    display: none;
+  }
+}
+
+@media print {
+  .borrower-portal .u-portal-container .borrower-portal-bar {
+    position: static;
+  }
+}

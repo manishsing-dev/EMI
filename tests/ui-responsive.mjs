@@ -358,9 +358,37 @@ try {
       await checkView(page, name, theme);
       if (name === "device-users") await checkDirectoryControls(page);
       if (name === "sales") await checkSalesControls(page);
+      if (name === "devices") {
+        await page.setViewportSize({width:390,height:820});
+        const deviceTabs = page.getByRole("tablist",{name:"Device workspace sections"});
+        await deviceTabs.getByRole("tab",{name:"Fleet",exact:true}).waitFor();
+        assert.ok(await page.getByRole("region",{name:"Device fleet summary"}).isVisible());
+        assert.equal(await page.locator(".financing-qr-panel").count(),0);
+        assert.ok(await page.getByRole("button",{name:/^Manage .* for /}).first().isVisible());
+        await deviceTabs.getByRole("tab",{name:"Provisioning",exact:true}).click();
+        await page.locator(".financing-qr-panel").waitFor();
+        assert.equal(await page.locator(".fleet-mobile-list").count(),0);
+        await deviceTabs.getByRole("tab",{name:"Compliance",exact:true}).click();
+        await page.locator(".financing-rules").waitFor();
+        assert.equal(await page.locator(".financing-qr-panel").count(),0);
+        await deviceTabs.getByRole("tab",{name:"Fleet",exact:true}).click();
+        await page.setViewportSize({width:1440,height:900});
+      }
       if (name === "inventory") await checkMobileTools(page, theme);
       if (name === "payments") {
         await page.setViewportSize({width:390, height:820});
+        const paymentTabs = page.getByRole("tablist",{name:"Payment sections"});
+        await paymentTabs.getByRole("tab",{name:"Collect",exact:true}).waitFor();
+        const hero = page.getByRole("region",{name:"Payments summary",exact:true});
+        assert.ok((await hero.boundingBox()).height >= 100, "Payment summary retains natural height");
+        assert.equal(await page.getByRole("tabpanel",{name:"History",exact:true}).count(),0);
+        const paymentAction = page.getByRole("button",{name:"Record payment",exact:true});
+        assert.equal(await paymentAction.evaluate(el=>getComputedStyle(el).position),"fixed");
+        await paymentTabs.getByRole("tab",{name:"History",exact:true}).click();
+        const historyPanel=page.getByRole("tabpanel",{name:"History",exact:true});
+        await historyPanel.waitFor();
+        assert.equal(await page.getByRole("tabpanel",{name:"Collect",exact:true}).count(),0);
+        await paymentTabs.getByRole("tab",{name:"Collect",exact:true}).click();
         const trigger = page.locator(".status-filter-trigger");
         await trigger.click();
         const sheet = page.getByRole("dialog", {name:"Payment status"});

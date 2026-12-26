@@ -9,6 +9,7 @@ import {
 } from "../../../design-system";
 import type { GuarantorDashboardShop } from "../../../shared/types/model";
 import { date, money } from "../../../shared/components/charts";
+import "../guarantor-portal.css";
 import { AppearanceSelect } from "../../auth/components/AccessLayout";
 
 export function GuarantorPortal({
@@ -145,9 +146,10 @@ export function GuarantorPortal({
                     ? Math.min(100, Math.round((loan.paid / loan.total) * 100))
                     : 100;
                 return (
-                  <>
-                    {money(loan.paid)} of {money(loan.total)} ({progress}%)
-                  </>
+                  <div className="guarantor-progress">
+                    <span>{money(loan.paid)} of {money(loan.total)} ({progress}%)</span>
+                    <progress max={100} value={progress} aria-label="Repayment progress" />
+                  </div>
                 );
               },
             },
