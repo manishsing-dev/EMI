@@ -1454,11 +1454,22 @@ export function NewSaleWizard({
                     </div>
                   )}
                   {deviceCheck?.match === "available_inventory" && (
-                    <div className="wizard-info-banner" role="status">
-                      <CheckCircle2 size={15} /> Matches unsold inventory item (
-                      {deviceCheck.model} · {deviceCheck.branch}). It will attach seamlessly
-                      without creating a duplicate.
-                    </div>
+                    deviceCheck.previously_voided ? (
+                      <div className="wizard-error-banner" role="alert">
+                        <TriangleAlert size={15} /> Previously voided / used device (
+                        {deviceCheck.prior_void_count ?? 1} prior void
+                        {(deviceCheck.prior_void_count ?? 1) === 1 ? "" : "s"} —{" "}
+                        {deviceCheck.model} · {deviceCheck.branch}
+                        {deviceCheck.last_void_reason ? ` · Reason: ${deviceCheck.last_void_reason}` : ""}
+                        ). Verify the handset is released and in acceptable condition before reselling.
+                      </div>
+                    ) : (
+                      <div className="wizard-info-banner" role="status">
+                        <CheckCircle2 size={15} /> Matches unsold inventory item (
+                        {deviceCheck.model} · {deviceCheck.branch}). It will attach seamlessly
+                        without creating a duplicate.
+                      </div>
+                    )
                   )}
                   {deviceCheck?.match === "none" && (
                     <div className="wizard-info-banner" role="status">

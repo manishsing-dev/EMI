@@ -23,6 +23,10 @@ export type DeviceCheckResult = {
   imei1_tail?: string | null;
   imei2_tail?: string | null;
   branch?: string;
+  previously_voided?: boolean;
+  prior_void_count?: number;
+  last_void_reason?: string | null;
+  last_voided_at?: string | null;
 };
 export type CompleteNewSalePayload = {
   customerId: string | null;
