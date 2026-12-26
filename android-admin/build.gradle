@@ -36,8 +36,9 @@ android {
         applicationId 'in.emiguard.admin'
         minSdk 26
         targetSdk 36
-        versionCode 4
-        versionName '0.3.1'
+        versionCode 5
+        versionName '0.3.2'
+        manifestPlaceholders = [appLabel: 'EMIGuard Admin']
     }
     signingConfigs {
         if (signingReady) {
@@ -52,7 +53,18 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix '.dev'
+            manifestPlaceholders = [appLabel: 'EMIGuard Admin Test']
             configureBackend(delegate, 'DEVELOPMENT')
+        }
+        // A separately installable, non-debuggable owner test build. Never a signed client release.
+        connectedQa {
+            initWith debug
+            applicationIdSuffix '.qa'
+            debuggable false
+            manifestPlaceholders = [appLabel: 'EMIGuard Admin QA']
+            matchingFallbacks = ['debug', 'release']
+            signingConfig signingConfigs.debug
+            configureBackend(delegate, 'CONNECTED_QA')
         }
         staging {
             initWith debug
@@ -85,6 +97,12 @@ android {
 }
 
 tasks.configureEach {
+    if (name == 'preConnectedQaBuild') doFirst {
+        def (url, key) = config('CONNECTED_QA')
+        if (!url || !key || url.contains('ci-fixture') || key == 'sb_publishable_ci_fixture_key') {
+            throw new GradleException('Connected QA requires the configured app backend, not CI fixtures.')
+        }
+    }
     if (name == 'preStagingBuild') doFirst {
         if (!config('STAGING')[0]) throw new GradleException('Staging backend configuration is required.')
     }

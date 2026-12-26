@@ -194,6 +194,10 @@ private fun AdminEntryScreen(state: AdminState, model: AdminModel) {
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    if (BuildConfig.APPLICATION_ID.endsWith(".qa")) {
+                        Text("Connected QA · test installation. Uses the configured shop backend; actions can affect actual records.",
+                            style = MaterialTheme.typography.bodySmall, color = tokens.warning)
+                    }
                     if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     state.error?.let { err ->
                         Surface(
@@ -207,7 +211,7 @@ private fun AdminEntryScreen(state: AdminState, model: AdminModel) {
 
                     when {
                         !state.configured -> Text(
-                            "This build needs a Supabase connection.",
+                            adminBackendIssue(BuildConfig.BACKEND_URL, BuildConfig.PUBLISHABLE_KEY) ?: "Backend configuration unavailable.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = tokens.danger,
                         )

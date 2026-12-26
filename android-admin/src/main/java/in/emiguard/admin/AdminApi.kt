@@ -16,8 +16,16 @@ import javax.net.ssl.HttpsURLConnection
 
 internal class BackendError(val status: Int, val code: String) : IOException()
 
+internal fun adminBackendIssue(url: String, key: String): String? = when {
+    url.contains("ci-fixture.supabase.co", ignoreCase = true) || key == "sb_publishable_ci_fixture_key" ->
+        "This is a CI-only test APK. It cannot sign in or synchronize with your shop. Install the connected QA or signed release APK instead."
+    !url.startsWith("https://") || !key.startsWith("sb_publishable_") ->
+        "This installation does not have a valid backend configuration. Contact your app administrator."
+    else -> null
+}
+
 internal class AdminApi {
-    val configured = BuildConfig.BACKEND_URL.isNotEmpty()
+    val configured = adminBackendIssue(BuildConfig.BACKEND_URL, BuildConfig.PUBLISHABLE_KEY) == null
 
     private fun request(path: String, token: String? = null, body: JSONObject? = null,
                         method: String = if (body == null) "GET" else "POST", prefer: String? = null): String {

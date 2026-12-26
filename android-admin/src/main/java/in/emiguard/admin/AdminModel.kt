@@ -397,7 +397,10 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
                     error is BackendError && error.status == 429 -> "Too many requests. Wait before trying again."
                     error is BackendError && !mutable.value.verified -> "Sign-in or verification failed. Check your credentials and authenticator code."
                     error is BackendError && error.status < 500 -> "Command rejected by server validation. Check the agreement status and permissions."
-                    error is java.io.IOException -> "Synchronization failed — server unreachable. Check your connection and retry."
+                    error is java.net.UnknownHostException -> "Cannot resolve the configured server. Check your internet connection or server configuration."
+                    error is java.net.SocketTimeoutException -> "The server did not respond in time. Retry after checking connectivity."
+                    error is javax.net.ssl.SSLException -> "The secure connection could not be verified. Check your device date and time; contact support if it persists."
+                    error is java.io.IOException -> "Synchronization failed — the server could not be reached. Check your connection and retry."
                     else -> "Synchronization failed. The request could not be completed."
                 }
                 mutable.update { it.copy(error = message) }

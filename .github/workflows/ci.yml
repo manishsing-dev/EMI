@@ -125,3 +125,34 @@ jobs:
             android-admin/build/reports/lint-results-debug.html
             android-admin/build/reports/lint-results-debug.xml
           retention-days: 30
+
+  android-admin-connected-qa:
+    # Owner-requested test artifact from the established branch; never on fork PRs.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/gpt'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify configured public app endpoint and build connected QA APK
+        env:
+          EMIGUARD_ADMIN_CONNECTED_QA_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
+          EMIGUARD_ADMIN_CONNECTED_QA_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || vars.EMIGUARD_PUBLISHABLE_KEY || secrets.EMIGUARD_PUBLISHABLE_KEY }}
+        run: |
+          node --input-type=module -e 'const u=process.env.EMIGUARD_ADMIN_CONNECTED_QA_URL||"",k=process.env.EMIGUARD_ADMIN_CONNECTED_QA_KEY||""; if(!/^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?\/?$/.test(u)||u.includes("ci-fixture")||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(k)||k==="sb_publishable_ci_fixture_key"){throw Error("Configured public backend URL and publishable key required.")}'
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 25 --output /dev/null \
+            --header "apikey: $EMIGUARD_ADMIN_CONNECTED_QA_KEY" "${EMIGUARD_ADMIN_CONNECTED_QA_URL%/}/auth/v1/settings"
+          echo "Public authentication endpoint reachable."
+          node scripts/build-admin-android.mjs connectedQa
+      - name: Upload separate connected QA APK and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMIGuard-Admin-Connected-QA
+          path: dist-android/admin/connectedQa/
+          retention-days: 7

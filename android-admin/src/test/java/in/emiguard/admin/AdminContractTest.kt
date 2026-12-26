@@ -54,4 +54,11 @@ class AdminContractTest {
         assertFalse(canReverseRetailPayment(owner, sale, original, listOf(original, reversal)))
         assertFalse(canReverseRetailPayment(owner, sale, reversal, listOf(original, reversal)))
     }
+    @Test fun ciFixtureNeverAttemptsLiveLoginAndOnlyPublishableKeysAreAccepted() {
+        assertNotNull(adminBackendIssue("https://ci-fixture.supabase.co", "sb_publishable_ci_fixture_key"))
+        assertNotNull(adminBackendIssue("https://example.test", "sb_publishable_ci_fixture_key"))
+        assertNotNull(adminBackendIssue("", ""))
+        assertNotNull(adminBackendIssue("https://example.test", "sb_secret_fake"))
+        assertNull(adminBackendIssue("https://example.test", "sb_publishable_example"))
+    }
 }
