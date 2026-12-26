@@ -50,6 +50,7 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import `in`.emiguard.portal.ui.DeviceSetupScreen
 import `in`.emiguard.portal.ui.EmiCustomerApp
 import `in`.emiguard.portal.ui.EmiLockScreen
 import `in`.emiguard.portal.ui.EmiThemeMode
@@ -763,6 +764,27 @@ private fun Portal(
                         )
                     } else if (BuildConfig.IS_CORPORATE_MDM && state.enrolledByDevice) {
                         var restoreCode by remember { mutableStateOf("") }
+                        var showPermissions by remember { mutableStateOf(false) }
+                        if (showPermissions) {
+                            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+                                TextButton(
+                                    onClick = { showPermissions = false },
+                                    modifier = Modifier.padding(horizontal = EmiSpacing.sm, vertical = EmiSpacing.xs),
+                                ) {
+                                    Text("← Back to device status")
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    DeviceSetupScreen(
+                                        themeMode = themeMode,
+                                        notificationsGranted = notificationsGranted,
+                                        onRequestNotifications = {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        },
+                                        onRefresh = model::refresh,
+                                    )
+                                }
+                            }
+                        } else {
                         val support = firstPolicy?.optString("shop_phone").orEmpty()
                         val deviceUser = firstAgreement?.optString("customer").orEmpty()
                         val corporateEnrollment = firstPolicy?.optString("management_mode") == "corporate_mdm"
@@ -796,6 +818,7 @@ private fun Portal(
                                 ManagedDeviceStatus("Push delivery", if (BuildConfig.PUSH_CONFIGURED) "Client configured · delivery check pending" else "Client configuration missing")
                                 ManagedDeviceStatus("Recovery", if (isFullLock) "Company restriction requested" else "IT verification required")
                                 OutlinedButton(onClick = model::refresh, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Refresh status") }
+                                Button(onClick = { showPermissions = true }, modifier = Modifier.fillMaxWidth()) { Text("Permissions & Setup") }
                             }
                             item {
                                 Text("Management disclosure", style = MaterialTheme.typography.titleMedium)
@@ -840,6 +863,7 @@ private fun Portal(
                                         enabled = restoreCode.isNotBlank() && !state.busy) { Text("Restore access") }
                                 }
                             }
+                        }
                         }
                     } else if (isFullLock) {
                         EmiLockScreen(
