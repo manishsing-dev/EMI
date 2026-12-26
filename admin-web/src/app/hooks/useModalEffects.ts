@@ -1,3 +1,4 @@
+import { configuredBackendOrigin } from "../../shared/lib/backend-config";
 import { useEffect, useRef } from "react";
 import { writeInventoryIntegrationSetting } from "../../shared/lib/sale-utils";
 import type { Row, Workspace } from "../../shared/types/model";
@@ -76,7 +77,7 @@ export function useModalEffects({
               apkDownloadUrl: s.apkDownloadUrl || "",
               apkSha256: s.apkSha256 || "",
               apiBaseUrl:
-                s.apiBaseUrl || (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "",
+                s.apiBaseUrl || configuredBackendOrigin(),
             }),
           () => {},
         );

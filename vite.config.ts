@@ -1,9 +1,11 @@
 import { defineConfig, loadEnv } from "vite";
+import { resolveBackendConfig } from "./admin-web/src/shared/lib/backend-config.ts";
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   if (mode !== "demo") {
-    const url = env.VITE_SUPABASE_URL,
-      key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    const config = resolveBackendConfig(env);
+    const url = config?.origin;
+    const key = config?.publicKey;
     const profile = env.VITE_EMIGUARD_PROFILE || "production";
     const productionUrl = env.VITE_EMIGUARD_PRODUCTION_URL;
     const requireConfigured = command === "build" && process.env.EMIGUARD_ALLOW_UNCONFIGURED_BUILD !== "true";
@@ -11,11 +13,11 @@ export default defineConfig(({ mode, command }) => {
       throw Error("VITE_EMIGUARD_PROFILE must be production, staging, or corporate_mdm.");
     }
     if (requireConfigured && (!url || !key)) {
-      throw Error("Production builds require VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.");
+      throw Error("Production builds require VITE_EMIGUARD_API_URL and VITE_EMIGUARD_API_PUBLIC_KEY (legacy Supabase aliases are supported).");
     }
     if (url || key) {
       if (!key?.startsWith("sb_publishable_") || !url)
-        throw Error("Use a Supabase URL and publishable key only.");
+        throw Error("Use an API origin and public client key only.");
       const endpoint = new URL(url);
       if (
         endpoint.username ||
@@ -26,7 +28,7 @@ export default defineConfig(({ mode, command }) => {
         (endpoint.protocol !== "https:" &&
           !["localhost", "127.0.0.1"].includes(endpoint.hostname))
       )
-        throw Error("Invalid Supabase project URL.");
+        throw Error("Invalid API origin.");
       if (command === "build" || profile === "staging") {
         if (!productionUrl) {
           throw Error("Configured builds require VITE_EMIGUARD_PRODUCTION_URL.");
@@ -40,7 +42,7 @@ export default defineConfig(({ mode, command }) => {
           production.search ||
           production.hash
         ) {
-          throw Error("Production backend must be an HTTPS project origin.");
+          throw Error("Production backend must be an HTTPS origin.");
         }
         if (
           (profile === "staging" && endpoint.origin === production.origin) ||

@@ -1,3 +1,4 @@
+import { configuredBackend } from "../admin-web/src/shared/lib/backend-config";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import type {
   DeviceCommand,
@@ -16,25 +17,16 @@ import type {
 } from "./types";
 
 export function isSupabaseConfigured(): boolean {
-  const url = import.meta.env.VITE_SUPABASE_URL;
-  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  return Boolean(url && key && key.startsWith("sb_publishable_"));
+  return configuredBackend() !== null;
 }
 
 let cachedClient: SupabaseClient | null = null;
 
 export function getFamilyGuardSupabase(): SupabaseClient | null {
-  if (!isSupabaseConfigured()) return null;
+  const config = configuredBackend();
+  if (!config) return null;
   if (cachedClient) return cachedClient;
-  const url = import.meta.env.VITE_SUPABASE_URL as string;
-  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
-  const endpoint = new URL(url);
-  if (
-    endpoint.protocol !== "https:" &&
-    !["localhost", "127.0.0.1"].includes(endpoint.hostname)
-  ) {
-    return null;
-  }
+  const { origin: url, publicKey: key } = config;
   cachedClient = createClient(url, key, {
     auth: {
       flowType: "pkce",

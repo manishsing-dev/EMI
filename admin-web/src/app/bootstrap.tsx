@@ -1,3 +1,4 @@
+import { configuredBackend } from "../shared/lib/backend-config";
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { ShieldCheck } from "lucide-react";
@@ -24,9 +25,7 @@ const CorporateApplicationsLazy = lazy(() =>
 );
 
 const root = createRoot(document.getElementById("root")!);
-const hasSupabaseConfig =
-  Boolean(import.meta.env.VITE_SUPABASE_URL) &&
-  Boolean(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.startsWith("sb_publishable_"));
+const hasSupabaseConfig = configuredBackend() !== null;
 const useDemo = import.meta.env.MODE === "demo";
 
 if (import.meta.env.PROD && !useDemo && hasSupabaseConfig && "serviceWorker" in navigator) {
@@ -77,11 +76,11 @@ if (window.location.hash === "#/apply" && hasSupabaseConfig) {
   root.render(
     <main className="panel" role="alert">
       <h1>
-        <ShieldCheck /> Supabase setup required
+        <ShieldCheck /> Backend setup required
       </h1>
       <p>
-        This EMIGuard build requires a valid HTTPS <code>VITE_SUPABASE_URL</code> and{" "}
-        <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> (<code>sb_publishable_*</code>). Demo mode is
+        This EMIGuard build requires a valid HTTPS <code>VITE_EMIGUARD_API_URL</code> and{" "}
+        <code>VITE_EMIGUARD_API_PUBLIC_KEY</code> (<code>sb_publishable_*</code>). Demo mode is
         disabled outside explicit <code>--mode demo</code> builds.
       </p>
     </main>,

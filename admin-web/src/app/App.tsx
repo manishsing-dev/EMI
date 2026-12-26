@@ -1,3 +1,4 @@
+import { configuredBackendOrigin } from "../shared/lib/backend-config";
 import { useState } from "react";
 import { AppShell, useDesignSystem } from "../design-system";
 import { useDirectory } from "../shared/hooks/directory";
@@ -66,7 +67,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
   const [shopProv, setShopProv] = useState({
     apkDownloadUrl: "",
     apkSha256: "",
-    apiBaseUrl: (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "",
+    apiBaseUrl: configuredBackendOrigin(),
   });
   const [enrollmentEdit, setEnrollmentEdit] = useState(false);
   const [enrollmentStatusEdit, setEnrollmentStatusEdit] = useState<EnrollmentStatus>("qr_generated");
