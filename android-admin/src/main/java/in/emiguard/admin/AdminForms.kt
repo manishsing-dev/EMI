@@ -67,6 +67,7 @@ internal fun RecordPaymentSheet(
     receipt: String?,
     onDismiss: () -> Unit,
     onSubmit: (Long, String, String) -> Unit,
+    paymentTitle: String = "Record EMI payment",
 ) {
     var amountRupees by rememberSaveable(customerName) {
         mutableStateOf(initialCashDraft(suggestedAmountPaise, balancePaise))
@@ -112,7 +113,7 @@ internal fun RecordPaymentSheet(
             verticalArrangement = Arrangement.spacedBy(AdminSpacing.md),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(AdminSpacing.xs)) {
-                Text("Record EMI payment", style = MaterialTheme.typography.titleLarge)
+                Text(paymentTitle, style = MaterialTheme.typography.titleLarge)
                 Text(customerName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             FormNotice(
@@ -341,4 +342,49 @@ internal fun ReleaseRequestSheet(
             ) { Text("Cancel") }
         }
     }
+}
+
+/** Records a compensating ledger entry, not a refund or external money transfer. */
+@Composable
+internal fun RetailReversalDialog(sale: RetailSale, receipt: RetailReceipt, busy: Boolean, error: String?,
+    confirmed: String?, eligible: Boolean, onDismiss: () -> Unit, onConfirm: (String, String) -> Unit) {
+    val reference = rememberSaveable(receipt.id) { "REV-${UUID.randomUUID()}" }
+    var reason by rememberSaveable(receipt.id) { mutableStateOf("") }
+    var checked by rememberSaveable(receipt.id) { mutableStateOf(false) }
+    var submitted by rememberSaveable(receipt.id) { mutableStateOf(false) }
+    val done = !confirmed.isNullOrBlank()
+    AlertDialog(
+        onDismissRequest = { if (!busy && (!submitted || done)) onDismiss() },
+        title = { Text(if (done) "Reversal recorded" else "Reverse recorded payment") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AdminSpacing.sm)) {
+                Text(sale.customerName, style = MaterialTheme.typography.titleMedium)
+                Text("Original: ${money(receipt.amount)} · ${receipt.reference}")
+                Text("This records a compensating entry of ${money(-receipt.amount)}. It does not transfer or refund money.")
+                Text("Reversal reference: $reference", style = MaterialTheme.typography.bodySmall)
+                if (done) {
+                    FormNotice("Confirmed ledger entry", confirmed.orEmpty())
+                } else {
+                    OutlinedTextField(reason, { reason = it.take(500); checked = false }, enabled = !busy && !submitted,
+                        label = { Text("Reason for reversal") }, modifier = Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked,
+                        enabled = !busy && !submitted, role = Role.Checkbox, onValueChange = { checked = it }),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked, null, enabled = !busy && !submitted)
+                        Text("I confirm this exact ledger entry must be reversed.")
+                    }
+                    if (!eligible) Text("This entry is no longer eligible. Refresh and review the ledger.")
+                    if (submitted && !busy) Text(error ?: "No confirmation received. Review the ledger before another attempt.")
+                }
+            }
+        },
+        confirmButton = {
+            if (done) TextButton(onClick = onDismiss) { Text("Done") }
+            else Button(enabled = !busy && !submitted && eligible && checked && reason.trim().length in 3..500,
+                onClick = { submitted = true; onConfirm(reference, reason.trim()) }) { Text(if (busy) "Recording…" else "Confirm reversal") }
+        },
+        dismissButton = {
+            if (!done) TextButton(enabled = !busy, onClick = onDismiss) { Text(if (submitted) "Close and review ledger" else "Cancel") }
+        },
+    )
 }

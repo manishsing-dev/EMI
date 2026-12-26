@@ -22,7 +22,25 @@ internal data class Agreement(
     val deviceId: String = "",
 )
 internal data class RetailSale(val id: String, val customerName: String, val type: String, val status: String,
-    val total: Long, val paid: Long, val branch: String, val modelSummary: String, val soldAt: String, val agreementId: String)
+    val total: Long, val paid: Long, val branch: String, val modelSummary: String, val soldAt: String, val agreementId: String) {
+    val standalone get() = type == "cash" && agreementId.isBlank()
+    val balance get() = (total - paid).coerceAtLeast(0L)
+    val openLedger get() = standalone && status in setOf("active", "completed")
+}
+internal data class RetailReceipt(val id: String, val saleId: String, val day: String, val amount: Long,
+    val method: String, val reference: String, val undoId: String, val kind: String)
+
+internal fun canPostRetailPayment(shop: Shop, sale: RetailSale, amount: Long, method: String, reference: String): Boolean =
+    shop.branch == null && shop.role in setOf("owner", "cashier") && sale.openLedger &&
+        amount in 1L..sale.balance && method in setOf("cash", "upi", "bank_transfer") &&
+        reference.trim().length in 3..100
+
+internal fun canReverseRetailPayment(shop: Shop, sale: RetailSale, target: RetailReceipt, receipts: List<RetailReceipt>): Boolean =
+    shop.branch == null && shop.role == "owner" && sale.openLedger &&
+        target.saleId == sale.id && target.amount > 0L && target.undoId.isBlank() &&
+        receipts.singleOrNull { it.id == target.id } == target &&
+        receipts.none { it.saleId == sale.id && it.undoId == target.id }
+
 
 internal data class Workspace(
     val shop: Shop, val agreements: List<Agreement>, val customers: List<Customer>, val devices: List<Device>,
@@ -30,6 +48,7 @@ internal data class Workspace(
     val hasMore: Boolean = false, val canSeeInventory: Boolean = true, val canSeeAgreements: Boolean = true,
     val retailSales: List<RetailSale> = emptyList(),
     val disputes: List<AdminDispute> = emptyList(),
+    val retailReceipts: List<RetailReceipt> = emptyList(),
 ) {
     companion object {
         fun shop(data: JSONObject, shop: Shop): Workspace {
@@ -74,11 +93,15 @@ internal data class Workspace(
                     }.filter(String::isNotBlank).joinToString(" · "),
                     row.text("sold_at"), row.text("agreement_id"))
             }
+            val retailReceipts = data.rows("sale_payments").map {
+                RetailReceipt(it.getString("id"), it.getString("sale_id"), it.text("day"), it.getLong("amount"),
+                    it.text("payment_mode"), it.text("ref"), it.text("undo_payment_id"), it.text("kind"))
+            }
             val disputes = data.rows("cases").map {
                 AdminDispute(it.getString("id"), it.getString("loan"), it.text("reason"), it.text("opened"), it.text("resolution"))
             }
             return Workspace(shop, agreements, customers, devices, receipts, today, collect = retail,
-                canSeeAgreements = retail, retailSales = retailSales, disputes = disputes)
+                canSeeAgreements = retail, retailSales = retailSales, disputes = disputes, retailReceipts = retailReceipts)
         }
 
         fun branch(data: JSONObject, shop: Shop, page: Int): Workspace {

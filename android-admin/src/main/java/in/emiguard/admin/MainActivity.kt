@@ -91,6 +91,8 @@ private fun AdminAppRoot(
                 },
                 onRecordPayment = { agreement, amount, mode, reference -> model.payment(agreement, amount, mode, reference) },
                 onPaymentDismiss = model::clearReceipt,
+                onRetailPayment = model::retailPayment,
+                onRetailReverse = model::reverseRetailPayment,
                 onLoadDevice = model::events,
                 onRequestRelease = { agreement, reason -> model.release(agreement, reason) },
                 onLoadStaff = model::staff,

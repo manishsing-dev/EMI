@@ -145,6 +145,40 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
         refreshWorkspace(workspace.shop, workspace.page)
     }
 
+    fun retailPayment(sale: RetailSale, amount: Long, mode: String, reference: String) = run {
+        val workspace = checkNotNull(state.value.workspace)
+        val target = checkNotNull(workspace.retailSales.singleOrNull { it.id == sale.id })
+        check(canPostRetailPayment(workspace.shop, target, amount, mode, reference))
+        recordRetailPayment(workspace, target, amount, mode, reference)
+    }
+
+    fun reverseRetailPayment(sale: RetailSale, receipt: RetailReceipt, reference: String, reason: String) = run {
+        val workspace = checkNotNull(state.value.workspace)
+        val target = checkNotNull(workspace.retailSales.singleOrNull { it.id == sale.id })
+        check(canReverseRetailPayment(workspace.shop, target, receipt, workspace.retailReceipts))
+        check(reference.trim().length in 3..100 && reason.trim().length in 3..500)
+        recordRetailPayment(workspace, target, -receipt.amount, receipt.method, reference, receipt, reason.trim())
+    }
+
+    private suspend fun recordRetailPayment(workspace: Workspace, sale: RetailSale, amount: Long, mode: String,
+        reference: String, reversal: RetailReceipt? = null, reason: String? = null) {
+        mutable.update { it.copy(receipt = null) }
+        val id = try {
+            withActive { current -> withContext(Dispatchers.IO) {
+                api.retailPayment(current, workspace.shop, sale, amount, mode, reference, reversal, reason)
+            } }
+        } catch (error: java.io.IOException) {
+            if (error is BackendError && error.status < 500) throw error
+            throw UnconfirmedPayment(error)
+        } catch (error: org.json.JSONException) {
+            throw UnconfirmedPayment(error)
+        } catch (error: IllegalArgumentException) {
+            throw UnconfirmedPayment(error)
+        }
+        mutable.update { it.copy(receipt = id) }
+        refreshWorkspace(workspace.shop, workspace.page)
+    }
+
     fun clearReceipt() { mutable.update { it.copy(receipt = null) } }
 
     fun quote(sale: Sale) = run {

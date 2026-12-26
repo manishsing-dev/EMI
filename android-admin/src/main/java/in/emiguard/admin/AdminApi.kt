@@ -115,6 +115,20 @@ internal class AdminApi {
         }.also { require(runCatching { java.util.UUID.fromString(it) }.isSuccess) }
     }
 
+    fun retailPayment(session: Session, shop: Shop, sale: RetailSale, amount: Long, mode: String,
+        reference: String, reversal: RetailReceipt? = null, reason: String? = null): String {
+        require(shop.branch == null && shop.role in setOf("owner", "cashier") && sale.openLedger)
+        if (reversal == null) require(canPostRetailPayment(shop, sale, amount, mode, reference))
+        else require(shop.role == "owner" && reversal.saleId == sale.id && reversal.amount > 0 &&
+            amount == -reversal.amount && mode == reversal.method && !reason.isNullOrBlank())
+        val args = json("p_shop" to shop.id, "p_sale_id" to sale.id, "p_amount" to amount,
+            "p_ref" to reference, "p_mode" to mode, "p_undo_payment_id" to (reversal?.id ?: JSONObject.NULL),
+            "p_reason" to (reason ?: JSONObject.NULL))
+        return JSONArray("[${rpc(session, "post_sale_payment", args)}]").getString(0).also {
+            require(runCatching { java.util.UUID.fromString(it) }.isSuccess)
+        }
+    }
+
     // Full identifiers are supplied only for the authorized exact-match RPCs;
     // no suffix matching or fallback device selection can determine the record.
     fun validateSaleIdentity(session: Session, shop: Shop, sale: Sale) {

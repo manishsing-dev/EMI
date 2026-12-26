@@ -77,6 +77,8 @@ internal fun AdminWorkspace(
     onNewSale: () -> Unit,
     onRecordPayment: (Agreement, Long, String, String) -> Unit,
     onPaymentDismiss: () -> Unit,
+    onRetailPayment: (RetailSale, Long, String, String) -> Unit,
+    onRetailReverse: (RetailSale, RetailReceipt, String, String) -> Unit,
     onLoadDevice: (Agreement) -> Unit,
     onRequestRelease: (Agreement, String) -> Unit,
     onLoadStaff: () -> Unit,
@@ -116,6 +118,9 @@ internal fun AdminWorkspace(
     var detailId by rememberSaveable(shop.id, shop.branch, shop.role) { mutableStateOf<String?>(null) }
     var detailTab by rememberSaveable(shop.id, shop.branch, shop.role, detailId) { mutableStateOf(DetailTab.SUMMARY) }
     var paymentId by remember(shop.id, shop.branch, shop.role) { mutableStateOf<String?>(null) }
+    var cashPaymentId by remember(shop.id, shop.branch, shop.role) { mutableStateOf<String?>(null) }
+    var cashHistoryId by remember(shop.id, shop.branch, shop.role) { mutableStateOf<String?>(null) }
+    var reverseReceiptId by remember(shop.id, shop.branch, shop.role) { mutableStateOf<String?>(null) }
     var releaseId by remember(shop.id, shop.branch, shop.role) { mutableStateOf<String?>(null) }
     var submittedRelease by remember(shop.id, shop.branch, shop.role) { mutableStateOf(false) }
     var customerId by remember(shop.id, shop.branch, shop.role) { mutableStateOf<String?>(null) }
@@ -145,6 +150,9 @@ internal fun AdminWorkspace(
                 state.invite.agreementId != agreement?.id)) onClearInvite()
     }
     val payment = workspace?.agreements?.singleOrNull { it.id == paymentId }
+    val cashPayment = workspace?.retailSales?.singleOrNull { it.id == cashPaymentId && it.standalone }
+    val reverseReceipt = workspace?.retailReceipts?.singleOrNull { it.id == reverseReceiptId }
+    val reverseSale = workspace?.retailSales?.singleOrNull { it.id == reverseReceipt?.saleId && it.standalone }
     val release = workspace?.agreements?.singleOrNull { it.id == releaseId }
     val archivedCustomer = workspace?.customers?.singleOrNull { it.id == archiveId }
     LaunchedEffect(available) { if (section !in available) section = Section.OVERVIEW }
@@ -412,7 +420,7 @@ internal fun AdminWorkspace(
                         items(rows, key = { "sale-${it.id}" }) { AgreementCard(it, workspace, tokens) { selectAgreement(it) } }
                         // Cash sales are independent retail records, not financing ledger balances.
                         if (retail && filter == "All") {
-                            val cash = workspace.retailSales.filter { it.type.equals("cash", true) && it.agreementId.isBlank() &&
+                            val cash = workspace.retailSales.filter { it.standalone &&
                                 (q.isEmpty() || listOf(it.customerName, it.modelSummary, it.id, it.branch).any { value -> value.contains(q, true) }) }
                             item("cash-sales-title") { WorkspaceHeading("Standalone cash sales") }
                             if (cash.isEmpty()) item("cash-sales-empty") { WorkspaceNotice("No matching standalone cash sales returned.", tokens) }
@@ -424,8 +432,35 @@ internal fun AdminWorkspace(
                                     DetailLine("Recorded status", row.status)
                                     DetailLine("Total", money(row.total))
                                     DetailLine("Recorded paid", money(row.paid))
+                                    DetailLine("Outstanding", money(row.balance))
                                     DetailLine("Sold at", row.soldAt)
                                     DetailLine("Branch", row.branch)
+                                    if (retail && row.openLedger && row.balance > 0) {
+                                        Button(onClick = { onPaymentDismiss(); cashPaymentId = row.id }, enabled = !state.busy && state.receipt == null,
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Record sale payment") }
+                                    }
+                                    TextButton(onClick = { cashHistoryId = if (cashHistoryId == row.id) null else row.id },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                        Text(if (cashHistoryId == row.id) "Hide payment history" else "View payment history")
+                                    }
+                                    if (cashHistoryId == row.id) {
+                                        val entries = workspace.retailReceipts.filter { it.saleId == row.id }
+                                        if (entries.isEmpty()) Text("No payment entries returned.", style = MaterialTheme.typography.bodySmall)
+                                        entries.forEach { entry ->
+                                            HorizontalDivider()
+                                            Text(money(entry.amount), style = MaterialTheme.typography.titleMedium)
+                                            DetailLine("Recorded date", entry.day)
+                                            DetailLine("Payment type", entry.kind.replace('_', ' '))
+                                            DetailLine("Method", entry.method.replace('_', ' '))
+                                            DetailLine("Reference", entry.reference)
+                                            if (entries.any { it.undoId == entry.id }) Text("Reversed", style = MaterialTheme.typography.labelMedium)
+                                            if (canReverseRetailPayment(shop, row, entry, workspace.retailReceipts)) {
+                                                OutlinedButton(onClick = { onPaymentDismiss(); reverseReceiptId = entry.id },
+                                                    enabled = !state.busy && state.receipt == null,
+                                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Reverse this entry") }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -548,6 +583,22 @@ internal fun AdminWorkspace(
             onSubmit = { amount, mode, reference ->
                 if (!state.busy && !payment.onHold && !payment.closed && amount in 1L..payment.balance) onRecordPayment(payment, amount, mode, reference)
             })
+    }
+    if (cashPayment != null && retail && payment == null) {
+        RecordPaymentSheet(customerName = cashPayment.customerName, suggestedAmountPaise = cashPayment.balance,
+            balancePaise = cashPayment.balance, allowExternalMethods = true, busy = state.busy, error = state.error,
+            receipt = state.receipt, paymentTitle = "Record sale payment",
+            onDismiss = { cashPaymentId = null; onPaymentDismiss() },
+            onSubmit = { amount, mode, reference ->
+                if (!state.busy && canPostRetailPayment(shop, cashPayment, amount, mode, reference))
+                    onRetailPayment(cashPayment, amount, mode, reference)
+            })
+    }
+    if (reverseReceipt != null && reverseSale != null && owner && workspace != null) {
+        RetailReversalDialog(sale = reverseSale, receipt = reverseReceipt, busy = state.busy, error = state.error,
+            confirmed = state.receipt, eligible = canReverseRetailPayment(shop, reverseSale, reverseReceipt, workspace.retailReceipts),
+            onDismiss = { reverseReceiptId = null; onPaymentDismiss() },
+            onConfirm = { ref, reason -> onRetailReverse(reverseSale, reverseReceipt, ref, reason) })
     }
     if (release != null && owner && release.balance == 0L && !release.closed && !release.onHold) {
         ReleaseRequestSheet(customerName = release.name, deviceModel = release.model, busy = state.busy, error = state.error,
