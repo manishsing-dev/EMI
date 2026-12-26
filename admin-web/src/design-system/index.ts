@@ -26,6 +26,7 @@ export {
   Input,
   Textarea,
   Select,
+  ThemeSelect,
   MultiSelect,
   SearchInput,
   DatePicker,

@@ -1,5 +1,6 @@
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { createServer } from "vite";
+import { checkOwnerSales } from "./ui-controls.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
@@ -425,7 +426,8 @@ try {
     page.getByRole("button", { name, exact: true }).click();
   await page.getByText("Staff sign in").waitFor();
   if (process.env.SAVE_SCREENSHOTS) await page.screenshot({ path: "docs/staff-login.png" });
-  await click("Create staff account");
+  await page.getByRole("tab", { name: "Sign up", exact: true }).click();
+  await page.getByRole("heading", { name: "Create staff account", exact: true }).waitFor();
   await page.getByLabel("Work email").fill(user.email);
   await page.getByLabel("Password", { exact: true }).fill("fictional-password");
   await page.getByLabel("Confirm password").fill("fictional-password");
@@ -534,6 +536,7 @@ try {
       await page.getByRole("tab", { name: "Overview", exact: true }).click();
       await page.getByRole("region", { name: "Device and till activity metrics" }).waitFor();
       await click("Sales");
+      await checkOwnerSales(page);
       await click("Returns & replacements");
       await page.getByText("No matching records").waitFor();
       await page.getByText("More tools", {exact:true}).click();

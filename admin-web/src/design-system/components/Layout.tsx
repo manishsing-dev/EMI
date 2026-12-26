@@ -1,6 +1,7 @@
 import { useId, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "../utilities/format";
+import { Select } from "./FormControls";
 import { Button } from "./Button";
 
 export function Card({
@@ -421,9 +422,9 @@ export function Pagination({
       </span>
       <div className="ds-pagination-controls">
         {onPageSizeChange && pageSize !== undefined && (
-          <select
+          <Select
             aria-label="Rows per page"
-            className="ds-select ds-select-sm"
+            className="ds-select-sm"
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
           >
@@ -432,7 +433,7 @@ export function Pagination({
                 {n} / page
               </option>
             ))}
-          </select>
+          </Select>
         )}
         <Button
           variant="outline"

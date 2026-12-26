@@ -3,7 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { ViewToggle, usePersistedViewMode } from "../../design-system";
+import { Select, ViewToggle, usePersistedViewMode } from "../../design-system";
 import type { Row } from "../types/model";
 import { useState } from "react";
 export function useDirectory(
@@ -56,7 +56,7 @@ export function useDirectory(
             {filtered.length} {unitLabel}
           </span>
         </div>
-        <select
+        <Select
           aria-label="Filter by status"
           value={choice}
           onChange={(e) => {
@@ -69,8 +69,8 @@ export function useDirectory(
               {o === "All" ? "All statuses" : o}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="Sort records"
           value={order}
           onChange={(e) => {
@@ -84,7 +84,7 @@ export function useDirectory(
           <option value="az">A to Z</option>
           <option value="za">Z to A</option>
           {customers && <option value="balance">Highest balance</option>}
-        </select>
+        </Select>
         <ViewToggle
           value={view}
           onChange={viewAs}

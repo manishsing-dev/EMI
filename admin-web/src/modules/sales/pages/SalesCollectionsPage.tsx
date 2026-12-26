@@ -217,7 +217,7 @@ export function SalesCollectionsPage({
           </button>
         );
       })}
-      {(filter || enrollFilter) && (
+      {page === 4 && (filter || enrollFilter) && (
         <button
           type="button"
           className="outline filter-reset-btn"
@@ -352,7 +352,7 @@ export function SalesCollectionsPage({
   return (
     <>
       {page === 3 && (workspace.securityIncidentIndex || workspace.returns) && (
-        <div className="ds-tabs ds-tabs-underline sale-view-tabs" role="group" aria-label="Sales view">
+        <div className="ds-tabs ds-tabs-segmented sale-view-tabs" role="group" aria-label="Sales view">
           <button
             type="button"
             className={saleView === "sales" ? "ds-tab is-active" : "ds-tab"}
@@ -528,30 +528,35 @@ export function SalesCollectionsPage({
               </strong>
             </button>
           </div>
-          <div className="pad filter-header alloc-filter-bar">
-            <h2>Filter by status ({rows.length})</h2>
-            {filterPills}
-          </div>
           <Grid<Row & { id: string }>
             name="Sales"
             items={rows.map((sale) => ({ ...sale, id: sale.id }))}
             allowExport={owner}
             defaultView="list"
             className="sales-records-grid"
+            filterChoices={filterPills}
+            totalBeforeFilters={list.length}
+            onClearFilters={filter || enrollFilter || search.trim() ? clearAccountFilters : undefined}
+            emptyDescription={owner
+              ? "Choose New sale to create your first agreement."
+              : "Sales will appear here once an agreement is saved."}
             toolbarExtra={
-              <select
-                className="ds-select ds-select-sm"
-                aria-label="Filter sales by enrollment status"
-                value={enrollFilter}
-                onChange={(e) => setEnrollFilter(e.target.value)}
-              >
-                <option value="">All phone setups</option>
-                {(Object.keys(ENROLLMENT_LABELS) as EnrollmentStatus[]).map((st) => (
-                  <option key={st} value={st}>
-                    {ENROLLMENT_LABELS[st]}
-                  </option>
-                ))}
-              </select>
+              <label className="ds-datagrid-extra">
+                <span>Phone setup</span>
+                <Select
+                  className="ds-select-sm"
+                  aria-label="Filter sales by enrollment status"
+                  value={enrollFilter}
+                  onChange={(e) => setEnrollFilter(e.target.value)}
+                >
+                  <option value="">All phone setups</option>
+                  {(Object.keys(ENROLLMENT_LABELS) as EnrollmentStatus[]).map((st) => (
+                    <option key={st} value={st}>
+                      {ENROLLMENT_LABELS[st]}
+                    </option>
+                  ))}
+                </Select>
+              </label>
             }
             columns={[
               { label: "Device User", value: (sale) => sale.name, render: person, priority: 1 },

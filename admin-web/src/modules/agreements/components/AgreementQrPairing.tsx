@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
-import { AlertBanner, Button } from "../../../design-system";
+import { AlertBanner, Button, Tabs } from "../../../design-system";
 import { QrCodeSvg } from "../../../shared/components/qr-code";
 import {
   buildCustomerLinkUrl,
@@ -213,42 +213,21 @@ export function AgreementQrPairing({
         </div>
 
         {(canCustomerQr || canStatementLink) && (
-          <div className="qr-hub-tabs" role="tablist" aria-label="QR pairing modes">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "device"}
-              className={mode === "device" ? "qr-hub-tab is-active" : "qr-hub-tab"}
-              onClick={() => setMode("device")}
-            >
-              <Smartphone size={14} aria-hidden="true" />
-              <span>Device</span>
-            </button>
-            {canCustomerQr && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "customer"}
-                className={mode === "customer" ? "qr-hub-tab is-active" : "qr-hub-tab"}
-                onClick={() => setMode("customer")}
-              >
-                <ShieldCheck size={14} aria-hidden="true" />
-                <span>Customer app</span>
-              </button>
-            )}
-            {canStatementLink && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "statement"}
-                className={mode === "statement" ? "qr-hub-tab is-active" : "qr-hub-tab"}
-                onClick={() => setMode("statement")}
-              >
-                <Link2 size={14} aria-hidden="true" />
-                <span>Statement link</span>
-              </button>
-            )}
-          </div>
+          <Tabs<QrMode>
+            className="qr-hub-tabs"
+            label="QR pairing modes"
+            active={mode}
+            onChange={setMode}
+            items={[
+              { key: "device", label: "Device", icon: <Smartphone size={14} aria-hidden="true" /> },
+              ...(canCustomerQr ? [{
+                key: "customer" as const, label: "Customer app", icon: <ShieldCheck size={14} aria-hidden="true" />,
+              }] : []),
+              ...(canStatementLink ? [{
+                key: "statement" as const, label: "Statement link", icon: <Link2 size={14} aria-hidden="true" />,
+              }] : []),
+            ]}
+          />
         )}
       </div>
 

@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { SlidersHorizontal, Search, Smartphone } from "lucide-react";
 import { useDirectory } from "../../../shared/hooks/directory";
-import { BottomSheet, EmptyState, StatusBadge, ViewToggle } from "../../../design-system";
+import { BottomSheet, Select, EmptyState, StatusBadge, ViewToggle } from "../../../design-system";
 import { Archive } from "../../data/pages/archive";
 import type { Row, Workspace } from "../../../shared/types/model";
 import { mask } from "../../../shell/constants";
@@ -87,17 +87,17 @@ export function InventoryPage({
   const filters = (
     <div className="inventory-options">
       <label>Branch
-        <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
+        <Select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
           <option value="all">All branches</option>
           {branches.map((branch) => <option key={branch}>{branch}</option>)}
-        </select>
+        </Select>
       </label>
       <label>Sort devices
-        <select value={order} onChange={(e) => setOrder(e.target.value)}>
+        <Select value={order} onChange={(e) => setOrder(e.target.value)}>
           <option value="default">Available first</option>
           <option value="az">Model A–Z</option>
           <option value="za">Model Z–A</option>
-        </select>
+        </Select>
       </label>
     </div>
   );

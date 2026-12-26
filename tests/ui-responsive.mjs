@@ -1,3 +1,4 @@
+import { checkActionMenu, checkDirectoryControls, checkSalesControls, checkWorkspaceControls } from "./ui-controls.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -295,6 +296,7 @@ try {
         await checkView(page, "dashboard-" + mode, mode === "system" ? theme : mode);
       }
     }
+    if (theme === "light") await checkWorkspaceControls(page);
     const nav = page.getByRole("navigation", {
       name: "Primary navigation",
       exact: true,
@@ -305,6 +307,7 @@ try {
       await nav.getByRole("button", { name: label, exact: true }).click();
       await page.locator(`[data-page="${id}"]`).waitFor();
       await checkView(page, label.toLowerCase().replaceAll(" ", "-"), theme);
+      if (label === "Design system") await checkActionMenu(page);
     }
     for (const [label, name, selector] of [
       ["Device Users", "device-users", '[data-page="1"]'],
@@ -318,6 +321,8 @@ try {
       await nav.getByRole("button", { name: label, exact: true }).click();
       await page.locator(selector).waitFor();
       await checkView(page, name, theme);
+      if (name === "device-users") await checkDirectoryControls(page);
+      if (name === "sales") await checkSalesControls(page);
       if (name === "inventory") await checkMobileTools(page, theme);
       if (name === "payments") {
         await page.setViewportSize({width:390, height:820});

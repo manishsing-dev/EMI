@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { SlidersHorizontal, Bell, ChevronDown, HelpCircle, MapPin, Menu, Palette, Search, X } from "lucide-react";
-import { useDesignSystem, type ThemeMode } from "../design-system";
+import { useEffect, useState } from "react";
+import { SlidersHorizontal, Bell, HelpCircle, MapPin, Menu, Palette, Search, X } from "lucide-react";
+import { Select, ThemeSelect } from "../design-system";
 
 interface AppHeaderProps {
   compact: boolean;
@@ -12,10 +12,7 @@ interface AppHeaderProps {
   branch: string;
   branches: string[];
   onBranchChange: (branch: string) => void;
-  page: number;
   onHelpClick: () => void;
-  dark: boolean;
-  toggleTheme: () => void;
   hasAlerts: boolean;
   onOpenAlerts: () => void;
 }
@@ -35,9 +32,15 @@ export function AppHeader({
   onOpenAlerts,
 }: AppHeaderProps) {
   const [toolsOpen, setToolsOpen] = useState(false);
-  const { themeMode, setThemeMode } = useDesignSystem();
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 0);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 0);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
-    <header data-tools={toolsOpen} data-filtered={Boolean(branch)}>
+    <header className="workspace-toolbar" data-scrolled={scrolled} data-tools={toolsOpen} data-filtered={Boolean(branch)}>
       <button
         className="nav-collapse"
         aria-expanded={!compact}
@@ -73,9 +76,9 @@ export function AppHeader({
       >
         <SlidersHorizontal aria-hidden="true" />
       </button>
-      <label className="branch" data-tour="branch-filter">
+      <label className="toolbar-select" data-tour="branch-filter">
         <MapPin aria-hidden="true" />
-        <select
+        <Select
           value={branch}
           aria-label="Branch"
           onChange={(e) => onBranchChange(e.target.value)}
@@ -84,12 +87,11 @@ export function AppHeader({
           {branches.map((b) => (
             <option key={b}>{b}</option>
           ))}
-        </select>
-        <ChevronDown aria-hidden="true" />
+        </Select>
       </label>
       <button
         type="button"
-        className="lc-help-btn header-help-btn"
+        className="header-help-btn"
         aria-label="Help and product tour"
         title="Show me how"
         onClick={onHelpClick}
@@ -97,20 +99,9 @@ export function AppHeader({
         <HelpCircle aria-hidden="true" />
         <span>Help</span>
       </button>
-      <label className="branch header-theme-select" aria-label="Appearance theme" title="Theme">
+      <label className="toolbar-select header-theme-select" title="Appearance">
         <Palette aria-hidden="true" />
-        <select
-          value={themeMode}
-          aria-label="Theme"
-          onChange={(e) => setThemeMode(e.target.value as ThemeMode)}
-        >
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-          <option value="ocean">Ocean</option>
-          <option value="editorial">Editorial</option>
-          <option value="system">System</option>
-        </select>
-        <ChevronDown aria-hidden="true" />
+        <ThemeSelect aria-label="Theme" />
       </label>
       <button type="button" className="bell" aria-label="Collection alerts" onClick={onOpenAlerts}>
         <Bell aria-hidden="true" />

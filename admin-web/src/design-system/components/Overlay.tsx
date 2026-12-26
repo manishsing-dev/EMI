@@ -51,6 +51,9 @@ function useModalFocus(
 
     (getFocusable()[0] ?? panel).focus();
     const handleKeyDown = (event: KeyboardEvent) => {
+      // The topmost browser picker owns Escape and Tab until it closes.
+      if (event.target instanceof HTMLOptionElement ||
+          (event.target instanceof Element && event.target.closest("[popover]"))) return;
       if (event.key === "Escape") {
         event.preventDefault();
         onCloseRef.current();
@@ -378,57 +381,79 @@ export function DropdownMenu({
   align?: "left" | "right";
   className?: string;
 }) {
-  const detailsRef = useRef<HTMLDetailsElement>(null);
-  const summaryRef = useRef<HTMLElement>(null);
+  const panelId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const openLast = useRef(false);
 
-  useEffect(() => {
-    const details = detailsRef.current;
-    if (!details) return;
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (details.open && !details.contains(event.target as Node)) {
-        details.open = false;
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (details.open && event.key === "Escape") {
-        event.preventDefault();
-        details.open = false;
-        summaryRef.current?.focus();
-      }
-    };
-
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, []);
+  function enabledItems() {
+    return Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>("button:enabled") ?? []);
+  }
 
   return (
-    <details
-      ref={detailsRef}
-      className={cn("ds-menu", align === "left" && "ds-menu-left", className)}
-    >
-      <summary
-        ref={summaryRef}
+    <div className={cn("ds-menu", align === "left" && "ds-menu-left", className)}>
+      <button
+        type="button"
+        ref={buttonRef}
         className="ds-menu-trigger"
         aria-label={label}
         aria-haspopup="menu"
+        popoverTarget={panelId}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          event.preventDefault();
+          openLast.current = event.key === "ArrowUp";
+          event.currentTarget.click();
+        }}
       >
         {trigger ?? label}
-      </summary>
-      <div className="ds-menu-popover" role="menu" aria-label={label}>
+      </button>
+      <div
+        id={panelId}
+        ref={panelRef}
+        className="ds-menu-popover"
+        popover="auto"
+        role="menu"
+        aria-label={label}
+        onToggle={(event) => {
+          if (event.newState !== "open") return;
+          enabledItems().at(openLast.current ? -1 : 0)?.focus();
+          openLast.current = false;
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Tab") {
+            event.currentTarget.hidePopover();
+            buttonRef.current?.focus();
+            return;
+          }
+          const choices = enabledItems();
+          const index = choices.indexOf(event.target as HTMLButtonElement);
+          const key = event.key;
+          let next: HTMLButtonElement | undefined;
+          if (key === "Home") next = choices[0];
+          else if (key === "End") next = choices.at(-1);
+          else if (key === "ArrowUp") next = choices.at(index - 1);
+          else if (key === "ArrowDown") next = choices[(index + 1) % choices.length];
+          else if (key.length === 1 && key !== " " && !event.metaKey && !event.ctrlKey) {
+            next = choices.slice(index + 1).concat(choices.slice(0, index + 1))
+              .find((entry) => entry.textContent.trim().toLowerCase().startsWith(key.toLowerCase()));
+          }
+          if (!next) return;
+          event.preventDefault();
+          next.focus();
+        }}
+      >
         {items.map((item) => (
           <button
             key={item.label}
             type="button"
             role="menuitem"
+            tabIndex={-1}
             disabled={item.disabled}
             className={cn("ds-menu-item", item.danger && "is-danger")}
             onClick={() => {
-              if (detailsRef.current) detailsRef.current.open = false;
+              panelRef.current?.hidePopover();
+              buttonRef.current?.focus();
               item.onSelect();
             }}
           >
@@ -437,7 +462,7 @@ export function DropdownMenu({
           </button>
         ))}
       </div>
-    </details>
+    </div>
   );
 }
 

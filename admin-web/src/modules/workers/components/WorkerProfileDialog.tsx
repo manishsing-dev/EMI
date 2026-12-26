@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, Camera, FileText, Link2, Receipt, User, UserMinus, X } from "lucide-react";
-import { StatusBadge } from "../../../design-system";
+import { StatusBadge, Tabs } from "../../../design-system";
 import { KycFiles } from "../../documents/pages/documents";
 import { date, money } from "../../../shared/components/charts";
 import type { Row, Workspace } from "../../../shared/types/model";
@@ -102,44 +102,17 @@ export function WorkerProfileDialog({
           </div>
         </div>
 
-        <div className="sale-workspace-tabs" role="tablist" aria-label="Profile sections">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "details"}
-            className={tab === "details" ? "primary" : "outline"}
-            onClick={() => setTab("details")}
-          >
-            <User size={14} /> Personal details
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "photos"}
-            className={tab === "photos" ? "primary" : "outline"}
-            onClick={() => setTab("photos")}
-          >
-            <Camera size={14} /> Photos &amp; KYC
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "sales"}
-            className={tab === "sales" ? "primary" : "outline"}
-            onClick={() => setTab("sales")}
-          >
-            <FileText size={14} /> Sales &amp; EMI ({personLoans.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "payments"}
-            className={tab === "payments" ? "primary" : "outline"}
-            onClick={() => setTab("payments")}
-          >
-            <Receipt size={14} /> Payments ({personPayments.length})
-          </button>
-        </div>
+        <Tabs<ProfileTab>
+          label="Profile sections"
+          active={tab}
+          onChange={setTab}
+          items={[
+            { key: "details", label: "Personal details", icon: <User size={14} /> },
+            { key: "photos", label: "Photos & KYC", icon: <Camera size={14} /> },
+            { key: "sales", label: "Sales & EMI", icon: <FileText size={14} />, count: personLoans.length },
+            { key: "payments", label: "Payments", icon: <Receipt size={14} />, count: personPayments.length },
+          ]}
+        />
 
         {tab === "details" && (
           <div className="card">

@@ -12,43 +12,52 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    border: var(--border-width) solid var(--border-default);
-    border-radius: var(--radius-xl);
-    background: var(--bg-surface);
-    box-shadow: var(--p-shadow-xs);
-    overflow: hidden;
+    gap: var(--workspace-gap);
 }
 
-.ds-datagrid-toolbar {
+.ds-datagrid .ds-datagrid-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    border-block-end: var(--border-width) solid var(--border-subtle);
-    background: var(--bg-surface);
+    min-inline-size: 0;
+
+    .ds-datagrid-search {
+        flex: 1 1 var(--kpi-min-width);
+        max-inline-size: var(--access-form-width);
+    }
+
+    > .ds-datagrid-extra > span { display: none; }
+
+    .ds-btn, .ds-datagrid-field, .ds-datagrid-extra select {
+        min-block-size: var(--control-field-height);
+    }
+
+    > .ds-datagrid-field, > .ds-datagrid-extra select {
+        inline-size: auto;
+        min-inline-size: var(--picker-min-width);
+        max-inline-size: var(--kpi-min-width);
+        justify-content: space-between;
+    }
 }
 
-.ds-datagrid-search {
-    flex: 1 1 240px;
-    max-width: 340px;
-}
+.ds-datagrid-filters {
+    display: grid;
+    gap: var(--workspace-gap);
 
-.ds-datagrid-field {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 136px;
-    max-width: 200px;
-    height: var(--control-field-height);
-    min-height: var(--control-field-height);
-}
+    label {
+        display: grid;
+        gap: var(--space-1);
+        font-size: var(--type-label);
+        color: var(--text-secondary);
+    }
 
-.ds-datagrid-extra {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
+    select {
+        inline-size: 100%;
+        max-inline-size: none;
+        justify-content: space-between;
+        min-block-size: var(--control-touch-height);
+    }
 }
 
 .ds-datagrid-actions {
@@ -125,10 +134,6 @@
     gap: var(--space-2);
 }
 
-.ds-datagrid-state {
-    padding: var(--space-8) var(--space-4);
-}
-
 .ds-datagrid-skeleton {
     display: grid;
     gap: var(--space-2);
@@ -141,9 +146,7 @@
 }
 
 .ds-datagrid-footer {
-    padding: var(--space-3) var(--space-4);
-    border-block-start: var(--border-width) solid var(--border-subtle);
-    background: var(--bg-surface);
+    padding-block: var(--space-1);
 }
 
 /* --------------------------------------------------------------------------
@@ -324,24 +327,15 @@
 }
 
 /* --------------------------------------------------------------------------
-   3. Portaled Column Picker Menu (Unscoped so document.body portal works!)
+   3. Column picker. Native popovers use the invoking button as their anchor.
    -------------------------------------------------------------------------- */
 .ds-col-picker {
-    position: relative;
     display: inline-flex;
 }
 
-.ds-col-picker-portal {
-    z-index: var(--z-popover);
-    display: flex;
-    flex-direction: column;
+.ds-col-picker-panel {
+    padding: 0;
     overflow: hidden;
-    border: var(--border-width) solid var(--border-default);
-    border-radius: var(--radius-lg);
-    background: var(--bg-surface-elevated);
-    color: var(--text-primary);
-    box-shadow: var(--shadow-popover);
-    font-family: var(--font-sans);
 }
 
 .ds-col-picker-head {
@@ -385,7 +379,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    min-height: 34px;
+    min-height: var(--picker-item-height);
     padding: var(--p-space-1) var(--space-2);
     border-radius: var(--radius-sm);
     color: var(--text-primary);
@@ -399,8 +393,8 @@
     }
 
     input[type="checkbox"] {
-        width: 15px;
-        height: 15px;
+        width: var(--control-checkbox-size);
+        height: var(--control-checkbox-size);
         margin: 0;
         accent-color: var(--accent-primary);
         cursor: pointer;
@@ -415,11 +409,6 @@
 /* --------------------------------------------------------------------------
    4. Hero-First Record Cards (DataGrid Grid View)
    -------------------------------------------------------------------------- */
-.ds-card-grid-wrap {
-    padding: var(--space-4);
-    background: var(--bg-surface-subtle);
-}
-
 .ds-card-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
@@ -473,8 +462,8 @@
 
 .ds-record-check {
     flex: none;
-    width: 16px;
-    height: 16px;
+    width: var(--control-checkbox-size);
+    height: var(--control-checkbox-size);
     margin: 0;
     accent-color: var(--accent-primary);
     cursor: pointer;
@@ -524,16 +513,12 @@
     margin-block-start: calc(var(--space-1) * -1);
 }
 
-/* Sunken Structured Detail Grid */
+/* The record itself is the surface. Pair labels and values without inner boxes. */
 .ds-record-card-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2);
+    gap: var(--space-3);
     margin: 0;
-    padding: var(--space-2-5);
-    border: var(--border-width) solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    background: var(--bg-surface-subtle);
 }
 
 .ds-record-field {
@@ -541,24 +526,21 @@
     flex-direction: column;
     gap: var(--p-space-0-5);
     min-width: 0;
-    padding: var(--p-space-1) var(--space-1-5);
 
     dt {
         color: var(--text-muted);
-        font-size: var(--p-text-2xs);
+        font-size: var(--type-label);
         font-weight: var(--p-weight-medium);
-        letter-spacing: var(--p-tracking-wide);
-        text-transform: uppercase;
-        line-height: 1.25;
+        line-height: var(--p-leading-snug);
     }
 
     dd {
         margin: 0;
         color: var(--text-primary);
-        font-size: var(--type-body-sm);
+        font-size: var(--type-body);
         font-weight: var(--p-weight-semibold);
         line-height: var(--p-leading-snug);
-        overflow-wrap: break-word;
+        overflow-wrap: anywhere;
     }
 
     &.is-numeric dd {
@@ -607,11 +589,6 @@
 
 .ds-dataview-toolbar {
     justify-content: space-between;
-    padding: var(--space-3) var(--space-4);
-    border: var(--border-width) solid var(--border-default);
-    border-radius: var(--radius-lg);
-    background: var(--bg-surface);
-    box-shadow: var(--p-shadow-xs);
 }
 
 .ds-dataview-toolbar-main {
@@ -781,17 +758,6 @@
     align-self: flex-start;
 }
 
-/* Inset KPI Strip Inside EntityCard */
-.ds-entity-card-stats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--border-width);
-    overflow: hidden;
-    border: var(--border-width) solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    background: var(--border-subtle);
-}
-
 .ds-entity-card-stats[data-count="3"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -800,8 +766,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--p-space-1);
-    padding: var(--space-2-5) var(--space-3);
-    background: var(--bg-surface-subtle);
     min-width: 0;
 }
 
@@ -872,29 +836,22 @@
    6. Responsive Behavior (md -> sm -> xs)
    -------------------------------------------------------------------------- */
 @include bp.respond-down("md") {
-    .ds-datagrid-toolbar {
-        padding: var(--space-3);
-    }
+    .ds-datagrid .ds-datagrid-toolbar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
 
-    .ds-datagrid-search {
-        flex: 1 1 100%;
-        max-width: none;
-    }
-
-    .ds-datagrid-field {
-        flex: 1 1 160px;
-        max-width: none;
+        .ds-datagrid-search { max-inline-size: none; }
     }
 
     .ds-datagrid-actions {
-        width: 100%;
+        grid-column: 1 / -1;
+        flex-wrap: wrap;
         justify-content: space-between;
         margin-inline-start: 0;
+        gap: var(--space-1);
     }
 
-    .ds-card-grid-wrap {
-        padding: var(--space-3);
-    }
+    .ds-col-picker-item { min-height: var(--control-touch-height); }
 
     .ds-card-grid,
     .ds-entity-grid {
@@ -902,15 +859,7 @@
         gap: var(--space-3);
     }
 
-    .ds-dataview-toolbar {
-        flex-direction: column;
-        align-items: stretch;
-        padding: var(--space-3);
-    }
-
-    .ds-dataview-toolbar>.ds-view-toggle {
-        align-self: flex-end;
-    }
+    .ds-dataview-toolbar-main { flex: 1 1 0; }
 
     /* Keep mobile cards scannable by hiding desktop-only priority 3 metadata */
     .ds-record-field[data-priority="3"] {

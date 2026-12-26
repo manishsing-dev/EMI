@@ -58,14 +58,6 @@
   min-inline-size: var(--control-touch-height);
 }
 
-/* Seamless transparent inner article so cards own their own elevation */
-.workspace-shell main>article {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
 .workspace-shell :is(.mdm-table-wrap, .guard-table, .ds-datagrid-scroll, .table-scroll) {
   max-inline-size: 100%;
   overflow-x: auto;
@@ -793,84 +785,173 @@
   }
 }
 
-.app.workspace-shell .header-tools { display: none; }
-
-.app.workspace-shell main > header label.branch > select {
-  background: transparent;
+/* The page grid owns section spacing. Toolbar and title share the same inset. */
+.workspace-shell .workspace-main {
   padding: 0;
-  border: none;
-  box-shadow: none;
+  color: var(--text-primary);
+
+  > .workspace-page {
+    max-inline-size: none;
+    min-block-size: 0;
+    margin: 0;
+    padding: var(--space-2) var(--header-px) var(--space-6);
+    gap: var(--workspace-gap);
+    align-content: start;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .workspace-page > .title {
+    margin: 0;
+    padding: 0;
+    gap: var(--layout-inline-gap);
+    flex-wrap: wrap;
+    align-items: center;
+    border: 0;
+  }
+
+  > .workspace-toolbar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-nav);
+    display: flex;
+    align-items: center;
+    gap: var(--layout-inline-gap);
+    min-block-size: var(--header-h);
+    block-size: auto;
+    margin: 0;
+    padding: var(--space-2) var(--header-px);
+    padding-block-start: max(var(--safe-top), var(--space-2));
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+
+    &[data-scrolled="true"] {
+      background: var(--header-bg);
+      backdrop-filter: blur(var(--header-blur));
+      box-shadow: inset 0 calc(-1 * var(--border-width)) var(--header-border);
+    }
+
+    > button, .toolbar-select > select {
+      min-block-size: var(--control-field-height);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      padding: 0 var(--space-2);
+      margin: 0;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--text-primary);
+      font-size: var(--type-body-sm);
+      font-weight: var(--p-weight-medium);
+      box-shadow: none;
+
+      &:hover { background: var(--surface-hover); }
+    }
+
+    > button { min-inline-size: var(--control-field-height); }
+    > .mobile, > .header-tools { display: none; }
+    > .nav-collapse, > .bell { padding: 0; }
+    .bell i {
+      inset: var(--space-2) var(--space-2) auto auto;
+      border-color: var(--bg-canvas);
+    }
+    .search {
+      margin-inline-end: auto;
+      min-inline-size: 0;
+      max-inline-size: var(--access-form-width);
+      background: var(--bg-surface);
+      border-color: var(--border-subtle);
+      input { min-inline-size: 0; flex: 1; }
+    }
+
+    .toolbar-select {
+      position: relative;
+      display: inline-flex;
+      min-inline-size: 0;
+      max-inline-size: var(--kpi-min-width);
+      > svg {
+        position: absolute;
+        inset-inline-start: var(--space-2);
+        inset-block-start: 50%;
+        transform: translateY(-50%);
+        inline-size: var(--space-4);
+        block-size: var(--space-4);
+        color: var(--text-secondary);
+        pointer-events: none;
+      }
+      > select {
+        inline-size: auto;
+        max-inline-size: 100%;
+        padding-inline-start: var(--space-8);
+        cursor: pointer;
+      }
+    }
+  }
 }
 
-/* Mobile & Tablet Shell (<= 1000px) */
 @include bp.respond-down("mobile-nav") {
-  .workspace-shell main {
-    padding-inline: max(var(--space-2), var(--safe-left)) max(var(--space-2), var(--safe-right));
-  }
+  .workspace-shell .workspace-main {
+    --header-px: var(--space-4);
+    padding-inline: var(--safe-left) var(--safe-right);
 
-  .app.workspace-shell main > header {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "menu search tools bell";
-    align-items: center;
-    gap: var(--space-1);
-    height: auto;
-    padding: var(--space-1);
-    padding-block-start: max(var(--space-1), var(--safe-top));
-
-    .nav-collapse { display: none; }
-    .mobile { grid-area: menu; }
-    .bell { grid-area: bell; }
-    .header-tools { grid-area: tools; }
-    .search {
-      grid-area: search;
-      min-inline-size: 0;
-      inline-size: 100%;
-      max-inline-size: none;
+    > .workspace-toolbar {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      grid-template-areas: "menu search tools bell";
+      gap: var(--space-1);
       padding-inline: var(--space-2);
-      input { padding: 0; background: transparent; border: none; }
-    }
-    button:is(.mobile, .bell, .header-tools, .header-help-btn) {
-      display: inline-grid;
-      place-items: center;
-      padding: 0;
-      inline-size: var(--control-touch-height);
-      min-block-size: var(--control-touch-height);
-    }
-    &[data-filtered="true"] .header-tools, .header-tools[aria-expanded="true"] {
-      background: var(--accent-soft);
-      color: var(--accent-primary);
-    }
-    .header-help-btn { grid-area: help; }
-    .header-help-btn span { display: none; }
-    label.branch {
-      grid-area: branch;
-      inline-size: 100%;
-      min-inline-size: 0;
-      max-inline-size: none;
-      min-block-size: var(--control-touch-height);
-      padding-inline: var(--space-2);
-      select { flex: 1; inline-size: 0; min-block-size: var(--control-touch-height); }
-      &.header-theme-select { grid-area: theme; }
-    }
-    &[data-tools="false"] :is(label.branch, button.header-help-btn) { display: none; }
-    &[data-tools="true"] {
-      grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto auto;
-      grid-template-areas:
-        "menu search search tools bell"
-        "branch branch theme theme help";
-    }
-  }
+      min-block-size: 0;
 
-  .app.workspace-shell .workspace-page {
-    padding: var(--space-3) var(--space-2) calc(var(--mobile-nav-clearance) + var(--safe-bottom));
-    border: none;
-    box-shadow: none;
-    > .title {
-      margin: 0 0 var(--space-3);
-      padding: 0;
-      border: none;
-      gap: var(--space-2);
+      > .nav-collapse { display: none; }
+      > .mobile { grid-area: menu; }
+      > .header-tools { grid-area: tools; }
+      > .bell { grid-area: bell; }
+      > .header-help-btn { grid-area: help; }
+      > .header-help-btn span { display: none; }
+      > button:is(.mobile, .header-tools, .bell, .header-help-btn) {
+        display: inline-grid;
+        place-items: center;
+        inline-size: var(--control-touch-height);
+        min-block-size: var(--control-touch-height);
+        padding: 0;
+      }
+      > .search {
+        grid-area: search;
+        inline-size: 100%;
+        max-inline-size: none;
+        padding-inline: var(--space-2);
+      }
+      &[data-filtered="true"] .header-tools, .header-tools[aria-expanded="true"] {
+        background: var(--accent-soft);
+        color: var(--accent-primary);
+      }
+      .toolbar-select {
+        grid-area: branch;
+        max-inline-size: none;
+        > select {
+          inline-size: 100%;
+          min-block-size: var(--control-touch-height);
+          justify-content: space-between;
+        }
+        &.header-theme-select { grid-area: theme; }
+      }
+      &[data-tools="false"] :is(.toolbar-select, button.header-help-btn) { display: none; }
+      &[data-tools="true"] {
+        grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto auto;
+        grid-template-areas:
+          "menu search search tools bell"
+          "branch branch theme theme help";
+      }
+    }
+
+    > .workspace-page {
+      padding-block-start: var(--space-1);
+      padding-block-end: calc(var(--mobile-nav-h) + var(--space-4) + var(--safe-bottom));
     }
   }
 
@@ -893,7 +974,8 @@
   .app.workspace-shell dialog .sale-workspace-tabs {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-1) var(--space-2);
+    inline-size: 100%;
+    gap: var(--space-1);
     overflow: visible;
   }
 
@@ -901,7 +983,9 @@
     min-inline-size: 0;
     min-block-size: var(--control-touch-height);
     white-space: normal;
-    text-align: start;
+    padding-inline: var(--space-1);
+    overflow-wrap: anywhere;
+    text-align: center;
   }
 
   .app.workspace-shell .settings-side-nav {
@@ -936,18 +1020,17 @@
     z-index: auto;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-1) var(--space-2);
-    background: var(--bg-surface);
-    border: var(--border-width) solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: var(--space-2);
+    gap: var(--space-1);
+    inline-size: 100%;
   }
 
   .app .platform-admin-tabs .ds-tab {
     min-inline-size: 0;
     min-block-size: var(--control-touch-height);
     white-space: normal;
-    text-align: start;
+    padding-inline: var(--space-1);
+    overflow-wrap: anywhere;
+    text-align: center;
   }
 
   .app.workspace-shell .settings-side-nav {
@@ -963,43 +1046,15 @@
     white-space: normal;
   }
 
-  .app.workspace-shell .directory .directory-tools:not(.workers-filter-bar .directory-tools) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: center;
-    gap: var(--space-2);
-    overflow: visible;
-  }
-
-  .app.workspace-shell .directory .directory-tools:not(.workers-filter-bar .directory-tools) select {
-    min-inline-size: 0;
-    max-inline-size: 100%;
-  }
-
-  .app.workspace-shell .directory .directory-tools:not(.workers-filter-bar .directory-tools) .view-switch {
-    grid-area: 1 / 2;
-    justify-self: end;
-  }
 }
 @include bp.respond-down("xs") {
-  .app.workspace-shell main > header[data-tools="true"] {
+  .app.workspace-shell .workspace-main > .workspace-toolbar[data-tools="true"] {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     grid-template-areas:
       "menu search tools bell"
       "branch branch branch branch"
       "theme theme theme help";
   }
-}
-
-.app.workspace-shell .workspace-main > header :is(.search, label.branch) > :is(select, input) {
-  background: transparent;
-  border: none;
-  padding: 0;
-  box-shadow: none;
-}
-
-.app.workspace-shell .workspace-main > header :is(.search, label.branch):focus-within {
-  outline: var(--border-width-strong) solid var(--accent-primary);
 }
 
 .app .inv-compact-shell {
@@ -1169,10 +1224,6 @@
 
 @include bp.respond-down("md") {
   .app .alloc-filter-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
     > .filter-pills { display: none; }
     button.status-filter-trigger { display: inline-flex; }
   }
@@ -1266,13 +1317,9 @@
 
 @include bp.respond-down("md") {
   .app.workspace-shell main > article.workspace-page > .row.title {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
     .title-heading-block { flex: 1 1 auto; }
     button.primary { width: auto; padding-inline: var(--space-3); }
   }
-  .app .title .title-date { display: none; }
+  .app .title :is(.title-date, .title-meta-sep) { display: none; }
   .app .dashboard-page .title .title-date { display: inline-flex; }
 }

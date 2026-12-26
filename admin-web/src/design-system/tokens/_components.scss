@@ -89,10 +89,20 @@
   --sidebar-item-radius: var(--radius-md);
 
   /* ---- Header ---- */
-  --header-bg: var(--color-rail-bg);
+  --header-bg: color-mix(in srgb, var(--bg-canvas) 92%, transparent);
   --header-h: var(--density-header-h);
-  --header-px: var(--p-space-4);
-  --header-border: var(--color-rail-border);
+  --header-px: var(--layout-page-pad);
+  --header-border: var(--border-subtle);
+  --header-blur: var(--space-3);
+  --workspace-gap: var(--space-3);
+  --picker-gap: var(--space-1);
+  --picker-min-width: calc(var(--space-10) * 4);
+  --picker-max-width: var(--access-form-width);
+  --picker-max-height: min(50dvh, var(--space-10) * 8);
+  --picker-radius: var(--radius-md);
+  --picker-shadow: var(--shadow-popover);
+  --picker-sheet-shadow: var(--picker-shadow), 0 0 0 100vmax var(--bg-overlay);
+  --picker-item-height: max(var(--btn-height-sm), var(--space-8));
 
   /* ---- Dialogs ---- */
   --dialog-bg: var(--color-surface);
@@ -130,7 +140,7 @@
   --tab-h: 34px;
   --tab-px: var(--p-space-3);
   --tab-radius: var(--radius-sm);
-  --tab-bg: var(--color-surface-sunken);
+  --tab-bg: var(--surface-hover);
   --tab-active-bg: var(--color-surface);
   --tab-active-fg: var(--color-text-primary);
 
@@ -178,7 +188,8 @@
 
 @media (max-width: 768px) {
   :root,
-  .app {
+  .app:not(.dark),
+  .app.dark {
     --control-field-height: var(--control-touch-height);
     --btn-height-sm: var(--control-touch-height);
     --tab-h: var(--control-touch-height);
