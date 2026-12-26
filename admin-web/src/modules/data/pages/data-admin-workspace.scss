@@ -56,3 +56,12 @@
     .dm-row { align-items: flex-start; }
   }
 }
+
+.app .data-admin-workspace .dm-toolbar {
+  > .ds-search { min-width: 0; flex: 1 1 auto; }
+  .dm-export-button { min-width: 0; gap: var(--space-1); white-space: nowrap; }
+}
+@media (max-width: 700px) {
+  .app .data-admin-workspace .dm-export-button .dm-export-detail { display: none; }
+  .app .data-admin-workspace .dm-toggle-row > button { width: 100%; }
+}

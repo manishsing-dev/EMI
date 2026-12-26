@@ -80,12 +80,12 @@ export function AgreementHero({
 
   const clampedPct = Math.min(100, Math.max(0, breakdown.progressPct));
 
-  // When an in-panel action opens another section, reveal its active tab
-  // without disturbing the agreement's vertical scroll position.
+  // Keep the selected tab in view and start each section at its top.
   useEffect(() => {
     const rail = document.getElementById(tabsId);
     const active = rail?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
     if (!rail || !active) return;
+    rail.closest("dialog")?.scrollTo({ top: 0, behavior: "auto" });
     const railRect = rail.getBoundingClientRect();
     const tabRect = active.getBoundingClientRect();
     if (tabRect.left < railRect.left) rail.scrollLeft += tabRect.left - railRect.left;
@@ -102,14 +102,15 @@ export function AgreementHero({
               <div>
                 <h2 className="agreement-device u-m-0">{current.model}</h2>
                 <p className="agreement-kicker u-m-0">
-                  {current.name} · {mask(String(current.phone || ""))}{current.branch ? ` · ${current.branch}` : ""}
-                </p>
-                <p className="agreement-kicker u-m-0 ds-mono">
-                  {current.serial ? `Serial ${mask(String(current.serial))} · ` : ""}#{current.id.slice(0, 8)}
+                  {current.name} · {mask(String(current.phone || ""))}
                 </p>
               </div>
             </div>
             <StatusBadge status={statusLabel} label={statusLabel} />
+            <p className="agreement-hero-reference u-m-0">
+              {current.branch ? `${current.branch} · ` : ""}
+              {current.serial ? `Serial ${mask(String(current.serial))} · ` : ""}<span className="ds-mono">#{current.id.slice(0, 8)}</span>
+            </p>
           </div>
 
         <div className="agreement-balance-row">

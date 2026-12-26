@@ -464,6 +464,14 @@ try {
     assert.equal(await agreement.locator("#sale-device").count(),0);
     await agreement.locator("#sale-enrollment").waitFor();
     await checkView(page,"agreement-enrollment",theme);
+    await page.setViewportSize({width:390,height:820});
+    await agreementTabs.getByRole("tab",{name:"Device User",exact:true}).click();
+    await agreement.getByRole("tabpanel",{name:"Device User",exact:true}).waitFor();
+    assert.ok(await agreement.locator(".agreement-user-identity").isVisible());
+    const profileRows = await agreement.locator(".agreement-customer-verification .terms-grid").evaluate(el => getComputedStyle(el).gridTemplateColumns);
+    assert.equal(profileRows.split(" ").length,1,"Device user details align as single-column rows");
+    assert.ok(await agreement.evaluate(el => el.scrollTop <= 1),"Switching agreement tabs resets content scroll");
+    await checkView(page,"agreement-user",theme);
     await deviceTab.focus();
     await page.keyboard.press("Home");
     await agreement
