@@ -1496,9 +1496,9 @@ export function DeviceFinancing({
               <div><span>Notice eligibility</span><strong>{selected.has_full_advance_notice ? "7-day full notice logged" : selected.has_partial_notice ? "Partial notice logged" : "No formal notice logged"}</strong></div>
               <div><span>Dispute status</span><strong>{selected.on_hold ? "Open hold — restrictions blocked" : "Clear"}</strong></div>
               <div><span>Credential status</span><strong>{selected.compliance_state === "RELEASED_COMPLETED" ? "Released (retired)" : selected.latest_heartbeat ? "Active (check-in verified)" : "Unverified / awaiting enrollment"}</strong></div>
-              <div><span>Restriction availability</span><strong>{!api || !stagingProfile ? "Disabled (pending DLC/OEM authorization)" : partialDisabledReason ? `Blocked: ${partialDisabledReason}` : "Eligible for staging test"}</strong></div>
+              <div><span>Restriction availability</span><strong>{corporateMdmProfile ? "Enabled (corporate MDM)" : !api || !stagingProfile ? "Disabled (pending DLC/OEM authorization)" : partialDisabledReason ? `Blocked: ${partialDisabledReason}` : "Eligible for staging test"}</strong></div>
               <div><span>Customer app</span><strong>{selected.latest_heartbeat?.app_version || "No check-in"}</strong></div>
-              <div><span>Last heartbeat / sync</span><strong>{selected.latest_heartbeat ? formatDateTimeIST(selected.latest_heartbeat.recorded_at) : "No authenticated check-in"}</strong>{selected.latest_heartbeat && !(nowMs - Date.parse(selected.latest_heartbeat.recorded_at) >= 0 && nowMs - Date.parse(selected.latest_heartbeat.recorded_at) <= 1_800_000) && <small className="device-gate-note"> · Stale (&gt;30 min or clock skew)</small>}</div>
+              <div><span>Last heartbeat / sync</span><strong>{selected.latest_heartbeat ? formatDateTimeIST(selected.latest_heartbeat.recorded_at) : "No authenticated check-in"}</strong>{selected.latest_heartbeat && !(nowMs - Date.parse(selected.latest_heartbeat.recorded_at) >= -60_000 && nowMs - Date.parse(selected.latest_heartbeat.recorded_at) <= 1_800_000) && <small className="device-gate-note"> · Stale (&gt;30 min or clock skew)</small>}</div>
               <div><span>Pending operation</span><strong>{selected.pending_command ? `${ACTION_LABELS[selected.pending_command.action]} (Pending)` : "None reported"}</strong></div>
               <div><span>Release</span><strong>{selected.compliance_state === "RELEASED_COMPLETED" ? "Device confirmed" : "Unconfirmed"}</strong></div>
               <div><span>Phone permissions</span><strong>Check Support on the customer phone</strong></div>
@@ -1510,7 +1510,7 @@ export function DeviceFinancing({
             <div>
               <span>Connection</span>
               <strong>{!selected.latest_heartbeat ? "No check-in" :
-                nowMs - Date.parse(selected.latest_heartbeat.recorded_at) >= 0 &&
+                nowMs - Date.parse(selected.latest_heartbeat.recorded_at) >= -60_000 &&
                 nowMs - Date.parse(selected.latest_heartbeat.recorded_at) <= 1_800_000 ?
                 "Recent check-in" : "Stale or invalid check-in"}</strong>
               <small>Current connection unconfirmed. Missing reports cannot prove reset or removal.</small>
