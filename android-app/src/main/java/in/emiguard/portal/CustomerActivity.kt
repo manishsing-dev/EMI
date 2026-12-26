@@ -144,6 +144,18 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         if (cleanFallback.isNotEmpty() && cleanFallback != parsed.agreementId) {
             throw PortalRequestFailed(403, "42501", reason = SyncFailureReason.AGREEMENT_MISMATCH)
         }
+        // Prevent cross-company / cross-agreement hijacking on an actively enrolled device.
+        // Only the owning company releasing the device (clearDeviceOwnerApp / clearEnrollmentForRecovery)
+        // allows binding a different agreement. Re-pairing the SAME agreement ID remains allowed.
+        val existingEnrollment = secureStore.readEnrolledAgreement()
+        val isOwner = DeviceControlManager.isDeviceOwner(getApplication())
+        if (existingEnrollment != null &&
+            !existingEnrollment.first.equals(parsed.agreementId, ignoreCase = true) &&
+            (isOwner || !mutable.value.revoked)
+        ) {
+            mutable.value = mutable.value.copy(error = R.string.device_already_enrolled)
+            return@launch
+        }
         // Exchange single-use pairing QR for a dedicated renewable device credential when backend supports it.
         // Fall back to direct token only when the RPC itself is unavailable (pre-migration PGRST202/42883).
         val activeToken = try {
@@ -355,7 +367,12 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         mutable.value = mutable.value.copy(notice = R.string.check_customer_email)
     }
     fun signOut() = launch(R.string.sync_failed) {
-        mutable.value = PortalState(busy = true, deviceOwner = DeviceControlManager.isDeviceOwner(getApplication()))
+        val context = getApplication<Application>()
+        if (secureStore.readEnrolledAgreement() != null && DeviceControlManager.isDeviceOwner(context)) {
+            mutable.value = mutable.value.copy(error = R.string.device_signout_blocked)
+            return@launch
+        }
+        mutable.value = PortalState(busy = true, deviceOwner = DeviceControlManager.isDeviceOwner(context))
         repository.signOut()
     }
 

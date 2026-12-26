@@ -1137,14 +1137,36 @@ internal fun EmiCustomerApp(
                             }
                         }
 
-                        // Sign Out Button
+                        // Sign Out Button (hidden when device is bound as Device Owner to prevent cross-company hijack)
                         item(key = "sup-signout") {
-                            OutlinedButton(
-                                onClick = onSignOut,
-                                shape = RoundedCornerShape(EmiRadius.md),
-                                border = BorderStroke(1.dp, tokens.danger.copy(alpha = 0.45f)),
-                                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                            ) { Text(stringResource(R.string.sign_out), color = tokens.danger, style = MaterialTheme.typography.labelLarge) }
+                            if (state.enrolledByDevice && state.deviceOwner) {
+                                Surface(
+                                    shape = RoundedCornerShape(EmiRadius.md),
+                                    color = tokens.subtleSurface,
+                                    border = BorderStroke(1.dp, tokens.border),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        EmiIcon(EmiIconKind.LOCK, MaterialTheme.colorScheme.onSurfaceVariant, 16.dp)
+                                        Text(
+                                            stringResource(R.string.device_signout_blocked),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = onSignOut,
+                                    shape = RoundedCornerShape(EmiRadius.md),
+                                    border = BorderStroke(1.dp, tokens.danger.copy(alpha = 0.45f)),
+                                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                                ) { Text(stringResource(R.string.sign_out), color = tokens.danger, style = MaterialTheme.typography.labelLarge) }
+                            }
                         }
                     }
                 }
