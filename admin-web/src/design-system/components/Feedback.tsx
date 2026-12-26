@@ -169,7 +169,7 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("ds-state-box", className)}>
+    <div role="status" className={cn("ds-state-box", className)}>
       <div className="ds-state-icon" aria-hidden="true">
         {icon ?? <Inbox size={20} />}
       </div>

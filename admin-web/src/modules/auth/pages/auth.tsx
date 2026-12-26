@@ -847,6 +847,8 @@ export function Auth({
                   <input
                     name="email"
                     type="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     autoComplete="username"
                     placeholder="name@company.com"
                     required
@@ -855,9 +857,9 @@ export function Auth({
               )}
 
               {["login", "signup", "password"].includes(step) && (
-                <label>
+                <div className="password-field">
                   <span className="auth-label-row">
-                    <span>Password</span>
+                    <label htmlFor="staff-password">Password</label>
                     {step === "login" && (
                       <button
                         type="button"
@@ -876,7 +878,9 @@ export function Auth({
                   <div className="auth-password-wrap">
                     <input
                       type={showPassword ? "text" : "password"}
+                      id="staff-password"
                       name="password"
+                      aria-describedby={step === "signup" ? "password-help" : undefined}
                       minLength={step === "login" ? 1 : 12}
                       autoComplete={
                         step === "login" ? "current-password" : "new-password"
@@ -904,9 +908,9 @@ export function Auth({
                     </button>
                   </div>
                   {step === "signup" && (
-                    <small>Use at least 12 characters with mixed case and digits.</small>
+                    <small id="password-help">Use at least 12 characters with mixed case and digits.</small>
                   )}
-                </label>
+                </div>
               )}
 
               {(step === "password" || step === "signup") && (

@@ -82,9 +82,9 @@ export function GuarantorPortal({
         </div>
         <div className="platform-metric">
           <dt>Total outstanding</dt>
-          <dd>{money(totalBalance)}</dd>
+          <dd className="ds-numeric">{money(totalBalance)}</dd>
         </div>
-        <div className="platform-metric">
+        <div className="platform-metric" data-tone={overdue.length ? "danger" : undefined}>
           <dt>Overdue</dt>
           <dd>{overdue.length}</dd>
         </div>

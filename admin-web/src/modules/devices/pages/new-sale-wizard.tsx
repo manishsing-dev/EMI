@@ -886,6 +886,8 @@ export function NewSaleWizard({
 
   return (
     <div ref={wizardRef} className="wizard-shell">
+      <progress className="sale-progress" value={step} max={STEP_TITLES.length}
+        aria-label="Sale progress" aria-valuetext={`Step ${step} of ${STEP_TITLES.length}`} />
       <nav className="sale-wizard-stepper" aria-label="New sale steps">
         {STEP_TITLES.map(({ step: s, label }) => {
           const active = step === s;

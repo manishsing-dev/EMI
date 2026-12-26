@@ -100,7 +100,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
   const [showSaleDevice, setShowSaleDevice] = useState(true);
   const [releaseShortcut, setReleaseShortcut] = useState(false);
 
-  const { isDark: dark, themeMode, setThemeMode, toggleTheme, density, setDensity } = useDesignSystem();
+  const { isDark: dark, density, setDensity } = useDesignSystem();
   const { isPlatformAdmin, platformAdminChecked } = usePlatformAdmin(owner, clerk, shop, page, setPage);
   const working = busy || savingSale || enrollmentBusy || voidBusy;
   const { syncError, connection, deviceRevision, deviceChanged, staffRevision, cashRevision } = useRealtimeSync(workspace, refresh, Boolean(working || modal), modal, working);
@@ -194,7 +194,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
     };
   }), true, branch + "|" + search);
   const availableIds = new Set(stock.map((d) => d.id));
-  const inventoryDirectory = useDirectory(devices.filter((d) => (!branch || branch === d.branch) && match(d.brand, d.model, d.serial, d.imei1_tail, d.imei2_tail)).map((d) => ({ ...d, tags: [availableIds.has(d.id) ? "Available" : "Sold"] })).sort((a, b) => Number(b.tags[0] === "Available") - Number(a.tags[0] === "Available")), false, branch + "|" + search);
+  const inventoryItems = devices.filter((d) => (!branch || branch === d.branch) && match(d.brand, d.model, d.serial, d.imei1_tail, d.imei2_tail)).map((d) => ({ ...d, tags: [availableIds.has(d.id) ? "Available" : "Sold"] })).sort((a, b) => Number(b.tags[0] === "Available") - Number(a.tags[0] === "Available"));
 
   const person = (l: Row) => renderPerson(l, open);
   const accounts = (items: Row[]) => renderAccounts(items, filter, today, open);
@@ -240,9 +240,9 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
           onToggleCompact={() => { localStorage.navCompact = compact ? "no" : "yes"; setCompact(!compact); }}
           onOpenMobileMenu={() => toggle(true)} mobileMenuOpen={menu} search={search}
           onSearchChange={(val) => { find(val); limit(12); if (![1, 2, 3, 4, 8].includes(page)) { setPage(clerk ? 2 : 3); select(""); } }}
-          branch={branch} branches={branches} onBranchChange={setBranch} page={page}
+          branch={branch} branches={branches} onBranchChange={setBranch}
           onHelpClick={() => (page === 11 ? setTourOpen(true) : go(11))}
-          dark={dark} toggleTheme={toggleTheme} hasAlerts={Boolean(alerts.length)} onOpenAlerts={() => show("Collection alerts")}
+          hasAlerts={Boolean(alerts.length)} onOpenAlerts={() => show("Collection alerts")}
         />
       }
       navigation={
@@ -301,7 +301,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
       )}
       {page === 2 && (
         <InventoryPage
-          inventoryDirectory={inventoryDirectory} owner={owner} workspace={workspace}
+          allItems={inventoryItems} context={JSON.stringify([branch, search])} owner={owner} workspace={workspace}
           archivableDevices={data.devices.filter((d) => !d.sold && (!branch || d.branch === branch))}
           onReload={reload} onOpenRegistration={() => { setRegistrationPrefill(undefined); show("Open Android registration"); }}
           renderTable={renderTable}
@@ -336,7 +336,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
           hasSignOut={Boolean(signOut)} staffRevision={staffRevision} settingsTab={settingsTab} setSettingsTab={setSettingsTab}
           corpTab={corpTab} setCorpTab={setCorpTab} list={list} customers={data.customers} devices={data.devices} loans={data.loans}
           inventoryIntegrationEnabled={inventoryIntegrationEnabled} setInventoryIntegrationEnabled={setInventoryIntegrationEnabled}
-          themeMode={themeMode} setThemeMode={setThemeMode} density={density} setDensity={setDensity}
+          density={density} setDensity={setDensity}
           onOpenAgreement={(loan) => open(loan)} onReload={reload} onGoInventory={() => { find(""); setPage(2); }}
         />
       )}

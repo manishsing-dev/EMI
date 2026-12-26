@@ -68,7 +68,8 @@ function read(raw: string): Statement {
     /^\d{4}-\d{2}-\d{2}$/.test(s) &&
     new Date(s).toISOString().startsWith(s);
   if (
-    d.format !== "EMIGuard-demo-1" ||
+    (d.format !== "EMIGuard-demo-1" &&
+      !(import.meta.env.MODE === "demo" && d.format === "EMIGuard-statement-1")) ||
     !day(d.asOf) ||
     ![d.agreement, d.model, d.rate].every((x) => typeof x === "string") ||
     ![d.price, d.deposit, d.fee].every(Number.isSafeInteger) ||
@@ -163,10 +164,11 @@ function Portal() {
         </div>
 
         {!supabase && (
-          <div className="wizard-toggle-row" role="tablist" aria-label="Portal mode">
+          <div className="wizard-toggle-row" role="group" aria-label="Portal mode">
             <button
               type="button"
               className={mode === "live" ? "filter-pill active" : "filter-pill"}
+              aria-pressed={mode === "live"}
               onClick={() => setMode("live")}
             >
               Live EMI status
@@ -174,6 +176,7 @@ function Portal() {
             <button
               type="button"
               className={mode === "offline" ? "filter-pill active" : "filter-pill"}
+              aria-pressed={mode === "offline"}
               onClick={() => setMode("offline")}
             >
               Offline demo file (unverified)
@@ -246,7 +249,8 @@ function Portal() {
                           : live.compliance_state}
                     </span>
                   </div>
-                  <strong>{money(live.balance)}</strong>
+                  <small>Outstanding balance</small>
+                  <strong className="statement-balance">{money(live.balance)}</strong>
                   <small>
                     {live.customer_name} · {live.dpd} DPD · {live.method} {live.bps / 100}%
                     {live.enrollment_reference ? ` · Ref ${live.enrollment_reference}` : ""}
@@ -324,7 +328,7 @@ function Portal() {
               <h1>My statement</h1>
               <p>
                 Offline demo viewer · Open a fictional statement exported from EMIGuard
-                (<code>EMIGuard-demo-1</code>). This copy is unverified and does not connect to
+                (JSON). This copy is unverified and does not connect to
                 live shop records.
               </p>
               <label>
@@ -358,7 +362,7 @@ function Portal() {
               <>
                 <section className="panel">
                   <small>Outstanding as of {date(data.asOf, true)}</small>
-                  <strong>
+                  <strong className="statement-balance">
                     {money(
                       data.schedule.reduce((s, x) => s + x.amount - x.paid, 0),
                     )}

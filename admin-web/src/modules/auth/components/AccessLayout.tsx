@@ -1,11 +1,11 @@
 import { useId, type ReactNode } from "react";
 import { ArrowLeft, Lock, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
-import { Select, useDesignSystem, type ThemeMode } from "../../../design-system";
+import { ThemeSelect, useDesignSystem } from "../../../design-system";
 import "../auth.css";
 
 export function AppearanceSelect() {
   const id = useId();
-  const { themeMode, setThemeMode } = useDesignSystem();
+  const { themeMode } = useDesignSystem();
 
   const ModeIcon =
     themeMode === "dark" ? Moon : themeMode === "light" ? Sun : Monitor;
@@ -16,17 +16,7 @@ export function AppearanceSelect() {
       <label htmlFor={id} className="ds-sr-only">
         Appearance
       </label>
-      <Select
-        id={id}
-        value={themeMode}
-        onChange={(event) => setThemeMode(event.target.value as ThemeMode)}
-      >
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-        <option value="ocean">Ocean</option>
-        <option value="editorial">Editorial</option>
-        <option value="system">System</option>
-      </Select>
+      <ThemeSelect id={id} />
     </div>
   );
 }

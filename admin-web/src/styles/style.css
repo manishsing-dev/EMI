@@ -52,7 +52,7 @@ svg {
 }
 aside,
 header,
-section,
+section:where(:not(.u-stack-md, .u-stack-sm, .workers-shell, .directory)),
 .metrics button,
 dialog {
   background: var(--card);
@@ -668,19 +668,6 @@ section[aria-label="Issued financial record"] strong {
 .sale-secondary-actions button {
   flex: 1 1 160px;
 }
-.agreement-modal .ds-tabs {
-  overflow-x: auto;
-  flex-wrap: nowrap;
-  padding-bottom: 4px;
-  scrollbar-width: none;
-}
-.agreement-modal .ds-tabs::-webkit-scrollbar {
-  display: none;
-}
-.agreement-modal .ds-tab {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
 .financing-log {
   margin: 8px 0 0;
   padding-left: 18px;
@@ -768,14 +755,14 @@ small {
   gap: 6px;
   margin-top: 4px;
 }
-nav small {
+aside nav small {
   font-size: 10.5px;
   text-transform: uppercase;
   font-weight: 650;
   letter-spacing: 1.25px;
   margin: 29px 14px 10px;
 }
-nav button {
+aside nav button {
   height: 43px;
   width: 100%;
   justify-content: start;
@@ -785,12 +772,12 @@ nav button {
   border-radius: 9px;
   margin: 2px 0;
 }
-nav button.active,
-nav button:hover {
+aside nav button.active,
+aside nav button:hover {
   color: var(--accent);
   background: var(--soft);
 }
-nav {
+aside nav {
   margin-bottom: 30px;
 }
 .simulation {
@@ -834,22 +821,6 @@ header {
 .search input::placeholder {
   color: var(--color-input-placeholder);
 }
-.branch {
-  gap: 7px;
-  position: relative;
-}
-.branch svg:last-child {
-  width: 15px;
-  position: absolute;
-  right: 0;
-  pointer-events: none;
-}
-.branch select {
-  appearance: none;
-  border: none;
-  font-weight: 550;
-  padding: 8px 22px 8px 0;
-}
 .bell {
   position: relative;
   border-left: 1px solid var(--border);
@@ -865,7 +836,7 @@ header {
   right: 2px;
   top: 3px;
 }
-article {
+main > article {
   padding: 28px 3% 48px;
   max-width: 1660px;
   margin: auto;
@@ -935,7 +906,7 @@ select {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .metrics button,
-section {
+section:where(:not(.u-stack-md, .u-stack-sm, .workers-shell, .directory)) {
   box-shadow: var(--shadow-card);
   border-radius: 14px;
   overflow: hidden;
@@ -976,9 +947,9 @@ em {
   color: var(--color-info-fg);
   background: var(--color-info-bg);
 }
-strong {
+.metrics strong {
   display: block;
-  font-size: clamp(21px, 2vw, 32px);
+  font-size: var(--type-section-title);
   font-weight: 690;
   letter-spacing: -1px;
   margin: 6px 0;
@@ -1470,12 +1441,6 @@ dialog th {
     height: 58px;
     gap: 12px;
   }
-  .branch {
-    gap: 3px;
-  }
-  .branch svg:first-child {
-    display: none;
-  }
   .bell {
     padding-left: 10px;
   }
@@ -1501,7 +1466,7 @@ dialog th {
   em svg {
     width: 16px;
   }
-  article {
+  main > article {
     padding: 20px 12px;
     gap: 14px;
   }
@@ -2082,7 +2047,7 @@ dialog.wizard-dialog {
   font-weight: var(--p-weight-medium);
   font-size: var(--input-font-size);
 }
-.settings-grid :is(input, select):focus {
+.settings-grid input:focus {
   outline: none;
   border-color: var(--color-input-border-focus);
   box-shadow: 0 0 0 var(--p-border-3) var(--color-focus-halo);

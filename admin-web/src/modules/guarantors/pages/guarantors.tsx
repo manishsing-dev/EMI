@@ -445,7 +445,7 @@ export function Guarantors({
       <section className="panel">
         <div className="row pad">
           <h2>All guarantors ({visible.length})</h2>
-          <div className="filter-pills" role="tablist" aria-label="Guarantor filters">
+          <div className="filter-pills" role="group" aria-label="Guarantor filters">
             {(
               [
                 ["all", "All"],
@@ -459,6 +459,7 @@ export function Guarantors({
                 key={key}
                 type="button"
                 className={filter === key ? "filter-pill active" : "filter-pill"}
+                aria-pressed={filter === key}
                 onClick={() => setFilter(key)}
               >
                 {label}

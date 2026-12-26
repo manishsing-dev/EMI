@@ -178,7 +178,12 @@ export function EntityCard({
   selector,
   className,
 }: EntityCardProps) {
-  const hasTopBar = Boolean(selector || statusNode || status);
+  const badge = statusNode ? (
+    <div className="ds-entity-card-chip-slot">{statusNode}</div>
+  ) : status ? (
+    <StatusBadge status={status} label={statusLabel} className="ds-entity-card-chip" />
+  ) : null;
+  const hasTopBar = Boolean(selector || (badge && headerAction));
   const hasActions = Boolean(primaryAction || secondaryAction);
 
   return (
@@ -189,17 +194,7 @@ export function EntityCard({
       {hasTopBar && (
         <div className="ds-entity-card-top">
           <div className="ds-entity-card-top-left">{selector}</div>
-          <div className="ds-entity-card-top-right">
-            {statusNode ? (
-              <div className="ds-entity-card-chip-slot">{statusNode}</div>
-            ) : status ? (
-              <StatusBadge
-                status={status}
-                label={statusLabel}
-                className="ds-entity-card-chip"
-              />
-            ) : null}
-          </div>
+          <div className="ds-entity-card-top-right">{badge}</div>
         </div>
       )}
 
@@ -210,6 +205,7 @@ export function EntityCard({
             <h3 className="ds-entity-card-title">{title}</h3>
             {subtitle && <p className="ds-entity-card-subtitle">{subtitle}</p>}
           </div>
+          {!hasTopBar && badge}
           {headerAction && (
             <div className="ds-entity-card-head-action">{headerAction}</div>
           )}
@@ -298,7 +294,7 @@ export function DataView<T>({
   const shouldRenderToolbar = Boolean(toolbar || showViewToggle);
 
   return (
-    <div className={cn("ds-dataview", className)} data-view={activeView}>
+    <div className={cn("ds-dataview", className)} data-view={activeView} aria-busy={loading}>
       {shouldRenderToolbar && (
         <Toolbar className="ds-dataview-toolbar">
           <div className="ds-dataview-toolbar-main">{toolbar}</div>

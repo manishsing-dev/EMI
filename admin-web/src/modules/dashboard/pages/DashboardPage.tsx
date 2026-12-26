@@ -139,6 +139,12 @@ export function DashboardPage({
               {money(leftToCollect?.[1] ?? 0)}
             </strong>
             <span className="hero-balance-sub">{heroSub}</span>
+            {leftToCollect[1] > 0 && overdue[1] > 0 && (
+              <label className="portfolio-risk">
+                <progress value={overdue[1]} max={leftToCollect[1]} />
+                {Math.round((overdue[1] / leftToCollect[1]) * 100)}% of outstanding overdue
+              </label>
+            )}
           </div>
           <button
             type="button"
@@ -183,7 +189,7 @@ export function DashboardPage({
           className="hero-balance-footer"
           onClick={() => go(4)}
         >
-          <span>View collections &amp; payment history</span>
+          <span>Payment history</span>
           <ChevronRight size={16} aria-hidden="true" />
         </button>
       </section>

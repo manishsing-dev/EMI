@@ -439,42 +439,9 @@
   font-size: var(--type-caption);
 }
 
-.dashboard-section-tabs {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  gap: var(--space-2);
-  padding: var(--space-1);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-}
-
-.dashboard-section-tabs .ds-tab {
-  flex: 1 1 0;
-  justify-content: center;
-  min-width: 0;
-  min-height: var(--control-touch-height);
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  text-align: center;
-}
-
-.dashboard-section-tabs .ds-tab:hover {
-  background: var(--bg-surface-subtle);
-  color: var(--text-primary);
-}
-
-.dashboard-section-tabs .ds-tab.is-active {
-  border-color: var(--accent-primary);
-  background: var(--accent-primary);
-  box-shadow: none;
-  color: var(--text-inverse);
-}
-
 .dashboard-tab-panel {
   min-width: 0;
-  margin-block-start: var(--space-4);
+  margin-block-start: 0;
 }
 
 .dashboard-overview-panels {
@@ -1133,31 +1100,6 @@
 }
 
 @include bp.respond-down("mobile-nav") {
-  .dashboard-section-tabs,
-  .platform-admin-tabs {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: var(--space-2);
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .dashboard-section-tabs::-webkit-scrollbar,
-  .platform-admin-tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .dashboard-section-tabs .ds-tab,
-  .platform-admin-tabs .ds-tab {
-    flex: 0 0 auto;
-    width: auto;
-  }
-
-  .dashboard-section-tabs .ds-tab {
-    padding-inline: var(--space-3);
-  }
-
   .dashboard-overview-panels {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import type { DensityMode, ThemeMode } from "../../../design-system";
+import { Tabs, type DensityMode } from "../../../design-system";
 import { writeInventoryIntegrationSetting } from "../../../shared/lib/sale-utils";
 import type { Row, Workspace } from "../../../shared/types/model";
 import { BranchAdmin } from "../../branches/pages/branches";
@@ -52,8 +52,6 @@ interface SettingsPageProps {
   loans: Row[];
   inventoryIntegrationEnabled: boolean;
   setInventoryIntegrationEnabled: (enabled: boolean) => void;
-  themeMode: ThemeMode;
-  setThemeMode: (mode: ThemeMode) => void;
   density: DensityMode;
   setDensity: (density: DensityMode) => void;
   onOpenAgreement: (loan: Row) => void;
@@ -80,8 +78,6 @@ export function SettingsPage({
   loans,
   inventoryIntegrationEnabled,
   setInventoryIntegrationEnabled,
-  themeMode,
-  setThemeMode,
   density,
   setDensity,
   onOpenAgreement,
@@ -203,8 +199,6 @@ export function SettingsPage({
               workspace={workspace}
               role={role}
               hasSignOut={hasSignOut}
-              themeMode={themeMode}
-              setThemeMode={setThemeMode}
               density={density}
               setDensity={setDensity}
             />
@@ -232,50 +226,21 @@ export function SettingsPage({
 
         {activeKey === "team" && (
           <>
-            <div className="settings-subnav" role="tablist" aria-label="Team settings">
-              {workspace.staff && (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={teamSub === "staff"}
-                  className={teamSub === "staff" ? "is-active" : undefined}
-                  onClick={() => {
-                    setTeamSub("staff");
-                    setSettingsTab("staff");
-                  }}
-                >
-                  Staff
-                </button>
-              )}
-              {workspace.branchAdmin && (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={teamSub === "branches"}
-                  className={teamSub === "branches" ? "is-active" : undefined}
-                  onClick={() => {
-                    setTeamSub("branches");
-                    setSettingsTab("branches");
-                  }}
-                >
-                  Branches
-                </button>
-              )}
-              {owner && (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={teamSub === "org"}
-                  className={teamSub === "org" ? "is-active" : undefined}
-                  onClick={() => {
-                    setTeamSub("org");
-                    setCorpTab("team");
-                  }}
-                >
-                  Team &amp; Org
-                </button>
-              )}
-            </div>
+            <Tabs<typeof teamSub>
+              className="settings-subnav"
+              label="Team settings"
+              active={teamSub}
+              onChange={(key) => {
+                setTeamSub(key);
+                if (key === "org") setCorpTab("team");
+                else setSettingsTab(key);
+              }}
+              items={[
+                ...(workspace.staff ? [{ key: "staff" as const, label: "Staff" }] : []),
+                ...(workspace.branchAdmin ? [{ key: "branches" as const, label: "Branches" }] : []),
+                ...(owner ? [{ key: "org" as const, label: "Team & Org" }] : []),
+              ]}
+            />
             {teamSub === "staff" && workspace.staff && (
               <Staff
                 key={shop + "-" + branch}

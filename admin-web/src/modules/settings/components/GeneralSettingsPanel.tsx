@@ -1,12 +1,10 @@
-import { Field, Select, type DensityMode, type ThemeMode } from "../../../design-system";
+import { Field, Select, ThemeSelect, type DensityMode } from "../../../design-system";
 import type { Workspace } from "../../../shared/types/model";
 
 type GeneralSettingsPanelProps = {
   workspace: Workspace;
   role: string;
   hasSignOut: boolean;
-  themeMode: ThemeMode;
-  setThemeMode: (mode: ThemeMode) => void;
   density: DensityMode;
   setDensity: (density: DensityMode) => void;
 };
@@ -15,8 +13,6 @@ export function GeneralSettingsPanel({
   workspace,
   role,
   hasSignOut,
-  themeMode,
-  setThemeMode,
   density,
   setDensity,
 }: GeneralSettingsPanelProps) {
@@ -41,19 +37,10 @@ export function GeneralSettingsPanel({
           Switch shop
         </button>
       )}
+      <h3>Display preferences</h3>
       <div className="settings-grid">
         <Field label="Appearance theme" htmlFor="settings-appearance">
-          <Select
-            id="settings-appearance"
-            value={themeMode}
-            onChange={(e) => setThemeMode(e.target.value as ThemeMode)}
-          >
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-            <option value="ocean">Ocean</option>
-            <option value="editorial">Editorial</option>
-            <option value="system">System default</option>
-          </Select>
+          <ThemeSelect id="settings-appearance" systemLabel="System default" />
         </Field>
         <Field label="Display density" htmlFor="settings-density">
           <Select

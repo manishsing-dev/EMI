@@ -116,7 +116,7 @@ export function AppDialog({
       }}
     >
       <div className="row">
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div className="dialog-heading">
           {modal === "Agreement details" && (
             <button type="button" className="outline" disabled={working} onClick={onClose}>
               ← Back

@@ -1,3 +1,4 @@
+import { checkActionMenu, checkDirectoryControls, checkSalesControls, checkWorkspaceControls } from "./ui-controls.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -8,7 +9,7 @@ import { SUPER_ADMIN_EMAIL } from "../admin-web/src/shell/constants.ts";
 const widths = [
   320, 360, 375, 390, 414, 480, 768, 1024, 1280, 1440, 1920, 2560,
 ];
-const captureWidths = new Set([360, 768, 1440]);
+const captureWidths = new Set([360, 390, 768, 1440]);
 const outputDir = process.env.EMIGUARD_UI_SCREENSHOTS;
 if (outputDir) mkdirSync(outputDir, { recursive: true });
 
@@ -33,7 +34,11 @@ const demo = await createServer({
 await hosted.listen();
 await demo.listen();
 
-const browser = await chromium.launch({ channel: "msedge" });
+const browser = await chromium.launch(
+  process.env.TEST_BROWSER_PATH
+    ? { executablePath: process.env.TEST_BROWSER_PATH }
+    : { channel: "msedge" },
+);
 let checks = 0;
 
 async function openHostedFixture(browser, theme, surface) {
@@ -120,6 +125,57 @@ async function openHostedFixture(browser, theme, surface) {
     waitUntil: "domcontentloaded",
   });
   return page;
+}
+
+async function checkMobileTools(page, theme) {
+  const shot = async (name) => {
+    if (outputDir) await page.screenshot({
+      path: resolve(outputDir, `after-${name}-390-${theme}.png`),
+      animations: "disabled",
+    });
+  };
+  const tools = page.getByRole("button", {name: "Workspace options"});
+  await page.setViewportSize({width: 320, height: 740});
+  const toolbar = page.locator(".workspace-toolbar");
+  await toolbar.getByRole("button", {name: "Navigation", exact: true}).waitFor();
+  assert.equal(await toolbar.locator(".workspace-nav-toggle").count(), 1, "Only one navigation control");
+  assert.equal(await toolbar.getByRole("button", {name: "Navigation", exact: true}).count(), 1);
+  await tools.click();
+  const branch = page.getByLabel("Branch", {exact: true});
+  const appearance = page.getByLabel("Theme", {exact: true});
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({width, height: 820});
+    const a = await branch.boundingBox();
+    const b = await appearance.boundingBox();
+    assert.ok(a && b && a.width > 0 && b.width > 0);
+    assert.ok(a.x + a.width <= b.x || a.y + a.height <= b.y);
+    if (width === 390) await shot("workspace-options");
+  }
+  await tools.focus();
+  await page.keyboard.press("Escape");
+  assert.equal(await tools.getAttribute("aria-expanded"), "false", "Workspace options close with Escape from the trigger");
+  assert.ok(await tools.evaluate((el) => document.activeElement === el));
+  await page.setViewportSize({width: 390, height: 820});
+  const search = page.getByRole("searchbox", {name:"Search inventory"});
+  await search.fill("no-such-device");
+  await page.getByText("No devices found").waitFor();
+  await shot("empty-inventory");
+  await search.clear();
+  await page.getByRole("button", {name: "Assigned", exact:true}).click();
+  await page.locator(".inv-compact-shell .worker-card").first().waitFor();
+  const trigger = page.getByRole("button", {name: "Filters", exact:true});
+  await trigger.click();
+  const panel = page.getByRole("dialog", {name:"Inventory filters"});
+  await panel.getByLabel("Sort devices").selectOption("az");
+  await panel.getByLabel("Branch").selectOption({index:1});
+  await shot("inventory-sheet");
+  await page.setViewportSize({width: 740, height: 360});
+  assert.ok(await panel.evaluate(el => el.scrollWidth <= innerWidth && el.scrollHeight <= innerHeight));
+  await page.keyboard.press("Escape");
+  await panel.waitFor({state:"hidden"});
+  assert.ok(await trigger.evaluate(el => document.activeElement === el));
+  await page.getByRole("button", {name:"Clear filters", exact:true}).click();
+  await page.setViewportSize({width:1440, height:900});
 }
 
 async function checkView(page, name, theme) {
@@ -238,10 +294,28 @@ try {
     });
     await page.locator(".dashboard-page").waitFor();
     await checkView(page, "dashboard", theme);
+    if (theme === "light") {
+      for (const mode of ["ocean", "editorial", "system"]) {
+        await page.getByLabel("Theme", { exact: true }).selectOption(mode);
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.locator(".dashboard-page").waitFor();
+        assert.equal(await page.getByLabel("Theme", {exact:true}).inputValue(), mode);
+        await checkView(page, "dashboard-" + mode, mode === "system" ? theme : mode);
+      }
+    }
+    if (theme === "light") await checkWorkspaceControls(page);
     const nav = page.getByRole("navigation", {
       name: "Primary navigation",
       exact: true,
     });
+    for (const [label, id] of [["Disputes", 5], ["Compatibility", 10], ["Learning Center", 11], ["Design system", 16]]) {
+      const tools = nav.locator("details.secondary-nav");
+      if (!(await tools.evaluate(el => el.open))) await tools.locator("summary").click();
+      await nav.getByRole("button", { name: label, exact: true }).click();
+      await page.locator(`[data-page="${id}"]`).waitFor();
+      await checkView(page, label.toLowerCase().replaceAll(" ", "-"), theme);
+      if (label === "Design system") await checkActionMenu(page);
+    }
     for (const [label, name, selector] of [
       ["Device Users", "device-users", '[data-page="1"]'],
       ["Sales", "sales", '[data-page="3"]'],
@@ -254,14 +328,36 @@ try {
       await nav.getByRole("button", { name: label, exact: true }).click();
       await page.locator(selector).waitFor();
       await checkView(page, name, theme);
+      if (name === "device-users") await checkDirectoryControls(page);
+      if (name === "sales") await checkSalesControls(page);
+      if (name === "inventory") await checkMobileTools(page, theme);
+      if (name === "payments") {
+        await page.setViewportSize({width:390, height:820});
+        const trigger = page.locator(".status-filter-trigger");
+        await trigger.click();
+        const sheet = page.getByRole("dialog", {name:"Payment status"});
+        await sheet.getByRole("button", {name:/^Overdue/}).waitFor();
+        if (outputDir) await page.screenshot({
+          path:resolve(outputDir, `after-payment-sheet-390-${theme}.png`),
+          animations:"disabled",
+        });
+        await sheet.getByRole("button", {name:/^Overdue/}).click();
+        await sheet.waitFor({state:"hidden"});
+        assert.equal((await trigger.innerText()).trim(), "Overdue");
+        await page.setViewportSize({width:1440, height:900});
+      }
     }
     await nav.getByRole("button", { name: "Sales", exact: true }).click();
     await page.getByRole("button", { name: "New sale", exact: true }).click();
     const wizard = page.getByRole("dialog");
     await wizard.waitFor();
     await checkView(page, "sale-wizard", theme);
+    await page.setViewportSize({width:390,height:450});
+    await wizard.locator("[name=lookupPhone]").focus();
+    assert.ok(await wizard.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1));
     await page.keyboard.press("Escape");
     await wizard.waitFor({ state: "hidden" });
+    await page.setViewportSize({width:1440, height:900});
     await nav.getByRole("button", { name: "All Devices", exact: true }).click();
     await page
       .getByRole("button", { name: "Manage", exact: true })
@@ -293,6 +389,17 @@ try {
     await agreementTabs.getByRole("tab", { name: /Payments/ }).click();
     await agreement.getByRole("tabpanel", { name: /Payments/ }).waitFor();
     await checkView(page, "agreement-payments", theme);
+    const saleId = new URL(page.url()).hash.split("/").at(-1);
+    assert.ok(saleId);
+    if (theme === "light") {
+      await page.goto(`${demo.resolvedUrls.local[0]}?sale=${saleId}&tab=payments`);
+      await agreement.getByRole("tabpanel", {name:/Payments/}).waitFor();
+      await page.goBack();
+      await page.locator(".workspace-page").waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("sale"), null);
+      await page.goForward();
+      await agreement.getByRole("tabpanel", {name:/Payments/}).waitFor();
+    }
     await agreement
       .getByRole("button", { name: "Close", exact: true })
       .first()

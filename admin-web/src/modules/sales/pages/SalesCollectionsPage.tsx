@@ -7,11 +7,13 @@ import {
   Plus,
   Receipt,
   ReceiptText,
+  SlidersHorizontal,
   Users,
   Wallet,
 } from "lucide-react";
 import {
   Badge,
+  BottomSheet,
   Button,
   DataView,
   EmptyState,
@@ -113,6 +115,7 @@ export function SalesCollectionsPage({
   open,
   onShowSaleDevice,
 }: SalesCollectionsPageProps) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortBy, setSortBy] = useState<PaymentSortKey>("next_due");
   const [paymentSearch, setPaymentSearch] = useState("");
 
@@ -172,7 +175,7 @@ export function SalesCollectionsPage({
     const [nextKey] = EMI_FILTER_PILLS[nextIndex];
     select(nextKey);
     limit(12);
-    const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('.filter-pill');
     const nextTab = tabs?.[nextIndex];
     if (nextTab) {
       nextTab.focus();
@@ -182,6 +185,7 @@ export function SalesCollectionsPage({
 
   const hasAccountFilters = Boolean(filter || enrollFilter || search.trim() || branch);
   const clearAccountFilters = () => {
+    setFiltersOpen(false);
     select("");
     setEnrollFilter("");
     onSearchChange?.("");
@@ -189,7 +193,7 @@ export function SalesCollectionsPage({
   };
 
   const filterPills = (
-    <div className="filter-pills payments-filter-pills" role="tablist" aria-label="EMI due status filter">
+    <div className={page === 4 && !filtersOpen ? "filter-pills payments-filter-pills" : "filter-pills"} role="group" aria-label="EMI due status filter">
       {EMI_FILTER_PILLS.map(([key, label], index) => {
         const n = list.filter((l) => matchesEmiFilter(l, key, today, weekOut)).length;
         const active = filter === key;
@@ -197,12 +201,11 @@ export function SalesCollectionsPage({
           <button
             key={label}
             type="button"
-            role="tab"
-            aria-selected={active}
-            tabIndex={active ? 0 : -1}
+            aria-pressed={active}
             data-pill-key={key || "all"}
             className={active ? "filter-pill active" : "filter-pill"}
             onClick={() => {
+              setFiltersOpen(false);
               select(key);
               limit(12);
             }}
@@ -214,7 +217,7 @@ export function SalesCollectionsPage({
           </button>
         );
       })}
-      {(filter || enrollFilter) && (
+      {page === 4 && (filter || enrollFilter) && (
         <button
           type="button"
           className="outline filter-reset-btn"
@@ -349,7 +352,7 @@ export function SalesCollectionsPage({
   return (
     <>
       {page === 3 && (workspace.securityIncidentIndex || workspace.returns) && (
-        <div className="ds-tabs ds-tabs-underline sale-view-tabs" role="group" aria-label="Sales view">
+        <div className="ds-tabs ds-tabs-segmented sale-view-tabs" role="group" aria-label="Sales view">
           <button
             type="button"
             className={saleView === "sales" ? "ds-tab is-active" : "ds-tab"}
@@ -525,30 +528,35 @@ export function SalesCollectionsPage({
               </strong>
             </button>
           </div>
-          <div className="pad filter-header alloc-filter-bar">
-            <h2>Filter by status ({rows.length})</h2>
-            {filterPills}
-          </div>
           <Grid<Row & { id: string }>
             name="Sales"
             items={rows.map((sale) => ({ ...sale, id: sale.id }))}
             allowExport={owner}
             defaultView="list"
             className="sales-records-grid"
+            filterChoices={filterPills}
+            totalBeforeFilters={list.length}
+            onClearFilters={filter || enrollFilter || search.trim() ? clearAccountFilters : undefined}
+            emptyDescription={owner
+              ? "Choose New sale to create your first agreement."
+              : "Sales will appear here once an agreement is saved."}
             toolbarExtra={
-              <select
-                className="ds-select ds-select-sm"
-                aria-label="Filter sales by enrollment status"
-                value={enrollFilter}
-                onChange={(e) => setEnrollFilter(e.target.value)}
-              >
-                <option value="">All phone setups</option>
-                {(Object.keys(ENROLLMENT_LABELS) as EnrollmentStatus[]).map((st) => (
-                  <option key={st} value={st}>
-                    {ENROLLMENT_LABELS[st]}
-                  </option>
-                ))}
-              </select>
+              <label className="ds-datagrid-extra">
+                <span>Phone setup</span>
+                <Select
+                  className="ds-select-sm"
+                  aria-label="Filter sales by enrollment status"
+                  value={enrollFilter}
+                  onChange={(e) => setEnrollFilter(e.target.value)}
+                >
+                  <option value="">All phone setups</option>
+                  {(Object.keys(ENROLLMENT_LABELS) as EnrollmentStatus[]).map((st) => (
+                    <option key={st} value={st}>
+                      {ENROLLMENT_LABELS[st]}
+                    </option>
+                  ))}
+                </Select>
+              </label>
             }
             columns={[
               { label: "Device User", value: (sale) => sale.name, render: person, priority: 1 },
@@ -666,9 +674,18 @@ export function SalesCollectionsPage({
       {page === 4 && (
         <>
           <section className="panel payments-card">
-            <div className="payments-card-head">
-              <h2>Payments to collect</h2>
-              {filterPills}
+            <div className="payments-card-head payments-card-head-row alloc-filter-bar">
+              <h2>Payments to collect ({sortedRows.length})</h2>
+              <button type="button" className="outline status-filter-trigger"
+                aria-label={`Filter by payment status: ${filter || "All"}`}
+                aria-haspopup="dialog" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}>
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                {EMI_FILTER_PILLS.find(([key]) => key === filter)?.[1] ?? filter}
+              </button>
+              {!filtersOpen && filterPills}
+              <BottomSheet title="Payment status" open={filtersOpen} onClose={() => setFiltersOpen(false)}>
+                {filterPills}
+              </BottomSheet>
             </div>
             <DataView
               items={sortedRows.slice(0, count)}
@@ -724,8 +741,11 @@ export function SalesCollectionsPage({
                     {
                       icon: <Receipt size={14} />,
                       label: "Due amount",
+                      tone: loan.late > 0 ? "danger" : "default",
                       value: money(filter === "Due today" ? loan.due : loan.next?.remaining || 0),
                     },
+                    { label: "Paid", value: money(loan.paid || 0), tone: "success" },
+                    { label: "Outstanding", value: money(loan.balance) },
                   ]}
                   primaryAction={
                     <button

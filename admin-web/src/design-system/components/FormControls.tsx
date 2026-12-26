@@ -9,6 +9,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { Search, Upload, X } from "lucide-react";
+import { useDesignSystem, type ThemeMode } from "../providers/theme";
 import { cn } from "../utilities/format";
 
 export interface FieldProps {
@@ -119,6 +120,27 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     </select>
   );
 });
+
+/** One option set and binding for the toolbar, access screens and preferences. */
+export function ThemeSelect({
+  systemLabel = "System",
+  ...props
+}: Pick<SelectProps, "aria-label" | "id"> & { systemLabel?: string }) {
+  const { themeMode, setThemeMode } = useDesignSystem();
+  return (
+    <Select
+      {...props}
+      value={themeMode}
+      onChange={(event) => setThemeMode(event.currentTarget.value as ThemeMode)}
+    >
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+      <option value="ocean">Ocean</option>
+      <option value="editorial">Editorial</option>
+      <option value="system">{systemLabel}</option>
+    </Select>
+  );
+}
 
 export interface MultiSelectProps {
   label: string;

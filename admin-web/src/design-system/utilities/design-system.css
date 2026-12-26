@@ -171,25 +171,6 @@
 /* --------------------------------------------------------------------------
    4. Unified Sale Workspace & Agreement Components
    -------------------------------------------------------------------------- */
-.sale-workspace-tabs {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-wrap: nowrap;
-  gap: var(--space-1-5);
-  margin-bottom: 0;
-  padding-block: var(--space-1-5);
-  border-block-end: var(--border-width) solid var(--border-subtle);
-  background: var(--bg-surface);
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  scrollbar-width: none;
-}
-
-.sale-workspace-tabs::-webkit-scrollbar {
-  display: none;
-}
-
 .sale-section-block {
   display: grid;
   gap: var(--space-3);
