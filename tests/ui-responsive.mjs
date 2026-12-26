@@ -136,6 +136,10 @@ async function checkMobileTools(page, theme) {
   };
   const tools = page.getByRole("button", {name: "Workspace options"});
   await page.setViewportSize({width: 320, height: 740});
+  const toolbar = page.locator(".workspace-toolbar");
+  await toolbar.getByRole("button", {name: "Navigation", exact: true}).waitFor();
+  assert.equal(await toolbar.locator(".workspace-nav-toggle").count(), 1, "Only one navigation control");
+  assert.equal(await toolbar.getByRole("button", {name: "Navigation", exact: true}).count(), 1);
   await tools.click();
   const branch = page.getByLabel("Branch", {exact: true});
   const appearance = page.getByLabel("Theme", {exact: true});
@@ -148,6 +152,7 @@ async function checkMobileTools(page, theme) {
     if (width === 390) await shot("workspace-options");
   }
   await tools.click();
+  assert.equal(await tools.getAttribute("aria-expanded"), "false", "Workspace options close");
   await page.setViewportSize({width: 390, height: 820});
   const search = page.getByRole("searchbox", {name:"Search inventory"});
   await search.fill("no-such-device");

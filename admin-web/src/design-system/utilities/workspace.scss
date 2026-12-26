@@ -834,7 +834,7 @@
       box-shadow: inset 0 calc(-1 * var(--border-width)) var(--header-border);
     }
 
-    > button, .toolbar-select > select {
+    > button, .workspace-toolbar-context > button, .toolbar-select > select {
       min-block-size: var(--control-field-height);
       display: inline-flex;
       align-items: center;
@@ -855,6 +855,7 @@
 
     > button { min-inline-size: var(--control-field-height); }
     > .mobile, > .header-tools { display: none; }
+    .workspace-toolbar-context { display: contents; }
     > .nav-collapse, > .bell { padding: 0; }
     .bell i {
       inset: var(--space-2) var(--space-2) auto auto;
@@ -904,48 +905,76 @@
       grid-template-columns: auto minmax(0, 1fr) auto auto;
       grid-template-areas: "menu search tools bell";
       gap: var(--space-1);
-      padding-inline: var(--space-2);
+      padding-inline: var(--space-3);
+      padding-block-end: var(--space-1);
       min-block-size: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
 
-      > .nav-collapse { display: none; }
-      > .mobile { grid-area: menu; }
+      > .workspace-nav-toggle { grid-area: menu; }
       > .header-tools { grid-area: tools; }
       > .bell { grid-area: bell; }
-      > .header-help-btn { grid-area: help; }
-      > .header-help-btn span { display: none; }
-      > button:is(.mobile, .header-tools, .bell, .header-help-btn) {
+      > button:is(.workspace-nav-toggle, .header-tools, .bell),
+      .workspace-toolbar-context > .header-help-btn {
         display: inline-grid;
         place-items: center;
         inline-size: var(--control-touch-height);
         min-block-size: var(--control-touch-height);
         padding: 0;
+        border: 0;
+        border-radius: var(--radius-md);
+        background: transparent;
+        box-shadow: none;
       }
       > .search {
         grid-area: search;
         inline-size: 100%;
+        min-block-size: var(--control-touch-height);
         max-inline-size: none;
         padding-inline: var(--space-2);
+        border: 0;
+        border-radius: var(--radius-lg);
+        background: var(--bg-surface-subtle);
+        &:focus-within { background: var(--bg-surface); }
       }
-      &[data-filtered="true"] .header-tools, .header-tools[aria-expanded="true"] {
+      &[data-filtered="true"] .header-tools,
+      .header-tools[aria-expanded="true"] {
         background: var(--accent-soft);
         color: var(--accent-primary);
       }
-      .toolbar-select {
-        grid-area: branch;
-        max-inline-size: none;
-        > select {
+      .workspace-toolbar-context {
+        grid-area: options;
+        display: none;
+        min-inline-size: 0;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+        .toolbar-select {
+          max-inline-size: none;
           inline-size: 100%;
-          min-block-size: var(--control-touch-height);
-          justify-content: space-between;
+          background: var(--bg-surface-subtle);
+          border-radius: var(--radius-md);
+          > select {
+            inline-size: 100%;
+            min-block-size: var(--control-touch-height);
+            text-overflow: ellipsis;
+            justify-content: space-between;
+          }
         }
-        &.header-theme-select { grid-area: theme; }
+        .header-help-btn span { display: none; }
       }
-      &[data-tools="false"] :is(.toolbar-select, button.header-help-btn) { display: none; }
       &[data-tools="true"] {
-        grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto auto;
         grid-template-areas:
-          "menu search search tools bell"
-          "branch branch theme theme help";
+          "menu search tools bell"
+          "options options options options";
+        padding-block-end: var(--space-2);
+        .workspace-toolbar-context {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+          gap: var(--space-1);
+          align-items: center;
+        }
       }
     }
 
@@ -1048,14 +1077,13 @@
 
 }
 @include bp.respond-down("xs") {
-  .app.workspace-shell .workspace-main > .workspace-toolbar[data-tools="true"] {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "menu search tools bell"
-      "branch branch branch branch"
-      "theme theme theme help";
+  .app.workspace-shell .workspace-main > .workspace-toolbar[data-tools="true"] .workspace-toolbar-context {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    .toolbar-select > select { padding-inline-start: var(--space-2); }
+    .toolbar-select > svg { display: none; }
   }
 }
+
 
 .app .inv-compact-shell {
   .workers-kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }

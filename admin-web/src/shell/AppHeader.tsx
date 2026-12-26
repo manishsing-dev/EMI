@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SlidersHorizontal, Bell, HelpCircle, MapPin, Menu, Palette, Search, X } from "lucide-react";
 import { Select, ThemeSelect } from "../design-system";
 
@@ -32,6 +32,29 @@ export function AppHeader({
   onOpenAlerts,
 }: AppHeaderProps) {
   const [toolsOpen, setToolsOpen] = useState(false);
+  // Matches the existing design-system mobile navigation breakpoint (1000px).
+  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 1000px)").matches);
+  const toolsRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 1000px)");
+    const update = () => {
+      setMobile(query.matches);
+      if (!query.matches) setToolsOpen(false);
+    };
+    query.addEventListener("change", update);
+    update();
+    return () => query.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (!toolsOpen || !mobile) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      setToolsOpen(false);
+      toolsRef.current?.focus();
+    };
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [toolsOpen, mobile]);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 0);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 0);
@@ -42,16 +65,15 @@ export function AppHeader({
   return (
     <header className="workspace-toolbar" data-scrolled={scrolled} data-tools={toolsOpen} data-filtered={Boolean(branch)}>
       <button
-        className="nav-collapse"
-        aria-expanded={!compact}
-        aria-label={compact ? "Expand navigation" : "Collapse navigation"}
-        title={compact ? "Expand navigation" : "Collapse navigation"}
-        onClick={onToggleCompact}
+        type="button"
+        className={mobile ? "mobile workspace-nav-toggle" : "nav-collapse workspace-nav-toggle"}
+        aria-expanded={mobile ? mobileMenuOpen : !compact}
+        aria-controls={mobile ? "workspace-sidebar" : undefined}
+        aria-label={mobile ? "Navigation" : compact ? "Expand navigation" : "Collapse navigation"}
+        title={mobile ? "Open navigation" : compact ? "Expand navigation" : "Collapse navigation"}
+        onClick={mobile ? onOpenMobileMenu : onToggleCompact}
       >
-        <Menu />
-      </button>
-      <button className="mobile" aria-label="Navigation" aria-expanded={mobileMenuOpen} aria-controls="workspace-sidebar" onClick={onOpenMobileMenu}>
-        <Menu />
+        <Menu aria-hidden="true" />
       </button>
       <div className="search" data-tour="global-search">
         <Search aria-hidden="true" />
@@ -70,13 +92,16 @@ export function AppHeader({
       <button
         type="button"
         className="header-tools"
+        ref={toolsRef}
+        aria-controls="workspace-toolbar-context"
         aria-label={branch ? `Workspace options, branch ${branch}` : "Workspace options"}
         aria-expanded={toolsOpen}
-        onClick={() => setToolsOpen(!toolsOpen)}
+        onClick={() => setToolsOpen((open) => !open)}
       >
         <SlidersHorizontal aria-hidden="true" />
       </button>
-      <label className="toolbar-select" data-tour="branch-filter">
+      <div className="workspace-toolbar-context" id="workspace-toolbar-context">
+      <label className="toolbar-select header-branch-select" data-tour="branch-filter">
         <MapPin aria-hidden="true" />
         <Select
           value={branch}
@@ -103,6 +128,7 @@ export function AppHeader({
         <Palette aria-hidden="true" />
         <ThemeSelect aria-label="Theme" />
       </label>
+      </div>
       <button type="button" className="bell" aria-label="Collection alerts" onClick={onOpenAlerts}>
         <Bell aria-hidden="true" />
         {hasAlerts && <i />}
