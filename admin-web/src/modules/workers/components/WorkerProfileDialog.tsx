@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Camera, FileText, Link2, Receipt, ShieldCheck, User, UserMinus, X } from "lucide-react";
+import { ArrowRight, Camera, ChevronRight, FileText, Link2, Receipt, ShieldCheck, User, UserMinus, X } from "lucide-react";
 import { Button, EmptyState, IconButton, StatusBadge, TabPanel, Tabs } from "../../../design-system";
 import { KycFiles } from "../../documents/pages/documents";
 import { date, money } from "../../../shared/components/charts";
@@ -159,9 +159,9 @@ export function WorkerProfileDialog({
           active={tab}
           onChange={setTab}
           items={[
-            { key: "details", label: "Personal details", icon: <User size={15} aria-hidden="true" /> },
-            { key: "photos", label: "Photos & KYC", icon: <Camera size={15} aria-hidden="true" /> },
-            { key: "sales", label: "Sales & EMI", icon: <FileText size={15} aria-hidden="true" />, count: personLoans.length },
+            { key: "details", label: "Details", icon: <User size={15} aria-hidden="true" /> },
+            { key: "photos", label: "KYC", icon: <Camera size={15} aria-hidden="true" /> },
+            { key: "sales", label: "Sales", icon: <FileText size={15} aria-hidden="true" />, count: personLoans.length },
             { key: "payments", label: "Payments", icon: <Receipt size={15} aria-hidden="true" />, count: personPayments.length },
           ]}
         />
@@ -177,6 +177,22 @@ export function WorkerProfileDialog({
                 </div>
               ))}
             </dl>
+        {owner && (workspace.linkCustomer || workspace.unlinkCustomer) && (
+          <div className="worker-profile-actions">
+            {workspace.linkCustomer && (
+              <Button variant="outline" leftIcon={<Link2 size={15} />} onClick={() => {
+                onClose();
+                onOpenAction(customer.id, "Link customer account");
+              }}>Link account</Button>
+            )}
+            {workspace.unlinkCustomer && (
+              <Button variant="outline" leftIcon={<UserMinus size={15} />} onClick={() => {
+                onClose();
+                onOpenAction(customer.id, "Remove customer access");
+              }}>Remove access</Button>
+            )}
+          </div>
+        )}
           </TabPanel>
         )}
 
@@ -193,28 +209,36 @@ export function WorkerProfileDialog({
 
         {tab === "sales" && (
           <TabPanel tabsId={tabsId} tabKey={tab} active className="worker-profile-panel">
-            <h3>Sales & EMI agreements</h3>
+            <div className="worker-profile-panel-heading">
+              <h3>Sales & EMI agreements</h3>
+              <Button variant="ghost" size="sm" rightIcon={<ArrowRight size={14} />} onClick={() => {
+                onClose(); onOpenSalesForCustomer(customer.name);
+              }}>View all</Button>
+            </div>
             {personLoans.length === 0 ? (
               <EmptyState title="No sales recorded" description="No sales recorded for this device user yet." icon={<FileText size={22} />} />
             ) : (
               <ul className="worker-profile-data-list">
                 {personLoans.map((l) => (
-                  <li key={l.id}>
-                    <div className="worker-profile-record-heading">
-                      <div className="worker-profile-record-title">
-                        <strong>{l.device?.model || l.model || "Device"}</strong>
-                        <small className="ds-mono">#{String(l.id).slice(0, 8)}</small>
-                      </div>
-                      <StatusBadge status={String(l.status || "Active")} />
-                    </div>
-                    <dl className="worker-profile-record-values">
-                      <div><dt>Next due</dt><dd>{l.next?.day || l.nextDue ? date(l.next?.day || l.nextDue, true) : "—"}</dd></div>
-                      <div><dt>Balance</dt><dd className="ds-numeric">{money(Number(l.outstanding ?? l.balance ?? 0))}</dd></div>
-                    </dl>
-                    <Button variant="outline" rightIcon={<ArrowRight size={14} />} onClick={() => {
-                      onClose();
-                      onOpenLoan(l);
-                    }}>Open agreement</Button>
+                  <li key={l.id} className="worker-profile-sale-item">
+                    <button type="button" className="worker-profile-sale-row"
+                      aria-label={`Open agreement for ${l.device?.model || l.model || "device"}`}
+                      onClick={() => { onClose(); onOpenLoan(l); }}>
+                      <span className="worker-profile-sale-main">
+                        <span className="worker-profile-record-heading">
+                          <span className="worker-profile-record-title">
+                            <strong>{l.device?.model || l.model || "Device"}</strong>
+                            <small className="ds-mono">#{String(l.id).slice(0, 8)}</small>
+                          </span>
+                          <StatusBadge status={String(l.status || "Active")} />
+                        </span>
+                        <span className="worker-profile-sale-values">
+                          <span><small>Next due</small><strong>{l.next?.day || l.nextDue ? date(l.next?.day || l.nextDue, true) : "—"}</strong></span>
+                          <span><small>Balance</small><strong className="ds-numeric">{money(Number(l.outstanding ?? l.balance ?? 0))}</strong></span>
+                        </span>
+                      </span>
+                      <ChevronRight size={16} aria-hidden="true" className="worker-profile-sale-chevron" />
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -247,28 +271,7 @@ export function WorkerProfileDialog({
         )}
       </div>
 
-      <footer className="worker-profile-footer">
-        {owner && (workspace.linkCustomer || workspace.unlinkCustomer) && (
-          <div className="worker-profile-actions">
-            {workspace.linkCustomer && (
-              <Button variant="outline" leftIcon={<Link2 size={15} />} onClick={() => {
-                onClose();
-                onOpenAction(customer.id, "Link customer account");
-              }}>Link account</Button>
-            )}
-            {workspace.unlinkCustomer && (
-              <Button variant="outline" leftIcon={<UserMinus size={15} />} onClick={() => {
-                onClose();
-                onOpenAction(customer.id, "Remove customer access");
-              }}>Remove access</Button>
-            )}
-          </div>
-        )}
-        <Button variant="primary" rightIcon={<ArrowRight size={16} />} onClick={() => {
-          onClose();
-          onOpenSalesForCustomer(customer.name);
-        }}>View all in Sales</Button>
-      </footer>
+
     </dialog>,
     document.body,
   );

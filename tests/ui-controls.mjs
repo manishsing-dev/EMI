@@ -125,9 +125,18 @@ export async function checkDirectoryControls(page) {
         assert.ok(heroBox && metricsBox && heroBox.y + heroBox.height <= metricsBox.y, "Profile identity does not overlap metrics");
         const profileTabs = profile.getByRole("tablist",{name:"Profile sections"});
         assert.equal(await profileTabs.getByRole("tab").count(),4);
-        await profileTabs.getByRole("tab",{name:/Sales & EMI/}).click();
+        const allTabBounds = await profileTabs.getByRole("tab").evaluateAll(tabs => tabs.map(tab => ({top:tab.getBoundingClientRect().top,right:tab.getBoundingClientRect().right})));
+        assert.ok(allTabBounds.every(box => Math.abs(box.top - allTabBounds[0].top) < 1 && box.right <= page.viewportSize().width), "Profile tabs fit on one row");
+        const initialProfileBounds = await profile.boundingBox();
+        const initialTabBounds = await profileTabs.boundingBox();
+        await profileTabs.getByRole("tab",{name:"Sales",exact:true}).click();
         await profile.getByRole("heading",{name:"Sales & EMI agreements"}).waitFor();
-        await profileTabs.getByRole("tab",{name:"Personal details"}).click();
+        if (width <= 640) {
+          const [afterProfileBounds, afterTabBounds] = await Promise.all([profile.boundingBox(), profileTabs.boundingBox()]);
+          assert.ok(Math.abs(initialProfileBounds.height - afterProfileBounds.height) <= 1, "Profile height remains stable between tabs");
+          assert.ok(Math.abs(initialTabBounds.y - afterTabBounds.y) <= 1, "Profile tabs stay in the same spot");
+        }
+        await profileTabs.getByRole("tab",{name:"Details",exact:true}).click();
         await profile.getByRole("button", {name: "Close profile"}).click();
         await profile.waitFor({state:"hidden"});
         const noAgreement = directory.locator('.worker-card-rect[data-status="No agreement"]');

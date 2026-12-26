@@ -329,10 +329,14 @@ dialog.worker-profile-dialog {
     .worker-profile-hero-top { grid-template-columns: minmax(0, 1fr) auto auto; }
     .worker-profile-body { padding: var(--space-3) var(--space-4); scrollbar-width: none; }
     .worker-profile-body::-webkit-scrollbar { display: none; }
-    .worker-profile-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .worker-profile-metrics > div { padding: var(--space-2) var(--space-3); }
-    .worker-profile-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .worker-profile-tabs .ds-tab { justify-content: flex-start; padding-inline: var(--space-2); }
+    .worker-profile-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); }
+    .worker-profile-metrics > div { padding: var(--space-2); }
+    .worker-profile-metrics dd { font-size: var(--type-body-sm); }
+    .worker-profile-metrics dt { font-size: var(--type-caption); }
+    .worker-profile-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--p-space-0-5); overflow: hidden; }
+    .worker-profile-tabs .ds-tab { justify-content: center; padding-inline: var(--p-space-0-5); font-size: var(--type-label); white-space: nowrap; text-wrap: nowrap; }
+    .worker-profile-tabs .ds-tab svg, .worker-profile-tabs .ds-tab .ds-tab-count { display: none; }
+    .worker-profile-body { padding-block-end: max(var(--space-4), env(safe-area-inset-bottom)); }
     .worker-profile-footer {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -341,5 +345,49 @@ dialog.worker-profile-dialog {
     .worker-profile-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .worker-profile-actions > .ds-btn:only-child { grid-column: 1 / -1; }
     .worker-profile-footer > .ds-btn { width: 100%; }
+  }
+}
+
+dialog.worker-profile-dialog {
+  .worker-profile-panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    h3 { min-width: 0; overflow-wrap: anywhere; }
+    > button { flex: none; }
+  }
+  .worker-profile-data-list > .worker-profile-sale-item { padding: 0; }
+  .worker-profile-sale-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    inline-size: 100%;
+    min-width: 0;
+    padding: var(--space-3);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-primary);
+    box-shadow: none;
+    text-align: start;
+    white-space: normal;
+  }
+  .worker-profile-sale-main { display: grid; flex: 1 1 auto; min-width: 0; gap: var(--space-2); }
+  .worker-profile-sale-values {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2);
+    > span { display: grid; min-width: 0; gap: var(--p-space-0-5); }
+    small { font-size: var(--type-label); color: var(--text-secondary); }
+    strong { font-size: var(--type-body-sm); overflow-wrap: anywhere; }
+  }
+  .worker-profile-sale-chevron { color: var(--text-muted); flex: none; }
+}
+/* Keep tab navigation in one place as content changes. The profile body scrolls
+   within the taller sheet instead of moving the entire sheet up and down. */
+@media (max-width: 640px) {
+  dialog.worker-profile-dialog {
+    height: min(90dvh, calc(100dvh - var(--space-3)));
+    .worker-profile-body { flex: 1 1 auto; }
+    .worker-profile-metrics, .worker-profile-tabs { flex: none; }
   }
 }

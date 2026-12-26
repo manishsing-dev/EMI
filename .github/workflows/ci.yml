@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: ["main", "production"]
   push:
-    branches: ["main", "production", "dev/**"]
+    branches: ["main", "production", "dev/**", "gpt"]
   workflow_dispatch:
 
 permissions:
