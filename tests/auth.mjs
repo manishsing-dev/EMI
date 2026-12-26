@@ -681,6 +681,7 @@ try {
       const settingsMenu = page.getByRole("navigation", { name: "Settings menu" });
       await settingsMenu.getByRole("button", { name: "Team", exact: true }).click();
       await page.getByRole("tab", { name: "Staff" }).click();
+      await settingsMenu.getByRole("button", { name: "Reuse test device", exact: true }).click();
       const panel=page.locator(".test-device");
       await panel.getByLabel("Find a sold device").fill("Test handset");
       await panel.getByLabel("Test sale",{exact:true}).selectOption({index:1});
