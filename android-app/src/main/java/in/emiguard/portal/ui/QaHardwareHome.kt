@@ -79,7 +79,7 @@ internal fun QaHardwareHome(
     val lockState = when {
         !isOwner -> "Unlocked"
         osState["Lock task permitted"] == "YES" -> "Fully Locked"
-        osState["Factory reset blocked"] == "YES" || osState["Uninstall blocked"] == "YES" || osState["Safe boot blocked"] == "YES" -> "Partially Locked"
+        osState["Settings reset restricted"] == "YES" || osState["Uninstall blocked"] == "YES" || osState["Safe boot blocked"] == "YES" -> "Partially Locked"
         else -> "Unlocked"
     }
     val lockColor = when (lockState) {

@@ -131,9 +131,24 @@ set demo.uid='${platformAdmin}';`,
             location_gps_enabled: true,
             location_network_enabled: true,
             background_sync_ready: true,
+            adb_blocked: false,
+            safe_boot_blocked: false,
+            factory_reset_blocked: false,
+            frp_policy_active: false,
+            protection_probe_status: { adb_blocked: "INACTIVE", safe_boot_blocked: "INACTIVE", factory_reset_blocked: "INACTIVE", frp_policy_active: "UNAVAILABLE" },
           }),
         ],
       );
+
+      // Read-only OS evidence uses the existing JSON matrix, without new actor privileges.
+      const [{ capability_matrix: evidence }] = await q(
+        `select capability_matrix from public.device_capabilities where loan = $1`, [loanId],
+      );
+      assert.equal(evidence.adb_blocked, false);
+      assert.equal(evidence.safe_boot_blocked, false);
+      assert.equal(evidence.factory_reset_blocked, false);
+      assert.equal(evidence.frp_policy_active, false);
+      assert.equal(evidence.protection_probe_status.frp_policy_active, "UNAVAILABLE");
 
       // Queue FULL_RESTRICT & RING_PHONE commands as owner A
       const [{ cmd1 }] = await q(
