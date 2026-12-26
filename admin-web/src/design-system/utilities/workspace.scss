@@ -1794,3 +1794,219 @@
     border-color: var(--accent-primary);
   }
 }
+
+/* Platform company directory: gradient identity tiles, details on demand. */
+.app .platform-admin-route {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  gap: var(--space-3);
+  .platform-admin-heading { margin-block: 0; gap: var(--space-3); }
+  .platform-admin-panel { margin: 0; }
+  .platform-admin-panel header { background: transparent; border: 0; padding: 0; margin: 0; box-shadow: none; }
+  .platform-overview { box-shadow: none; }
+  .sa-company-directory .ds-entity-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--space-16) * 5)), 1fr));
+    gap: var(--space-3);
+  }
+  .sa-company-tile {
+    display: grid;
+    gap: var(--space-1);
+    width: 100%;
+    min-width: 0;
+    padding: var(--space-1);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    background: linear-gradient(125deg,
+      color-mix(in srgb, var(--accent-primary) 18%, var(--bg-surface)),
+      color-mix(in srgb, var(--status-warning-bg) 70%, var(--bg-surface)));
+    color: var(--text-primary);
+    box-shadow: none;
+    text-align: start;
+    white-space: normal;
+    &:hover { border-color: var(--accent-primary); }
+  }
+  .sa-company-gradient {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-3) var(--space-4);
+    .sa-company-gradient-label { font-size: var(--type-label); color: var(--text-secondary); }
+  }
+  .sa-company-inset {
+    background: var(--bg-surface);
+    border-radius: var(--radius-lg);
+    padding: var(--space-3);
+    display: flex;
+    align-items: flex-start;
+    min-inline-size: 0;
+    gap: var(--space-3);
+  }
+  .sa-company-avatar {
+    display: grid;
+    place-items: center;
+    flex: 0 0 var(--control-touch-height);
+    block-size: var(--control-touch-height);
+    margin-block-start: calc(var(--space-4) * -1);
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+    box-shadow: 0 0 0 var(--space-1) var(--bg-surface);
+  }
+  .sa-company-identity {
+    display: grid;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    gap: var(--space-1);
+    strong { font-size: var(--type-card-title); font-weight: var(--p-weight-semibold); overflow-wrap: anywhere; }
+    small, .sa-company-capabilities { font-size: var(--type-label); color: var(--text-muted); overflow-wrap: anywhere; }
+  }
+  .sa-company-arrow { align-self: center; flex: none; color: var(--text-muted); }
+  .sa-company-manage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-block-size: var(--control-touch-height);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    color: var(--accent-primary);
+    font-size: var(--type-body);
+    font-weight: var(--p-weight-semibold);
+  }
+}
+.app .sa-company-management-dialog {
+  .sa-company-card-forms {
+    border: 0;
+    padding: 0;
+    gap: var(--space-3);
+  }
+  .sa-inline-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    align-items: end;
+    > :is(.sa-manage-section-heading, .sa-field-reason, .sa-product-toggles, button) { grid-column: 1 / -1; }
+    .sa-field-compact, .sa-field-reason { min-width: 0; width: 100%; }
+    .sa-manage-section-heading {
+      h3 { margin: 0; font-size: var(--type-card-title); color: var(--text-primary); }
+      p { margin: var(--space-1) 0 0; color: var(--text-secondary); font-size: var(--type-label); }
+    }
+    .sa-product-toggles { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+    .sa-product-toggle { display: inline-flex; align-items: center; gap: var(--space-2); }
+  }
+  .sa-manage-status { margin-block-end: var(--space-2); }
+}
+@include bp.respond-down("md") {
+  html:has(.app.platform-shell) { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+  .app .platform-admin-route {
+    .platform-overview { overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+    .platform-overview .sa-metrics-grid {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(calc(var(--space-10) * 3), 1fr);
+      scroll-snap-type: inline proximity;
+      .platform-metric { scroll-snap-align: start; border-block-end: 0; }
+    }
+  }
+}
+
+/* A native-style mobile actions sheet keeps the dashboard and device list in place. */
+.app .device-action-sheet {
+  max-block-size: 88dvh;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  .ds-drawer-body {
+    padding: var(--space-3);
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
+  .financing-detail, .financing-center.is-compact .financing-detail {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .financing-detail-head {
+    padding: var(--space-2) 0;
+    gap: var(--space-2);
+    box-shadow: none;
+    border: 0;
+    h2 { font-size: var(--type-card-title); }
+    small { color: var(--text-secondary); overflow-wrap: anywhere; }
+  }
+  .quick-control-strip {
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface-subtle);
+    padding: var(--space-3);
+  }
+  .quick-control-actions {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: var(--space-2);
+    button { min-inline-size: 0; min-block-size: var(--control-touch-height); white-space: normal; }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app .device-action-sheet { animation: device-action-rise var(--motion-base) both; }
+  @keyframes device-action-rise { from { transform: translateY(100%); } to { transform: translateY(0); } }
+}
+.app .financing-center.is-compact > .ds-overlay-root { display: flex; }
+.app .financing-center.is-compact .device-action-sheet .financing-detail > .financing-alert { display: block; }
+.app .financing-center.is-compact .device-action-sheet .quick-control-actions {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+/* More specific than the legacy rounded dashboard panel theme. */
+.app .panel.platform-admin-route {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+@include bp.respond-down("md") {
+  .app.platform-shell > .ds-page-header {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+    margin-block-end: var(--space-2);
+    .ds-page-header-main { min-inline-size: 0; overflow-wrap: anywhere; }
+    .ds-page-actions { flex: none; width: auto; }
+    .access-appearance { gap: var(--space-1); }
+    .access-appearance > svg { display: none; }
+  }
+  .app .panel.platform-admin-route .platform-admin-heading {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: start;
+    gap: var(--space-2);
+    > div:first-child { min-inline-size: 0; }
+    p { font-size: var(--type-label); }
+  }
+  .app .sa-company-management-dialog .ds-dialog-body {
+    padding: var(--space-3);
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
+  .app .sa-company-management-dialog .ds-dialog-header { padding: var(--space-3); }
+}
+.app .platform-admin-route .sa-company-tile {
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  align-items: stretch;
+}
+@include bp.respond-down("md") {
+  .app .dashboard-page [role="tablist"] {
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
+}

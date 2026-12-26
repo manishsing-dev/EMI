@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Building2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Building2, ChevronLeft, ChevronRight, Settings2 } from "lucide-react";
 import {
   AlertBanner,
   Badge,
   Button,
   DataView,
-  EntityCard,
+  Dialog,
   ErrorState,
   LoadingIndicator,
   SectionHeader,
@@ -53,6 +53,11 @@ export function CorporatePlatform({
   const [readError, setReadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
+  const selectedCompany = companies.find((company) => company.company_id === selectedCompanyId);
+  const openCompany = (company: Company) => { setError(""); setNotice(""); setSelectedCompanyId(company.company_id); };
+  const closeCompany = () => { if (!busy) setSelectedCompanyId(null); };
+  const companyStatus = (company: Company) => company.state === "active" ? "Active" : company.state === "suspended" ? "Suspended" : "Pending";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -171,6 +176,10 @@ export function CorporatePlatform({
               className="sa-inline-form"
               onSubmit={(event) => void allocateSeats(event, company)}
             >
+              <div className="sa-manage-section-heading">
+                <h3>License allocation</h3>
+                <p>Add seats with an expiry date and an audit reason.</p>
+              </div>
               <label className="sa-field-compact">
                 Seats
                 <input
@@ -215,6 +224,10 @@ export function CorporatePlatform({
               className="sa-inline-form"
               onSubmit={(event) => void updateProducts(event, company)}
             >
+              <div className="sa-manage-section-heading">
+                <h3>Product access</h3>
+                <p>Choose the desired entitlements before saving. Current per-product values are not shown.</p>
+              </div>
               <div className="sa-product-toggles">
                 <label className="ds-chip-option sa-product-toggle">
                   <input name="salesteam" type="checkbox" defaultChecked />
@@ -243,6 +256,10 @@ export function CorporatePlatform({
             className="sa-inline-form"
             onSubmit={(event) => void change(event, company)}
           >
+            <div className="sa-manage-section-heading">
+              <h3>Company access</h3>
+              <p>Suspension blocks workspace access and new enrollments. Existing device access stays in place.</p>
+            </div>
             <label className="sa-field-reason">
               Access change reason
               <input
@@ -289,7 +306,7 @@ export function CorporatePlatform({
       <div className="u-stack-sm">
         <SectionHeader title="Platform overview" />
         <div className="platform-overview">
-          <dl className="sa-metrics-grid">
+          <dl className="sa-metrics-grid" aria-label="Platform metrics" tabIndex={0}>
             {METRICS.map(([key, label]) => {
               const val = Number(totals[key] ?? 0);
               return (
@@ -307,15 +324,16 @@ export function CorporatePlatform({
         </div>
       </div>
 
-      {error && <AlertBanner tone="danger">{error}</AlertBanner>}
-      {notice && <AlertBanner tone="success">{notice}</AlertBanner>}
+      {!selectedCompany && error && <AlertBanner tone="danger">{error}</AlertBanner>}
+      {!selectedCompany && notice && <AlertBanner tone="success">{notice}</AlertBanner>}
 
       <div className="u-stack-sm">
         <SectionHeader
           title="Companies"
-          description="Suspension blocks workspace access and new enrollments. Existing device access stays in place."
+          description="Select a company to manage its licenses, products and access."
         />
         <DataView
+          className="sa-company-directory"
           items={companies}
           storageKey="super-admin-companies"
           defaultView="grid"
@@ -328,24 +346,25 @@ export function CorporatePlatform({
             </span>
           }
           renderCard={(company) => (
-            <EntityCard
-              title={company.name}
-              subtitle={
-                <span className="ds-mono">
-                  ID · {company.company_id.slice(0, 8)}
+            <button type="button" className="sa-company-tile" data-state={company.state}
+              onClick={() => openCompany(company)} aria-label={`Manage company ${company.name}`}>
+              <span className="sa-company-gradient">
+                <span className="sa-company-gradient-label">Company access</span>
+                <StatusBadge status={companyStatus(company)} />
+              </span>
+              <span className="sa-company-inset">
+                <span className="sa-company-avatar"><Building2 size={22} aria-hidden="true" /></span>
+                <span className="sa-company-identity">
+                  <strong>{company.name}</strong>
+                  <small className="ds-mono">ID · {company.company_id.slice(0, 8)}</small>
+                  <span className="sa-company-capabilities">
+                    {company.state === "active" ? "Licenses · Products · Access" : company.state === "pending" ? "Pending registration" : "Access management"}
+                  </span>
                 </span>
-              }
-              avatar={<Building2 size={18} aria-hidden="true" />}
-              status={
-                company.state === "active"
-                  ? "Active"
-                  : company.state === "suspended"
-                    ? "Suspended"
-                    : "Pending"
-              }
-              statusLabel={company.state}
-              body={renderCompanyForms(company)}
-            />
+                <ChevronRight size={16} aria-hidden="true" className="sa-company-arrow" />
+              </span>
+              <span className="sa-company-manage"><Settings2 size={15} aria-hidden="true" /> Manage company</span>
+            </button>
           )}
           renderTable={(rows) => (
             <div className="scroll">
@@ -354,7 +373,7 @@ export function CorporatePlatform({
                   <tr>
                     <th>Company</th>
                     <th>Status</th>
-                    <th>License &amp; access controls</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -378,7 +397,7 @@ export function CorporatePlatform({
                           label={company.state}
                         />
                       </td>
-                      <td>{renderCompanyForms(company)}</td>
+                      <td><Button variant="outline" size="sm" onClick={() => openCompany(company)} aria-label={`Manage company ${company.name}`}>Manage company</Button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -387,6 +406,18 @@ export function CorporatePlatform({
           )}
         />
       </div>
+
+      {selectedCompany && (
+        <Dialog open={true} onClose={closeCompany} busy={busy} size="lg"
+          className="sa-company-management-dialog"
+          title={`Manage ${selectedCompany.name}`}
+          subtitle={`Company ID · ${selectedCompany.company_id.slice(0, 8)}`}>
+          <div className="sa-manage-status"><StatusBadge status={companyStatus(selectedCompany)} /></div>
+          {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+          {notice && <AlertBanner tone="success">{notice}</AlertBanner>}
+          {selectedCompany.state === "pending" ? <p className="ds-caption">Registration must be approved before management options become available.</p> : renderCompanyForms(selectedCompany)}
+        </Dialog>
+      )}
 
       {(cursor || companies.length === 50) && (
         <div className="provider-actions">

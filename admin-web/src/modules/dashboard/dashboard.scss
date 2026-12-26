@@ -422,14 +422,14 @@
 .financing-center.is-compact
   > :not(.financing-compact-header):not(.financing-detail):not(
     .financing-alert
-  ):not(.financing-notice):not([role="status"]) {
+  ):not(.financing-notice):not([role="status"]):not(.ds-overlay-root) {
   display: none;
 }
 
 .financing-center.is-compact
   .financing-detail
   > :not(.row):not(.quick-control-strip):not(
-    .financing-alert[role="alertdialog"]
+    .financing-alert
   ):not(.financing-pending):not(.financing-notice) {
   display: none;
 }
@@ -1066,7 +1066,7 @@
     .financing-detail
     > .row
     .financing-hero-actions
-    button:last-child {
+    button:last-child:not(:only-child) {
     display: none;
   }
 

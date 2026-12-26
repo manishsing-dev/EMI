@@ -118,6 +118,16 @@ export async function checkDirectoryControls(page) {
         await first.getByRole("button", {name: /^View profile for/}).click();
         const profile = page.getByRole("dialog", {name: /profile/});
         await profile.waitFor();
+        const [heroBox, metricsBox] = await Promise.all([
+          profile.locator(".worker-profile-hero").boundingBox(),
+          profile.locator(".worker-profile-metrics").boundingBox(),
+        ]);
+        assert.ok(heroBox && metricsBox && heroBox.y + heroBox.height <= metricsBox.y, "Profile identity does not overlap metrics");
+        const profileTabs = profile.getByRole("tablist",{name:"Profile sections"});
+        assert.equal(await profileTabs.getByRole("tab").count(),4);
+        await profileTabs.getByRole("tab",{name:/Sales & EMI/}).click();
+        await profile.getByRole("heading",{name:"Sales & EMI agreements"}).waitFor();
+        await profileTabs.getByRole("tab",{name:"Personal details"}).click();
         await profile.getByRole("button", {name: "Close profile"}).click();
         await profile.waitFor({state:"hidden"});
         const noAgreement = directory.locator('.worker-card-rect[data-status="No agreement"]');
