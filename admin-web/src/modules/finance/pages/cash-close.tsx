@@ -1,3 +1,4 @@
+import "./secondary-finance.scss";
 import { useState,useEffect } from "react";
 import { money } from "../../../shared/components/charts";
 import { parseHundredths } from "../../../shared/lib/money-input";
@@ -64,7 +65,7 @@ export function CashClose({ api,revision }: { api: CloseApi;revision:number }) {
     }
   }
   return (
-    <section className="panel">
+    <section className="panel secondary-finance cash-close-workspace">
       <h2>Daily cash close · All branches</h2>
       <p>
         Count net EMI cash collections after reversals. Exclude down payments
@@ -93,11 +94,11 @@ export function CashClose({ api,revision }: { api: CloseApi;revision:number }) {
       </div>
       {data && (
         <>
-          <p className="cash-summary-line">
-            <span>Expected</span>
-            <strong>{money(data.expected)}</strong>
-            <span>· {data.receipts} cash {data.receipts === 1 ? "entry" : "entries"}</span>
-          </p>
+          <div className="secondary-metrics">
+            <div><span>Expected cash</span><strong>{money(data.expected)}</strong></div>
+            <div><span>Cash entries</span><strong>{data.receipts}</strong></div>
+            {last?.id && <div><span>Variance</span><strong>{money(last.counted - last.expected)}</strong></div>}
+          </div>
           {last?.id && (
             <>
               <p>

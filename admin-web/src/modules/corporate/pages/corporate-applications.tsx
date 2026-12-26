@@ -858,13 +858,13 @@ function ApplicationSession({
             )}
 
             {applications.map((application) => (
-              <article key={application.id} className="corp-subcard">
+              <article key={application.id} className="corp-subcard corp-application-row">
                 <div className="u-flex-between">
-                  <div style={{ minWidth: 0, display: "grid", gap: 4 }}>
+                  <div className="corp-application-identity">
                     <h3>{application.display_name}</h3>
                     <span className="ds-caption ds-mono">{application.id}</span>
                   </div>
-                  <div className="mdm-row">
+                  <div className="mdm-row corp-application-badges">
                     <Badge tone="neutral">
                       {application.requested_seats.toLocaleString("en-IN")}{" "}
                       seats
@@ -891,64 +891,67 @@ function ApplicationSession({
                 )}
 
                 {review && application.company_id && (
-                  <form
-                    className="sa-review-grid"
-                    onSubmit={(event) =>
-                      form(event, async (data) => {
-                        const term = data.get("term");
-                        const allocation = {
-                          p_company: application.company_id,
-                          p_seats: Number(data.get("seats")),
-                          p_reason: data.get("reason"),
-                        };
-                        const result =
-                          term === "custom"
-                            ? await client.rpc("corporate_allocate_licenses", {
-                              ...allocation,
-                              p_expires_at: new Date(
-                                String(data.get("expires")),
-                              ).toISOString(),
-                            })
-                            : await client.rpc("corporate_allocate_term", {
-                              ...allocation,
-                              p_term: term,
-                            });
-                        if (result.error) throw result.error;
-                        setMessage("Licenses allocated.");
-                      })
-                    }
-                  >
-                    <label>
-                      Seats
-                      <input
-                        className="ds-input ds-numeric"
-                        name="seats"
-                        type="number"
-                        min={1}
-                        max={100000}
-                        required
-                      />
-                    </label>
-                    <LicenseTerm />
-                    <label>
-                      Reason
-                      <input
-                        className="ds-input"
-                        name="reason"
-                        minLength={5}
-                        maxLength={500}
-                        required
-                      />
-                    </label>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="sm"
-                      loading={busy}
+                  <details className="corp-application-action">
+                    <summary>Allocate device seats</summary>
+                    <form
+                      className="sa-review-grid"
+                      onSubmit={(event) =>
+                        form(event, async (data) => {
+                          const term = data.get("term");
+                          const allocation = {
+                            p_company: application.company_id,
+                            p_seats: Number(data.get("seats")),
+                            p_reason: data.get("reason"),
+                          };
+                          const result =
+                            term === "custom"
+                              ? await client.rpc("corporate_allocate_licenses", {
+                                ...allocation,
+                                p_expires_at: new Date(
+                                  String(data.get("expires")),
+                                ).toISOString(),
+                              })
+                              : await client.rpc("corporate_allocate_term", {
+                                ...allocation,
+                                p_term: term,
+                              });
+                          if (result.error) throw result.error;
+                          setMessage("Licenses allocated.");
+                        })
+                      }
                     >
-                      Allocate seats
-                    </Button>
-                  </form>
+                      <label>
+                        Seats
+                        <input
+                          className="ds-input ds-numeric"
+                          name="seats"
+                          type="number"
+                          min={1}
+                          max={100000}
+                          required
+                        />
+                      </label>
+                      <LicenseTerm />
+                      <label>
+                        Reason
+                        <input
+                          className="ds-input"
+                          name="reason"
+                          minLength={5}
+                          maxLength={500}
+                          required
+                        />
+                      </label>
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        loading={busy}
+                      >
+                        Allocate seats
+                      </Button>
+                    </form>
+                  </details>
                 )}
 
                 {review && application.company_id && (
@@ -959,7 +962,7 @@ function ApplicationSession({
                   />
                 )}
 
-                <div className="mdm-row">
+                <div className="mdm-row corp-application-actions">
                   {!review &&
                     application.state === "additional_information_required" && (
                       <Button
@@ -1051,7 +1054,7 @@ function ApplicationSession({
                 {review &&
                   ["submitted", "under_review"].includes(application.state) && (
                     <form
-                      className="sa-review-grid"
+                      className="sa-review-grid corp-decision-form"
                       onSubmit={(event) =>
                         form(event, async (data) => {
                           const result = await client.rpc(
@@ -1374,7 +1377,7 @@ function CompanyOverview({
 
       <div className="corporate-workspace-content" id="company-overview">
         {metrics.length > 0 && (
-          <dl className="panel corporate-metrics">
+          <dl className="corporate-metrics">
             {metrics.map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>

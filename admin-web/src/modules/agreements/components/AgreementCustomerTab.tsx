@@ -32,7 +32,7 @@ export function AgreementCustomerTab({
               <User size={16} aria-hidden="true" /> Device User &amp; verification
             </h3>
             <p className="ds-caption">
-              Verified account holder and branch signatory on record.
+              Customer and branch signatory recorded on this agreement.
             </p>
           </div>
           {!clerk && (
@@ -78,11 +78,9 @@ export function AgreementCustomerTab({
               </h3>
             </div>
           </div>
-          <FinancialCopy
-            api={workspace.documents}
-            kind="agreement"
-            source={current.id}
-          />
+          <div className="agreement-document-content">
+            <FinancialCopy api={workspace.documents} kind="agreement" source={current.id} />
+          </div>
         </section>
       )}
 
@@ -95,11 +93,9 @@ export function AgreementCustomerTab({
               </h3>
             </div>
           </div>
-          <KycFiles
-            key={current.customer}
-            customer={current.customer}
-            api={workspace.documents}
-          />
+          <div className="agreement-document-content agreement-kyc-content">
+            <KycFiles key={current.customer} customer={current.customer} api={workspace.documents} />
+          </div>
         </section>
       )}
     </div>

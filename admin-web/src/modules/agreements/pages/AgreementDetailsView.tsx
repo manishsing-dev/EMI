@@ -1,5 +1,6 @@
 import { useCallback, useId, useMemo, type ReactNode } from "react";
 import { TabPanel } from "../../../design-system";
+import "./agreement-workspace.scss";
 import {
   buildProvisioningPayload,
   computeFinancialBreakdown,
@@ -207,7 +208,7 @@ export function AgreementDetailsView(p: AgreementDetailsViewProps) {
 
   return (
     <div
-      className="agreement-modal"
+      className="agreement-modal agreement-workspace"
       data-wizard-open={p.releaseWizardOpen || p.voidWizardOpen ? "true" : undefined}
     >
       <AgreementHero

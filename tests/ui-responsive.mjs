@@ -377,6 +377,18 @@ try {
       if (name === "inventory") await checkMobileTools(page, theme);
       if (name === "payments") {
         await page.setViewportSize({width:390, height:820});
+        const paymentTabs = page.getByRole("tablist",{name:"Payment sections"});
+        await paymentTabs.getByRole("tab",{name:"Collect",exact:true}).waitFor();
+        const hero = page.getByRole("region",{name:"Payments summary",exact:true});
+        assert.ok((await hero.boundingBox()).height >= 100, "Payment summary retains natural height");
+        assert.equal(await page.getByRole("tabpanel",{name:"History",exact:true}).count(),0);
+        const paymentAction = page.getByRole("button",{name:"Record payment",exact:true});
+        assert.equal(await paymentAction.evaluate(el=>getComputedStyle(el).position),"fixed");
+        await paymentTabs.getByRole("tab",{name:"History",exact:true}).click();
+        const historyPanel=page.getByRole("tabpanel",{name:"History",exact:true});
+        await historyPanel.waitFor();
+        assert.equal(await page.getByRole("tabpanel",{name:"Collect",exact:true}).count(),0);
+        await paymentTabs.getByRole("tab",{name:"Collect",exact:true}).click();
         const trigger = page.locator(".status-filter-trigger");
         await trigger.click();
         const sheet = page.getByRole("dialog", {name:"Payment status"});

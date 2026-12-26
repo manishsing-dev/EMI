@@ -9,7 +9,6 @@ import {
   Receipt,
   ReceiptText,
   SlidersHorizontal,
-  Users,
   Wallet,
 } from "lucide-react";
 import {
@@ -18,8 +17,9 @@ import {
   Button,
   DataView,
   EmptyState,
-  EntityCard,
   SearchInput,
+  Tabs,
+  TabPanel,
   Select,
   StatusBadge,
 } from "../../../design-system";
@@ -52,6 +52,9 @@ interface SalesCollectionsPageProps {
   setEnrollFilter: (val: string) => void;
   currentMonthOnly: boolean;
   setCurrentMonthOnly: (val: boolean) => void;
+  collectionTab: "collect" | "history";
+  setCollectionTab: (tab: "collect" | "history") => void;
+  onOpenReceipt: (loanId: string, receiptId: string) => void;
   visibleLedger: Row[];
   ledger?: Row[];
   emiCount?: number;
@@ -100,6 +103,9 @@ export function SalesCollectionsPage({
   setEnrollFilter,
   currentMonthOnly,
   setCurrentMonthOnly,
+  collectionTab,
+  setCollectionTab,
+  onOpenReceipt,
   visibleLedger,
   ledger = visibleLedger,
   emiCount,
@@ -141,8 +147,10 @@ export function SalesCollectionsPage({
   }, [list, ledger, today, emiCount]);
 
   const sortedRows = useMemo(() => {
-    if (page !== 4 || sortBy === "next_due") return rows;
-    const copy = [...rows];
+    if (page !== 4) return rows;
+    const accounts = rows.filter(l => l.sale_type !== "cash" && !l.return_closed_at && (filter || Number(l.balance || 0) > 0));
+    if (sortBy === "next_due") return accounts;
+    const copy = [...accounts];
     if (sortBy === "due_desc") {
       copy.sort(
         (a, b) =>
@@ -154,15 +162,19 @@ export function SalesCollectionsPage({
       copy.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
     }
     return copy;
-  }, [page, rows, sortBy]);
+  }, [page, rows, sortBy, filter]);
 
+  const ledgerLoans = useMemo(() => new Map(list.map(loan => [loan.id, loan])), [list]);
   const filteredLedger = useMemo(() => {
     const q = paymentSearch.trim().toLowerCase();
-    if (!q) return visibleLedger;
-    return visibleLedger.filter((entry) =>
-      `${entry.ref || ""} ${entry.day || ""} ${entry.method || ""}`.toLowerCase().includes(q),
-    );
-  }, [visibleLedger, paymentSearch]);
+    const global = search.trim().toLowerCase();
+    return ledger.filter(entry => {
+      if (currentMonthOnly && String(entry.day || "").slice(0,7) !== today.slice(0,7)) return false;
+      const loan = ledgerLoans.get(entry.loan);
+      const label = `${entry.ref || ""} ${entry.day || ""} ${entry.method || ""} ${loan?.name || ""} ${loan?.model || ""}`.toLowerCase();
+      return (!q || label.includes(q)) && (!global || label.includes(global) || String(loan?.phone || "").includes(global));
+    });
+  }, [ledger, ledgerLoans, paymentSearch, search, currentMonthOnly, today]);
 
   const handlePillKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex: number | undefined;
@@ -197,7 +209,7 @@ export function SalesCollectionsPage({
   const filterPills = (
     <div className={page === 4 && !filtersOpen ? "filter-pills payments-filter-pills" : "filter-pills"} role="group" aria-label="EMI due status filter">
       {EMI_FILTER_PILLS.map(([key, label], index) => {
-        const n = list.filter((l) => matchesEmiFilter(l, key, today, weekOut)).length;
+        const n = list.filter((l) => (page !== 4 || (l.sale_type !== "cash" && !l.return_closed_at && (key || Number(l.balance || 0) > 0))) && matchesEmiFilter(l, key, today, weekOut)).length;
         const active = filter === key;
         return (
           <button
@@ -214,7 +226,7 @@ export function SalesCollectionsPage({
             onKeyDown={(event) => handlePillKeyDown(event, index)}
           >
             <span className="pill-dot" aria-hidden="true" />
-            <span>{label}</span>
+            <span>{page === 4 && !key ? "Open accounts" : label}</span>
             <span className="pill-count ds-numeric">{n}</span>
           </button>
         );
@@ -387,102 +399,27 @@ export function SalesCollectionsPage({
       )}
 
       {page === 4 && (
-        <div className="workers-kpi-strip payments-kpi-strip" role="region" aria-label="Payments summary">
-          <button
-            type="button"
-            className="workers-kpi-card payments-kpi-card"
-            onClick={() => {
-              select(filter === "Due today" ? "" : "Due today");
-              limit(12);
-            }}
-            aria-pressed={filter === "Due today"}
-          >
-            <div className="payments-kpi-head">
-              <span className="payments-kpi-label">
-                <CalendarClock size={15} className="payments-kpi-icon" data-tone="warning" aria-hidden="true" />
-                <span>Due today</span>
-              </span>
-              <Badge tone="warning" className="payments-kpi-badge">
-                {kpi.dueTodayCount === 0 ? "No pending due" : `${kpi.dueTodayCount} pending`}
-              </Badge>
-            </div>
-            <strong className="ds-numeric payments-kpi-value">{money(kpi.dueTodayAmount)}</strong>
-            <span className="payments-kpi-sub ds-numeric">
-              {kpi.dueTodayCount} {kpi.dueTodayCount === 1 ? "account" : "accounts"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="workers-kpi-card payments-kpi-card"
-            onClick={() => {
-              select(filter === "Overdue" ? "" : "Overdue");
-              limit(12);
-            }}
-            aria-pressed={filter === "Overdue"}
-          >
-            <div className="payments-kpi-head">
-              <span className="payments-kpi-label">
-                <AlertCircle
-                  size={15}
-                  className="payments-kpi-icon"
-                  data-tone="danger"
-                  aria-hidden="true"
-                />
-                <span>Overdue payments</span>
-              </span>
-              <Badge tone={kpi.overdueCount > 0 ? "danger" : "success"} className="payments-kpi-badge">
-                {kpi.overdueCount} overdue
-              </Badge>
-            </div>
-            <strong className="ds-numeric payments-kpi-value">{money(kpi.overdueAmount)}</strong>
-            <span className="payments-kpi-sub ds-numeric">
-              {kpi.overdueCount} {kpi.overdueCount === 1 ? "account" : "accounts"}
-            </span>
-          </button>
-
-          <div className="workers-kpi-card payments-kpi-card">
-            <div className="payments-kpi-head">
-              <span className="payments-kpi-label">
-                <CreditCard size={15} className="payments-kpi-icon" data-tone="success" aria-hidden="true" />
-                <span>Collected today</span>
-              </span>
-              <Badge tone={kpi.collectedTodayCount > 0 ? "success" : "neutral"} className="payments-kpi-badge">
-                {kpi.collectedTodayCount === 0
-                  ? "No transactions yet"
-                  : `${kpi.collectedTodayCount} today`}
-              </Badge>
-            </div>
-            <strong className="ds-numeric payments-kpi-value">
-              {formatCollected(kpi.collectedTodayAmount)}
-            </strong>
-            <span className="payments-kpi-sub ds-numeric">
-              {kpi.collectedTodayCount} {kpi.collectedTodayCount === 1 ? "payment" : "payments"}
-            </span>
+        <section className="payments-hero" role="region" aria-label="Payments summary">
+          <div className="payments-hero-main">
+            <span className="payments-hero-eyebrow"><CreditCard size={15} aria-hidden="true"/> Collected today</span>
+            <strong className="payments-hero-value ds-numeric">{formatCollected(kpi.collectedTodayAmount)}</strong>
+            <span className="payments-hero-caption">{kpi.collectedTodayCount} {kpi.collectedTodayCount === 1 ? "payment" : "payments"} · {kpi.activeAccountsCount} active of {kpi.totalPlans} EMI plans</span>
           </div>
-
-          <button
-            type="button"
-            className="workers-kpi-card payments-kpi-card"
-            onClick={() => {
-              select("");
-              limit(12);
-            }}
-          >
-            <div className="payments-kpi-head">
-              <span className="payments-kpi-label">
-                <Users size={15} className="payments-kpi-icon" data-tone="info" aria-hidden="true" />
-                <span>Active accounts</span>
-              </span>
-            </div>
-            <strong className="ds-numeric payments-kpi-value">
-              {kpi.activeAccountsCount} {kpi.activeAccountsCount === 1 ? "account" : "accounts"}
-            </strong>
-            <span className="payments-kpi-sub ds-numeric">
-              {kpi.totalPlans} total EMI {kpi.totalPlans === 1 ? "plan" : "plans"}
-            </span>
-          </button>
-        </div>
+          <div className="payments-hero-metrics">
+            <button type="button" data-tone="warning" aria-pressed={collectionTab === "collect" && filter === "Due today"}
+              onClick={() => { setCollectionTab("collect"); select(filter === "Due today" ? "" : "Due today"); limit(12); }}>
+              <span><CalendarClock size={14} aria-hidden="true" /> Due today</span>
+              <strong className="ds-numeric">{money(kpi.dueTodayAmount)}</strong>
+              <small>{kpi.dueTodayCount} accounts</small>
+            </button>
+            <button type="button" data-tone="danger" aria-pressed={collectionTab === "collect" && filter === "Overdue"}
+              onClick={() => { setCollectionTab("collect"); select(filter === "Overdue" ? "" : "Overdue"); limit(12); }}>
+              <span><AlertCircle size={14} aria-hidden="true" /> Overdue</span>
+              <strong className="ds-numeric">{money(kpi.overdueAmount)}</strong>
+              <small>{kpi.overdueCount} accounts</small>
+            </button>
+          </div>
+        </section>
       )}
 
       {page === 3 && saleView === "sales" && (
@@ -703,14 +640,19 @@ export function SalesCollectionsPage({
 
       {page === 4 && (
         <>
-          <section className="panel payments-card">
+          <Tabs<"collect" | "history"> id="payments-workspace-tabs" label="Payment sections"
+            active={collectionTab} className="payment-workspace-tabs"
+            onChange={(next) => { setCollectionTab(next); setFiltersOpen(false); limit(12); }}
+            items={[{key:"collect",label:"Collect",count:sortedRows.length},{key:"history",label:"History",count:filteredLedger.length}]} />
+          {collectionTab === "collect" && <TabPanel tabsId="payments-workspace-tabs" tabKey="collect" active className="payment-tab-panel">
+          <section className="panel payments-card payments-collect-panel">
             <div className="payments-card-head payments-card-head-row alloc-filter-bar">
               <h2>Payments to collect ({sortedRows.length})</h2>
               <button type="button" className="outline status-filter-trigger"
-                aria-label={`Filter by payment status: ${filter || "All"}`}
+                aria-label={`Filter by payment status: ${filter || "Open accounts"}`}
                 aria-haspopup="dialog" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}>
                 <SlidersHorizontal size={16} aria-hidden="true" />
-                {EMI_FILTER_PILLS.find(([key]) => key === filter)?.[1] ?? filter}
+                {filter ? EMI_FILTER_PILLS.find(([key]) => key === filter)?.[1] ?? filter : "Open"}
               </button>
               {!filtersOpen && filterPills}
               <BottomSheet title="Payment status" open={filtersOpen} onClose={() => setFiltersOpen(false)}>
@@ -719,7 +661,7 @@ export function SalesCollectionsPage({
             </div>
             <DataView
               items={sortedRows.slice(0, count)}
-              storageKey="collections-emi-schedule"
+              storageKey="collections-emi-schedule-v2"
               defaultView="list"
               keyExtractor={(loan) => loan.id}
               emptyState={accountsEmptyState}
@@ -753,56 +695,29 @@ export function SalesCollectionsPage({
                 </div>
               }
               renderCard={(loan) => (
-                <EntityCard
-                  title={loan.name}
-                  subtitle={`${loan.model} · ${mask(String(loan.phone || ""))}`}
-                  status={loan.onHold ? "Hold" : loan.status}
-                  stats={[
-                    {
-                      icon: <Calendar size={14} />,
-                      label: "Next due",
-                      value:
-                        filter === "Due today"
-                          ? date(today, true)
-                          : loan.next
-                            ? date(loan.next.day, true)
-                            : "—",
-                    },
-                    {
-                      icon: <Receipt size={14} />,
-                      label: "Due amount",
-                      tone: loan.late > 0 ? "danger" : "default",
-                      value: money(filter === "Due today" ? loan.due : loan.next?.remaining || 0),
-                    },
-                    { label: "Paid", value: money(loan.paid || 0), tone: "success" },
-                    { label: "Outstanding", value: money(loan.balance) },
-                  ]}
-                  primaryAction={
-                    <button
-                      type="button"
-                      className="primary"
-                      onClick={() =>
-                        open(
-                          loan,
-                          loan.balance && !loan.onHold
-                            ? "Record payment"
-                            : "Agreement details",
-                        )
-                      }
-                    >
-                      {loan.balance && !loan.onHold ? "Collect" : "View"}
-                    </button>
-                  }
-                  secondaryAction={
-                    <button
-                      type="button"
-                      className="outline"
-                      onClick={() => open(loan, "Agreement details")}
-                    >
-                      Details
-                    </button>
-                  }
-                />
+                <article className="payment-account-card">
+                  <button type="button" className="payment-account-identity"
+                    aria-label={`View agreement for ${loan.name}`} onClick={() => open(loan, "Agreement details")}>
+                    <span className="payment-account-avatar" aria-hidden="true">{loan.customer ? <UserAvatar customer={loan.customer} name={loan.name} load={owner ? workspace.documents?.profilePhoto : undefined} /> : initials(loan.name)}</span>
+                    <span className="payment-account-name">
+                      <strong>{loan.name}</strong>
+                      <small>{loan.model} · {mask(String(loan.phone || ""))}</small>
+                      <StatusBadge status={loan.onHold ? "Hold" : loan.status} />
+                    </span>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                  <div className="payment-account-values">
+                    <span><small>{filter === "Due today" ? "Due today" : filter === "Overdue" ? "Overdue amount" : "Next EMI"}</small>
+                      <strong className="ds-numeric">{money(filter === "Due today" ? loan.due : filter === "Overdue" ? loan.late : loan.next?.remaining || 0)}</strong>
+                      {filter !== "Overdue" && <small>{filter === "Due today" ? date(today,true) : loan.next ? date(loan.next.day,true) : "—"}</small>}
+                    </span>
+                    <span><small>Outstanding</small><strong className="ds-numeric">{money(loan.balance)}</strong></span>
+                    <Button variant={loan.balance && !loan.onHold && !loan.return_closed_at ? "primary" : "outline"}
+                      size="sm" onClick={() => open(loan, loan.balance && !loan.onHold && !loan.return_closed_at ? "Record payment" : "Agreement details")}>
+                      {loan.balance && !loan.onHold && !loan.return_closed_at ? "Collect" : "View"}
+                    </Button>
+                  </div>
+                </article>
               )}
               renderTable={(items) => accounts(items)}
             />
@@ -816,8 +731,9 @@ export function SalesCollectionsPage({
               </button>
             )}
           </section>
-
-          <section className="panel payments-card">
+          </TabPanel>}
+          {collectionTab === "history" && <TabPanel tabsId="payments-workspace-tabs" tabKey="history" active className="payment-tab-panel">
+          <section className="panel payments-card payments-history-panel">
             <div className="payments-card-head payments-card-head-row">
               <h2>
                 {currentMonthOnly ? "Money received · This month" : "Money received"}
@@ -837,7 +753,7 @@ export function SalesCollectionsPage({
             </div>
             <DataView
               items={filteredLedger.slice(0, count)}
-              storageKey="collections-cash-ledger"
+              storageKey="collections-cash-ledger-v2"
               defaultView="list"
               keyExtractor={(entry) => entry.id}
               emptyState={ledgerEmptyState}
@@ -857,17 +773,20 @@ export function SalesCollectionsPage({
                 </div>
               }
               renderCard={(entry) => (
-                <EntityCard
-                  title={entry.ref}
-                  subtitle={date(entry.day, true)}
-                  avatar={<Receipt size={18} aria-hidden="true" />}
-                  status="Completed"
-                  statusLabel="Recorded"
-                  stats={[
-                    { icon: <Receipt size={14} />, label: "Amount received", value: money(entry.amount) },
-                    { icon: <Calendar size={14} />, label: "Date", value: date(entry.day, true) },
-                  ]}
-                />
+                <button type="button" className="payment-transaction-card" aria-label={`View receipt ${entry.ref}`}
+                  onClick={() => onOpenReceipt(entry.loan, entry.id)}>
+                  <span className="payment-transaction-avatar"><ReceiptText size={20} aria-hidden="true" /></span>
+                  <span className="payment-transaction-text">
+                    <strong>{ledgerLoans.get(entry.loan)?.name || entry.ref || "Payment"}</strong>
+                    <small>{date(entry.day,true)} · {entry.method || "Payment"}</small>
+                    <small className="ds-mono">{entry.ref || "—"}</small>
+                  </span>
+                  <span className="payment-transaction-amount">
+                    <strong className="ds-numeric" data-negative={Number(entry.amount) < 0}>{money(entry.amount)}</strong>
+                    <small>{entry.undo || Number(entry.amount) < 0 ? "Reversal" : "Recorded"}</small>
+                  </span>
+                  <ChevronRight size={15} aria-hidden="true" />
+                </button>
               )}
               renderTable={(entries) => history(entries)}
             />
@@ -881,6 +800,7 @@ export function SalesCollectionsPage({
               </button>
             )}
           </section>
+          </TabPanel>}
         </>
       )}
     </>

@@ -1,3 +1,4 @@
+import "./device-operations.scss";
 import { useState, useEffect } from "react";
 import type { DeviceFinancingRow } from "../../../shared/types/model";
 type History = {

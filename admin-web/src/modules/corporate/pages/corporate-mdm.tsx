@@ -552,7 +552,7 @@ export function CorporateMdmConsole({
         />
       </div>
 
-      <div className="u-flex-between">
+      <div className="mdm-tab-toolbar">
         <Tabs<MdmTab>
           id={tabsId}
           label="Company asset console sections"

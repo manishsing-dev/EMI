@@ -1,3 +1,4 @@
+import "./secondary-finance.scss";
 import {useEffect,useState} from "react";
 import {QrCodeSvg} from "../../../shared/components/qr-code";
 import type {Workspace} from "../../../shared/types/model";
@@ -21,9 +22,8 @@ export function OwnerPayments({workspace,settings}:{workspace:Workspace;settings
   workspace.compliance!.loadShop().then(data=>{if(active)set(data.upiVpa)},()=>{if(active)fail(true)});
   return ()=>{active=false};
  },[workspace,tick]);
- return <section className="panel">
-  <h2>Owner UPI QR</h2>
+ return <section className="panel secondary-finance owner-payments-workspace">
+  <div className="secondary-heading"><div><h2>Owner UPI QR</h2><p>Payment details for this shop</p></div><button className="outline" onClick={settings}>Manage owner UPI ID</button></div>
   {error?<p role="alert">Could not load your UPI ID. <button onClick={()=>retry(tick+1)}>Retry</button></p>:vpa===undefined?<p role="status">Loading payment details…</p>:<OwnerQr shop={workspace.name} vpa={vpa}/>}
-  <button className="outline" onClick={settings}>Manage owner UPI ID</button>
  </section>
 }

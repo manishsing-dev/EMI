@@ -1048,6 +1048,7 @@ export default function LearningCenter({
             <button
               key={w.id}
               type="button"
+              aria-pressed={activeWfStep === w.id}
               className={`lc-wf-step ${activeWfStep === w.id ? "active" : progress.completedModules.includes(w.targetModule) ? "done" : ""}`}
               onClick={() => {
                 setActiveWfStep(w.id);
@@ -1070,6 +1071,7 @@ export default function LearningCenter({
               <button
                 key={m.id}
                 type="button"
+                aria-current={active === m.id ? "step" : undefined}
                 className={`lc-mod-btn ${active === m.id ? "active" : ""}`}
                 onClick={() => openModule(m.id)}
               >

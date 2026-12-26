@@ -1,4 +1,5 @@
-import { CalendarClock, CreditCard } from "lucide-react";
+import { useEffect } from "react";
+import { CalendarClock, CreditCard, Smartphone } from "lucide-react";
 import { AlertBanner, Button, StatusBadge, Tabs } from "../../../design-system";
 import { date, money } from "../../../shared/components/charts";
 import {
@@ -78,21 +79,37 @@ export function AgreementHero({
 
   const clampedPct = Math.min(100, Math.max(0, breakdown.progressPct));
 
+  // When an in-panel action opens another section, reveal its active tab
+  // without disturbing the agreement's vertical scroll position.
+  useEffect(() => {
+    const rail = document.getElementById(tabsId);
+    const active = rail?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!rail || !active) return;
+    const railRect = rail.getBoundingClientRect();
+    const tabRect = active.getBoundingClientRect();
+    if (tabRect.left < railRect.left) rail.scrollLeft += tabRect.left - railRect.left;
+    else if (tabRect.right > railRect.right) rail.scrollLeft += tabRect.right - railRect.right;
+  }, [saleTab, tabsId]);
+
   return (
     <>
       <section className="agreement-hero" aria-label="Agreement summary">
-        <div className="agreement-hero-top">
-          <div className="agreement-hero-identity">
-            <p className="agreement-kicker u-m-0">
-              {current.name} · {mask(current.phone)} · {current.branch}
-            </p>
-            <h2 className="agreement-device u-m-0">
-              {current.model} · <span className="ds-mono">{mask(current.serial)}</span> · #
-              {current.id.slice(0, 8)}
-            </h2>
+        <div className="agreement-hero-feature">
+          <div className="agreement-hero-top">
+            <div className="agreement-hero-identity">
+              <span className="agreement-hero-icon" aria-hidden="true"><Smartphone size={22} /></span>
+              <div>
+                <h2 className="agreement-device u-m-0">{current.model}</h2>
+                <p className="agreement-kicker u-m-0">
+                  {current.name} · {mask(String(current.phone || ""))}{current.branch ? ` · ${current.branch}` : ""}
+                </p>
+                <p className="agreement-kicker u-m-0 ds-mono">
+                  {current.serial ? `Serial ${mask(String(current.serial))} · ` : ""}#{current.id.slice(0, 8)}
+                </p>
+              </div>
+            </div>
+            <StatusBadge status={statusLabel} label={statusLabel} />
           </div>
-          <StatusBadge status={statusLabel} label={statusLabel} />
-        </div>
 
         <div className="agreement-balance-row">
           <div className="agreement-balance-wrap">
@@ -120,7 +137,9 @@ export function AgreementHero({
           <div style={{ width: `${clampedPct}%` }} />
         </div>
 
-        <div className="agreement-hero-stats">
+        </div>
+
+        <div className="agreement-hero-stats" role="region" aria-label="Agreement metrics" tabIndex={0}>
           <div>
             <span>{isCash ? "Sale type" : "Financial"}</span>
             <strong>

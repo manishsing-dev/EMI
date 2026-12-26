@@ -38,9 +38,22 @@ export function AgreementPaymentsTab({
       { key: "history", label: "History", count: current.entries.length },
     ];
 
+  const renderReceiptActions = (e: Row) => (
+    <div className="sale-row-actions agreement-receipt-actions">
+      <Button variant="outline" size="sm" onClick={() => onOpenReceipt(e.loan, e.id)}>
+        Receipt
+      </Button>
+      {owner && !e.undo && !payments.some((p) => p.undo === e.id) && (
+        <Button variant="danger" size="sm" onClick={() => onReversePayment(e.loan, e.id)}>
+          Reverse
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div id="sale-payments" className="sale-module-stack">
-      <div className="u-flex-between">
+      <div className="u-flex-between agreement-payment-toolbar">
         <Tabs<"schedule" | "history">
           label="Payments view"
           variant="segmented"
@@ -83,7 +96,25 @@ export function AgreementPaymentsTab({
       ) : (
         <Grid<Row & { id: string }>
           name="Sale payments"
+          className="agreement-payment-grid"
           allowExport={owner}
+          renderCard={(e) => (
+            <div className="agreement-receipt-card">
+              <div className="agreement-receipt-head">
+                <span className="agreement-receipt-icon"><ReceiptText size={19} aria-hidden="true" /></span>
+                <div>
+                  <strong className="ds-mono">{e.ref}</strong>
+                  <span className="ds-caption">{date(e.day, true)}</span>
+                </div>
+                <StatusBadge status={e.undo ? "Rejected" : "Paid"} label={e.undo ? "Reversal" : "Recorded"} />
+              </div>
+              <div className="agreement-receipt-value">
+                <span className="ds-caption">Amount</span>
+                <strong className="ds-numeric">{money(e.amount)}</strong>
+              </div>
+              {renderReceiptActions(e)}
+            </div>
+          )}
           items={(current.entries as Row[]).map((e) => ({ ...e, id: e.id }))}
           columns={[
             {
@@ -122,26 +153,7 @@ export function AgreementPaymentsTab({
               label: "Actions",
               action: true,
               value: () => "",
-              render: (e) => (
-                <div className="sale-row-actions">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onOpenReceipt(e.loan, e.id)}
-                  >
-                    Receipt
-                  </Button>
-                  {owner && !e.undo && !payments.some((p) => p.undo === e.id) && (
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => onReversePayment(e.loan, e.id)}
-                    >
-                      Reverse
-                    </Button>
-                  )}
-                </div>
-              ),
+              render: renderReceiptActions,
             },
           ]}
         />

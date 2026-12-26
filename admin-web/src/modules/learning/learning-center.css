@@ -726,3 +726,95 @@
     margin: var(--space-6);
   }
 }
+
+/* Training navigation stays compact instead of pushing lessons beneath tile grids. */
+.lc-root .lc-search:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 var(--p-border-2) var(--color-focus-halo);
+}
+
+.lc-root .lc-search input {
+  min-width: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+.lc-root .lc-wf-step:focus-visible,
+.lc-root .lc-mod-btn:focus-visible {
+  outline: var(--p-border-2) solid var(--accent-primary);
+  outline-offset: calc(-1 * var(--p-border-2));
+}
+
+@media (max-width: 980px) {
+  .lc-root .lc-module-nav,
+  .lc-root .lc-workflow-strip {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    padding-block: var(--space-1);
+    overscroll-behavior-inline: contain;
+  }
+
+  .lc-root .lc-module-nav::-webkit-scrollbar,
+  .lc-root .lc-workflow-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .lc-root .lc-module-nav {
+    border: 0;
+    background: transparent;
+    padding-inline: 0;
+  }
+
+  .lc-root .lc-mod-btn {
+    flex: 0 0 auto;
+    min-height: var(--control-touch-height);
+    gap: var(--space-2);
+    width: auto;
+    white-space: nowrap;
+    border-color: var(--border-subtle);
+    background: var(--bg-surface);
+    scroll-snap-align: start;
+  }
+
+  .lc-root .lc-mod-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+    border-color: var(--color-accent-border);
+  }
+
+  .lc-root .lc-wf-step {
+    flex: 0 0 9rem;
+    scroll-snap-align: start;
+  }
+}
+
+@media (max-width: 640px) {
+  .lc-root {
+    gap: var(--space-3);
+  }
+
+  .lc-root .lc-top-grid,
+  .lc-root .lc-layout {
+    gap: var(--space-2);
+  }
+
+  .lc-root .lc-banner {
+    padding: var(--space-2-5) var(--space-3);
+  }
+
+  .lc-root .lc-banner-text > svg {
+    flex-shrink: 0;
+  }
+
+  .lc-root .lc-banner .lc-btn-row {
+    width: 100%;
+  }
+
+  .lc-root .lc-banner .lc-btn-row > button {
+    flex: 1 1 auto;
+    min-height: var(--control-touch-height);
+  }
+}

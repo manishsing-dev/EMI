@@ -1,3 +1,4 @@
+import "./data-admin-workspace.scss";
 import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
@@ -335,7 +336,7 @@ export function DataManagement({
   }
 
   return (
-    <div className="settings-stack">
+    <div className="settings-stack data-admin-workspace">
       {summaryError && (
         <section className="panel settings-card" role="alert">
           <p className="u-m-0">
@@ -345,7 +346,7 @@ export function DataManagement({
       )}
       {serverSummary && (
         <section
-          className="panel settings-card"
+          className="data-summary-panel"
           aria-label="Server record summary"
         >
           <div className="dm-summary-grid">

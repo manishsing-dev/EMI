@@ -1,3 +1,4 @@
+import "./secondary-finance.scss";
 import { useEffect, useState, useRef } from "react";
 import type { Row } from "../../../shared/types/model";
 import { money } from "../../../shared/components/charts";
@@ -120,7 +121,7 @@ export function Returns({
   }
   return (
     <>
-      <section className="panel">
+      <section className="panel secondary-finance return-intake">
         <div className="row">
           <h2>Return intake</h2>
           <button
@@ -232,7 +233,7 @@ export function Returns({
         <p role="status">{busy ? "Updating…" : message}</p>
       </section>
       {active && loan && (
-        <section className="panel return-detail" ref={panel}>
+        <section className="panel return-detail secondary-finance" ref={panel}>
           <h2>
             {active.state === "completed" ? "Return receipt" : "Review return"}{" "}
             · {active.id.slice(0, 8)}
@@ -343,8 +344,13 @@ export function Returns({
           )}
         </section>
       )}
-      <section>
-        <h2 className="pad">Recent returns · Latest 100</h2>
+      <section className="return-history secondary-finance">
+        <h2>Recent returns · Latest 100</h2>
+        {cases && <div className="secondary-metrics">
+          <div><span>Visible cases</span><strong>{cases.filter((c) => agreements.has(c.loan)).length}</strong></div>
+          <div><span>Requested</span><strong>{cases.filter((c) => agreements.has(c.loan) && c.state === "requested").length}</strong></div>
+          <div><span>Completed</span><strong>{cases.filter((c) => agreements.has(c.loan) && c.state === "completed").length}</strong></div>
+        </div>}
         {cases ? (
           <Grid
             name="Returns"

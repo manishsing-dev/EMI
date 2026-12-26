@@ -79,7 +79,7 @@ export function AppTitleBar({
       </div>
       {directoryView && <div className="directory-title-view">{directoryView}</div>}
       {page < 5 && (owner || page === 4 || (clerk && page === 2)) && (
-        <button type="button" className={page === 0 || page === 1 || page === 3 ? "primary list-primary-action" : "primary"} data-tour="primary-action" onClick={onLaunch}>
+        <button type="button" className={page === 0 || page === 1 || page === 3 || page === 4 ? "primary list-primary-action" : "primary"} data-tour="primary-action" onClick={onLaunch}>
           <Plus aria-hidden="true" />
           {action === "Add customer" ? "Add Device User" : action}
         </button>

@@ -1,0 +1,509 @@
+/* Agreement-only surface polish. Keep financial, enrollment, dispute and
+   document behavior in their existing components and semantic status tokens. */
+.app dialog .agreement-modal.agreement-workspace,
+.app .agreement-modal.agreement-workspace {
+  gap: var(--space-3);
+  min-width: 0;
+
+  .agreement-hero {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    box-shadow: none;
+    --color-hero-fg: var(--text-primary);
+    --color-hero-muted: var(--text-secondary);
+    --color-hero-track: var(--border-subtle);
+  }
+  .agreement-hero-feature {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: linear-gradient(125deg,
+      color-mix(in srgb, var(--accent-primary) 17%, var(--bg-surface)),
+      color-mix(in srgb, var(--status-warning-bg) 70%, var(--bg-surface)));
+  }
+  .agreement-hero-top {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .agreement-hero-identity {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .agreement-hero-identity > div {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .agreement-hero-icon, .agreement-receipt-icon {
+    width: var(--control-touch-height);
+    height: var(--control-touch-height);
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    color: var(--accent-primary);
+    background: var(--bg-surface);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+  }
+  .agreement-hero .agreement-device {
+    font-size: var(--type-page-title);
+    color: var(--text-primary);
+    line-height: var(--p-leading-tight);
+    overflow-wrap: anywhere;
+  }
+  .agreement-hero .agreement-kicker {
+    font-size: var(--type-caption);
+    color: var(--text-secondary);
+    line-height: var(--p-leading-snug);
+    overflow-wrap: anywhere;
+  }
+  .agreement-hero .agreement-balance-row {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .agreement-hero .agreement-balance-wrap { min-width: 0; gap: var(--space-1); }
+  .agreement-hero .agreement-hero-label {
+    font-size: var(--type-label);
+    font-weight: var(--p-weight-medium);
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--text-secondary);
+  }
+  .agreement-hero .agreement-balance {
+    color: var(--text-primary);
+    font-size: var(--type-amount-lg);
+    font-weight: var(--p-weight-semibold);
+    overflow-wrap: anywhere;
+  }
+  .agreement-hero .agreement-progress-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--type-caption);
+    color: var(--text-secondary);
+    min-width: 0;
+  }
+  .agreement-hero .agreement-progress-meta strong { color: var(--text-primary); }
+  .agreement-hero .agreement-progress-track {
+    height: var(--space-1-5);
+    background: var(--bg-surface);
+  }
+  .agreement-hero .agreement-progress-track > div { background: var(--accent-primary); }
+  .agreement-hero .agreement-hero-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(calc(var(--space-16) * 2), 100%), 1fr));
+    min-width: 0;
+    gap: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-lg);
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: none;
+  }
+  .agreement-hero-stats::-webkit-scrollbar { display: none; }
+  .agreement-hero .agreement-hero-stats > div {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-3);
+    scroll-snap-align: start;
+    border-inline-end: var(--border-width) solid var(--border-subtle);
+  }
+  .agreement-hero .agreement-hero-stats > div:last-child { border-inline-end: 0; }
+  .agreement-hero .agreement-hero-stats :is(span, small) {
+    color: var(--text-secondary);
+    font-size: var(--type-caption);
+    overflow-wrap: anywhere;
+  }
+  .agreement-hero .agreement-hero-stats strong {
+    font-size: var(--type-body-sm);
+    line-height: var(--p-leading-snug);
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+  .agreement-hero-stats:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  .agreement-sticky-pay {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-2) var(--space-3);
+    border-color: var(--border-subtle);
+    border-radius: var(--radius-lg);
+  }
+  .agreement-sticky-pay-info {
+    min-width: 0;
+    flex: 1 1 min-content;
+    gap: var(--space-2);
+    font-size: var(--type-body-sm);
+    font-weight: var(--p-weight-medium);
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+  }
+  .agreement-sticky-pay-info svg { color: var(--accent-primary); flex: none; }
+  .agreement-sticky-pay .ds-btn {
+    flex: 0 1 auto;
+    min-height: var(--control-touch-height);
+    width: auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .sale-workspace-tabs.ds-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: var(--space-1);
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: var(--space-1);
+    border-radius: var(--radius-lg);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    scroll-snap-type: inline proximity;
+  }
+  .sale-workspace-tabs.ds-tabs::-webkit-scrollbar { display: none; }
+  .sale-workspace-tabs.ds-tabs .ds-tab {
+    flex: 0 0 auto;
+    min-height: var(--control-touch-height);
+    min-width: 0;
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-md);
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+  .sale-workspace-tabs.ds-tabs .ds-tab.is-active {
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+    box-shadow: none;
+  }
+
+  .agreement-section,
+  .sale-module-stack {
+    min-width: 0;
+    gap: var(--space-3);
+  }
+  .agreement-card,
+  .agreement-enroll-bar {
+    min-width: 0;
+    padding: var(--space-3);
+    gap: var(--space-3);
+    border-color: var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: none;
+  }
+  .agreement-card-head {
+    min-width: 0;
+    gap: var(--space-2);
+    padding-block-end: var(--space-2);
+  }
+  .agreement-card-title-group {
+    flex: 1 1 min-content;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .agreement-card-title-group h3 {
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    line-height: var(--p-leading-snug);
+    overflow-wrap: anywhere;
+  }
+  .agreement-card-title-group h3 > svg { flex: none; color: var(--accent-primary); }
+  .agreement-card-title-group .ds-caption { line-height: var(--p-leading-snug); }
+  .agreement-card-actions {
+    max-width: 100%;
+    flex: 0 1 auto;
+  }
+  .agreement-card-actions .ds-btn {
+    min-height: var(--control-touch-height);
+    white-space: normal;
+  }
+
+  .terms-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(calc(var(--space-16) * 2.5), 100%), 1fr));
+    gap: var(--border-width);
+    background: var(--border-subtle);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    min-width: 0;
+  }
+  .terms-grid > div {
+    min-width: 0;
+    display: grid;
+    background: var(--bg-surface);
+    border: 0;
+    border-radius: 0;
+    padding: var(--space-3);
+    gap: var(--space-1);
+    align-content: start;
+  }
+  .terms-grid > div.is-featured { background: var(--accent-soft); }
+  .terms-grid > div.is-danger { background: var(--status-danger-bg); }
+  .terms-grid small {
+    color: var(--text-secondary);
+    font-weight: var(--p-weight-medium);
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: var(--type-label);
+    overflow-wrap: anywhere;
+  }
+  .terms-grid span {
+    font-size: var(--type-body);
+    font-weight: var(--p-weight-semibold);
+    line-height: var(--p-leading-snug);
+    overflow-wrap: anywhere;
+  }
+  .agreement-meta-strip {
+    gap: var(--space-1) var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-color: var(--border-subtle);
+    background: transparent;
+    font-size: var(--type-caption);
+    overflow-wrap: anywhere;
+  }
+
+  .enrollment-stepper {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .enrollment-stepper .wizard-step {
+    padding: var(--space-2);
+    gap: var(--space-1);
+    align-items: center;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--type-caption);
+  }
+  .agreement-enroll-edit { gap: var(--space-2); padding: var(--space-2); min-width: 0; }
+  .agreement-enroll-edit > * { min-width: 0; width: 100%; }
+
+  .agreement-list { gap: 0; }
+  .agreement-list-row, .agreement-case-row {
+    padding: var(--space-3) 0;
+    gap: var(--space-2);
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    border-block-end: var(--border-width) solid var(--border-subtle);
+  }
+  .agreement-list-row:first-child, .agreement-case-row:first-child { padding-block-start: 0; }
+  .agreement-list-row:last-child, .agreement-case-row:last-child { border-block-end: 0; padding-block-end: 0; }
+  .agreement-list-row-main { min-width: 0; flex: 1 1 min-content; }
+  .agreement-list-row-title, .agreement-list-row-meta { min-width: 0; overflow-wrap: anywhere; }
+  .agreement-list-row-end { flex: 0 1 auto; max-width: 100%; flex-wrap: wrap; }
+  .agreement-list-row-end .ds-btn { min-height: var(--control-touch-height); white-space: normal; }
+
+  .agreement-document-content {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .agreement-document-content > :is(button, .outline) { justify-self: start; min-height: var(--control-touch-height); }
+  .agreement-document-content > p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--type-body-sm);
+    line-height: var(--p-leading-relaxed);
+  }
+  .agreement-document-content > p:empty { display: none; }
+  .agreement-document-content > section {
+    min-width: 0;
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-subtle);
+    overflow-wrap: anywhere;
+  }
+  .agreement-document-content > section :is(p, h3) { margin: 0; }
+  .agreement-kyc-content > label {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: var(--type-label);
+  }
+  .agreement-kyc-content :is(input, select) {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    min-height: var(--control-touch-height);
+    box-sizing: border-box;
+  }
+  .agreement-kyc-content .ds-file-field {
+    padding: var(--space-3);
+    border: var(--border-width) dashed var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-subtle);
+  }
+  .agreement-kyc-content .financing-log { min-width: 0; padding: 0; margin: 0; }
+  .agreement-kyc-content .financing-log li { min-width: 0; overflow-wrap: anywhere; }
+
+  .agreement-payment-toolbar {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+  }
+  .agreement-payment-toolbar .ds-btn { min-height: var(--control-touch-height); }
+  .agreement-payment-toolbar .ds-tabs { max-width: 100%; }
+  .agreement-payment-grid .ds-record-card {
+    min-width: 0;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+    border-color: var(--border-subtle);
+    box-shadow: none;
+  }
+  .agreement-receipt-card { display: grid; gap: var(--space-2); min-width: 0; }
+  .agreement-receipt-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .agreement-receipt-head > div { display: grid; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
+  .agreement-receipt-head strong { font-size: var(--type-body-sm); }
+  .agreement-receipt-value {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-2) 0;
+    border-block-end: var(--border-width) solid var(--border-subtle);
+    min-width: 0;
+  }
+  .agreement-receipt-value strong { font-size: var(--type-amount-md); overflow-wrap: anywhere; }
+  .agreement-receipt-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .agreement-receipt-card .agreement-receipt-actions > .ds-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: var(--control-touch-height);
+  }
+  .agreement-schedule .emi-schedule-list {
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .agreement-schedule .emi-inst-card {
+    padding: var(--space-3);
+    gap: var(--space-2);
+    min-width: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: none;
+  }
+  .agreement-schedule :is(.emi-inst-head, .emi-inst-body) { min-width: 0; flex-wrap: wrap; gap: var(--space-2); }
+  .agreement-schedule .emi-inst-amounts { min-width: 0; overflow-wrap: anywhere; }
+  .agreement-schedule .emi-inst-collect { min-height: var(--control-touch-height); }
+
+  .action-centre { gap: var(--space-3); }
+  .action-centre-group { gap: var(--space-2); }
+  .action-centre-group > h3 {
+    color: var(--text-primary);
+    font-size: var(--type-card-title);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  .action-centre-grid {
+    gap: var(--space-2);
+    grid-template-columns: repeat(auto-fill,minmax(min(calc(var(--space-16) * 3.5),100%),1fr));
+  }
+  .action-centre-item {
+    padding: var(--space-3);
+    min-width: 0;
+    gap: var(--space-2);
+    align-items: center;
+    min-height: var(--control-touch-height);
+    border-color: var(--border-subtle);
+    box-shadow: none;
+  }
+  .action-centre-item.is-primary { border-color: var(--color-accent-border); }
+  .action-centre-item:hover:not(:disabled) { transform: none; box-shadow: var(--shadow-card); }
+  .action-centre-copy { min-width: 0; overflow-wrap: anywhere; }
+  .action-centre-icon { border-radius: var(--radius-md); }
+  .action-centre-print { align-items: flex-start; }
+  .sale-timeline { gap: var(--space-2); min-width: 0; }
+  .sale-timeline-body { box-shadow: none; padding: var(--space-2) var(--space-3); min-width: 0; overflow-wrap: anywhere; }
+  .qr-hub { gap: var(--space-3); min-width: 0; padding: var(--space-3); box-shadow: none; }
+  .qr-hub-panel { min-width: 0; gap: var(--space-3); }
+  .qr-hub-side, .qr-hub-stage { min-width: 0; }
+  .qr-hub-header { min-width: 0; flex-wrap: wrap; gap: var(--space-2); }
+  .qr-hub-tabs { min-width: 0; max-width: 100%; }
+  .qr-credential-box { min-width: 0; overflow-wrap: anywhere; }
+
+  @media (max-width: 768px) {
+    .agreement-hero-feature { padding: var(--space-3); gap: var(--space-2); }
+    .agreement-hero .agreement-hero-stats {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(calc(var(--space-16) * 2), 1fr);
+    }
+    .agreement-hero .agreement-hero-stats > div { padding: var(--space-2) var(--space-3); }
+    .sale-workspace-tabs.ds-tabs .ds-tab { padding-inline: var(--space-2); }
+    .terms-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .terms-grid > div { padding: var(--space-2) var(--space-3); }
+    .enrollment-stepper .wizard-step { flex-direction: column; text-align: center; justify-content: center; }
+    .agreement-payment-toolbar .ds-btn { white-space: normal; }
+  }
+  @media (max-width: 480px) {
+    .agreement-hero .agreement-balance {
+      font-size: var(--type-page-title);
+    }
+    .agreement-hero .agreement-progress-meta {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .agreement-receipt-head { grid-template-columns: auto minmax(0,1fr); }
+    .agreement-receipt-head > .ds-badge { grid-column: 1 / -1; justify-self: start; }
+    .agreement-sticky-pay .ds-btn { margin-inline-start: auto; }
+    .action-centre-grid { grid-template-columns: minmax(0,1fr); }
+    .agreement-card-actions .ds-btn { max-width: 100%; }
+  }
+}
+
+.app dialog.agreement-route-page .agreement-modal.agreement-workspace {
+  gap: var(--space-3);
+
+  .terms-grid > div { padding: var(--space-3); }
+  @media (max-width: 768px) {
+    .terms-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .terms-grid > div { padding: var(--space-2) var(--space-3); }
+  }
+}

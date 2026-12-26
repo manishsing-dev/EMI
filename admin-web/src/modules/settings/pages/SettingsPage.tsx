@@ -20,6 +20,7 @@ import { Staff } from "../../staff/pages/staff";
 import { GeneralSettingsPanel } from "../components/GeneralSettingsPanel";
 import { ComplianceSettings } from "./compliance-settings";
 import { Integrations } from "./integrations";
+import "../settings.scss";
 
 type SettingsTab = "general" | "staff" | "branches" | "test-device" | "integrations" | "data";
 type CorpTab = "branding" | "setup" | "team" | "reports" | "support";
@@ -172,7 +173,7 @@ export function SettingsPage({
   }
 
   return (
-    <div className="settings-shell">
+    <div className="settings-shell settings-polished">
       <nav className="settings-side-nav" aria-label="Settings menu">
         {visibleMenu.map((item) => {
           const Icon = item.icon;

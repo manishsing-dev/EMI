@@ -1,3 +1,4 @@
+import "../pages/device-operations.scss";
 import { useEffect, useState } from "react";
 
 type Kind = "lost" | "stolen" | "recovered";
@@ -104,15 +105,15 @@ export function SecurityIncidentIndex({ api, loans, revision, openSale }: {
       {error && <p role="alert">{error} <button onClick={() => setRetry(retry + 1)}>Retry</button></p>}
       {!rows && !error && <p role="status">Loading security incidents…</p>}
       {rows?.length === 0 && <p className="empty">No incidents match these filters.</p>}
-      {!!rows?.length && <div className="scroll"><table>
+      {!!rows?.length && <div className="scroll device-operations-table"><table>
         <thead><tr><th>Sale</th><th>Reported status</th><th>Last report</th><th>Action</th></tr></thead>
         <tbody>{rows.slice(0, 20).map((entry) => {
           const loan = bySale.get(entry.loan);
           return <tr key={entry.id}>
-            <td>{loan ? <>{loan.name} · {loan.model}</> : entry.loan.slice(0, 8)}</td>
-            <td>{entry.kind === "recovered" ? "Recovery recorded" : `Reported ${entry.kind}`}</td>
-            <td>{new Date(entry.created_at).toLocaleString()}</td>
-            <td>{loan ? <button className="link" onClick={() => openSale(loan)}>Open sale</button> : "Sale unavailable"}</td>
+            <td data-label="Sale">{loan ? <>{loan.name} · {loan.model}</> : entry.loan.slice(0, 8)}</td>
+            <td data-label="Reported status">{entry.kind === "recovered" ? "Recovery recorded" : `Reported ${entry.kind}`}</td>
+            <td data-label="Last report">{new Date(entry.created_at).toLocaleString()}</td>
+            <td data-label="Action">{loan ? <button className="link" onClick={() => openSale(loan)}>Open sale</button> : "Sale unavailable"}</td>
           </tr>;
         })}</tbody>
       </table></div>}

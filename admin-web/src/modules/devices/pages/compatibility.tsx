@@ -1,3 +1,4 @@
+import "./compatibility-workspace.scss";
 import { useEffect, useState, type FormEvent } from "react";
 import { RefreshCw, Smartphone } from "lucide-react";
 import type {
@@ -195,7 +196,7 @@ export function DeviceCompatibility({ workspace }: { workspace: Workspace }) {
   }
 
   return (
-    <div className="financing-center">
+    <div className="financing-center compatibility-workspace">
       <section className="financing-hero">
         <div>
           <h2>Universal Android Compatibility Registry</h2>
@@ -319,7 +320,7 @@ export function DeviceCompatibility({ workspace }: { workspace: Workspace }) {
       )}
 
       <section className="panel">
-        <div className="row pad">
+        <div className="row pad compatibility-toolbar">
           <div className="filter-pills">
             <select aria-label="Filter manufacturer" value={mfgFilter} onChange={(e) => setMfgFilter(e.target.value)}>
               <option value="">All manufacturers (14)</option>
@@ -348,7 +349,7 @@ export function DeviceCompatibility({ workspace }: { workspace: Workspace }) {
             </button>
           </div>
         </div>
-        <div className="scroll">
+        <div className="scroll compatibility-table">
           <table>
             <thead>
               <tr>
@@ -370,14 +371,14 @@ export function DeviceCompatibility({ workspace }: { workspace: Workspace }) {
                     <strong>{r.manufacturer}</strong>
                     <small>{r.model}</small>
                   </td>
-                  <td>{r.android_version}</td>
-                  <td><small>{r.authorization_status}</small></td>
-                  <td>{r.enrollment_validation}</td>
-                  <td>{r.emergency_access_validation}</td>
-                  <td>{r.offline_recovery_validation}</td>
-                  <td>{r.safe_restoration_validation}</td>
-                  <td>{r.permanent_release_validation}</td>
-                  <td>
+                  <td data-label="Android">{r.android_version}</td>
+                  <td data-label="Authorization"><small>{r.authorization_status}</small></td>
+                  <td data-label="Enrollment">{r.enrollment_validation}</td>
+                  <td data-label="Emergency">{r.emergency_access_validation}</td>
+                  <td data-label="Offline">{r.offline_recovery_validation}</td>
+                  <td data-label="Restore">{r.safe_restoration_validation}</td>
+                  <td data-label="Release">{r.permanent_release_validation}</td>
+                  <td data-label="Status">
                     <span className={`financing-state-pill ${STATUS_BADGE[r.overall_status]}`}>
                       {r.overall_status}
                     </span>
@@ -423,7 +424,7 @@ export function DeviceCompatibility({ workspace }: { workspace: Workspace }) {
 
       {workspace.deviceRegistry && (
         <section className="panel">
-          <div className="row pad">
+          <div className="row pad compatibility-toolbar">
             <div>
               <h3>Registered Devices — Requested vs. Verified State</h3>
               <small>
@@ -443,7 +444,7 @@ export function DeviceCompatibility({ workspace }: { workspace: Workspace }) {
               </button>
             </div>
           </div>
-          <div className="scroll">
+          <div className="scroll compatibility-table">
             <table>
               <thead>
                 <tr>
@@ -463,27 +464,27 @@ export function DeviceCompatibility({ workspace }: { workspace: Workspace }) {
                       <strong>{[d.brand, d.model].filter(Boolean).join(" ")}</strong>
                       <small>•••• {d.serial_tail} · {d.inventory_source}</small>
                     </td>
-                    <td>
+                    <td data-label="Customer / branch">
                       <strong>{d.customer_name || "Unassigned"}</strong>
                       <small>{d.branch}</small>
                     </td>
-                    <td><small>{d.selected_provider}</small></td>
-                    <td><span className="financing-state-pill st-active">{d.requested_state}</span></td>
-                    <td>
+                    <td data-label="Provider"><small>{d.selected_provider}</small></td>
+                    <td data-label="Requested state"><span className="financing-state-pill st-active">{d.requested_state}</span></td>
+                    <td data-label="Verified state">
                       {d.verified_device_state ? (
                         <span className="financing-state-pill st-released">{d.verified_device_state}</span>
                       ) : (
                         <small>No heartbeat yet</small>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Last seen">
                       <small>
                         {d.last_communication_at
                           ? new Date(d.last_communication_at).toLocaleString("en-IN")
                           : "—"}
                       </small>
                     </td>
-                    <td>{d.active_qr_sessions}</td>
+                    <td data-label="QR sessions">{d.active_qr_sessions}</td>
                   </tr>
                 ))}
               </tbody>

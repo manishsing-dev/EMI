@@ -49,6 +49,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
   const [search, find] = useState("");
   const [filter, select] = useState("");
   const [currentMonthOnly, setCurrentMonthOnly] = useState(false);
+  const [collectionTab, setCollectionTab] = useState<"collect" | "history">("collect");
   const [modal, show] = useState("");
   const [id, pick] = useState("");
   const [receipt, setReceipt] = useState("");
@@ -137,7 +138,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
     }
     if (i === 17) window.location.hash = SUPER_ADMIN_HASH;
     else if (isPlatformAdminRouteHash(window.location.hash)) window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    setSaleView("sales"); setPage(i); find(""); select(f); setCurrentMonthOnly(monthly); toggle(false); show(""); limit(12); document.getElementById("workspace-content")?.scrollTo({top: 0}); window.scrollTo(0, 0);
+    setSaleView("sales"); setPage(i); find(""); select(f); setCurrentMonthOnly(monthly); if (i === 4) setCollectionTab(monthly ? "history" : "collect"); toggle(false); show(""); limit(12); document.getElementById("workspace-content")?.scrollTo({top: 0}); window.scrollTo(0, 0);
   };
   const open = (l: Row, m = "Agreement details", tab: typeof saleTab = "overview") => {
     setShowSaleDevice(true); setReleaseShortcut(false); setReleaseWizardOpen(false); setVoidWizardOpen(false); setRevealToken(false); setSaleTab(tab); pick(l.id); show(m);
@@ -202,7 +203,8 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
 
   const person = (l: Row) => renderPerson(l, open);
   const accounts = (items: Row[]) => renderAccounts(items, filter, today, open);
-  const history = (items: Row[]) => renderHistory(items, (loanId, receiptId) => { pick(loanId); setReceipt(receiptId); show("Cash receipt"); });
+  const openReceipt = (loanId: string, receiptId: string) => { pick(loanId); setReceipt(receiptId); show("Cash receipt"); };
+  const history = (items: Row[]) => renderHistory(items, openReceipt);
   const plan = (items: Row[]) => renderEmiPlan(items, today, current, () => show("Record payment"));
   const action = page === 1 ? "Add customer" : page === 2 ? "Add device" : page === 4 ? "Record payment" : "New sale";
   const launch = () => { pick(""); setRegistrationPrefill(undefined); setIssuedToken(""); setEnrollmentEdit(false); show(action); };
@@ -294,7 +296,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
           customersCount={branch ? new Set(list.map((l) => l.customer)).size : customers.length}
           branch={branch} branches={branches} setBranch={setBranch} portfolioDate={portfolioDate} setPortfolioDate={setPortfolioDate}
           insightsPeriod={insightsPeriod} setInsightsPeriod={setInsightsPeriod} deviceRevision={deviceRevision} cashRevision={cashRevision}
-          go={go} open={open} onManageStaff={() => { setSettingsTab("staff"); go(7); }}
+          go={go} open={open} onOpenPaymentHistory={() => { go(4); setCollectionTab("history"); }} onManageStaff={() => { setSettingsTab("staff"); go(7); }}
         />
       )}
       {page === 1 && (
@@ -318,7 +320,8 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
         page={page} saleView={saleView} setSaleView={setSaleView} workspace={workspace} rows={rows} list={list} today={today}
         weekOut={weekOut} filter={filter} select={select} count={count} limit={limit} owner={owner} clerk={clerk}
         enrollFilter={enrollFilter} setEnrollFilter={setEnrollFilter} currentMonthOnly={currentMonthOnly}
-        setCurrentMonthOnly={setCurrentMonthOnly} visibleLedger={visibleLedger} ledger={ledger}
+        setCurrentMonthOnly={setCurrentMonthOnly} collectionTab={collectionTab} setCollectionTab={setCollectionTab}
+        onOpenReceipt={openReceipt} visibleLedger={visibleLedger} ledger={ledger}
         emiCount={emiList.length} branch={branch} search={search}
         onSearchChange={(val) => { find(val); limit(12); }}
         onClearBranch={() => { setBranch(""); limit(12); }}

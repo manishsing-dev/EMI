@@ -983,3 +983,203 @@
   padding-inline-start: var(--space-5);
   font-size: var(--type-caption);
 }
+/* Compact corporate workspaces: a quiet header, one-row metrics, and clear
+   action groups. Keep enrollment, review and support workflows unchanged. */
+.corporate-journey {
+  gap: var(--space-3);
+}
+
+.corporate-journey .guard-header {
+  padding: var(--space-2) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.corporate-workspace-layout,
+.corporate-workspace-content {
+  gap: var(--space-3);
+}
+
+.corporate-metrics {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.corporate-metrics > div {
+  align-content: space-between;
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+}
+
+.corporate-metrics > div:first-child {
+  background: var(--accent-soft);
+  border-color: var(--border-default);
+}
+
+.corporate-workspace-content > * {
+  min-inline-size: 0;
+  scroll-margin-block-start: var(--space-4);
+}
+
+.company-application-list.corp-card,
+.corp-support-cases.corp-card,
+.corp-seat-requests {
+  min-inline-size: 0;
+  gap: var(--space-3);
+}
+
+.company-application-list .corp-card-head,
+.corp-support-cases .corp-card-head {
+  padding-block-end: var(--space-2);
+  gap: var(--space-2);
+}
+
+.company-application-list .corp-application-row,
+.corp-seat-requests .corp-seat-row {
+  padding: var(--space-3);
+  gap: var(--space-2-5);
+  margin-block: 0;
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  overflow: visible;
+}
+
+.corp-application-identity {
+  display: grid;
+  gap: var(--p-space-0-5);
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.corp-application-badges {
+  align-items: center;
+}
+
+.corp-application-actions:empty {
+  display: none;
+}
+
+.corp-application-action,
+.corp-support-compose {
+  min-inline-size: 0;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface-subtle);
+}
+
+.corp-application-action > summary,
+.corp-support-compose > summary {
+  cursor: pointer;
+  font-weight: var(--p-weight-semibold);
+  color: var(--text-primary);
+  padding-block: var(--space-1-5);
+}
+
+.corp-application-action[open] > summary,
+.corp-support-compose[open] > summary {
+  margin-block-end: var(--space-2);
+  border-block-end: var(--border-width) solid var(--border-subtle);
+}
+
+.corp-support-compose .corp-subcard {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  margin: 0;
+}
+
+.corp-support-cases .corp-case-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2-5);
+  padding: var(--space-2-5);
+}
+
+.corp-support-cases .corp-case-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--space-10);
+  block-size: var(--space-10);
+  color: var(--accent-primary);
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+}
+
+.corp-support-cases .corp-case-item-copy {
+  overflow-wrap: anywhere;
+}
+
+.corp-support-cases .corp-thread {
+  padding: var(--space-3);
+  gap: var(--space-3);
+}
+
+.corp-support-cases :is(.corp-thread-msg, .corp-thread-msg-head) {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 63.99rem) {
+  .corporate-metrics {
+    grid-auto-columns: minmax(var(--corporate-nav-min-width), 1fr);
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: none;
+  }
+
+  .corporate-metrics::-webkit-scrollbar {
+    display: none;
+  }
+
+  .corporate-metrics > div {
+    scroll-snap-align: start;
+  }
+
+  .corporate-journey .corporate-workspace-nav {
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .company-application-list .sa-review-grid,
+  .corp-seat-requests .sa-review-grid,
+  .corp-seat-requests .sa-inline-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .corp-support-cases .corp-case-item .ds-caption {
+    line-height: var(--p-leading-snug);
+  }
+}
+
+.corporate-workspace-section,
+.corporate-workspace-content .corp-card {
+  gap: var(--space-3);
+}
+
+.corporate-workspace-content .corp-subcard {
+  padding: var(--space-3);
+  gap: var(--space-2-5);
+}
+
+.corporate-workspace-section .ds-tabs {
+  scrollbar-width: none;
+}
+
+.corporate-workspace-section .ds-tabs::-webkit-scrollbar {
+  display: none;
+}

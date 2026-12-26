@@ -1,3 +1,4 @@
+import "./device-operations.scss";
 import { useMemo, useState } from "react";
 import {
   CheckCircle2,
@@ -315,7 +316,11 @@ export function ReleaseWizard({
                 ? "release-step active"
                 : "release-step";
           return (
-            <li key={label} className={cls}>
+            <li
+              key={label}
+              className={cls}
+              aria-current={stepNum === stage ? "step" : undefined}
+            >
               <span className="release-step-num">
                 {stepNum < stage ? "✓" : stepNum}
               </span>
