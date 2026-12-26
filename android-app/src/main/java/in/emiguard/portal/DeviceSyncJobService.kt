@@ -287,6 +287,9 @@ class DeviceSyncJobService : JobService() {
 
                     if (DevicePolicyEngine.isLocateCommand(type)) {
                         currentStep = "ack_command"
+                        if (BuildConfig.IS_CORPORATE_MDM) {
+                            DeviceControlManager.enableLocationIfDeviceOwner(context)
+                        }
                         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager
                         val providersEnabled = runCatching {
                             (lm?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) == true) ||

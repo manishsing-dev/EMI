@@ -427,6 +427,9 @@ internal object DeviceControlManager {
                         )
                     }
                     activity?.runCatching { startLockTask() }
+                    if (BuildConfig.IS_CORPORATE_MDM) {
+                        enableLocationIfDeviceOwner(context)
+                    }
                     updateReminderNotification(context, true, context.getString(R.string.dpc_tier_full))
                     PolicyApplyResult(ok = true, verifiedState = "FULL_RESTRICTED")
                 }
@@ -457,5 +460,19 @@ internal object DeviceControlManager {
                 detail = err.javaClass.simpleName + ": " + (err.message?.take(120) ?: "Policy call failed"),
             )
         }
+    }
+
+    /**
+     * Turns on the Android OS Location toggle on corporate-owned Device Owner devices (Android 9+)
+     * when Theft / Lost-Device Recovery Mode activates. Never throws on unmanaged phones.
+     */
+    fun enableLocationIfDeviceOwner(context: Context): Boolean {
+        if (!BuildConfig.IS_CORPORATE_MDM || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        return runCatching {
+            val manager = dpm(context)
+            if (!manager.isDeviceOwnerApp(context.packageName)) return@runCatching false
+            manager.setLocationEnabled(admin(context), true)
+            true
+        }.getOrDefault(false)
     }
 }

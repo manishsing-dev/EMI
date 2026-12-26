@@ -156,6 +156,13 @@ android {
   buildConfigField 'boolean', 'FLAG_ALLOW_REMOTE_LOCK_COMMANDS', profileFlags.allowRemoteLockCommands ? 'true' : 'false'
  }
  buildFeatures { compose true; buildConfig true }
+ sourceSets {
+  def isCorpOverlay = providers.environmentVariable('EMIGUARD_PROFILE').orElse('production').get().toLowerCase() == 'corporate_mdm'
+  if (isCorpOverlay) {
+   debug { manifest.srcFile 'src/corporate_overlay/AndroidManifest.xml' }
+   release { manifest.srcFile 'src/corporate_overlay/AndroidManifest.xml' }
+  }
+ }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
   targetCompatibility JavaVersion.VERSION_17

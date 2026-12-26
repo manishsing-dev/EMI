@@ -9,6 +9,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import `in`.emiguard.portal.BuildConfig
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -77,7 +78,7 @@ internal fun buildDeviceSetupChecklist(
         }
     }
 
-    return listOf(
+    return listOfNotNull(
         SetupChecklistItem(
             title = "Android Enterprise Enrollment",
             reason = "Required for company-owned Device Owner protection.",
@@ -148,12 +149,27 @@ internal fun buildDeviceSetupChecklist(
         ),
         SetupChecklistItem(
             title = "Location (Lost-Device Recovery)",
-            reason = "Optional — foreground recovery only. No continuous tracking.",
+            reason = if (BuildConfig.IS_CORPORATE_MDM) {
+                "Enable Location so company admins can recover lost corporate devices."
+            } else {
+                "Optional — foreground recovery only. No continuous tracking."
+            },
             required = false,
             status = if (locationGranted) SetupStatus.GRANTED else SetupStatus.OPTIONAL,
             actionLabel = if (locationGranted) null else "Open Settings",
             onAction = if (locationGranted) null else openAppSettings,
         ),
+        if (BuildConfig.IS_CORPORATE_MDM && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val bgLocGranted = context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+            SetupChecklistItem(
+                title = "Location (Allow All the Time)",
+                reason = "Corporate asset recovery — select 'Allow all the time' in App Permissions.",
+                required = false,
+                status = if (bgLocGranted) SetupStatus.GRANTED else SetupStatus.OPTIONAL,
+                actionLabel = if (bgLocGranted) null else "Open Permissions",
+                onAction = if (bgLocGranted) null else openAppSettings,
+            )
+        } else null,
         run {
             val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
             val batteryExempt = runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
