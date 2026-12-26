@@ -76,6 +76,30 @@
       "500": "#2563EB",
       "700": "#1D4ED8",
       "900": "#1A2D4D"
+    },
+    "ocean": {
+      "canvas": "#EEF5FB",
+      "surface": "#F8FBFF",
+      "subtle": "#E4EFF8",
+      "border": "#CFE0EE",
+      "ink": "#0F2942",
+      "muted": "#4B6B88",
+      "accent": "#0284C7",
+      "accentHover": "#0369A1",
+      "soft": "#E0F2FE"
+    },
+    "editorial": {
+      "canvas": "#F8F5ED",
+      "surface": "#FDFBF5",
+      "elevated": "#FFFDF8",
+      "subtle": "#ECE7DC",
+      "border": "#DED8CA",
+      "outline": "#8F8273",
+      "ink": "#0D1A2B",
+      "muted": "#5F605C",
+      "accent": "#A84B33",
+      "accentHover": "#873923",
+      "soft": "#F5E5DA"
     }
   },
   "radius": {

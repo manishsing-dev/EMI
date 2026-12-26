@@ -77,6 +77,11 @@ const kt = [
   "    object Dark {",
   ...Object.entries(semantic.dark).map(([k, v]) => `        val ${k} = ${toKtColor(resolveRef(v))}`),
   "    }",
+  ...["ocean", "editorial"].flatMap(mode => [
+    `    object ${mode[0].toUpperCase() + mode.slice(1)} {`,
+    ...Object.entries(semantic[mode]).map(([k, v]) => `        val ${k} = ${toKtColor(resolveRef(v))}`),
+    "    }",
+  ]),
   "}",
   "",
 ];

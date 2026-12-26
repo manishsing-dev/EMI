@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import `in`.emiguard.portal.DeviceControlManager
 import `in`.emiguard.portal.DeviceHealthCollector
@@ -239,77 +241,77 @@ internal fun DeviceSetupScreen(
     val allRequiredReady = requiredReadyCount == requiredItems.size
     val targetProgress = if (requiredItems.isNotEmpty()) requiredReadyCount.toFloat() / requiredItems.size else 1f
     val animatedProgress by animateFloatAsState(targetProgress, tween(450), label = "setup-progress")
+    val nextAction = requiredItems.firstOrNull {
+        it.status != SetupStatus.GRANTED && it.status != SetupStatus.MANAGED && it.onAction != null
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = EmiSpacing.lg, vertical = EmiSpacing.md),
+        contentPadding = PaddingValues(horizontal = EmiSpacing.md, vertical = EmiSpacing.md),
         verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm),
     ) {
         item {
             Surface(
-                shape = RoundedCornerShape(EmiRadius.xl),
+                shape = RoundedCornerShape(EmiRadius.lg),
                 color = if (allRequiredReady) tokens.successSoft else MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, if (allRequiredReady) tokens.success.copy(alpha = 0.35f) else tokens.border),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
-                    modifier = Modifier.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                Column(
+                    modifier = Modifier.padding(EmiSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(EmiSpacing.md),
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(66.dp)) {
-                        CircularProgressIndicator(
-                            progress = { animatedProgress },
-                            modifier = Modifier.fillMaxSize(),
-                            color = if (allRequiredReady) tokens.success else tokens.brandAccent,
-                            trackColor = if (allRequiredReady) tokens.success.copy(alpha = 0.16f) else tokens.subtleSurface,
-                            strokeWidth = 6.dp,
-                            strokeCap = StrokeCap.Round,
-                        )
-                        Text(
-                            "$requiredReadyCount/${requiredItems.size}",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (allRequiredReady) tokens.success else MaterialTheme.colorScheme.onSurface,
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(EmiSpacing.md),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(EmiSpacing.minTouchTarget + EmiSpacing.md)) {
+                            CircularProgressIndicator(
+                                progress = { animatedProgress },
+                                modifier = Modifier.fillMaxSize(),
+                                color = if (allRequiredReady) tokens.success else tokens.brandAccent,
+                                trackColor = if (allRequiredReady) tokens.success.copy(alpha = 0.16f) else tokens.subtleSurface,
+                                strokeWidth = EmiSpacing.xs,
+                                strokeCap = StrokeCap.Round,
+                            )
+                            Text(
+                                "$requiredReadyCount/${requiredItems.size}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (allRequiredReady) tokens.success else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EmiSpacing.xs)) {
+                            Text(
+                                "Device Setup & Permissions",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            Text(
+                                if (allRequiredReady) "All required checks currently pass."
+                                else "${requiredItems.size - requiredReadyCount} required check(s) still need attention.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            if (allRequiredReady) "Device Ready" else "Device Setup & Permissions",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            if (allRequiredReady) "All required checks currently pass."
-                            else "${requiredItems.size - requiredReadyCount} required check(s) left before handover.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    if (!allRequiredReady && nextAction != null) {
+                        Button(
+                            onClick = { nextAction.onAction?.invoke() },
+                            shape = RoundedCornerShape(EmiRadius.md),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = EmiSpacing.minTouchTarget),
+                        ) {
+                            Text("Review: ${nextAction.title}", style = MaterialTheme.typography.labelLarge)
+                        }
                     }
-                }
-            }
-        }
-
-        item {
-            OutlinedButton(
-                onClick = { revision++; onRefresh() },
-                modifier = Modifier.fillMaxWidth().heightIn(min = EmiSpacing.minTouchTarget),
-                shape = RoundedCornerShape(EmiRadius.md),
-            ) { Text("Refresh checks") }
-        }
-        val nextAction = requiredItems.firstOrNull {
-            it.status != SetupStatus.GRANTED && it.status != SetupStatus.MANAGED && it.onAction != null
-        }
-        if (!allRequiredReady && nextAction != null) {
-            item {
-                Button(
-                    onClick = { nextAction.onAction?.invoke() },
-                    shape = RoundedCornerShape(EmiRadius.md),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                ) {
-                    Text("Review: ${nextAction.title}", style = MaterialTheme.typography.labelLarge)
+                    OutlinedButton(
+                        onClick = { revision++; onRefresh() },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = EmiSpacing.minTouchTarget),
+                        shape = RoundedCornerShape(EmiRadius.md),
+                    ) {
+                        EmiIcon(EmiIconKind.REFRESH, MaterialTheme.colorScheme.primary, 16.dp)
+                        Spacer(Modifier.width(EmiSpacing.sm))
+                        Text("Refresh checks")
+                    }
                 }
             }
         }
@@ -320,7 +322,16 @@ internal fun DeviceSetupScreen(
         }
 
         if (optionalItems.isNotEmpty()) {
-            item { EmiSectionHeader("Optional permissions") }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(EmiSpacing.xs)) {
+                    EmiSectionHeader("Optional permissions")
+                    Text(
+                        "Review these when needed. They are not counted toward required checks.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             items(optionalItems, key = { it.title }) { row ->
                 SetupChecklistRowCard(row = row, tokens = tokens)
             }
@@ -335,11 +346,6 @@ private fun SetupChecklistRowCard(
 ) {
     val isDone = row.status == SetupStatus.GRANTED || row.status == SetupStatus.MANAGED
     val needsAction = row.status == SetupStatus.ACTION_REQUIRED || row.status == SetupStatus.FAILED || (row.required && row.status == SetupStatus.NOT_CONFIGURED)
-    val tone = when {
-        isDone -> EmiBadgeTone.SUCCESS
-        needsAction -> EmiBadgeTone.WARNING
-        else -> EmiBadgeTone.NEUTRAL
-    }
     val iconBg = when {
         isDone -> tokens.successSoft
         needsAction -> tokens.warningSoft
@@ -360,10 +366,10 @@ private fun SetupChecklistRowCard(
         Column(modifier = Modifier.padding(EmiSpacing.md), verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
             Row(
                 verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(EmiSpacing.md),
             ) {
                 Box(
-                    modifier = Modifier.size(34.dp).clip(CircleShape).background(iconBg),
+                    modifier = Modifier.size(EmiSpacing.xxl + EmiSpacing.xs).clip(CircleShape).background(iconBg),
                     contentAlignment = Alignment.Center,
                 ) {
                     EmiIcon(
@@ -372,31 +378,32 @@ private fun SetupChecklistRowCard(
                         size = 16.dp,
                     )
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(row.title, style = MaterialTheme.typography.titleSmall)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EmiSpacing.xs)) {
+                    Text(row.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+                    Text(
+                        row.status.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = iconFg,
+                    )
                     Text(row.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm),
-            ) {
-                EmiStatusIndicator(label = row.status.label, tone = tone, tokens = tokens)
-                if (row.actionLabel != null && row.onAction != null) {
+            if (row.actionLabel != null && row.onAction != null) {
+                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
                     if (needsAction) {
                         FilledTonalButton(
                             onClick = row.onAction,
-                            shape = RoundedCornerShape(EmiRadius.pill),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = EmiSpacing.minTouchTarget),
+                            shape = RoundedCornerShape(EmiRadius.md),
+                            contentPadding = PaddingValues(horizontal = EmiSpacing.lg, vertical = EmiSpacing.sm),
+                            modifier = Modifier.heightIn(min = EmiSpacing.minTouchTarget),
                         ) { Text(row.actionLabel, style = MaterialTheme.typography.labelMedium) }
                     } else {
                         OutlinedButton(
                             onClick = row.onAction,
-                            shape = RoundedCornerShape(EmiRadius.pill),
+                            shape = RoundedCornerShape(EmiRadius.md),
                             border = BorderStroke(1.dp, tokens.border),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = EmiSpacing.minTouchTarget),
+                            contentPadding = PaddingValues(horizontal = EmiSpacing.lg, vertical = EmiSpacing.sm),
+                            modifier = Modifier.heightIn(min = EmiSpacing.minTouchTarget),
                         ) { Text(row.actionLabel, style = MaterialTheme.typography.labelMedium) }
                     }
                 }

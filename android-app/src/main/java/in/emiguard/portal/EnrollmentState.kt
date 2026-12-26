@@ -100,13 +100,15 @@ internal object EnrollmentParser {
      */
     fun normalizeBorrowerStatus(status: JSONObject): Pair<JSONArray, Map<String, JSONObject>> {
         val agreementId = status.getString("agreement_id")
+        if (agreementId.isBlank() || status.isNull("balance") || status.getLong("balance") < 0L)
+            throw org.json.JSONException("Incomplete agreement status")
         val model = listOfNotNull(
             status.optString("device_brand").takeIf { it.isNotBlank() && it != "null" },
             status.optString("device_model").takeIf { it.isNotBlank() && it != "null" },
         ).joinToString(" ").ifBlank { "Enrolled device" }
 
-        val schedule = status.optJSONArray("schedule") ?: JSONArray()
-        val entries = status.optJSONArray("entries") ?: JSONArray()
+        val schedule = status.getJSONArray("schedule")
+        val entries = status.getJSONArray("entries")
 
         val record = JSONObject()
             .put("id", agreementId)
@@ -114,8 +116,8 @@ internal object EnrollmentParser {
             .put("customer", status.optString("customer_name", "Customer"))
             .put("device", model)
             .put("as_of", status.optString("as_of", ""))
-            .put("price", status.optLong("price", 0L))
-            .put("deposit", status.optLong("deposit", 0L))
+            .put("price", status.getLong("price"))
+            .put("deposit", status.getLong("deposit"))
             .put("on_hold", status.optBoolean("on_hold", false))
             .put("schedule", schedule)
             .put("entries", entries)
@@ -136,7 +138,7 @@ internal object EnrollmentParser {
             .put("credential_kind", status.optString("credential_kind", ""))
             .put("credential_expires_at", status.optString("credential_expires_at", ""))
             .put("upi_vpa", status.optString("upi_vpa", ""))
-            .put("balance", status.optLong("balance", 0L))
+            .put("balance", status.getLong("balance"))
             .put("dpd", status.optInt("dpd", 0))
             .put("on_hold", status.optBoolean("on_hold", false))
             .put("policy_tier", status.optString("policy_tier", "unrestricted"))

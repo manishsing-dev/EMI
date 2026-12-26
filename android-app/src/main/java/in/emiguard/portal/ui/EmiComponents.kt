@@ -8,6 +8,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,75 +56,88 @@ internal fun EmiTopBar(
     onOpenNotifications: () -> Unit,
     onOpenProfile: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = EmiSpacing.xs),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = EmiSpacing.sm)) {
-            Text(
-                text = greeting,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = shopName,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, tokens.border, CircleShape)
-                    .clickable(enabled = !busy, onClick = onRefresh)
-                    .semantics { contentDescription = "Refresh account" },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (busy) CircularProgressIndicator(strokeWidth = 2.dp, color = tokens.brandAccent, modifier = Modifier.size(18.dp))
-                else EmiIcon(EmiIconKind.REFRESH, MaterialTheme.colorScheme.onSurface, 18.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = EmiSpacing.xs)) {
+        val stacked = maxWidth < 350.dp || LocalDensity.current.fontScale > 1.25f
+        val identity: @Composable (Modifier) -> Unit = { identityModifier ->
+            Column(modifier = identityModifier) {
+
+                Text(
+                    text = greeting,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    text = shopName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, tokens.border, CircleShape)
-                    .clickable(onClick = onOpenNotifications)
-                    .semantics { contentDescription = "Notifications" },
-                contentAlignment = Alignment.Center,
-            ) {
-                EmiIcon(EmiIconKind.BELL, MaterialTheme.colorScheme.onSurface, 18.dp)
-                if (hasAlerts) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(9.dp)
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(tokens.brandAccent),
-                    )
+        }
+        val controls: @Composable () -> Unit = {
+            Row(horizontalArrangement = Arrangement.spacedBy(EmiSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(EmiSpacing.minTouchTarget)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, tokens.border, CircleShape)
+                        .clickable(enabled = !busy, role = Role.Button, onClick = onRefresh)
+                        .semantics { contentDescription = "Refresh account" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (busy) CircularProgressIndicator(strokeWidth = 2.dp, color = tokens.brandAccent, modifier = Modifier.size(18.dp))
+                    else EmiIcon(EmiIconKind.REFRESH, MaterialTheme.colorScheme.onSurface, 18.dp)
+                }
+                Box(
+                    modifier = Modifier
+                        .size(EmiSpacing.minTouchTarget)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, tokens.border, CircleShape)
+                        .clickable(role = Role.Button, onClick = onOpenNotifications)
+                        .semantics { contentDescription = "Notifications" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EmiIcon(EmiIconKind.BELL, MaterialTheme.colorScheme.onSurface, 18.dp)
+                    if (hasAlerts) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(9.dp)
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(tokens.brandAccent),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(EmiSpacing.minTouchTarget)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(tokens.hero, tokens.heroEnd)))
+                        .border(1.5.dp, tokens.brandAccent.copy(alpha = 0.45f), CircleShape)
+                        .clickable(role = Role.Button, onClick = onOpenProfile)
+                        .semantics { contentDescription = "Open profile" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(initials, style = MaterialTheme.typography.labelLarge, color = tokens.onHero)
                 }
             }
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(tokens.hero, tokens.heroEnd)))
-                    .border(1.5.dp, tokens.brandAccent.copy(alpha = 0.45f), CircleShape)
-                    .clickable(onClick = onOpenProfile)
-                    .semantics { contentDescription = "Open profile" },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(initials, style = MaterialTheme.typography.labelLarge, color = tokens.onHero)
+        }
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(EmiSpacing.xs)) {
+                identity(Modifier.fillMaxWidth())
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { controls() }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                identity(Modifier.weight(1f))
+                controls()
             }
         }
     }
@@ -136,6 +156,7 @@ internal fun EmiBottomNavigation(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .selectableGroup()
                     .padding(horizontal = EmiSpacing.sm, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically,
@@ -157,7 +178,7 @@ internal fun EmiBottomNavigation(
                             .weight(1f)
                             .defaultMinSize(minHeight = 52.dp)
                             .clip(RoundedCornerShape(EmiRadius.md))
-                            .clickable { onSelect(tab) }
+                            .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(tab) })
                             .padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -177,8 +198,8 @@ internal fun EmiBottomNavigation(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             color = tint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
@@ -211,7 +232,7 @@ internal fun EmiStatusIndicator(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             EmiIcon(icon, fg, 12.dp)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = fg)
         }
     }
 }
@@ -242,7 +263,7 @@ internal fun EmiBalanceCard(
         Column(
             modifier = Modifier
                 .background(Brush.linearGradient(listOf(tokens.hero, tokens.heroEnd)))
-                .padding(EmiSpacing.xl),
+                .padding(EmiSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(EmiSpacing.md),
         ) {
             Row(
@@ -279,7 +300,7 @@ internal fun EmiBalanceCard(
                         "${(progress * 100).toInt()}% paid",
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (progress >= 1f) Color(0xFF6EE7B7) else Color(0xFFC7D2FE),
+                        color = tokens.onHero,
                     )
                 }
             }
@@ -292,7 +313,7 @@ internal fun EmiBalanceCard(
             LinearProgressIndicator(
                 progress = { animatedProgress },
                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(EmiRadius.pill)),
-                color = if (progress >= 1f) Color(0xFF34D399) else tokens.brandAccent,
+                color = tokens.onHero,
                 trackColor = tokens.onHero.copy(alpha = 0.16f),
             )
 
@@ -304,10 +325,9 @@ internal fun EmiBalanceCard(
                         color = tokens.onHero.copy(alpha = 0.08f),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                        Column(
+                            modifier = Modifier.padding(horizontal = EmiSpacing.md, vertical = EmiSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(EmiSpacing.xs),
                         ) {
                             Text("Next installment", style = MaterialTheme.typography.labelMedium, color = tokens.heroMuted)
                             Text("$nextDueText · $nextDueDate", style = MaterialTheme.typography.labelLarge, color = tokens.onHero)
@@ -322,11 +342,11 @@ internal fun EmiBalanceCard(
                     modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 50.dp),
                     shape = RoundedCornerShape(EmiRadius.md),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = tokens.brandAccent,
-                        contentColor = Color.White,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
-                    EmiIcon(EmiIconKind.UPI, Color.White, 17.dp)
+                    EmiIcon(EmiIconKind.UPI, MaterialTheme.colorScheme.onPrimary, 17.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(primaryActionLabel, style = MaterialTheme.typography.labelLarge)
                 }
@@ -370,16 +390,16 @@ internal fun EmiProgressCard(
                 color = tokens.success,
                 trackColor = tokens.subtleSurface,
             )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                Column(Modifier.weight(1f)) {
                     Text("Total", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(totalText, style = MaterialTheme.typography.titleSmall)
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Paid", style = MaterialTheme.typography.labelSmall, color = tokens.success)
                     Text(paidText, style = MaterialTheme.typography.titleSmall, color = tokens.success)
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     Text("Remaining", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(remainingText, style = MaterialTheme.typography.titleSmall)
                 }
@@ -490,7 +510,7 @@ internal fun EmiPaymentCard(
             ) { EmiIcon(EmiIconKind.CHECK, tokens.success, 18.dp) }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(amountText, style = MaterialTheme.typography.titleMedium)
-                Text("$day · $reference · $statusLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("$day · $reference · $statusLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
             }
             OutlinedButton(
                 onClick = onReceipt,
@@ -498,7 +518,7 @@ internal fun EmiPaymentCard(
                 shape = RoundedCornerShape(EmiRadius.pill),
                 border = BorderStroke(1.dp, tokens.border),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                modifier = Modifier.heightIn(min = EmiSpacing.minTouchTarget),
             ) {
                 EmiIcon(EmiIconKind.DOC, MaterialTheme.colorScheme.onSurface, 14.dp)
                 Spacer(Modifier.width(5.dp))
@@ -530,13 +550,13 @@ internal fun EmiDeviceCard(
                     Box(modifier = Modifier.size(42.dp).clip(RoundedCornerShape(EmiRadius.sm)).background(tokens.subtleSurface), contentAlignment = Alignment.Center) {
                         EmiIcon(EmiIconKind.DEVICE, MaterialTheme.colorScheme.onSurface, 22.dp)
                     }
-                    Column(modifier = Modifier.padding(end = 8.dp)) {
-                        Text(model, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(model, style = MaterialTheme.typography.titleMedium)
                         Text("Agreement #$agreementRef", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                EmiStatusIndicator(statusLabel, statusTone, tokens)
             }
+            EmiStatusIndicator(statusLabel, statusTone, tokens)
             HorizontalDivider(color = tokens.border, thickness = 0.75.dp)
             Text(modeLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Last synced · $lastSyncText", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -603,18 +623,20 @@ internal fun EmiBottomSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = EmiRadius.xl, topEnd = EmiRadius.xl),
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = EmiSpacing.xl)
-                .padding(bottom = EmiSpacing.xxl),
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = EmiSpacing.lg)
+                .padding(bottom = EmiSpacing.xl),
             verticalArrangement = Arrangement.spacedBy(EmiSpacing.md),
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             content()
         }
     }
@@ -643,7 +665,7 @@ internal fun EmiEmptyState(
             Box(modifier = Modifier.size(52.dp).clip(CircleShape).background(tokens.subtleSurface), contentAlignment = Alignment.Center) {
                 EmiIcon(icon, MaterialTheme.colorScheme.onSurfaceVariant, 22.dp)
             }
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             Text(
                 body,
                 style = MaterialTheme.typography.bodySmall,
@@ -673,15 +695,16 @@ internal fun EmiErrorState(
         color = tokens.dangerSoft,
         border = BorderStroke(1.dp, tokens.danger.copy(alpha = 0.35f)),
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(EmiSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(EmiSpacing.xs),
         ) {
-            EmiIcon(EmiIconKind.WARNING, tokens.danger, 18.dp)
-            Text(message, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = tokens.danger)
+            Row(horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm), verticalAlignment = Alignment.Top) {
+                EmiIcon(EmiIconKind.WARNING, tokens.danger, 18.dp)
+                Text(message, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = tokens.danger)
+            }
             if (onRetry != null) {
-                TextButton(onClick = onRetry, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = EmiSpacing.minTouchTarget)) {
                     Text(retryLabel, color = tokens.danger)
                 }
             }
@@ -711,9 +734,9 @@ internal fun EmiSectionHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
         if (actionLabel != null && onAction != null) {
-            TextButton(onClick = onAction, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+            TextButton(onClick = onAction, modifier = Modifier.heightIn(min = EmiSpacing.minTouchTarget)) {
                 Text(actionLabel, style = MaterialTheme.typography.labelLarge)
             }
         }

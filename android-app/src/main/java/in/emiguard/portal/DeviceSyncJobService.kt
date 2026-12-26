@@ -213,7 +213,7 @@ class DeviceSyncJobService : JobService() {
                     .putString("recovery_message", recoveryIncident?.optString("recovery_message").orEmpty())
                     .putString("recovery_support_contact", recoveryIncident?.optString("support_contact").orEmpty())
 
-                // Keep company & assigned-device details fresh whenever non-blank values arrive from backend.
+                // Authoritative assignment profile fields replace previous content, including cleared values.
                 val shopName = liveStatus.optString("shop_name").ifBlank { liveStatus.optString("company_name") }
                 val shopAddress = liveStatus.optString("shop_address").ifBlank { liveStatus.optString("company_address") }
                 val shopPhone = liveStatus.optString("shop_phone").ifBlank { liveStatus.optString("support_phone") }
@@ -230,15 +230,16 @@ class DeviceSyncJobService : JobService() {
                 val upiVpa = liveStatus.optString("upi_vpa").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
                 val logoUrl = liveStatus.optString("logo_url").ifBlank { liveStatus.optString("company_logo_url") }
                 editor.putString("cached_profile_loan_id", loanId)
-                if (shopName.isNotBlank()) editor.putString("cached_shop_name", shopName)
-                if (shopAddress.isNotBlank()) editor.putString("cached_shop_address", shopAddress)
-                if (shopPhone.isNotBlank()) editor.putString("cached_shop_phone", shopPhone)
-                if (deviceLabel.isNotBlank()) editor.putString("cached_device_label", deviceLabel)
+                editor.putString("cached_shop_name", shopName.takeUnless { it.equals("null", true) }.orEmpty())
+                editor.putString("cached_shop_address", shopAddress.takeUnless { it.equals("null", true) }.orEmpty())
+                editor.putString("cached_shop_phone", shopPhone.takeUnless { it.equals("null", true) }.orEmpty())
+                editor.putString("cached_device_label", deviceLabel.takeUnless { it.equals("null", true) }.orEmpty())
                 editor.putString("cached_device_user", deviceUser.takeUnless { it == "null" }.orEmpty())
                 editor.putString("cached_employee_code", employeeCode.takeUnless { it == "null" }.orEmpty())
                 editor.putString("cached_department", department.takeUnless { it == "null" }.orEmpty())
-                if (upiVpa.isNotBlank()) editor.putString("cached_upi_vpa", upiVpa)
-                if (logoUrl.isNotBlank()) editor.putString("cached_logo_url", logoUrl)
+                editor.putString("cached_upi_vpa", upiVpa)
+                editor.putString("cached_logo_url", logoUrl.takeUnless { it.equals("null", true) }.orEmpty())
+                if (logoUrl.isBlank() || logoUrl.equals("null", true)) editor.remove("cached_logo_file_url")
                 // Download company logo image strictly once per URL.
                 if (logoUrl.startsWith("https://")) {
                     runCatching {
@@ -257,7 +258,9 @@ class DeviceSyncJobService : JobService() {
                         }
                     }
                 }
-                editor.apply()
+                if (EmiguardDeviceAdminReceiver.enrolledAgreement(context)?.first?.equals(loanId, ignoreCase = true) == true) {
+                    editor.apply()
+                }
                 val balancePaise = liveStatus.getLong("balance")
                 val dpd = liveStatus.optInt("dpd", 0)
                 val onHold = liveStatus.optBoolean("on_hold", false)
