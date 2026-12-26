@@ -151,8 +151,10 @@ async function checkMobileTools(page, theme) {
     assert.ok(a.x + a.width <= b.x || a.y + a.height <= b.y);
     if (width === 390) await shot("workspace-options");
   }
-  await tools.click();
-  assert.equal(await tools.getAttribute("aria-expanded"), "false", "Workspace options close");
+  await tools.focus();
+  await page.keyboard.press("Escape");
+  assert.equal(await tools.getAttribute("aria-expanded"), "false", "Workspace options close with Escape from the trigger");
+  assert.ok(await tools.evaluate((el) => document.activeElement === el));
   await page.setViewportSize({width: 390, height: 820});
   const search = page.getByRole("searchbox", {name:"Search inventory"});
   await search.fill("no-such-device");

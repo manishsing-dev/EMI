@@ -45,16 +45,6 @@ export function AppHeader({
     update();
     return () => query.removeEventListener("change", update);
   }, []);
-  useEffect(() => {
-    if (!toolsOpen || !mobile) return;
-    const dismiss = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      setToolsOpen(false);
-      toolsRef.current?.focus();
-    };
-    window.addEventListener("keydown", dismiss);
-    return () => window.removeEventListener("keydown", dismiss);
-  }, [toolsOpen, mobile]);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 0);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 0);
@@ -63,7 +53,22 @@ export function AppHeader({
   }, []);
 
   return (
-    <header className="workspace-toolbar" data-scrolled={scrolled} data-tools={toolsOpen} data-filtered={Boolean(branch)}>
+    <header
+      className="workspace-toolbar"
+      data-scrolled={scrolled}
+      data-tools={toolsOpen}
+      data-filtered={Boolean(branch)}
+      onKeyDown={(event) => {
+        if (!mobile || !toolsOpen || event.key !== "Escape" || event.defaultPrevented) return;
+        // Native and customizable selects own their Escape key, including when their picker
+        // closes before the event reaches this disclosure. Keep the select focused.
+        if (event.target instanceof Element && event.target.closest("select")) return;
+        if (document.activeElement instanceof HTMLSelectElement) return;
+        event.stopPropagation();
+        setToolsOpen(false);
+        toolsRef.current?.focus();
+      }}
+    >
       <button
         type="button"
         className={mobile ? "mobile workspace-nav-toggle" : "nav-collapse workspace-nav-toggle"}
