@@ -1,4 +1,5 @@
 import { CalendarDays, Plus } from "lucide-react";
+import type { ReactNode } from "react";
 import type { Connection } from "../shared/lib/realtime";
 import { formatDisplayName, pages } from "./constants";
 
@@ -13,6 +14,9 @@ interface AppTitleBarProps {
   clerk: boolean;
   action: string;
   onLaunch: () => void;
+  directoryView?: ReactNode;
+  directoryCount?: number;
+  directoryCountLabel?: string;
 }
 
 export function AppTitleBar({
@@ -26,6 +30,9 @@ export function AppTitleBar({
   clerk,
   action,
   onLaunch,
+  directoryView,
+  directoryCount,
+  directoryCountLabel,
 }: AppTitleBarProps) {
   const firstName = formatDisplayName(userName).split(/\s+/)[0];
   const heading =
@@ -43,9 +50,12 @@ export function AppTitleBar({
   });
 
   return (
-    <div className="row title">
+    <div className={`row title${directoryView ? " directory-page-title" : ""}`}>
       <div className="title-heading-block">
-        <h1 id="workspace-title">{heading}</h1>
+        {directoryView ? <div className="directory-heading-line">
+          <h1 id="workspace-title">{heading}</h1>
+          <span className="directory-count-pill ds-numeric" aria-label={directoryCountLabel}>{directoryCount}</span>
+        </div> : <h1 id="workspace-title">{heading}</h1>}
         <div className="title-meta-row">
           {hasWatch && (
             <small
@@ -67,8 +77,9 @@ export function AppTitleBar({
           </small>
         </div>
       </div>
+      {directoryView && <div className="directory-title-view">{directoryView}</div>}
       {page < 5 && (owner || page === 4 || (clerk && page === 2)) && (
-        <button type="button" className={page === 1 || page === 3 ? "primary list-primary-action" : "primary"} data-tour="primary-action" onClick={onLaunch}>
+        <button type="button" className={page === 0 || page === 1 || page === 3 ? "primary list-primary-action" : "primary"} data-tour="primary-action" onClick={onLaunch}>
           <Plus aria-hidden="true" />
           {action === "Add customer" ? "Add Device User" : action}
         </button>

@@ -94,6 +94,10 @@ export async function checkDirectoryControls(page) {
       const metrics = await summary.boundingBox();
       const records = await directory.boundingBox();
       assert.ok(metrics && records && metrics.y + metrics.height <= records.y, "KPI summary precedes directory");
+      const titleRow = page.locator(".directory-page-title");
+      assert.equal(await titleRow.locator(".directory-count-pill").count(),1);
+      assert.equal(await titleRow.getByRole("group",{name:"Customers view mode"}).count(),1);
+      assert.equal(await tools.getByRole("group",{name:"Customers view mode"}).count(),0,"No duplicate view controls below header");
       assert.ok(await summary.locator(".workers-kpi-card").first().evaluate(el =>
         getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"), "KPI cells stay transparent");
       if (width <= 360) {
@@ -118,6 +122,27 @@ export async function checkDirectoryControls(page) {
         await first.getByRole("button", {name: /^View profile for/}).click();
         const profile = page.getByRole("dialog", {name: /profile/});
         await profile.waitFor();
+        const [heroBox, metricsBox] = await Promise.all([
+          profile.locator(".worker-profile-hero").boundingBox(),
+          profile.locator(".worker-profile-metrics").boundingBox(),
+        ]);
+        assert.ok(heroBox && metricsBox && heroBox.y + heroBox.height <= metricsBox.y, "Profile identity does not overlap metrics");
+        const profileTabs = profile.getByRole("tablist",{name:"Profile sections"});
+        assert.equal(await profileTabs.getByRole("tab").count(),4);
+        const allTabBounds = await profileTabs.getByRole("tab").evaluateAll(tabs => tabs.map(tab => ({top:tab.getBoundingClientRect().top,right:tab.getBoundingClientRect().right})));
+        assert.ok(allTabBounds.every(box => Math.abs(box.top - allTabBounds[0].top) < 1 && box.right <= page.viewportSize().width), "Profile tabs fit on one row");
+        const initialProfileBounds = await profile.boundingBox();
+        const initialTabBounds = await profileTabs.boundingBox();
+        await profile.getByRole("button",{name:/View paid amounts/}).click();
+        await profile.getByRole("heading",{name:"Payment history"}).waitFor();
+        await profile.getByRole("button",{name:/View outstanding agreements/}).click();
+        await profile.getByRole("heading",{name:"Sales & EMI agreements"}).waitFor();
+        if (width <= 640) {
+          const [afterProfileBounds, afterTabBounds] = await Promise.all([profile.boundingBox(), profileTabs.boundingBox()]);
+          assert.ok(Math.abs(initialProfileBounds.height - afterProfileBounds.height) <= 1, "Profile height remains stable between tabs");
+          assert.ok(Math.abs(initialTabBounds.y - afterTabBounds.y) <= 1, "Profile tabs stay in the same spot");
+        }
+        await profileTabs.getByRole("tab",{name:"Details",exact:true}).click();
         await profile.getByRole("button", {name: "Close profile"}).click();
         await profile.waitFor({state:"hidden"});
         const noAgreement = directory.locator('.worker-card-rect[data-status="No agreement"]');

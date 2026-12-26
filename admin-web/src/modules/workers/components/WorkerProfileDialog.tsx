@@ -1,14 +1,14 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Camera, FileText, Link2, Receipt, User, UserMinus, X } from "lucide-react";
-import { StatusBadge, Tabs } from "../../../design-system";
+import { ArrowRight, Camera, ChevronRight, FileText, Link2, Receipt, ShieldCheck, Smartphone, User, UserMinus, X } from "lucide-react";
+import { Button, EmptyState, IconButton, StatusBadge, TabPanel, Tabs } from "../../../design-system";
 import { KycFiles } from "../../documents/pages/documents";
 import { date, money } from "../../../shared/components/charts";
 import type { Row, Workspace } from "../../../shared/types/model";
 import { initials, mask } from "../../../shell/constants";
+import "./worker-profile.scss";
 
 type ProfileTab = "details" | "photos" | "sales" | "payments";
-
 type WorkerProfileDialogProps = {
   customer: Row;
   loans: Row[];
@@ -21,6 +21,33 @@ type WorkerProfileDialogProps = {
   onOpenAction: (customerId: string, modal: string) => void;
   initialTab?: ProfileTab;
 };
+
+type PhotoLoader = NonNullable<NonNullable<Workspace["documents"]>["profilePhoto"]>;
+
+function ProfileAvatar({ customer, load }: { customer: Row; load?: PhotoLoader }) {
+  const [photo, setPhoto] = useState<{ id: string; loader: PhotoLoader; url: string } | null>(null);
+  useEffect(() => {
+    if (!load) return;
+    let active = true;
+    let objectUrl: string | undefined;
+    void load(customer.id).then((blob) => {
+      if (!active || !blob) return;
+      objectUrl = URL.createObjectURL(blob);
+      setPhoto({ id: customer.id, loader: load, url: objectUrl });
+    }).catch(() => {});
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [customer.id, load]);
+  const url = photo && photo.id === customer.id && photo.loader === load ? photo.url : null;
+  return (
+    <span className="worker-profile-avatar" aria-hidden="true">
+      {initials(customer.name)}
+      {url && <img src={url} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
+    </span>
+  );
+}
 
 export function WorkerProfileDialog({
   customer,
@@ -35,6 +62,25 @@ export function WorkerProfileDialog({
   initialTab = "details",
 }: WorkerProfileDialogProps) {
   const [tab, setTab] = useState<ProfileTab>(initialTab);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const tabsId = useId();
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    if (!dialog.open) dialog.showModal();
+    closeRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (dialog.open) dialog.close();
+      document.body.style.overflow = previousOverflow;
+      // When another dialog is opened by an action, do not steal its focus.
+      if (document.activeElement === document.body) trigger?.focus({ preventScroll: true });
+    };
+  }, []);
+
   const personLoans = loans.filter(
     (l) => l.customer === customer.id || l.customer_id === customer.id,
   );
@@ -43,260 +89,190 @@ export function WorkerProfileDialog({
   const status = String(
     customer.tags?.at?.(-1) || (personLoans.length ? "Active" : "No agreement"),
   );
-  const avatarTone = Number(String(customer.phone || "").slice(-2)) % 5;
   const paidAmt = Number(customer.totalPaid || 0);
   const pendingAmt = Number(customer.outstanding || 0);
-
+  const fields: { label: string; value: string; mono?: boolean; wide?: boolean }[] = [
+    { label: "Full name", value: customer.name || "—" },
+    { label: "Mobile number", value: customer.phone || mask(customer.phone) || "—", mono: true },
+    { label: "Alternative mobile", value: customer.alt_phone || customer.altPhone || "—", mono: true },
+    { label: "Email", value: customer.email || "—" },
+    { label: "Occupation", value: customer.occupation || "—" },
+    { label: "Branch", value: customer.branchName || customer.branch || "—" },
+    { label: "Address", value: customer.address || "—", wide: true },
+    { label: "Contact consent", value: "Recorded", wide: true },
+    ...(customer.notes ? [{ label: "Notes", value: customer.notes, wide: true }] : []),
+  ];
   return createPortal(
-    <div
-      className="worker-profile-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+    <dialog
+      ref={dialogRef}
+      className="worker-profile-sheet worker-profile-dialog"
+      aria-label={`${customer.name} profile`}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
       }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="worker-profile-sheet"
-        aria-label={`${customer.name} profile`}
-      >
-        <div className="worker-profile-header">
-          <div className="worker-profile-identity">
-            <span aria-hidden="true" className={`avatar a${Number.isNaN(avatarTone) ? 0 : avatarTone}`}>
-              {initials(customer.name)}
-            </span>
-            <span className="cust-stack">
-              <strong className="cust-name">{customer.name}</strong>
-              <small className="cust-sub">
-                <span className="ds-mono">{mask(customer.phone)}</span>
-                {customer.branchName ? ` · ${customer.branchName}` : ""}
-                {customer.occupation ? ` · ${customer.occupation}` : ""}
-              </small>
-            </span>
-          </div>
-          <div className="worker-profile-actions">
-            <StatusBadge status={status} />
-            <button type="button" className="outline" aria-label="Close profile" onClick={onClose}>
-              <X size={16} />
-            </button>
+      <header className="worker-profile-hero">
+        <span className="worker-profile-handle" aria-hidden="true" />
+        <div className="worker-profile-hero-top">
+          <span className="worker-profile-eyebrow">Device user profile</span>
+          <StatusBadge status={status} />
+          <IconButton ref={closeRef} label="Close profile" variant="outline" onClick={onClose}>
+            <X size={18} aria-hidden="true" />
+          </IconButton>
+        </div>
+        <div className="worker-profile-identity">
+          <ProfileAvatar customer={customer} load={owner ? workspace.documents?.profilePhoto : undefined} />
+          <div className="worker-profile-identity-copy">
+            <h2>{customer.name}</h2>
+            <p><span className="ds-mono">{mask(customer.phone)}</span>{customer.branchName ? ` · ${customer.branchName}` : ""}</p>
           </div>
         </div>
+      </header>
 
-        <div className="workers-kpi-strip" role="region" aria-label="Device user summary">
-          <div className="workers-kpi-card" data-tone="neutral">
-            <span>Sales</span>
-            <strong className="ds-numeric">{personLoans.length}</strong>
-          </div>
-          <div className="workers-kpi-card" data-tone="success">
-            <span>Paid</span>
-            <strong className="ds-numeric">{money(paidAmt)}</strong>
-          </div>
-          <div className="workers-kpi-card" data-tone={pendingAmt > 0 ? "danger" : "success"}>
-            <span>Pending</span>
-            <strong className="ds-numeric">{money(pendingAmt)}</strong>
-          </div>
-          <div className="workers-kpi-card" data-tone="info">
-            <span>Guarantees</span>
-            <strong className="ds-numeric">{Number(customer.guaranteeCount || 0)}</strong>
+      <div className="worker-profile-body">
+        <div className="worker-profile-metrics" role="region" aria-label="Device user summary">
+          <button type="button" className="worker-profile-metric" onClick={() => setTab("sales")}
+            aria-label={`View sales: ${personLoans.length}`}>
+            <span>Sales</span><strong className="ds-numeric">{personLoans.length}</strong>
+          </button>
+          <button type="button" className="worker-profile-metric" data-tone="success" onClick={() => setTab("payments")}
+            aria-label={`View paid amounts: ${money(paidAmt)}`}>
+            <span>Paid</span><strong className="ds-numeric">{money(paidAmt)}</strong>
+          </button>
+          <button type="button" className="worker-profile-metric" data-tone={pendingAmt > 0 ? (customer.tags?.includes("Overdue") ? "danger" : "warning") : "neutral"}
+            onClick={() => setTab("sales")} aria-label={`View outstanding agreements: ${money(pendingAmt)}`}>
+            <span>Pending</span><strong className="ds-numeric">{money(pendingAmt)}</strong>
+          </button>
+          <div className="worker-profile-metric">
+            <span>Guarantees</span><strong className="ds-numeric">{Number(customer.guaranteeCount || 0)}</strong>
           </div>
         </div>
 
         <Tabs<ProfileTab>
+          id={tabsId}
+          className="worker-profile-tabs"
           label="Profile sections"
           active={tab}
           onChange={setTab}
           items={[
-            { key: "details", label: "Personal details", icon: <User size={14} /> },
-            { key: "photos", label: "Photos & KYC", icon: <Camera size={14} /> },
-            { key: "sales", label: "Sales & EMI", icon: <FileText size={14} />, count: personLoans.length },
-            { key: "payments", label: "Payments", icon: <Receipt size={14} />, count: personPayments.length },
+            { key: "details", label: "Details", icon: <User size={15} aria-hidden="true" /> },
+            { key: "photos", label: "KYC", icon: <Camera size={15} aria-hidden="true" /> },
+            { key: "sales", label: "Sales", icon: <FileText size={15} aria-hidden="true" />, count: personLoans.length },
+            { key: "payments", label: "Payments", icon: <Receipt size={15} aria-hidden="true" />, count: personPayments.length },
           ]}
         />
 
         {tab === "details" && (
-          <div className="card">
-            <div className="compact-status-grid">
-              <div>
-                <span>Full name</span>
-                <strong>{customer.name || "—"}</strong>
-              </div>
-              <div>
-                <span>Mobile number</span>
-                <strong className="ds-mono">{customer.phone || mask(customer.phone) || "—"}</strong>
-              </div>
-              <div>
-                <span>Alternative mobile</span>
-                <strong className="ds-mono">{customer.alt_phone || customer.altPhone || "—"}</strong>
-              </div>
-              <div>
-                <span>Email</span>
-                <strong>{customer.email || "—"}</strong>
-              </div>
-              <div>
-                <span>Occupation</span>
-                <strong>{customer.occupation || "—"}</strong>
-              </div>
-              <div>
-                <span>Branch</span>
-                <strong>{customer.branchName || customer.branch || "—"}</strong>
-              </div>
-              <div>
-                <span>Address</span>
-                <strong>{customer.address || "—"}</strong>
-              </div>
-              <div>
-                <span>Contact consent</span>
-                <strong>Recorded</strong>
-              </div>
-              {customer.notes ? (
-                <div>
-                  <span>Notes</span>
-                  <strong>{customer.notes}</strong>
+          <TabPanel tabsId={tabsId} tabKey={tab} active className="worker-profile-panel">
+            <h3><User size={18} aria-hidden="true" /> Personal information</h3>
+            <dl className="worker-profile-fields">
+              {fields.map(({ label, value, mono, wide }) => (
+                <div key={label} className={wide ? "worker-profile-field-wide" : undefined}>
+                  <dt>{label}</dt>
+                  <dd className={mono ? "ds-mono" : undefined}>{value}</dd>
                 </div>
-              ) : null}
-            </div>
+              ))}
+            </dl>
+        {owner && (workspace.linkCustomer || workspace.unlinkCustomer) && (
+          <div className="worker-profile-actions">
+            {workspace.linkCustomer && (
+              <Button variant="outline" leftIcon={<Link2 size={15} />} onClick={() => {
+                onClose();
+                onOpenAction(customer.id, "Link customer account");
+              }}>Link account</Button>
+            )}
+            {workspace.unlinkCustomer && (
+              <Button variant="outline" leftIcon={<UserMinus size={15} />} onClick={() => {
+                onClose();
+                onOpenAction(customer.id, "Remove customer access");
+              }}>Remove access</Button>
+            )}
           </div>
+        )}
+          </TabPanel>
         )}
 
         {tab === "photos" && (
-          <div className="card">
+          <TabPanel tabsId={tabsId} tabKey={tab} active className="worker-profile-panel">
+            <h3><ShieldCheck size={18} aria-hidden="true" /> Private photos & KYC</h3>
             {owner && workspace.documents ? (
-              <KycFiles key={customer.id} customer={customer.id} api={workspace.documents} />
+              <div className="worker-profile-kyc"><KycFiles key={customer.id} customer={customer.id} api={workspace.documents} /></div>
             ) : (
-              <p className="empty">Owner access is required to view or upload private photos and KYC documents.</p>
+              <EmptyState title="Owner access required" description="Only owners can view or upload private photos and KYC documents." icon={<ShieldCheck size={22} />} />
             )}
-          </div>
+          </TabPanel>
         )}
 
         {tab === "sales" && (
-          <div className="card">
+          <TabPanel tabsId={tabsId} tabKey={tab} active className="worker-profile-panel">
+            <div className="worker-profile-panel-heading">
+              <h3>Sales & EMI agreements</h3>
+              <Button variant="ghost" size="sm" rightIcon={<ArrowRight size={14} />} onClick={() => {
+                onClose(); onOpenSalesForCustomer(customer.name);
+              }}>View all</Button>
+            </div>
             {personLoans.length === 0 ? (
-              <p className="empty">No sales recorded for this device user yet.</p>
+              <EmptyState title="No sales recorded" description="No sales recorded for this device user yet." icon={<FileText size={22} />} />
             ) : (
-              <div className="scroll">
-                <table className="cust-table">
-                  <thead>
-                    <tr>
-                      <th>Device</th>
-                      <th>Next due</th>
-                      <th className="ds-align-right">Balance</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {personLoans.map((l) => (
-                      <tr key={l.id}>
-                        <td>
-                          <span className="cust-stack">
+              <ul className="worker-profile-data-list">
+                {personLoans.map((l) => (
+                  <li key={l.id} className="worker-profile-sale-item">
+                    <button type="button" className="worker-profile-sale-row"
+                      aria-label={`Open agreement for ${l.device?.model || l.model || "device"}`}
+                      onClick={() => { onClose(); onOpenLoan(l); }}>
+                      <span className="worker-profile-device-thumb" aria-hidden="true"><Smartphone size={30} strokeWidth={1.6} /></span>
+                      <span className="worker-profile-sale-main">
+                        <span className="worker-profile-record-heading">
+                          <span className="worker-profile-record-title">
                             <strong>{l.device?.model || l.model || "Device"}</strong>
-                            <small className="cust-sub ds-mono">
-                              #{String(l.id).slice(0, 8)}
-                            </small>
+                            <small className="ds-mono">#{String(l.id).slice(0, 8)}</small>
                           </span>
-                        </td>
-                        <td>{l.nextDue ? date(l.nextDue, true) : "—"}</td>
-                        <td className="ds-align-right ds-numeric">
-                          <strong>{money(Number(l.outstanding ?? l.balance ?? 0))}</strong>
-                        </td>
-                        <td>
                           <StatusBadge status={String(l.status || "Active")} />
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="outline"
-                            onClick={() => {
-                              onClose();
-                              onOpenLoan(l);
-                            }}
-                          >
-                            Open <ArrowRight size={13} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                        </span>
+                        <span className="worker-profile-sale-values">
+                          <span><small>Next due</small><strong>{l.next?.day || l.nextDue ? date(l.next?.day || l.nextDue, true) : "—"}</strong></span>
+                          <span><small>Balance</small><strong className="ds-numeric">{money(Number(l.outstanding ?? l.balance ?? 0))}</strong></span>
+                        </span>
+                      </span>
+                      <ChevronRight size={16} aria-hidden="true" className="worker-profile-sale-chevron" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
+          </TabPanel>
         )}
 
         {tab === "payments" && (
-          <div className="card">
+          <TabPanel tabsId={tabsId} tabKey={tab} active className="worker-profile-panel">
+            <h3>Payment history</h3>
             {personPayments.length === 0 ? (
-              <p className="empty">No payments recorded for this device user yet.</p>
+              <EmptyState title="No payments recorded" description="No payments recorded for this device user yet." icon={<Receipt size={22} />} />
             ) : (
-              <div className="scroll">
-                <table className="cust-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Reference</th>
-                      <th>Method</th>
-                      <th className="ds-align-right">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {personPayments.map((p, idx) => (
-                      <tr key={p.id || idx}>
-                        <td>{p.posted || p.day || p.date ? date(p.posted || p.day || p.date, true) : "—"}</td>
-                        <td className="ds-mono">{p.ref || p.reference || "—"}</td>
-                        <td>{p.payment_mode || p.mode || p.method || "—"}</td>
-                        <td className="ds-align-right ds-numeric">
-                          <strong>{money(Math.abs(Number(p.amount || 0)))}</strong>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="worker-profile-data-list">
+                {personPayments.map((p, idx) => (
+                  <li key={p.id || idx}>
+                    <div className="worker-profile-record-heading">
+                      <div className="worker-profile-record-title">
+                        <strong>{p.posted || p.day || p.date ? date(p.posted || p.day || p.date, true) : "—"}</strong>
+                        <small className="ds-mono">{p.ref || p.reference || "—"}</small>
+                      </div>
+                      <strong className="ds-numeric">{money(Math.abs(Number(p.amount || 0)))}</strong>
+                    </div>
+                    <dl className="worker-profile-record-values"><div><dt>Method</dt><dd>{p.payment_mode || p.mode || p.method || "—"}</dd></div></dl>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
+          </TabPanel>
         )}
-
-        <div className="worker-profile-footer">
-          <div className="worker-profile-actions">
-            {owner && workspace.linkCustomer && (
-              <button
-                type="button"
-                className="outline"
-                onClick={() => {
-                  onClose();
-                  onOpenAction(customer.id, "Link customer account");
-                }}
-              >
-                <Link2 size={14} /> Link account
-              </button>
-            )}
-            {owner && workspace.unlinkCustomer && (
-              <button
-                type="button"
-                className="outline"
-                onClick={() => {
-                  onClose();
-                  onOpenAction(customer.id, "Remove customer access");
-                }}
-              >
-                <UserMinus size={14} /> Remove access
-              </button>
-            )}
-          </div>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              onClose();
-              onOpenSalesForCustomer(customer.name);
-            }}
-          >
-            View all in Sales <ArrowRight size={14} />
-          </button>
-        </div>
       </div>
-    </div>,
+
+
+    </dialog>,
     document.body,
   );
 }

@@ -283,6 +283,9 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
       <AppTitleBar
         page={page} userName={workspace.user} hasWatch={Boolean(workspace.watch)} connection={connection}
         syncError={syncError} today={today} owner={owner} clerk={clerk} action={action} onLaunch={launch}
+        directoryView={page === 1 ? customerDirectory.viewControl : undefined}
+        directoryCount={page === 1 ? customerDirectory.itemCount : undefined}
+        directoryCountLabel={page === 1 ? customerDirectory.itemCountLabel : undefined}
       />
       {page === 0 && (
         <DashboardPage

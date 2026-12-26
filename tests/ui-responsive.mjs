@@ -101,13 +101,17 @@ async function openHostedFixture(browser, theme, surface) {
           ],
         },
       ],
+      corporate_platform_companies: [
+        { company_id: "10000000-0000-4000-8000-000000000011", name: "Example Electronics", state: "active" },
+        { company_id: "10000000-0000-4000-8000-000000000012", name: "Example Retail", state: "suspended" },
+      ],
       corporate_platform_overview: {
-        registered_companies: 0,
-        active_companies: 0,
-        suspended_companies: 0,
+        registered_companies: 2,
+        active_companies: 1,
+        suspended_companies: 1,
         pending_applications: 0,
-        allocated_seats: 0,
-        enrolled_devices: 0,
+        allocated_seats: 200,
+        enrolled_devices: 35,
         reserved_seats: 0,
         upcoming_expirations: 0,
       },
@@ -304,6 +308,24 @@ try {
       }
     }
     if (theme === "light") await checkWorkspaceControls(page);
+    await page.setViewportSize({width:390,height:820});
+    const homeSale = page.getByRole("button",{name:"New sale",exact:true});
+    assert.equal(await homeSale.evaluate(el => getComputedStyle(el).position),"fixed");
+    const [homeSaleBox,homeDock] = await Promise.all([homeSale.boundingBox(),page.getByRole("navigation",{name:"Quick navigation"}).boundingBox()]);
+    assert.ok(homeSaleBox && homeDock && homeSaleBox.y + homeSaleBox.height <= homeDock.y,"Dashboard new sale floats above navigation");
+    await page.getByRole("tab",{name:"Device controls",exact:true}).click();
+    const deviceSelect=page.getByLabel("Select a device",{exact:true});
+    await deviceSelect.waitFor();
+    const deviceAction=page.getByRole("button",{name:"Device actions",exact:true});
+    await deviceAction.waitFor();
+    await deviceAction.click();
+    const actionSheet=page.getByRole("dialog",{name:"Device actions",exact:true});
+    await actionSheet.waitFor();
+    assert.ok(await actionSheet.getByRole("button",{name:"Partial lock",exact:true}).isVisible());
+    await actionSheet.getByRole("button",{name:"Close",exact:true}).click();
+    await actionSheet.waitFor({state:"hidden"});
+    await page.getByRole("tab",{name:"Overview",exact:true}).click();
+    await page.setViewportSize({width:1440,height:900});
     const nav = page.getByRole("navigation", {
       name: "Primary navigation",
       exact: true,
@@ -429,6 +451,19 @@ try {
       .getByRole("heading", { name: "Platform overview", exact: true })
       .waitFor();
     await checkView(platform, "super-admin", theme);
+    await platform.setViewportSize({width:390,height:820});
+    const manage = platform.getByRole("button", {name:"Manage company Example Electronics"});
+    await manage.waitFor();
+    assert.equal(await platform.getByRole("button", {name:"Allocate seats",exact:true}).count(),0, "Management forms hidden until requested");
+    await manage.click();
+    const companyDialog=platform.getByRole("dialog",{name:"Manage Example Electronics"});
+    await companyDialog.waitFor();
+    await companyDialog.getByRole("heading",{name:"License allocation",exact:true}).waitFor();
+    await companyDialog.getByRole("heading",{name:"Product access",exact:true}).waitFor();
+    await companyDialog.getByRole("heading",{name:"Company access",exact:true}).waitFor();
+    await companyDialog.getByRole("button",{name:"Close",exact:true}).click();
+    await companyDialog.waitFor({state:"hidden"});
+    await platform.setViewportSize({width:1440,height:900});
     for (const [label, name] of [
       ["Registration Requests", "platform-applications"],
       ["Key & Seat Requests", "platform-licenses"],

@@ -1,7 +1,8 @@
 import { RestorePanel } from "./restoration";
 import { CommandHistory } from "./command-history";
 import { connect as connectHosted } from "../../../shared/lib/hosted";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { BottomSheet } from "../../../design-system";
 import {
   Shield,
   LockKeyhole,
@@ -247,6 +248,10 @@ function isIstContactWindow(nowMs: number): boolean {
   return hour >= 8 && hour < 19;
 }
 
+function DeviceDetailsPresentation({ sheet, open, close, children }: { sheet: boolean; open: boolean; close: () => void; children: ReactNode }) {
+  return sheet ? <BottomSheet open={open} onClose={close} title="Device actions" className="device-action-sheet">{children}</BottomSheet> : <>{children}</>;
+}
+
 export function DeviceFinancing({
   initialLoan = "",
   embedded = false,
@@ -311,6 +316,16 @@ export function DeviceFinancing({
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [selectedId, setSelectedId] = useState(initialLoan);
+  const [mobile, setMobile] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches);
+  const [sheetOpen, setSheetOpen] = useState(Boolean(initialLoan && !compact));
+  const useSheet = mobile && !embedded && !focusRelease;
+  useEffect(() => { if (!useSheet) setSheetOpen(false); }, [useSheet]);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 768px)");
+    const onChange = (event: MediaQueryListEvent) => setMobile(event.matches);
+    if (query.addEventListener) { query.addEventListener("change", onChange); return () => query.removeEventListener("change", onChange); }
+    query.addListener(onChange); return () => query.removeListener(onChange);
+  }, []);
   const [visibleCount, setVisibleCount] = useState(12);
   const detailRef = useRef<HTMLElement>(null);
   const releaseRef = useRef<HTMLDivElement>(null);
@@ -337,6 +352,20 @@ export function DeviceFinancing({
   const [reason, setReason] = useState("");
   const [manualMode, setManualMode] = useState(true);
   const [confirmAction, setConfirmAction] = useState<DeviceControlAction | null>(null);
+  const openDetails = (id: string) => {
+    setSelectedId(id);
+    setSheetOpen(Boolean(id) && useSheet);
+    setConfirmAction(null);
+    setReason("");
+    setError("");
+    setFeedback("");
+  };
+  const closeDetails = () => {
+    if (busy) return;
+    setConfirmAction(null);
+    setSheetOpen(false);
+    if (!compact || !useSheet) setSelectedId("");
+  };
   const [deviceQrToken, setDeviceQrToken] = useState<Record<string, string>>({});
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -409,10 +438,10 @@ export function DeviceFinancing({
   }, [workspace.compliance, owner, compact]);
 
   useEffect(() => {
-    if (selectedId && !compact) {
+    if (selectedId && !compact && !useSheet) {
       detailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-  }, [selectedId, compact]);
+  }, [selectedId, compact, useSheet]);
 
   const query = compact ? "" : search.trim().toLowerCase();
   const visible = rows.filter((item) => {
@@ -867,9 +896,7 @@ export function DeviceFinancing({
               aria-label="Select a device"
               value={selectedId}
               onChange={(event) => {
-                setSelectedId(event.target.value);
-                setError("");
-                setFeedback("");
+                openDetails(event.target.value);
               }}
             >
               <option value="">Select a device</option>
@@ -880,6 +907,8 @@ export function DeviceFinancing({
               ))}
             </select>
           </label>
+          {useSheet && selected && <button type="button" className="primary device-actions-trigger"
+            onClick={() => setSheetOpen(true)}>Device actions</button>}
           <button type="button" className="link" onClick={onOpenFullControls}>Full controls</button>
         </div>
       )}
@@ -1171,10 +1200,11 @@ export function DeviceFinancing({
       {embedded && !loading && !selected && !error && <p className="empty">No eligible device record is linked to this sale.</p>}
       {compact && loading && <p role="status">Loading device controls…</p>}
       {compact && !loading && !selected && !error && <p className="empty">No eligible device is available in this branch.</p>}
-      {error && <div className="financing-alert" role="alert">{error}</div>}
-      {feedback && <div className="financing-notice financing-pending" role="status">{feedback}</div>}
+      {!(useSheet && sheetOpen && selected) && error && <div className="financing-alert" role="alert">{error}</div>}
+      {!(useSheet && sheetOpen && selected) && feedback && <div className="financing-notice financing-pending" role="status">{feedback}</div>}
 
       {selected && (
+        <DeviceDetailsPresentation sheet={useSheet} open={sheetOpen} close={closeDetails}>
         <section ref={detailRef} className={embedded ? "financing-detail is-embedded" : "panel financing-detail"}>
           {!embedded && (
             <div className="row financing-detail-head">
@@ -1191,18 +1221,20 @@ export function DeviceFinancing({
                   <button
                     type="button"
                     className="outline"
-                    onClick={() => onOpenAgreement(loans.find((loan) => loan.id === selected.loan)!)}
+                    onClick={() => { if (useSheet) setSheetOpen(false); onOpenAgreement(loans.find((loan) => loan.id === selected.loan)!); }}
                   >
                     Open agreement
                   </button>
                 )}
-                <button type="button" className="outline" onClick={() => setSelectedId("")}>
+                {!useSheet && <button type="button" className="outline" onClick={closeDetails}>
                   Close details
-                </button>
+                </button>}
               </div>
             </div>
           )}
 
+          {useSheet && error && <div className="financing-alert" role="alert">{error}</div>}
+          {useSheet && feedback && <div className="financing-notice financing-pending" role="status">{feedback}</div>}
           {owner && (
             <div className="quick-control-strip">
               <div className="quick-control-strip-head">
@@ -1790,6 +1822,7 @@ export function DeviceFinancing({
             </div>
           </details>
         </section>
+        </DeviceDetailsPresentation>
       )}
 
       {!embedded && <section className="panel">
@@ -1865,9 +1898,7 @@ export function DeviceFinancing({
                           type="button"
                           className="link"
                           onClick={() => {
-                            setSelectedId(item.loan);
-                            setError("");
-                            setFeedback("");
+                            openDetails(item.loan);
                           }}
                         >
                           Manage

@@ -101,8 +101,7 @@ export function PlatformSuperAdminPage({
             </span>
             <h2>Super Admin Console</h2>
             <p>
-              Review company registrations, allocate license seats, manage
-              tenant access, and handle support escalations.
+              Manage companies, license seats, access and support.
             </p>
           </div>
           <div className="platform-admin-actions">
