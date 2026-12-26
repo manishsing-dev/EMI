@@ -1,4 +1,4 @@
-import { Camera, Check, Download, FileText, Link2, UserMinus } from "lucide-react";
+import { Camera, Check, ChevronRight, Download, FileText, Link2, UserMinus } from "lucide-react";
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { EmptyState, StatusBadge } from "../../../design-system";
 import { Archive } from "../../data/pages/archive";
@@ -87,7 +87,34 @@ export function WorkersPage({
   }
 
   return (
-    <section className="directory customers workers-shell">
+    <section className="directory customers workers-shell workers-directory">
+      <div role="region" className="workers-kpi-strip workers-directory-summary" aria-label="Workers summary">
+        <div className="workers-kpi-card" data-tone="neutral">
+          <span>Total</span>
+          <strong className="ds-numeric">{items.length}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="warning">
+          <span>Active</span>
+          <strong className="ds-numeric">{activeCount}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="success">
+          <span>Completed</span>
+          <strong className="ds-numeric">{completedCount}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="danger">
+          <span>Overdue</span>
+          <strong className="ds-numeric">{overdueCount}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone={totalPending > 0 ? "danger" : "success"}>
+          <span>Pending</span>
+          <strong className="ds-numeric">{money(totalPending)}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="info">
+          <span>Collected</span>
+          <strong className="ds-numeric">{totalRepayment > 0 ? `${collectionPct}%` : "—"}</strong>
+        </div>
+      </div>
+
       <div className="workers-main">
         <div className="workers-filter-bar" role="region" aria-label="Workers filters">
           {customerDirectory.controls}
@@ -126,9 +153,9 @@ export function WorkersPage({
           ) : (
             <div className="workers-card-grid">
               {items.map((c) => {
-                const status = String(c.tags.at(-1) || "No agreement");
+                const hasAgreement = Number(c.count || 0) > 0;
+                const status = hasAgreement ? String(c.tags.at(-1) || "Active") : "No agreement";
                 const checked = selectedCustomers.includes(c.id);
-                const avatarTone = Number(String(c.phone || "").slice(-2)) % 5;
                 const paidAmt = Number(c.totalPaid || 0);
                 const totalAmt = Number(c.totalRepayment || c.outstanding || 0);
                 const pct = totalAmt > 0 ? Math.min(100, Math.round((paidAmt / totalAmt) * 100)) : 0;
@@ -148,17 +175,10 @@ export function WorkersPage({
                       <div className="worker-rect-thumb">
                         <span
                           aria-hidden="true"
-                          className={`worker-rect-avatar a${Number.isNaN(avatarTone) ? 0 : avatarTone}`}
+                          className="worker-rect-avatar"
                         >
                           {initials(c.name)}
                         </span>
-                        <label className="worker-rect-check" aria-label={`Select ${c.name}`}>
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e) => toggleSelect(c.id, e.target.checked)}
-                          />
-                        </label>
                       </div>
 
                       <div className="worker-rect-body">
@@ -172,12 +192,14 @@ export function WorkersPage({
                               {c.name}
                             </button>
                           </h3>
+                          {hasAgreement && (
                           <strong
                             className="worker-rect-amount ds-numeric"
                             data-has-due={c.outstanding > 0 ? "true" : "false"}
                           >
                             {c.outstanding > 0 ? money(c.outstanding) : "Settled"}
                           </strong>
+                          )}
                         </div>
                         <p className="worker-rect-contact">
                           <span className="ds-mono">{mask(c.phone)}</span>
@@ -200,11 +222,19 @@ export function WorkersPage({
                         </p>
                         <div className="worker-rect-status">
                           <StatusBadge status={status} />
-                          <span className="worker-rect-due">{dueLabel}</span>
+                          {hasAgreement && <span className="worker-rect-due">{dueLabel}</span>}
                         </div>
                       </div>
+                      <label className="worker-rect-check" aria-label={`Select ${c.name}`}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => toggleSelect(c.id, e.target.checked)}
+                          />
+                        </label>
                     </div>
 
+                    {hasAgreement && (
                     <div className="worker-progress-block">
                       <div className="worker-progress-label">
                         <span>Repayment progress</span>
@@ -219,13 +249,14 @@ export function WorkersPage({
                       </div>
                     </div>
 
+                    )}
                     <div className="worker-card-footer">
                       <button
                         type="button"
-                        className="primary worker-view-btn"
+                        className="worker-view-btn worker-profile-link"
                         onClick={() => setProfileCustomer({ row: c, tab: "details" })}
                       >
-                        View profile
+                        View profile <ChevronRight size={16} aria-hidden="true" />
                       </button>
                       {showActions && (
                         <button
@@ -289,7 +320,8 @@ export function WorkersPage({
               </thead>
               <tbody>
                 {items.map((c) => {
-                  const status = String(c.tags.at(-1) || "No agreement");
+                  const hasAgreement = Number(c.count || 0) > 0;
+                  const status = hasAgreement ? String(c.tags.at(-1) || "Active") : "No agreement";
                   const checked = selectedCustomers.includes(c.id);
                   const avatarTone = Number(String(c.phone || "").slice(-2)) % 5;
                   const dueLabel = c.outstanding > 0
@@ -340,7 +372,7 @@ export function WorkersPage({
                       </td>
                       <td data-title="Pending" className="ds-align-right">
                         <span className="cust-stack">
-                          <strong className="cust-amount ds-numeric">{money(c.outstanding)}</strong>
+                          <strong className="cust-amount ds-numeric">{hasAgreement ? money(c.outstanding) : "—"}</strong>
                           <small className="cust-sub">{dueLabel}</small>
                         </span>
                       </td>
@@ -400,32 +432,7 @@ export function WorkersPage({
         {customerDirectory.footer}
       </div>
 
-      <div role="region" className="workers-kpi-strip" aria-label="Workers summary">
-        <div className="workers-kpi-card" data-tone="neutral">
-          <span>Total</span>
-          <strong className="ds-numeric">{items.length}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone="warning">
-          <span>Active</span>
-          <strong className="ds-numeric">{activeCount}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone="success">
-          <span>Completed</span>
-          <strong className="ds-numeric">{completedCount}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone="danger">
-          <span>Overdue</span>
-          <strong className="ds-numeric">{overdueCount}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone={totalPending > 0 ? "danger" : "success"}>
-          <span>Pending</span>
-          <strong className="ds-numeric">{money(totalPending)}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone="info">
-          <span>Collected</span>
-          <strong className="ds-numeric">{collectionPct}%</strong>
-        </div>
-      </div>
+
 
       {profileCustomer && (
         <WorkerProfileDialog

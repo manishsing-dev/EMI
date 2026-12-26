@@ -88,6 +88,27 @@ export async function checkDirectoryControls(page) {
     await page.setViewportSize({ ...phone, width });
     const tools = page.locator(".directory-tools");
     assert.ok(await tools.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    const summary = page.locator(".workers-directory-summary");
+    const directory = page.locator(".workers-directory .workers-main");
+    if (await summary.count()) {
+      const metrics = await summary.boundingBox();
+      const records = await directory.boundingBox();
+      assert.ok(metrics && records && metrics.y + metrics.height <= records.y, "KPI summary precedes directory");
+      assert.ok(await summary.locator(".workers-kpi-card").first().evaluate(el =>
+        getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"), "KPI cells stay transparent");
+      const cards = directory.locator(".worker-card-rect");
+      if (await cards.count()) {
+        const first = cards.first();
+        const avatar = await first.locator(".worker-rect-avatar").boundingBox();
+        const select = await first.locator(".worker-rect-check").boundingBox();
+        assert.ok(avatar && select && avatar.x + avatar.width <= select.x, "Selection never overlays avatar");
+        const noAgreement = directory.locator('.worker-card-rect[data-status="No agreement"]');
+        if (await noAgreement.count()) {
+          assert.equal(await noAgreement.first().locator(".worker-progress-block").count(), 0);
+          assert.equal(await noAgreement.first().getByText("Settled", { exact: true }).count(), 0);
+        }
+      }
+    }
     for (const label of ["Filter by status", "Sort records"]) {
       const select = tools.getByLabel(label);
       const box = await select.boundingBox();
