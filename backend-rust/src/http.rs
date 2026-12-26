@@ -5,7 +5,7 @@ use axum::{
     extract::{Path, Request, State},
     http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, header},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{any, get, post},
 };
 use futures_util::StreamExt;
 use reqwest::{Client, redirect::Policy};
@@ -77,6 +77,9 @@ pub fn router(state: AppState) -> Router {
         // authoritative transactional/security boundary; no client supplied SQL.
         .route("/api/v1/workspaces/{shop}/snapshot", get(snapshot))
         .route("/api/v1/workspaces/{shop}/payments/cash", post(cash_payment))
+        .route("/api/v1/rpc/{name}", post(native_rpc))
+        .route("/api/v1/{domain}/rpc/{name}", post(native_domain_rpc))
+        .route("/rest/v1/rpc/{name}", any(legacy_rpc))
         .route("/realtime/v1/websocket", get(realtime::websocket))
         .fallback(bridge)
         .layer(cors)
@@ -242,6 +245,7 @@ fn native_response(result:Result<Value,crate::domain::DomainError>)->Response{
     match result {
         Ok(value)=>Json(value).into_response(),
         Err(crate::domain::DomainError::Unauthorized)=>error(StatusCode::UNAUTHORIZED,"authorization_required"),
+        Err(crate::domain::DomainError::Plan(plan))=>rpc_plan_error(plan,false),
         Err(crate::domain::DomainError::Database(err))=>{
             let code=err.as_database_error().and_then(|e|e.code());
             match code.as_deref(){
@@ -291,6 +295,74 @@ async fn cash_payment(State(state): State<AppState>, Path(shop): Path<Uuid>, hea
     rpc(&state,headers,"post_cash",json!({
         "p_shop":shop,"p_loan":payment.loan,"p_amount":payment.amount_paise,"p_ref":reference
     })).await
+}
+
+fn rpc_plan_error(plan:crate::rpc_catalog::PlanError,legacy:bool)->Response{
+    use crate::rpc_catalog::PlanError;
+    let (status,code,message)=match plan{
+        PlanError::NotFound=>(StatusCode::NOT_FOUND,"PGRST202","RPC not found"),
+        PlanError::Forbidden=>(StatusCode::FORBIDDEN,"42501","Permission denied"),
+        PlanError::InvalidArguments=>(StatusCode::BAD_REQUEST,"22023","Invalid RPC arguments"),
+        PlanError::Unsupported=>(StatusCode::NOT_IMPLEMENTED,"0A000","RPC shape unsupported"),
+        PlanError::Ambiguous=>(StatusCode::BAD_REQUEST,"PGRST203","Ambiguous RPC arguments"),
+    };
+    if legacy {(status,Json(json!({"code":code,"message":message,"details":null,"hint":null}))).into_response()}
+    else {(status,Json(json!({"error":code,"message":message}))).into_response()}
+}
+
+async fn invoke_native_rpc(state:&AppState, domain:Option<&str>, name:&str,
+                           headers:&HeaderMap,input:Value,legacy:bool)->Response{
+    let Some(native)=&state.native else{return error(StatusCode::SERVICE_UNAVAILABLE,"native_postgres_not_configured")};
+    if !origin_allowed(state,headers){return error(StatusCode::FORBIDDEN,"origin_not_allowed")}
+    if !credentials_allowed(headers){return error(StatusCode::BAD_REQUEST,"invalid_client_credentials")}
+    let api_key=headers.get("apikey").and_then(|v|v.to_str().ok());
+    let bearer=native_token(headers);
+    if headers.contains_key(header::AUTHORIZATION)&&bearer.is_none(){return error(StatusCode::UNAUTHORIZED,"authorization_required")}
+    let _permit=match state.http_slots.clone().try_acquire_owned(){Ok(permit)=>permit,Err(_)=>return error(StatusCode::SERVICE_UNAVAILABLE,"capacity_busy")};
+    match crate::modules::dispatch(native, domain, name, crate::modules::RpcCredentials { api_key, bearer }, input).await{
+        Ok(output)=>{
+            if legacy&&output.returns_void{StatusCode::NO_CONTENT.into_response()}
+            else{Json(output.value).into_response()}
+        }
+        Err(crate::domain::DomainError::Plan(plan))=>rpc_plan_error(plan,legacy),
+        Err(crate::domain::DomainError::Database(err)) if legacy=>{
+            // Preserve SQLSTATE for client classification, without leaking raw SQL,
+            // identities, lease tokens, account IDs or database error text.
+            let code=err.as_database_error().and_then(|e|e.code()).map(|c|c.into_owned()).unwrap_or_else(||"XX000".into());
+            let (status,message)=match code.as_str(){
+                "42501"=>(StatusCode::FORBIDDEN,"Permission denied"),
+                "23505"|"23503"=>(StatusCode::CONFLICT,"Conflicting record"),
+                "22023"|"23514"|"22P02"=>(StatusCode::BAD_REQUEST,"Invalid RPC arguments"),
+                "57014"|"55P03"=>(StatusCode::SERVICE_UNAVAILABLE,"Database busy"),
+                _=>(StatusCode::INTERNAL_SERVER_ERROR,"Database request failed"),
+            };
+            (status,Json(json!({"code":code,"message":message,"details":null,"hint":null}))).into_response()
+        }
+        Err(err)=>native_response(Err(err)),
+    }
+}
+async fn native_rpc(State(state):State<AppState>,Path(name):Path<String>,headers:HeaderMap,Json(input):Json<Value>)->Response{
+    invoke_native_rpc(&state,None,&name,&headers,input,false).await
+}
+async fn native_domain_rpc(State(state):State<AppState>,Path((domain,name)):Path<(String,String)>,headers:HeaderMap,Json(input):Json<Value>)->Response{
+    invoke_native_rpc(&state,Some(&domain),&name,&headers,input,false).await
+}
+async fn legacy_rpc(State(state):State<AppState>,Path(name):Path<String>,request:Request)->Response{
+    if !state.native.as_ref().is_some_and(|native|native.rpc_compat_enabled()){
+        return bridge(State(state),request).await;
+    }
+    let (parts,body)=request.into_parts();
+    // Opt-in compatibility interception supports plain JSON RPC POST only.
+    // Never silently ignore PostgREST filters, range or representation semantics.
+    if parts.method != Method::POST || parts.uri.query().is_some() || parts.headers.contains_key(header::RANGE) ||
+        parts.headers.contains_key("prefer") || parts.headers.contains_key("accept-profile") ||
+        parts.headers.contains_key("content-profile") ||
+        parts.headers.get(header::ACCEPT).and_then(|v|v.to_str().ok()).is_some_and(|v|!matches!(v,"application/json"|"*/*")) {
+        return error(StatusCode::NOT_IMPLEMENTED,"native_rpc_requires_plain_json_post");
+    }
+    let bytes=match to_bytes(body,state.api_body_limit).await{Ok(bytes)=>bytes,Err(_)=>return error(StatusCode::PAYLOAD_TOO_LARGE,"payload_too_large_or_incomplete")};
+    let input=if bytes.is_empty(){json!({})}else{match serde_json::from_slice::<Value>(&bytes){Ok(v)=>v,Err(_)=>return error(StatusCode::BAD_REQUEST,"invalid_json")}};
+    invoke_native_rpc(&state,None,&name,&parts.headers,input,true).await
 }
 
 #[cfg(test)]

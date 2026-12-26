@@ -136,7 +136,14 @@ impl Config {
                 let key_bytes=std::fs::read(key_file).map_err(|_|"public JWKS unavailable")?;
                 if key_bytes.len()>65536 {return Err("public JWKS too large".into());}
                 let jwks=serde_json::from_slice(&key_bytes).map_err(|_|"public JWKS invalid")?;
-                Some(crate::domain::NativeConfig{database:options,jwks,issuer:required("EMI_AUTH_ISSUER")?,audience:required("EMI_AUTH_AUDIENCE")?})
+                let native_public_key=required("EMI_NATIVE_PUBLIC_KEY")?;
+                if !native_public_key.starts_with("sb_publishable_") || !native_public_key.chars().all(|c|c.is_ascii_alphanumeric()||c=='_'||c=='-') {
+                    return Err("native RPC requires a public client key".into());
+                }
+                let native_rpc_compat=match env::var("EMI_RPC_MODE").unwrap_or_else(|_|"bridge".into()).as_str(){
+                    "bridge"=>false,"native"=>true,_=>return Err("EMI_RPC_MODE must be bridge or native".into()),
+                };
+                Some(crate::domain::NativeConfig{database:options,jwks,issuer:required("EMI_AUTH_ISSUER")?,audience:required("EMI_AUTH_AUDIENCE")?,native_public_key,native_rpc_compat})
             }
             _=>return Err("EMI_DOMAIN_MODE must be bridge or postgres".into()),
         };

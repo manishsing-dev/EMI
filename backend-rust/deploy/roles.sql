@@ -13,6 +13,6 @@ begin
 end $$;
 -- For PostgreSQL 16+, INHERIT FALSE prevents direct authenticated data access
 -- until application code explicitly performs a transaction-local SET ROLE.
-grant authenticated to emiguard_native_api with inherit false, set true;
+grant authenticated, anon to emiguard_native_api with inherit false, set true;
 -- No table grants, no service role, no superuser. PostgreSQL catalog queries
 -- used by readiness do not need access to tenants' business records.

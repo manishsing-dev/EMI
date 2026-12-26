@@ -1,4 +1,7 @@
-use sqlx::{PgPool, postgres::{PgConnectOptions, PgPoolOptions}};
+use sqlx::{
+    PgPool,
+    postgres::{PgConnectOptions, PgPoolOptions},
+};
 use std::time::Duration;
 
 // Critical PostgreSQL contracts; absence is a deployment-readiness failure,
@@ -23,7 +26,7 @@ pub async fn pool(options: PgConnectOptions, max: u32) -> Result<PgPool, sqlx::E
 }
 
 /// Verify production does not accidentally use a data or administrative role.
-pub async fn readiness_role_safe(pool:&PgPool)->bool{
+pub async fn readiness_role_safe(pool: &PgPool) -> bool {
     matches!(sqlx::query_scalar::<_,bool>(
         "select not r.rolsuper and not r.rolbypassrls and not r.rolcreatedb and not r.rolcreaterole
          and not exists(select 1 from pg_roles x where (x.rolsuper or x.rolbypassrls or x.rolname in ('authenticated','service_role'))
@@ -35,7 +38,10 @@ pub async fn readiness_role_safe(pool:&PgPool)->bool{
 /// The gateway has a least-privilege readiness connection, not a service role.
 /// All existing tenant/business writes use validated PostgREST/RLS contracts.
 pub async fn ready(pool: &PgPool) -> bool {
-    let expected = REQUIRED_FUNCTIONS.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
+    let expected = REQUIRED_FUNCTIONS
+        .iter()
+        .map(|name| (*name).to_owned())
+        .collect::<Vec<_>>();
     let result = tokio::time::timeout(Duration::from_secs(3),
         sqlx::query_scalar::<_, i64>(
             "select count(*) from unnest($1::text[]) required(signature) where to_regprocedure(required.signature) is null"
