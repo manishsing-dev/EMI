@@ -889,22 +889,33 @@ export function DeviceFinancing({
           <Shield />
         </span>
         <div>
-          <h2>Device control centre</h2>
+          <h2>{corporateMdmProfile ? "Company device fleet" : "Device control centre"}</h2>
           <p>
-            Self-managed Android Device Owner controls with RBI-2026 guardrails (no 3rd-party lock SaaS).
+            {corporateMdmProfile
+              ? "Manage enrolled company devices — Lock, Unlock, Ring, Locate, and Lost/Recovered status."
+              : "Self-managed Android Device Owner controls with RBI-2026 guardrails (no 3rd-party lock SaaS)."}
           </p>
         </div>
         <span className="financing-status">
-          {api ? "RBI-2026 rules active" : "Local simulation"}
+          {corporateMdmProfile ? "Safety Guard MDM" : api ? "RBI-2026 rules active" : "Local simulation"}
         </span>
       </section>
 
       <section className="financing-rules">
         <ShieldCheck size={18} aria-hidden="true" />
         <p>
-          <strong>Customer assistance</strong> · The customer controls local ringing and one-time
-          location sharing from Support on their phone. This console cannot request coordinates.
-          Device restrictions require 30+/60+ DPD and formal notices. A payment status never confirms device execution.
+          {corporateMdmProfile ? (
+            <>
+              <strong>Company asset controls</strong> · Select any device below to apply Partial lock,
+              Full lock, Unlock, Ring, Live location, or Lost/Recovered mode. Actions wake enrolled devices via push.
+            </>
+          ) : (
+            <>
+              <strong>Customer assistance</strong> · The customer controls local ringing and one-time
+              location sharing from Support on their phone. This console cannot request coordinates.
+              Device restrictions require 30+/60+ DPD and formal notices. A payment status never confirms device execution.
+            </>
+          )}
         </p>
         <div className="financing-hero-actions">
           <button type="button" className="outline" onClick={() => setShowQr((v) => !v)}>
@@ -1054,24 +1065,58 @@ export function DeviceFinancing({
         </section>
       )}
 
-      <div className="financing-kpis">
-        <div><span>0 DPD (Current)</span><strong>{counts.current}</strong></div>
-        <div><span>1–29 DPD</span><strong>{counts.dpd1to29}</strong></div>
-        <div><span>30–59 DPD</span><strong>{counts.dpd30to59}</strong></div>
-        <div><span>60+ DPD</span><strong>{counts.dpd60plus}</strong></div>
-        <div>
-          <span>SLA breaches</span>
-          <strong className={counts.slaBreached ? "financing-breach" : ""}>
-            {counts.slaBreached}
-          </strong>
+      {corporateMdmProfile ? (
+        <div className="financing-kpis">
+          <div><span>Total devices</span><strong>{visible.length}</strong></div>
+          <div>
+            <span>Recent check-in</span>
+            <strong>
+              {visible.filter((r) => {
+                const ts = Date.parse(r.latest_heartbeat?.recorded_at ?? "");
+                return Number.isFinite(ts) && nowMs - ts >= -60_000 && nowMs - ts <= 1_800_000;
+              }).length}
+            </strong>
+          </div>
+          <div>
+            <span>Locked / Restricted</span>
+            <strong>
+              {visible.filter((r) =>
+                r.latest_heartbeat?.applied_state === "PARTIAL_RESTRICTED" ||
+                r.latest_heartbeat?.applied_state === "FULL_RESTRICTED",
+              ).length}
+            </strong>
+          </div>
+          <div>
+            <span>Unlocked</span>
+            <strong>
+              {visible.filter((r) => r.latest_heartbeat?.applied_state === "ACTIVE_UNRESTRICTED").length}
+            </strong>
+          </div>
+          <div>
+            <span>Released</span>
+            <strong>{visible.filter((r) => r.compliance_state === "RELEASED_COMPLETED").length}</strong>
+          </div>
         </div>
-        <div>
-          <span>Statutory SLA tracker</span>
-          <strong>₹{counts.liabilityInr}</strong>
+      ) : (
+        <div className="financing-kpis">
+          <div><span>0 DPD (Current)</span><strong>{counts.current}</strong></div>
+          <div><span>1–29 DPD</span><strong>{counts.dpd1to29}</strong></div>
+          <div><span>30–59 DPD</span><strong>{counts.dpd30to59}</strong></div>
+          <div><span>60+ DPD</span><strong>{counts.dpd60plus}</strong></div>
+          <div>
+            <span>SLA breaches</span>
+            <strong className={counts.slaBreached ? "financing-breach" : ""}>
+              {counts.slaBreached}
+            </strong>
+          </div>
+          <div>
+            <span>Statutory SLA tracker</span>
+            <strong>₹{counts.liabilityInr}</strong>
+          </div>
         </div>
-      </div>
+      )}
 
-      {slaRows.length > 0 && (
+      {!corporateMdmProfile && slaRows.length > 0 && (
         <section className="panel">
           <div className="financing-panel-title">
             <h2>1-Hour Unlock SLA Watchdog (Manual UPI / Cash Verification)</h2>
