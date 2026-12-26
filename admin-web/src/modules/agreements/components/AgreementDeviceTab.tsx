@@ -14,6 +14,7 @@ type SaleTab =
   | "overview"
   | "payments"
   | "device"
+  | "enrollment"
   | "guarantors"
   | "customer"
   | "documents"
@@ -21,6 +22,7 @@ type SaleTab =
   | "activity";
 
 interface AgreementDeviceTabProps {
+  mode: "device" | "enrollment";
   current: Row;
   clerk: boolean;
   owner: boolean;
@@ -69,6 +71,7 @@ function mapLifecycleTone(tone: string): Tone {
 }
 
 export function AgreementDeviceTab({
+  mode,
   current,
   clerk,
   owner,
@@ -151,8 +154,14 @@ export function AgreementDeviceTab({
   }
 
   return (
-    <div className="sale-module-stack">
-      {!clerk && showSaleDevice && (
+    <div className={mode === "device" ? "sale-module-stack agreement-device-actions" : "sale-module-stack agreement-enrollment-workspace"}>
+      {mode === "device" && clerk && (
+        <section className="agreement-card" aria-label="Device controls">
+          <h3>Device controls</h3>
+          <p className="ds-caption">Device operations require authorized staff access.</p>
+        </section>
+      )}
+      {mode === "device" && !clerk && showSaleDevice && (
         <div id="sale-device">
           <DeviceFinancing
             key={current.id}
@@ -171,6 +180,7 @@ export function AgreementDeviceTab({
         </div>
       )}
 
+      {mode === "enrollment" && (
       <section id="sale-enrollment" className="agreement-card" aria-label="Device enrollment">
         <div className="agreement-card-head">
           <div className="agreement-card-title-group">
@@ -294,6 +304,7 @@ export function AgreementDeviceTab({
           />
         )}
       </section>
+      )}
     </div>
   );
 }

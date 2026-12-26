@@ -53,8 +53,16 @@ export function CorporateWorkspaceSection({
 }: CorporateWorkspaceSectionProps) {
   const tabsId = useId();
   const sb = connectHosted();
-  if (!sb) return null;
   const activeTab = singleSection ?? corpTab;
+  if (!sb) {
+    if (!singleSection || singleSection === "setup") return null;
+    return (
+      <section className="panel settings-card" aria-label={CORP_TABS.find(t => t.key === activeTab)?.label}>
+        <h2>{CORP_TABS.find(t => t.key === activeTab)?.label}</h2>
+        <p className="ds-caption">This section requires a connected company workspace. No live records are available in local simulation.</p>
+      </section>
+    );
+  }
 
   const content = (
     <>

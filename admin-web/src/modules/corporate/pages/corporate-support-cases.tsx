@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  LoadingIndicator,
   StatusBadge,
 } from "../../../design-system";
 import type { connect } from "../../../shared/lib/hosted";
@@ -43,7 +44,7 @@ export function CorporateSupportCases({
         p_platform: platform,
       });
       if (!current) return;
-      if (result.error) setCases(null);
+      if (result.error) { setCases(null); setError("Could not load support cases. Check connection and access."); }
       else setCases(result.data);
     })();
     return () => {
@@ -104,7 +105,7 @@ export function CorporateSupportCases({
     }
   }
 
-  if (!cases) return null;
+  if (!cases) return <section className="panel corp-card" aria-label="Support cases">{error ? <AlertBanner tone="danger">{error}</AlertBanner> : <LoadingIndicator label="Loading support cases…" />}</section>;
 
   return (
     <section className="panel corp-card corp-support-cases">

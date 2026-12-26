@@ -64,7 +64,7 @@ export function Staff({
         </div>
 
         <div className="scroll">
-          <table className="admin-table">
+          <table className="admin-table settings-staff-table">
             <thead>
               <tr>
                 <th>Account email</th>
@@ -75,14 +75,14 @@ export function Staff({
             <tbody>
               {people.map((p) => (
                 <tr key={p.account}>
-                  <td className="u-wrap">{p.email}</td>
-                  <td>
+                  <td data-label="Account" className="u-wrap">{p.email}</td>
+                  <td data-label="Role">
                     <StatusBadge
                       status={p.staff_role === "owner" ? "Active" : "Pending"}
                       label={p.staff_role}
                     />
                   </td>
-                  <td className="u-text-right">
+                  <td data-label="Action" className="u-text-right">
                     {p.staff_role !== "owner" ? (
                       <button
                         type="button"

@@ -553,3 +553,177 @@
   }
 }
 .app dialog.agreement-route-page[open]::-webkit-scrollbar { display: none; }
+
+/* Dedicated enrollment and device-operation surfaces share the same compact
+   row rhythm; action availability and credential handling stay in their
+   original components. */
+.app .agreement-modal.agreement-workspace {
+  .agreement-card-title-group {
+    justify-items: start;
+    align-items: start;
+  }
+  .agreement-card-title-group h3 {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+  .agreement-customer-verification .terms-grid {
+    grid-template-columns: minmax(0, 1fr);
+    border: 0;
+    background: transparent;
+    gap: 0;
+  }
+  .agreement-customer-verification .terms-grid > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-block-end: var(--border-width) solid var(--border-subtle);
+  }
+  .agreement-customer-verification .terms-grid > div > span {
+    text-align: end;
+    min-width: 0;
+  }
+  .agreement-customer-verification .agreement-card-actions {
+    justify-content: start;
+  }
+  .agreement-customer-verification .agreement-card-actions > button {
+    width: 100%;
+    justify-content: center;
+  }
+  .agreement-enrollment-workspace #sale-enrollment .qr-hub {
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+  .agreement-enrollment-workspace .qr-hub-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .agreement-enrollment-workspace .qr-hub-empty {
+    min-height: auto;
+    padding: var(--space-4) var(--space-3);
+    background: var(--bg-surface-subtle);
+  }
+  .agreement-enrollment-workspace .qr-hub-tabs.ds-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .agreement-enrollment-workspace .qr-hub-tabs.ds-tabs::-webkit-scrollbar { display: none; }
+  .agreement-enrollment-workspace .qr-hub-tabs.ds-tabs > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .agreement-enrollment-workspace .qr-steps {
+    line-height: var(--p-leading-snug);
+    font-size: var(--type-body-sm);
+    gap: var(--space-2);
+  }
+  .agreement-device-actions .financing-detail.is-embedded {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .agreement-device-actions :is(.quick-control-strip, .device-more-details) {
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    padding: var(--space-3);
+    min-width: 0;
+  }
+  .agreement-device-actions .quick-control-strip-head {
+    align-items: flex-start;
+    gap: var(--space-1);
+    flex-wrap: wrap;
+  }
+  .agreement-device-actions .quick-control-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .agreement-device-actions .quick-control-actions button {
+    min-width: 0;
+    min-height: var(--control-touch-height);
+    white-space: normal;
+    justify-content: start;
+    text-align: start;
+  }
+  .agreement-device-actions .quick-control-actions svg {
+    flex: none;
+  }
+  .agreement-device-actions .compact-status-grid > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 768px) {
+    .agreement-device-actions .quick-control-actions {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .agreement-device-actions .compact-status-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+    }
+    .agreement-device-actions .compact-status-grid > div {
+      border: 0;
+      border-radius: 0;
+      border-block-end: var(--border-width) solid var(--border-subtle);
+      padding: var(--space-2);
+      background: transparent;
+    }
+    .enrollment-stepper {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+    }
+    .enrollment-stepper .wizard-step {
+      flex-direction: row;
+      justify-content: flex-start;
+      align-items: center;
+      text-align: start;
+      gap: var(--space-2);
+      min-height: var(--control-touch-height);
+      font-size: var(--type-body-sm);
+    }
+    .enrollment-stepper .wizard-step-num { flex: none; }
+    .agreement-card-head { flex-wrap: wrap; align-items: flex-start; }
+    .agreement-card-head .agreement-card-title-group { flex: 1 1 100%; }
+    .agreement-meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: flex-start;
+    }
+  }
+}
+
+
+/* On drill-down tabs retain identity and balance but give the active workflow
+   the space otherwise consumed by the overview summary. */
+.app .agreement-modal.agreement-workspace .agreement-hero[data-compact="true"] {
+  .agreement-hero-feature { gap: var(--space-2); }
+  .agreement-balance-wrap {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .agreement-balance { font-size: var(--type-amount-md); }
+  .agreement-progress-meta,
+  .agreement-progress-track,
+  .agreement-status-disclosure { display: none; }
+}
+.app dialog.agreement-route-page[open] .sale-workspace-tabs {
+  position: sticky;
+  top: calc(var(--control-touch-height) + var(--space-4));
+  z-index: var(--z-sticky);
+  background: var(--bg-surface-subtle);
+}

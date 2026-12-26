@@ -90,7 +90,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
   const [compact, setCompact] = useState(localStorage.navCompact === "yes");
   const [savingSale, setSavingSale] = useState(false);
   const [saleView, setSaleView] = useState<"sales" | "incidents" | "returns">("sales");
-  const [saleTab, setSaleTab] = useState<"overview" | "payments" | "device" | "guarantors" | "customer" | "documents" | "actions" | "activity">("overview");
+  const [saleTab, setSaleTab] = useState<"overview" | "payments" | "device" | "enrollment" | "guarantors" | "customer" | "documents" | "actions" | "activity">("overview");
   const [paymentsView, setPaymentsView] = useState<"schedule" | "history">("schedule");
   const [releaseWizardOpen, setReleaseWizardOpen] = useState(false);
   const [voidWizardOpen, setVoidWizardOpen] = useState(false);

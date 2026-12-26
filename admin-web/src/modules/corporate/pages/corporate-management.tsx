@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  LoadingIndicator,
 } from "../../../design-system";
 import type { connect } from "../../../shared/lib/hosted";
 
@@ -43,7 +44,10 @@ export function CorporateManagement({
       const response = await client.rpc("corporate_management_requests", {
         p_company: company,
       });
-      if (current && !response.error) setRequests(response.data);
+      if (current) {
+        if (response.error) setError("Could not load management requests. Check connection and access.");
+        else setRequests(response.data);
+      }
     })();
     return () => {
       current = false;
@@ -92,7 +96,7 @@ export function CorporateManagement({
     }
   }
 
-  if (!requests) return null;
+  if (!requests) return <section className="panel corp-card" aria-label="Device policy">{error ? <AlertBanner tone="danger">{error}</AlertBanner> : <LoadingIndicator label="Loading management requests…" />}</section>;
 
   return (
     <div className="u-stack-md">

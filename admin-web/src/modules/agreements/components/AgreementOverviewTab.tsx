@@ -117,12 +117,8 @@ export function AgreementOverviewTab({
         <section className="agreement-card" aria-label="Device enrollment progress">
           <div className="agreement-card-head">
             <div className="agreement-card-title-group">
-              <h3>
-                Device enrollment
-                <Badge tone={mapLifecycleTone(lifecycle.tone)} dot>
-                  {lifecycle.label}
-                </Badge>
-              </h3>
+              <h3>Device enrollment</h3>
+              <Badge tone={mapLifecycleTone(lifecycle.tone)} dot>{lifecycle.label}</Badge>
               <p className="ds-caption">{lifecycle.summary}</p>
             </div>
             <div className="agreement-card-actions">
@@ -132,7 +128,7 @@ export function AgreementOverviewTab({
                 leftIcon={<Smartphone size={14} />}
                 onClick={onOpenDevice}
               >
-                Open device
+                Open enrollment
               </Button>
             </div>
           </div>

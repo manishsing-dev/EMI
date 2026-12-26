@@ -600,7 +600,7 @@ try {
       // EMIA-034: Agreement MUST stay Pending Scan until a real post-save QR session is issued.
       const [{ enrollment_status }] = await rows("select enrollment_status from agreements where shop=$1", [shop]);
       assert.equal(enrollment_status, "pending_scan");
-      await form.getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Device", exact: true }).click();
+      await form.getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Enrollment QR", exact: true }).click();
       await form.locator("#sale-enrollment").getByText("Not enrolled", {exact:true}).waitFor();
       await form.getByRole("tab", {name:"Actions",exact:true}).click();
       await form.getByRole("button", {name:/Return or replace/}).click();
@@ -620,7 +620,7 @@ try {
       await click("Security incidents");
       await page.getByRole("cell", {name:"Recovery recorded",exact:true}).waitFor();
       await click("Open sale");
-      await form.getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Device", exact: true }).click();
+      await form.getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Enrollment QR", exact: true }).click();
       const pairingTabs = form.getByRole("tablist", { name: "QR pairing modes" });
       await pairingTabs.getByRole("tab", { name: "Customer app" }).click();
       await click("Create customer QR");

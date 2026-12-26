@@ -264,7 +264,7 @@ export function AgreementDetailsView(p: AgreementDetailsViewProps) {
               current={current}
               breakdown={breakdown}
               lifecycle={lifecycle}
-              onOpenDevice={() => handleSelectTab("device")}
+              onOpenDevice={() => handleSelectTab(current.sale_type === "cash" ? "device" : "enrollment")}
             />
           )}
 
@@ -282,8 +282,9 @@ export function AgreementDetailsView(p: AgreementDetailsViewProps) {
             />
           )}
 
-          {saleTab === "device" && (
+          {(saleTab === "device" || saleTab === "enrollment") && (
             <AgreementDeviceTab
+              mode={saleTab}
               current={current}
               clerk={clerk}
               owner={owner}
@@ -382,6 +383,7 @@ export function AgreementDetailsView(p: AgreementDetailsViewProps) {
                 copyAgreementShareUrl(current.id, saleTab, setLinkNotice)
               }
               onOpenDeviceTab={() => handleSelectTab("device")}
+              onOpenEnrollmentTab={() => handleSelectTab("enrollment")}
               onOpenReleaseWizard={handleOpenReleaseWizard}
               onOpenReturnModal={() => show("Return or replace device")}
               onManageGuarantor={() => handleSelectTab("guarantors")}

@@ -43,6 +43,7 @@ interface AgreementActionsTabProps {
   onExportStatement: () => void;
   onShareAgreementUrl: () => void;
   onOpenDeviceTab: () => void;
+  onOpenEnrollmentTab: () => void;
   onOpenReleaseWizard: () => void;
   onOpenReturnModal: () => void;
   onManageGuarantor: () => void;
@@ -77,6 +78,7 @@ export function AgreementActionsTab({
   onExportStatement,
   onShareAgreementUrl,
   onOpenDeviceTab,
+  onOpenEnrollmentTab,
   onOpenReleaseWizard,
   onOpenReturnModal,
   onManageGuarantor,
@@ -311,7 +313,7 @@ export function AgreementActionsTab({
               <button
                 type="button"
                 className="action-centre-item"
-                onClick={onOpenDeviceTab}
+                onClick={onOpenEnrollmentTab}
               >
                 <span className="action-centre-icon" aria-hidden="true">
                   <QrCode size={17} />
@@ -331,7 +333,7 @@ export function AgreementActionsTab({
                   <Smartphone size={17} />
                 </span>
                 <span className="action-centre-copy">
-                  <strong>Connection &amp; support</strong>
+                  <strong>Device actions</strong>
                   <span>Ring, locate, lock, or unlock</span>
                 </span>
               </button>
