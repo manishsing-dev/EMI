@@ -860,7 +860,7 @@ function ApplicationSession({
             {applications.map((application) => (
               <article key={application.id} className="corp-subcard">
                 <div className="u-flex-between">
-                  <div>
+                  <div style={{ minWidth: 0, display: "grid", gap: 4 }}>
                     <h3>{application.display_name}</h3>
                     <span className="ds-caption ds-mono">{application.id}</span>
                   </div>

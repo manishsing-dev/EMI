@@ -2246,7 +2246,7 @@ html:has(dialog[open]) { scrollbar-gutter: stable; }
 .app dialog { overscroll-behavior: contain; max-width: calc(100vw - 20px); overflow-wrap: anywhere; }
 .app dialog[aria-busy=true] { cursor: progress; }
 .app dialog:not(.wizard-dialog) { width: min(520px, 95vw); }
-.app dialog > .row:first-child { position: sticky; top: -24px; z-index: 5; padding-block: 12px; background: var(--card); }
+.app dialog > .row:first-child { position: sticky; top: 0; z-index: 20; padding-block: 12px; background: var(--bg-surface, var(--card)); border-bottom: 1px solid var(--border-subtle, var(--line)); }
 .app button { transition: background-color .14s, color .14s, box-shadow .14s; }
 .app button:disabled { cursor: not-allowed; }
 .app.dark { color-scheme: dark; }

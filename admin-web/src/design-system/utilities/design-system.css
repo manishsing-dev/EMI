@@ -172,9 +172,8 @@
    4. Unified Sale Workspace & Agreement Components
    -------------------------------------------------------------------------- */
 .sale-workspace-tabs {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-sticky);
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: nowrap;
   gap: var(--space-1-5);

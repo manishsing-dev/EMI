@@ -2959,6 +2959,27 @@
   grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app .qr-hub-side,
+.app .qr-credential-box,
+.app .qr-hub-stage {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .app .qr-hub-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app .qr-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
 }
 
 .app .qr-hub-frame,
@@ -3504,9 +3525,36 @@
 
 .app .sa-review-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
   align-items: end;
   gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app .sa-review-grid > *,
+.app .sa-review-grid label,
+.app .sa-review-grid input,
+.app .sa-review-grid select,
+.app .sa-review-grid button {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.app .sa-review-grid button.primary:not(.ds-btn),
+.app .sa-review-grid button[type="submit"] {
+  color: var(--color-action-primary-fg);
+  white-space: normal;
+}
+
+@media (max-width: 640px) {
+  .app .sa-review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app .sa-review-grid button {
+    width: 100%;
+  }
 }
 
 .app .sa-review-grid label {

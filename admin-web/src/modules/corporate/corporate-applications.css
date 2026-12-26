@@ -725,17 +725,48 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--bg-surface-subtle);
+  box-sizing: border-box;
+}
+
+.corp-subcard > *,
+.corp-subcard p,
+.corp-subcard dd,
+.corp-subcard code,
+.corp-subcard span,
+.corp-subcard a {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.corp-subcard .u-flex-between {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.corp-subcard .ds-mono {
+  display: block;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 .corp-subcard h3 {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+  display: block;
   margin: 0;
   font-size: var(--type-card-title);
+  overflow-wrap: anywhere;
 }
 
 /* Branding */
