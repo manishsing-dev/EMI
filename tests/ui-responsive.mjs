@@ -167,6 +167,14 @@ async function checkMobileTools(page, theme) {
   await search.clear();
   await page.getByRole("button", {name: "Assigned", exact:true}).click();
   await page.locator(".inv-compact-shell .worker-card").first().waitFor();
+  const inventoryCard = page.locator(".inventory-device-card").first();
+  const inventoryWidths = await inventoryCard.evaluate(el => ({
+    card: el.getBoundingClientRect().width,
+    button: el.querySelector("button").getBoundingClientRect().width,
+    panel: el.querySelector(".inventory-device-panel").getBoundingClientRect().width,
+  }));
+  assert.ok(inventoryWidths.button >= inventoryWidths.card - 4, "Inventory card button fills the full row");
+  assert.ok(inventoryWidths.panel >= inventoryWidths.card - 16, "Inventory inner panel fills the full row");
   const trigger = page.getByRole("button", {name: "Filters", exact:true});
   await trigger.click();
   const panel = page.getByRole("dialog", {name:"Inventory filters"});
@@ -442,6 +450,11 @@ try {
       .getByRole("tabpanel", { name: "Overview", exact: true })
       .waitFor();
     await checkView(page, "agreement", theme);
+    const agreementStatus = agreement.locator(".agreement-status-disclosure");
+    await agreementStatus.locator("summary").click();
+    assert.ok(await agreement.getByRole("region",{name:"Agreement metrics"}).isVisible());
+    await agreementStatus.locator("summary").click();
+    assert.ok(!await agreement.getByRole("region",{name:"Agreement metrics"}).isVisible());
     await agreementTabs.getByRole("tab", { name: /Payments/ }).click();
     await agreement.getByRole("tabpanel", { name: /Payments/ }).waitFor();
     await checkView(page, "agreement-payments", theme);
