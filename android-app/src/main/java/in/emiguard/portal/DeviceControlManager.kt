@@ -37,7 +37,7 @@ internal object DeviceControlManager {
      * Probes real OS and permission capabilities for honest device readiness reporting.
      * Never reports unverified or simulated capabilities as true.
      */
-    fun probeCapabilities(context: Context): org.json.JSONObject {
+    fun probeCapabilities(context: Context, verifiedCorporateAssignment: Boolean = false): org.json.JSONObject {
         val manager = dpm(context)
         val isOwner = runCatching { manager.isDeviceOwnerApp(context.packageName) }.getOrDefault(false)
         val lockPermitted = isOwner && runCatching { manager.isLockTaskPermitted(context.packageName) }.getOrDefault(false)
@@ -71,6 +71,18 @@ internal object DeviceControlManager {
             .put("battery_optimization_exempt", batteryExempt)
             .put("background_sync_ready", isOwner || batteryExempt)
             .put("amapi_linked", false)
+            .apply {
+                // Consumer builds never participate in corporate recovery readiness.
+                if (BuildConfig.IS_CORPORATE_MDM) {
+                    put("corporate_recovery_readiness", CorporateRecoveryPolicy.readiness(
+                        isCorporateBuild = true,
+                        verifiedCorporateAssignment = verifiedCorporateAssignment,
+                        isDeviceOwner = isOwner,
+                        apiSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
+                        frpEvidence = protection.getValue("frp_policy_active"),
+                    ).name)
+                }
+            }
     }
 
     /**
@@ -90,13 +102,7 @@ internal object DeviceControlManager {
             "adb_blocked" to restriction(UserManager.DISALLOW_DEBUGGING_FEATURES),
             "safe_boot_blocked" to restriction(UserManager.DISALLOW_SAFE_BOOT),
             "factory_reset_blocked" to restriction(UserManager.DISALLOW_FACTORY_RESET),
-            "frp_policy_active" to DeviceProtectionChecks.observe(owner, Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    val policy = manager.getFactoryResetProtectionPolicy(component)
-                    policy != null && policy.isFactoryResetProtectionEnabled &&
-                        policy.factoryResetProtectionAccounts.isNotEmpty()
-                } else false
-            },
+            "frp_policy_active" to CorporateRecoveryPolicy.observe(manager, component, owner),
         )
     }
 
@@ -442,13 +448,7 @@ internal object DeviceControlManager {
                 manager.setLockTaskPackages(component, emptyArray())
                 activity?.runCatching { stopLockTask() }
                 updateReminderNotification(context, false, "")
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    DeviceProtectionChecks.clearExistingEnterpriseFrp(
-                        supported = true,
-                        hasPolicy = { manager.getFactoryResetProtectionPolicy(component) != null },
-                        clear = { manager.setFactoryResetProtectionPolicy(component, null) },
-                    )
-                }
+                CorporateRecoveryPolicy.clearExistingPolicyBeforeRelease(manager, component)
                 manager.clearDeviceOwnerApp(context.packageName)
 
                 // Post-condition verification: confirm OS actually relinquished ownership.

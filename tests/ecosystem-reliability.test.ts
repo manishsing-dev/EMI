@@ -135,6 +135,7 @@ set demo.uid='${platformAdmin}';`,
             safe_boot_blocked: false,
             factory_reset_blocked: false,
             frp_policy_active: false,
+            corporate_recovery_readiness: "API_UNAVAILABLE",
             protection_probe_status: { adb_blocked: "INACTIVE", safe_boot_blocked: "INACTIVE", factory_reset_blocked: "INACTIVE", frp_policy_active: "UNAVAILABLE" },
           }),
         ],
@@ -148,6 +149,7 @@ set demo.uid='${platformAdmin}';`,
       assert.equal(evidence.safe_boot_blocked, false);
       assert.equal(evidence.factory_reset_blocked, false);
       assert.equal(evidence.frp_policy_active, false);
+      assert.equal(evidence.corporate_recovery_readiness, "API_UNAVAILABLE");
       assert.equal(evidence.protection_probe_status.frp_policy_active, "UNAVAILABLE");
 
       // Queue FULL_RESTRICT & RING_PHONE commands as owner A

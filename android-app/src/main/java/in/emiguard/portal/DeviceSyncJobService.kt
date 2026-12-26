@@ -275,7 +275,10 @@ class DeviceSyncJobService : JobService() {
                 runCatching {
                     val health = DeviceHealthCollector.collect(context)
                     repo.reportHealth(loanId, health, activeToken)
-                    val caps = DeviceControlManager.probeCapabilities(context)
+                    val caps = DeviceControlManager.probeCapabilities(
+                        context,
+                        verifiedCorporateAssignment = companyManaged && credentialKind == "enrolled_device",
+                    )
                     repo.reportCapabilities(loanId, caps, activeToken)
                 }
 
