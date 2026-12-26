@@ -39,6 +39,8 @@ internal enum class EmiThemeMode(val wire: String) {
     SYSTEM("system"),
     LIGHT("light"),
     DARK("dark"),
+    OCEAN("ocean"),
+    EDITORIAL("editorial"),
 }
 
 internal enum class EmiDensityMode(val wire: String) {
@@ -170,6 +172,62 @@ private val DarkScheme: ColorScheme = darkColorScheme(
     onErrorContainer = Color(0xFFFCA5A5),
 )
 
+private val OceanTokens = LightTokens.copy(
+    border = EmiGeneratedTokens.Ocean.border,
+    hero = EmiGeneratedTokens.Ocean.hero,
+    heroEnd = EmiGeneratedTokens.Ocean.accentBright,
+    onHero = EmiGeneratedTokens.Ocean.onHero,
+    heroMuted = EmiGeneratedTokens.Ocean.heroMuted,
+    brandAccent = EmiGeneratedTokens.Ocean.accentBright,
+    brandBright = EmiGeneratedTokens.Ocean.accentBright,
+    brandSoft = EmiGeneratedTokens.Ocean.accentSoft,
+    subtleSurface = EmiGeneratedTokens.Ocean.surfaceSubtle,
+    elevatedSurface = EmiGeneratedTokens.Ocean.surface,
+)
+private val OceanScheme = LightScheme.copy(
+    primary = EmiGeneratedTokens.Ocean.hero,
+    onPrimary = EmiGeneratedTokens.Ocean.onHero,
+    primaryContainer = EmiGeneratedTokens.Ocean.accentSoft,
+    onPrimaryContainer = EmiGeneratedTokens.Ocean.accentBright,
+    secondary = EmiGeneratedTokens.Ocean.accentBright,
+    background = EmiGeneratedTokens.Ocean.background,
+    onBackground = EmiGeneratedTokens.Ocean.textPrimary,
+    surface = EmiGeneratedTokens.Ocean.surface,
+    onSurface = EmiGeneratedTokens.Ocean.textPrimary,
+    surfaceVariant = EmiGeneratedTokens.Ocean.surfaceSubtle,
+    onSurfaceVariant = EmiGeneratedTokens.Ocean.textSecondary,
+    outline = EmiGeneratedTokens.Ocean.textMuted,
+    outlineVariant = EmiGeneratedTokens.Ocean.border,
+)
+
+private val EditorialTokens = LightTokens.copy(
+    border = EmiGeneratedTokens.Editorial.border,
+    hero = EmiGeneratedTokens.Editorial.hero,
+    heroEnd = EmiGeneratedTokens.Editorial.accentBright,
+    onHero = EmiGeneratedTokens.Editorial.onHero,
+    heroMuted = EmiGeneratedTokens.Editorial.heroMuted,
+    brandAccent = EmiGeneratedTokens.Editorial.accentBright,
+    brandBright = EmiGeneratedTokens.Editorial.accentBright,
+    brandSoft = EmiGeneratedTokens.Editorial.accentSoft,
+    subtleSurface = EmiGeneratedTokens.Editorial.surfaceSubtle,
+    elevatedSurface = EmiGeneratedTokens.Editorial.surface,
+)
+private val EditorialScheme = LightScheme.copy(
+    primary = EmiGeneratedTokens.Editorial.hero,
+    onPrimary = EmiGeneratedTokens.Editorial.onHero,
+    primaryContainer = EmiGeneratedTokens.Editorial.accentSoft,
+    onPrimaryContainer = EmiGeneratedTokens.Editorial.accentBright,
+    secondary = EmiGeneratedTokens.Editorial.accentBright,
+    background = EmiGeneratedTokens.Editorial.background,
+    onBackground = EmiGeneratedTokens.Editorial.textPrimary,
+    surface = EmiGeneratedTokens.Editorial.surface,
+    onSurface = EmiGeneratedTokens.Editorial.textPrimary,
+    surfaceVariant = EmiGeneratedTokens.Editorial.surfaceSubtle,
+    onSurfaceVariant = EmiGeneratedTokens.Editorial.textSecondary,
+    outline = EmiGeneratedTokens.Editorial.textMuted,
+    outlineVariant = EmiGeneratedTokens.Editorial.border,
+)
+
 /** Tabular numerals ("tnum") keep rupee values aligned; +2..4sp line-height prevents Hindi/Gujarati clipping. */
 private val EmiTypography = Typography(
     headlineLarge = TextStyle(
@@ -214,19 +272,27 @@ private val EmiShapes = Shapes(
 @Composable
 internal fun isDarkEffective(mode: EmiThemeMode): Boolean = when (mode) {
     EmiThemeMode.SYSTEM -> isSystemInDarkTheme()
-    EmiThemeMode.LIGHT -> false
+    EmiThemeMode.LIGHT, EmiThemeMode.OCEAN, EmiThemeMode.EDITORIAL -> false
     EmiThemeMode.DARK -> true
 }
 
 @Composable
 internal fun emiTokens(mode: EmiThemeMode): EmiSemanticColors =
-    if (isDarkEffective(mode)) DarkTokens else LightTokens
+    when(mode) {
+        EmiThemeMode.OCEAN -> OceanTokens
+        EmiThemeMode.EDITORIAL -> EditorialTokens
+        else -> if (isDarkEffective(mode)) DarkTokens else LightTokens
+    }
 
 @Composable
 internal fun EmiguardTheme(mode: EmiThemeMode = EmiThemeMode.SYSTEM, content: @Composable () -> Unit) {
     val dark = isDarkEffective(mode)
     MaterialTheme(
-        colorScheme = if (dark) DarkScheme else LightScheme,
+        colorScheme = when(mode) {
+            EmiThemeMode.OCEAN -> OceanScheme
+            EmiThemeMode.EDITORIAL -> EditorialScheme
+            else -> if (dark) DarkScheme else LightScheme
+        },
         typography = EmiTypography,
         shapes = EmiShapes,
         content = content,

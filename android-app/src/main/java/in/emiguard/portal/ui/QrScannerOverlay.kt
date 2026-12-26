@@ -55,6 +55,7 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 
 @Composable
 internal fun QrScannerOverlay(
@@ -73,15 +74,16 @@ internal fun QrScannerOverlay(
     var cameraError by remember { mutableStateOf<String?>(null) }
     var manualEntry by remember { mutableStateOf(false) }
     var manualCode by remember { mutableStateOf("") }
+    var invalidQr by remember { mutableStateOf(false) }
     var torchOn by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasPermission = granted
-        if (!granted) {
-            cameraError = "Camera permission is required to scan the QR code."
-        }
+        cameraError = if (granted) null else if (allowManualAgreementCode)
+            "Camera permission is needed to scan. You can enter the agreement code instead."
+        else "Camera permission is needed to scan. You can enter the activation details on the previous screen."
     }
 
     LaunchedEffect(Unit) {
@@ -135,6 +137,10 @@ internal fun QrScannerOverlay(
                         OutlinedTextField(
                             value = manualCode,
                             onValueChange = { manualCode = it.take(128) },
+                            isError = manualCode.isNotBlank() && `in`.emiguard.portal.CustomerInvitation.code(manualCode) == null,
+                            supportingText = {
+                                Text("Enter the customer agreement code, not a device activation code.", color = Color(0xFFB8BEC9))
+                            },
                             label = { Text("Agreement code") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
@@ -171,7 +177,8 @@ internal fun QrScannerOverlay(
                             colors = ButtonDefaults.buttonColors(containerColor = accentIndigo),
                             onClick = {
                                 cameraError = null
-                                permissionLauncher.launch(Manifest.permission.CAMERA)
+                                hasPermission = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                                if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
                             },
                         ) { Text("Try camera again", color = Color.White) }
                     }
@@ -190,10 +197,20 @@ internal fun QrScannerOverlay(
                     else -> {
                         Camera2QrPreview(
                             torchEnabled = torchOn,
+                            acceptText = { raw -> !allowManualAgreementCode || `in`.emiguard.portal.CustomerInvitation.code(raw) != null },
+                            onInvalid = { invalidQr = true },
                             onScanned = onScanned,
                             onError = { cameraError = it },
                         )
                         ScannerViewfinderOverlay(accent = accentIndigo)
+                        if (invalidQr) {
+                            Text(
+                                "This is not a customer agreement QR. Ask your shop for the correct code.",
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.align(Alignment.TopCenter).padding(12.dp).background(Color(0xCC11161F), RoundedCornerShape(10.dp)).padding(10.dp),
+                            )
+                        }
                         // Floating Torch Toggle
                         Surface(
                             onClick = { torchOn = !torchOn },
@@ -216,7 +233,7 @@ internal fun QrScannerOverlay(
                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, Color(0xFF374151)),
-                        onClick = { manualEntry = !manualEntry; manualCode = "" },
+                        onClick = { manualEntry = !manualEntry; manualCode = ""; invalidQr = false },
                     ) {
                         Text(if (manualEntry) "Use camera" else "Enter code", color = Color.White)
                     }
@@ -296,17 +313,33 @@ private fun ScannerViewfinderOverlay(accent: Color) {
     }
 }
 
+/**
+ * Keep portrait and landscape scan images proportional to the actual preview.
+ * Bound the longest edge so the camera loop never allocates full-screen captures.
+ */
+internal fun scanFrameSize(width: Int, height: Int, maxEdge: Int = 960): Pair<Int, Int>? {
+    if (width <= 0 || height <= 0 || maxEdge <= 0) return null
+    val scale = minOf(1.0, maxEdge.toDouble() / maxOf(width, height))
+    return (width * scale).roundToInt().coerceAtLeast(1) to
+        (height * scale).roundToInt().coerceAtLeast(1)
+}
+
 @SuppressLint("MissingPermission")
 @Composable
 private fun Camera2QrPreview(
     torchEnabled: Boolean,
+    acceptText: (String) -> Boolean,
+    onInvalid: () -> Unit,
     onScanned: (String) -> Unit,
     onError: (String) -> Unit,
 ) {
     val latestOnScanned by rememberUpdatedState(onScanned)
+    val latestAcceptText by rememberUpdatedState(acceptText)
+    val latestOnInvalid by rememberUpdatedState(onInvalid)
     val latestOnError by rememberUpdatedState(onError)
 
     val dispatched = remember { AtomicBoolean(false) }
+    val disposed = remember { AtomicBoolean(false) }
     val reader = remember {
         MultiFormatReader().apply {
             setHints(
@@ -322,6 +355,7 @@ private fun Camera2QrPreview(
     var captureSession by remember { mutableStateOf<CameraCaptureSession?>(null) }
     var previewSurface by remember { mutableStateOf<Surface?>(null) }
     var hasFlash by remember { mutableStateOf(false) }
+    var autofocusMode by remember { mutableStateOf(CaptureRequest.CONTROL_AF_MODE_OFF) }
     val bgThread = remember { HandlerThread("emiguard-qr-scan").apply { start() } }
     val bgHandler = remember { Handler(bgThread.looper) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
@@ -335,7 +369,7 @@ private fun Camera2QrPreview(
         runCatching {
             val req = cam.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(surface)
-                set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                set(CaptureRequest.CONTROL_AF_MODE, autofocusMode)
                 set(
                     CaptureRequest.FLASH_MODE,
                     if (torchEnabled) CameraMetadata.FLASH_MODE_TORCH else CameraMetadata.FLASH_MODE_OFF,
@@ -347,11 +381,13 @@ private fun Camera2QrPreview(
 
     DisposableEffect(Unit) {
         onDispose {
+            disposed.set(true)
             dispatched.set(true)
             runCatching { captureSession?.close() }
             runCatching { cameraDevice?.close() }
             captureSession = null
             cameraDevice = null
+            runCatching { previewSurface?.release() }
             previewSurface = null
             bgThread.quitSafely()
         }
@@ -361,54 +397,99 @@ private fun Camera2QrPreview(
         modifier = Modifier.fillMaxSize(),
         factory = { ctx ->
             val textureView = TextureView(ctx)
+            // Capture on the view thread, decode off-main. Reuse the bounded buffers
+            // and never schedule another capture until the previous decode finishes.
+            var frame: Bitmap? = null
+            var pixels = IntArray(0)
+            var scanInProgress = false
+            var surfaceGeneration = 0
+            fun reportError(message: String) {
+                mainHandler.post {
+                    if (!disposed.get() && !dispatched.get()) latestOnError(message)
+                }
+            }
             val scanRunnable = object : Runnable {
                 override fun run() {
-                    if (dispatched.get() || !textureView.isAvailable) return
-                    val bitmap: Bitmap? = runCatching { textureView.getBitmap(800, 450) }.getOrNull()
-                    if (bitmap != null) {
-                        val w = bitmap.width
-                        val h = bitmap.height
-                        val pixels = IntArray(w * h)
-                        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-                        bitmap.recycle()
-
-                        val source = RGBLuminanceSource(w, h, pixels)
-                        val binary = BinaryBitmap(HybridBinarizer(source))
-                        val result = runCatching { reader.decodeWithState(binary) }.getOrNull()
-                        reader.reset()
-
-                        val text = result?.text?.trim().orEmpty()
-                        if (text.isNotEmpty() && dispatched.compareAndSet(false, true)) {
-                            mainHandler.post { latestOnScanned(text) }
-                            return
-                        }
+                    if (disposed.get() || dispatched.get() || !textureView.isAvailable || scanInProgress || captureSession == null) return
+                    val size = scanFrameSize(textureView.width, textureView.height)
+                    if (size == null) {
+                        mainHandler.postDelayed(this, 350L)
+                        return
                     }
-                    if (!dispatched.get()) {
-                        bgHandler.postDelayed(this, 260L)
+                    val (w, h) = size
+                    val generation = surfaceGeneration
+                    val bitmap = frame?.takeIf { it.width == w && it.height == h }
+                        ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
+                            frame?.recycle()
+                            frame = it
+                        }
+                    val captured = runCatching { textureView.getBitmap(bitmap) }.getOrNull()
+                    if (captured == null) {
+                        mainHandler.postDelayed(this, 350L)
+                        return
+                    }
+                    scanInProgress = true
+                    if (!bgHandler.post {
+                        val decoded = runCatching {
+                            if (pixels.size != w * h) pixels = IntArray(w * h)
+                            captured.getPixels(pixels, 0, w, 0, 0, w, h)
+                            val source = RGBLuminanceSource(w, h, pixels)
+                            reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text.trim()
+                        }.getOrNull()
+                        reader.reset()
+                        mainHandler.post deliver@{
+                            scanInProgress = false
+                            if (disposed.get() || dispatched.get() || !textureView.isAvailable) return@deliver
+                            if (generation != surfaceGeneration) {
+                                mainHandler.postDelayed(this, 350L)
+                                return@deliver
+                            }
+                            if (!decoded.isNullOrEmpty()) {
+                                if (latestAcceptText(decoded)) {
+                                    if (dispatched.compareAndSet(false, true)) latestOnScanned(decoded)
+                                    return@deliver
+                                }
+                                latestOnInvalid()
+                            }
+                            mainHandler.postDelayed(this, 350L)
+                        }
+                    }) {
+                        scanInProgress = false
                     }
                 }
             }
 
             fun openCamera(surfaceTexture: SurfaceTexture) {
-                val manager = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-                val cameraId = manager.cameraIdList.firstOrNull { id ->
-                    manager.getCameraCharacteristics(id)
-                        .get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
-                } ?: manager.cameraIdList.firstOrNull()
-
-                if (cameraId == null) {
-                    latestOnError("No camera found on this device.")
-                    return
-                }
-                hasFlash = runCatching {
-                    manager.getCameraCharacteristics(cameraId).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-                }.getOrDefault(false)
-
+                if (disposed.get()) return
                 runCatching {
+                    val manager = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                    val cameraId = manager.cameraIdList.firstOrNull { id ->
+                        manager.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+                    } ?: manager.cameraIdList.firstOrNull()
+                    if (cameraId == null) {
+                        reportError("No camera found on this device.")
+                        return
+                    }
+                    val characteristics = manager.getCameraCharacteristics(cameraId)
+                    hasFlash = characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                    val modes = characteristics.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: intArrayOf()
+                    autofocusMode = when {
+                        CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE in modes -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+                        CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO in modes -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+                        else -> CaptureRequest.CONTROL_AF_MODE_OFF
+                    }
+                    // Ask Camera2 for a supported surface size, including legacy cameras.
+                    val sizes = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                        ?.getOutputSizes(SurfaceTexture::class.java).orEmpty()
+                    val preferred = sizes.filter { it.width <= 1920 && it.height <= 1080 }
+                        .minByOrNull { kotlin.math.abs(it.width - 1280) + kotlin.math.abs(it.height - 720) }
+                        ?: sizes.minByOrNull { it.width.toLong() * it.height }
+                    preferred?.let { surfaceTexture.setDefaultBufferSize(it.width, it.height) }
                     manager.openCamera(
                         cameraId,
                         object : CameraDevice.StateCallback() {
                             override fun onOpened(camera: CameraDevice) {
+                                if (disposed.get() || !textureView.isAvailable || textureView.surfaceTexture !== surfaceTexture) { camera.close(); return }
                                 cameraDevice = camera
                                 val surface = Surface(surfaceTexture)
                                 previewSurface = surface
@@ -418,40 +499,54 @@ private fun Camera2QrPreview(
                                         listOf(surface),
                                         object : CameraCaptureSession.StateCallback() {
                                             override fun onConfigured(session: CameraCaptureSession) {
+                                                if (disposed.get() || !textureView.isAvailable || textureView.surfaceTexture !== surfaceTexture) { session.close(); return }
                                                 captureSession = session
-                                                val req = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
-                                                    addTarget(surface)
-                                                    set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
-                                                }.build()
-                                                runCatching { session.setRepeatingRequest(req, null, bgHandler) }
-                                                bgHandler.postDelayed(scanRunnable, 400L)
+                                                runCatching {
+                                                    val req = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                                                        addTarget(surface)
+                                                        set(CaptureRequest.CONTROL_AF_MODE, autofocusMode)
+                                                    }.build()
+                                                    session.setRepeatingRequest(req, null, bgHandler)
+                                                }
+                                                    .onSuccess { mainHandler.postDelayed(scanRunnable, 400L) }
+                                                    .onFailure { reportError("Camera preview failed. Close other camera apps and try again.") }
                                             }
                                             override fun onConfigureFailed(session: CameraCaptureSession) {
-                                                latestOnError("Could not start camera preview for QR scanning.")
+                                                reportError("Could not start camera preview for QR scanning.")
                                             }
                                         },
-                                        bgHandler,
+                                        mainHandler,
                                     )
-                                }.onFailure { latestOnError("Camera preview failed to initialize.") }
+                                }.onFailure { reportError("Camera preview failed to initialize.") }
                             }
-                            override fun onDisconnected(camera: CameraDevice) { camera.close(); cameraDevice = null }
+                            override fun onDisconnected(camera: CameraDevice) { camera.close(); cameraDevice = null; reportError("Camera disconnected. Try again.") }
                             override fun onError(camera: CameraDevice, error: Int) {
                                 camera.close(); cameraDevice = null
-                                latestOnError("Camera error ($error). Close other camera apps and try again.")
+                                reportError("Camera error ($error). Close other camera apps and try again.")
                             }
                         },
-                        bgHandler,
+                        mainHandler,
                     )
-                }.onFailure { latestOnError("Unable to open camera. Check permission or paste the code manually.") }
+                }.onFailure { reportError("Unable to open the camera. Check permission and try again.") }
             }
 
             textureView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                 override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-                    surface.setDefaultBufferSize(1280, 720)
+                    surfaceGeneration++
                     openCamera(surface)
                 }
                 override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
-                override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean = true
+                override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                    surfaceGeneration++
+                    mainHandler.removeCallbacks(scanRunnable)
+                    runCatching { captureSession?.close() }
+                    runCatching { cameraDevice?.close() }
+                    runCatching { previewSurface?.release() }
+                    captureSession = null
+                    cameraDevice = null
+                    previewSurface = null
+                    return true
+                }
                 override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
             }
             textureView

@@ -118,10 +118,14 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             refresh()
         } else if (enrolled != null) {
             // State B: Auto-restore device-bound enrollment without showing a login screen
+            mutable.value = mutable.value.copy(signedIn = true, enrolledByDevice = true,
+                offline = true, startupState = AppStartupState.OFFLINE)
             val cached = secureStore.readCachedSnapshot()
             if (cached != null) {
                 runCatching {
-                    val (agreements, policies) = EnrollmentParser.normalizeBorrowerStatus(JSONObject(cached.first))
+                    val cachedStatus = JSONObject(cached.first)
+                    require(cachedStatus.getString("agreement_id").equals(enrolled.first, ignoreCase = true))
+                    val (agreements, policies) = EnrollmentParser.normalizeBorrowerStatus(cachedStatus)
                     mutable.value = mutable.value.copy(
                         signedIn = true,
                         enrolledByDevice = true,
@@ -131,13 +135,11 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                         startupState = EnrollmentParser.resolveStartupState(
                             hasEnrollment = true,
                             revoked = false,
-                            offline = false,
+                            offline = true,
                             balancePaise = policies.values.firstOrNull()?.optLong("balance", -1L),
                         ),
                     )
                 }
-            } else {
-                mutable.value = mutable.value.copy(signedIn = true, enrolledByDevice = true, startupState = AppStartupState.ENROLLED)
             }
             refresh()
         }
@@ -163,32 +165,54 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             mutable.value = mutable.value.copy(error = R.string.device_already_enrolled)
             return@launch
         }
-        // Exchange single-use pairing QR for a dedicated renewable device credential when backend supports it.
-        // Fall back to direct token only when the RPC itself is unavailable (pre-migration PGRST202/42883).
-        val activeToken = try {
-            val exchanged = repository.exchangeEnrollmentToken(parsed.agreementId, parsed.enrollmentToken)
-            exchanged.getString("device_credential").trim().ifEmpty { parsed.enrollmentToken }
-        } catch (exchangeFailure: PortalRequestFailed) {
-            if (exchangeFailure.code == "PGRST202" || exchangeFailure.code == "42883") {
-                parsed.enrollmentToken
-            } else {
-                throw exchangeFailure
-            }
-        }
-        val status = repository.borrowerStatusByToken(parsed.agreementId, activeToken)
+        // Ensure local prerequisites before consuming a one-time pairing invitation.
         val fingerprint = DeviceIdentity.ensureKeyPairFingerprint()
-        secureStore.saveEnrolledAgreement(parsed.agreementId, activeToken, fingerprint)
-        // Persist loan_id into DPC prefs so DeviceSyncJobService and restoration work immediately.
+        // Only use the legacy direct-token path when the exchange RPC itself is unavailable.
+        val exchangedCredential = try {
+            val exchanged = repository.exchangeEnrollmentToken(parsed.agreementId, parsed.enrollmentToken)
+            exchanged.getString("device_credential").trim().takeIf { it.isNotEmpty() && !it.equals("null", true) }
+                ?: throw org.json.JSONException("Invalid enrollment credential")
+        } catch (exchangeFailure: PortalRequestFailed) {
+            if (exchangeFailure.code == "PGRST202" || exchangeFailure.code == "42883") null
+            else throw exchangeFailure
+        }
+        val activeToken = exchangedCredential ?: parsed.enrollmentToken
+        val sameEnrollment = existingEnrollment?.first?.equals(parsed.agreementId, ignoreCase = true) == true
         val dpcPrefs = getApplication<Application>()
             .getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE)
-        dpcPrefs.edit()
-            .putString("loan_id", parsed.agreementId)
-            .apply()
-        DeviceSyncJobService.clearSyncErrorPrefs(dpcPrefs)
+        fun persistEnrollment() {
+            // As soon as a one-time invitation is exchanged, store the renewable credential durably.
+            // A later status read may fail and must not strand a successfully enrolled handset.
+            if (!sameEnrollment) {
+                // Clear only assignment-scoped display data; do not clear or change actual device policy.
+                clearCachedAssignmentProfile(dpcPrefs.edit()).apply()
+            }
+            secureStore.saveEnrolledAgreement(parsed.agreementId, activeToken, fingerprint)
+            dpcPrefs.edit().putString("loan_id", parsed.agreementId).apply()
+            DeviceSyncJobService.clearSyncErrorPrefs(dpcPrefs)
+        }
+        if (exchangedCredential != null) {
+            persistEnrollment()
+            val current = mutable.value
+            val sameDisplayed = sameEnrollment && current.enrolledByDevice &&
+                current.policies.keys.all { it.equals(parsed.agreementId, ignoreCase = true) } &&
+                (0 until current.agreements.length()).all { current.agreements.optJSONObject(it)?.optString("id")?.equals(parsed.agreementId, ignoreCase = true) == true }
+            mutable.value = current.copy(
+                signedIn = true, enrolledByDevice = true, offline = true,
+                revoked = false, revokedReason = null, startupState = AppStartupState.OFFLINE,
+                agreements = if (sameDisplayed) current.agreements else JSONArray(),
+                policies = if (sameDisplayed) current.policies else emptyMap(),
+                lastSync = if (sameDisplayed) current.lastSync else null,
+                pendingStatement = null, linkedStatement = null,
+            )
+        }
+        val status = repository.borrowerStatusByToken(parsed.agreementId, activeToken)
+        // Legacy direct token is stored only after the server validates it.
+        if (exchangedCredential == null) persistEnrollment()
         val now = System.currentTimeMillis()
+        val (agreements, policies) = EnrollmentParser.normalizeBorrowerStatus(status)
         secureStore.saveCachedSnapshot(status.toString(), now)
         runCatching { DeviceSyncJobService.schedule(getApplication()) }
-        val (agreements, policies) = EnrollmentParser.normalizeBorrowerStatus(status)
         val balance = policies.values.firstOrNull()?.optLong("balance", -1L)
         mutable.value = mutable.value.copy(
             signedIn = true,
@@ -207,8 +231,8 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     fun clearEnrollmentForRecovery() {
         val context = getApplication<Application>()
         secureStore.clearEnrolledState()
-        context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-            .edit()
+        clearCachedAssignmentProfile(context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            .edit())
             .remove("loan_id")
             .remove("applied_state")
             .remove("location_sharing_opt_in")
@@ -239,7 +263,7 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signIn(email: String, password: String) = launch(R.string.login_failed) {
         repository.signIn(email.trim(), password)
-        mutable.value = mutable.value.copy(signedIn = true, enrolledByDevice = false, revoked = false)
+        mutable.value = PortalState(signedIn = true, busy = true, deviceOwner = DeviceControlManager.isDeviceOwner(getApplication()))
         try { repository.claimAccess() }
         catch (failure: PortalRequestFailed) { if (failure.status != 404) throw failure }
         mutable.value = mutable.value.copy(signedIn = true)
@@ -253,7 +277,7 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun verifyPhoneOtp(phoneE164: String, code: String) = launch(R.string.login_failed) {
         repository.verifyPhoneOtp(phoneE164, code)
-        mutable.value = mutable.value.copy(signedIn = true, enrolledByDevice = false, revoked = false)
+        mutable.value = PortalState(signedIn = true, busy = true, deviceOwner = DeviceControlManager.isDeviceOwner(getApplication()))
         try { repository.claimAccess() }
         catch (failure: PortalRequestFailed) { if (failure.status != 404) throw failure }
         mutable.value = mutable.value.copy(signedIn = true)
@@ -409,20 +433,20 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     .putString("recovery_message", recoveryIncident?.optString("recovery_message").orEmpty())
                     .putString("recovery_support_contact", recoveryIncident?.optString("support_contact").orEmpty())
                     .putString("cached_profile_loan_id", enrolled.first)
-                if (shopName.isNotBlank()) dpcEditor.putString("cached_shop_name", shopName)
-                if (shopAddress.isNotBlank()) dpcEditor.putString("cached_shop_address", shopAddress)
-                if (shopPhone.isNotBlank()) dpcEditor.putString("cached_shop_phone", shopPhone)
-                if (upiVpa.isNotBlank()) dpcEditor.putString("cached_upi_vpa", upiVpa)
-                if (deviceLabel.isNotBlank()) dpcEditor.putString("cached_device_label", deviceLabel)
-                dpcEditor.putString("cached_device_user", deviceUser)
-                dpcEditor.putString("cached_employee_code", employeeCode)
-                dpcEditor.putString("cached_department", department)
-                dpcEditor.apply()
+                dpcEditor.putString("cached_shop_name", shopName)
+                    .putString("cached_shop_address", shopAddress)
+                    .putString("cached_shop_phone", shopPhone)
+                    .putString("cached_upi_vpa", upiVpa)
+                    .putString("cached_device_label", deviceLabel)
+                    .putString("cached_device_user", deviceUser)
+                    .putString("cached_employee_code", employeeCode)
+                    .putString("cached_department", department)
+                if (secureStore.readEnrolledAgreement()?.first?.equals(enrolled.first, ignoreCase = true) == true) dpcEditor.apply()
                 // Delivery and execution acknowledgements are tracked separately.
                 runCatching { DeviceSyncJobService.wake(context) }
                 val now = System.currentTimeMillis()
-                secureStore.saveCachedSnapshot(status.toString(), now)
                 val (records, policyMap) = EnrollmentParser.normalizeBorrowerStatus(status)
+                secureStore.saveCachedSnapshot(status.toString(), now)
                 val balance = policyMap.values.firstOrNull()?.optLong("balance", -1L)
                 mutable.value = mutable.value.copy(
                     agreements = records,
@@ -465,13 +489,23 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val ids = List(records.length()) { records.getJSONObject(it).getString("id") }
         val missing = pending != null && CustomerInvitation.statementIndex(ids, pending) == null
         val policyMap = mutableMapOf<String, JSONObject>()
-        runCatching { repository.devicePolicies() }.getOrNull()?.let { rows ->
+        val policyFresh = try {
+            val rows = repository.devicePolicies()
             for (index in 0 until rows.length()) {
                 val policy = rows.getJSONObject(index)
                 val id = policy.getString("agreement_id")
-                policyMap[id] = policy
-                // Customer sessions display policy only. The enrolled sync job verifies each command.
+                if (id in ids) policyMap[id] = policy
             }
+            true
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (expired: SessionExpired) {
+            throw expired
+        } catch (_: Exception) {
+            // Statements were refreshed, but device policy verification failed.
+            // Do not display an empty/zero policy as newly verified.
+            mutable.value.policies.filterKeys { it in ids }.forEach { (id, policy) -> policyMap[id] = policy }
+            false
         }
         val balance = policyMap.values.firstOrNull()?.optLong("balance", -1L)
         mutable.value = mutable.value.copy(
@@ -481,8 +515,8 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             policies = policyMap,
             deviceOwner = DeviceControlManager.isDeviceOwner(context),
             offline = false,
-            error = if (missing) R.string.statement_pending else null,
-            lastSync = System.currentTimeMillis(),
+            error = if (missing) R.string.statement_pending else if (!policyFresh) R.string.sync_failed else null,
+            lastSync = if (policyFresh) System.currentTimeMillis() else mutable.value.lastSync,
             startupState = EnrollmentParser.resolveStartupState(true, false, false, balance),
         )
     }
@@ -902,6 +936,12 @@ private fun Portal(
                     val firstAgreement = state.agreements.optJSONObject(0)
                     val firstId = firstAgreement?.optString("id").orEmpty()
                     val firstPolicy = state.policies[firstId]
+                    val enrolledId = EmiguardDeviceAdminReceiver.enrolledAgreement(context)?.first
+                    val cachedProfileMatches = enrolledId != null &&
+                        (firstId.isBlank() || firstId.equals(enrolledId, ignoreCase = true)) &&
+                        dpcPrefs.getString("cached_profile_loan_id", null)?.equals(enrolledId, ignoreCase = true) == true
+                    fun scopedCached(key: String): String = if (cachedProfileMatches && firstPolicy == null)
+                        visibleWorkValue(dpcPrefs.getString(key, null)).orEmpty() else ""
                     val isFullLock = appliedState == "FULL_RESTRICTED"
                     LaunchedEffect(isFullLock, recoveryActive) {
                         val host = context as? Activity ?: return@LaunchedEffect
@@ -935,21 +975,21 @@ private fun Portal(
                     if (recoveryActive) {
                         val resolvedCompany = firstPolicy?.optString("shop_name")?.takeIf { it.isNotBlank() && it != "null" }
                             ?: firstAgreement?.optString("shop")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_shop_name", "").orEmpty()
+                            ?: scopedCached("cached_shop_name")
                         val resolvedAddress = firstPolicy?.optString("shop_address")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_shop_address", "").orEmpty()
-                        val resolvedPhone = dpcPrefs.getString("recovery_support_contact", null)
-                            ?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: scopedCached("cached_shop_address")
+                        val resolvedPhone = if (cachedProfileMatches) visibleWorkValue(dpcPrefs.getString("recovery_support_contact", null)) else null
+                        val resolvedSupportPhone = resolvedPhone
                             ?: firstPolicy?.optString("shop_phone")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_shop_phone", "").orEmpty()
+                            ?: scopedCached("cached_shop_phone")
                         TheftModeScreen(
                             companyName = resolvedCompany,
-                            assetId = dpcPrefs.getString("asset_ref", null)
-                                ?.takeIf { it.isNotBlank() } ?: firstId.take(8).uppercase(),
+                            assetId = visibleWorkValue(firstPolicy?.optString("asset_ref"))
+                                ?: (if (cachedProfileMatches) visibleWorkValue(dpcPrefs.getString("asset_ref", null)) else null)
+                                ?: (firstId.ifBlank { enrolledId.orEmpty() }).take(8).uppercase(),
                             companyAddress = resolvedAddress,
-                            supportPhone = resolvedPhone,
-                            recoveryMessage = dpcPrefs.getString("recovery_message", null)
-                                ?.takeIf { it.isNotBlank() }
+                            supportPhone = resolvedSupportPhone,
+                            recoveryMessage = (if (cachedProfileMatches) visibleWorkValue(dpcPrefs.getString("recovery_message", null)) else null)
                                 ?: "This device is a registered company-owned asset and has been reported lost or stolen. Please contact the company using the information below to arrange its safe return.",
                         )
                     } else if (BuildConfig.IS_CORPORATE_MDM && state.enrolledByDevice) {
@@ -1032,13 +1072,13 @@ private fun Portal(
                     } else if (isFullLock) {
                         val lockShopName = firstPolicy?.optString("shop_name")?.takeIf { it.isNotBlank() && it != "null" }
                             ?: firstAgreement?.optString("shop")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_shop_name", "").orEmpty()
+                            ?: scopedCached("cached_shop_name")
                         val lockShopPhone = firstPolicy?.optString("shop_phone")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_shop_phone", "").orEmpty()
+                            ?: scopedCached("cached_shop_phone")
                         val lockShopAddress = firstPolicy?.optString("shop_address")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_shop_address", "").orEmpty()
+                            ?: scopedCached("cached_shop_address")
                         val lockUpi = firstPolicy?.optString("upi_vpa")?.takeIf { it.isNotBlank() && it != "null" }
-                            ?: dpcPrefs.getString("cached_upi_vpa", "").orEmpty()
+                            ?: scopedCached("cached_upi_vpa")
                         EmiLockScreen(
                             shopName = lockShopName,
                             shopPhone = lockShopPhone,

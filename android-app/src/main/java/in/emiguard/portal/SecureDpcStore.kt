@@ -77,6 +77,11 @@ internal interface DpcKv {
     fun put(key: String, value: String)
     fun remove(key: String)
     fun clear()
+    // Production SharedPreferences overrides this with one durable atomic edit.
+    fun update(values: Map<String, String>, removals: Set<String> = emptySet()) {
+        removals.forEach(::remove)
+        values.forEach { (key, value) -> put(key, value) }
+    }
 }
 
 internal class SharedPrefsKv(private val prefs: SharedPreferences) : DpcKv {
@@ -88,7 +93,13 @@ internal class SharedPrefsKv(private val prefs: SharedPreferences) : DpcKv {
         prefs.edit().remove(key).apply()
     }
     override fun clear() {
-        prefs.edit().clear().apply()
+        check(prefs.edit().clear().commit()) { "Could not clear secure storage" }
+    }
+    override fun update(values: Map<String, String>, removals: Set<String>) {
+        val editor = prefs.edit()
+        removals.forEach { editor.remove(it) }
+        values.forEach { (key, value) -> editor.putString(key, value) }
+        check(editor.commit()) { "Could not persist secure storage" }
     }
 }
 
@@ -108,8 +119,7 @@ internal class SecureDpcStore(
             clearEnrollmentToken()
             return
         }
-        kv.put(KEY_ENCRYPTED_TOKEN, cipher.encrypt(clean))
-        kv.remove(KEY_LEGACY_TOKEN)
+        kv.update(mapOf(KEY_ENCRYPTED_TOKEN to cipher.encrypt(clean)), setOf(KEY_LEGACY_TOKEN))
     }
 
     fun readEnrollmentToken(): String? {
@@ -122,8 +132,7 @@ internal class SecureDpcStore(
         if (!legacy.isNullOrBlank()) {
             val sealed = runCatching { cipher.encrypt(legacy) }.getOrNull()
             if (sealed != null) {
-                kv.put(KEY_ENCRYPTED_TOKEN, sealed)
-                kv.remove(KEY_LEGACY_TOKEN)
+                kv.update(mapOf(KEY_ENCRYPTED_TOKEN to sealed), setOf(KEY_LEGACY_TOKEN))
             }
             return legacy
         }
@@ -131,8 +140,7 @@ internal class SecureDpcStore(
     }
 
     fun clearEnrollmentToken() {
-        kv.remove(KEY_ENCRYPTED_TOKEN)
-        kv.remove(KEY_LEGACY_TOKEN)
+        kv.update(emptyMap(), setOf(KEY_ENCRYPTED_TOKEN, KEY_LEGACY_TOKEN))
     }
 
     fun saveSession(accessToken: String, refreshToken: String) {
@@ -142,8 +150,7 @@ internal class SecureDpcStore(
             clearSession()
             return
         }
-        kv.put(KEY_ENCRYPTED_ACCESS, cipher.encrypt(a))
-        kv.put(KEY_ENCRYPTED_REFRESH, cipher.encrypt(r))
+        kv.update(mapOf(KEY_ENCRYPTED_ACCESS to cipher.encrypt(a), KEY_ENCRYPTED_REFRESH to cipher.encrypt(r)))
     }
 
     fun readSession(): Pair<String, String>? {
@@ -155,8 +162,7 @@ internal class SecureDpcStore(
     }
 
     fun clearSession() {
-        kv.remove(KEY_ENCRYPTED_ACCESS)
-        kv.remove(KEY_ENCRYPTED_REFRESH)
+        kv.update(emptyMap(), setOf(KEY_ENCRYPTED_ACCESS, KEY_ENCRYPTED_REFRESH))
     }
 
     /** Stores encrypted agreement ID bound to this device's enrollment token. */
@@ -164,11 +170,16 @@ internal class SecureDpcStore(
         val id = agreementId.trim()
         val tok = enrollmentToken.trim()
         if (id.isEmpty() || tok.isEmpty()) return
-        kv.put(KEY_ENCRYPTED_AGREEMENT, cipher.encrypt(id))
-        saveEnrollmentToken(tok)
-        if (!keyFingerprint.isNullOrBlank()) {
-            kv.put(KEY_KEY_FINGERPRINT, keyFingerprint)
+        val previous = readEnrolledAgreement()?.first
+        val sameAgreement = previous?.equals(id, ignoreCase = true) == true
+        val values = mutableMapOf(KEY_ENCRYPTED_AGREEMENT to cipher.encrypt(id), KEY_ENCRYPTED_TOKEN to cipher.encrypt(tok))
+        if (!keyFingerprint.isNullOrBlank()) values[KEY_KEY_FINGERPRINT] = keyFingerprint
+        val removals = mutableSetOf(KEY_LEGACY_TOKEN)
+        if (!sameAgreement) {
+            removals.add(KEY_ENCRYPTED_SNAPSHOT)
+            if (keyFingerprint.isNullOrBlank()) removals.add(KEY_KEY_FINGERPRINT)
         }
+        kv.update(values, removals)
     }
 
     fun readEnrolledAgreement(): Pair<String, String>? {
@@ -199,10 +210,8 @@ internal class SecureDpcStore(
     }.getOrNull()
 
     fun clearEnrolledState() {
-        kv.remove(KEY_ENCRYPTED_AGREEMENT)
-        kv.remove(KEY_ENCRYPTED_SNAPSHOT)
-        kv.remove(KEY_KEY_FINGERPRINT)
-        clearEnrollmentToken()
+        kv.update(emptyMap(), setOf(KEY_ENCRYPTED_AGREEMENT, KEY_ENCRYPTED_SNAPSHOT,
+            KEY_KEY_FINGERPRINT, KEY_ENCRYPTED_TOKEN, KEY_LEGACY_TOKEN))
     }
 
     fun clearAll() {

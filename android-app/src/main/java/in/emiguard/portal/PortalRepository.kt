@@ -309,7 +309,13 @@ internal class PortalRepository(
         val body = JSONObject()
             .put("p_agreement", agreementId)
             .put("p_enrollment_token", enrollmentToken.trim())
-        JSONObject(request("/rest/v1/rpc/borrower_status_by_token", body))
+        JSONObject(request("/rest/v1/rpc/borrower_status_by_token", body)).also { status ->
+            if (!status.optString("agreement_id").equals(agreementId, ignoreCase = true)) {
+                throw PortalRequestFailed(403, "42501", reason = SyncFailureReason.AGREEMENT_MISMATCH)
+            }
+            if (status.isNull("balance") || status.getLong("balance") < 0L)
+                throw org.json.JSONException("Invalid balance")
+        }
     }
 
     /** Exchanges a single-use short-lived pairing QR invitation for a 90-day enrolled_device credential. */

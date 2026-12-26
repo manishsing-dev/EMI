@@ -1,5 +1,6 @@
 package `in`.emiguard.portal
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -124,5 +125,76 @@ class PortalSessionLifecycleTest {
             caught = true
         }
         assertTrue(caught)
+    }
+    @Test
+    fun oldUnauthorizedRequestNeverRetriesAsNewAccount() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val continueOld = CompletableDeferred<Unit>()
+        var refreshCalls = 0
+        val coord = SessionCoordinator(null) { refreshCalls++; SessionCredentials("renewed", "r") }
+        coord.set(SessionCredentials("account-a", "a-refresh"))
+        val old = async {
+            runCatching {
+                coord.withValidAccess { access ->
+                    assertEquals("account-a", access)
+                    started.complete(Unit)
+                    continueOld.await()
+                    throw SessionExpired()
+                }
+            }.exceptionOrNull()
+        }
+        started.await()
+        coord.set(SessionCredentials("account-b", "b-refresh"))
+        continueOld.complete(Unit)
+        assertTrue(old.await() is SessionChanged)
+        assertEquals(0, refreshCalls)
+        assertEquals("account-b", coord.get()?.access)
+    }
+
+    @Test
+    fun lateSuccessfulResultIsDiscardedOnSignOut() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val coord = SessionCoordinator(null) { SessionCredentials("fresh", "r") }
+        coord.set(SessionCredentials("old", "r"))
+        val old = async {
+            runCatching {
+                coord.withValidAccess {
+                    started.complete(Unit)
+                    finish.await()
+                    "private old account result"
+                }
+            }.exceptionOrNull()
+        }
+        started.await()
+        coord.clear()
+        finish.complete(Unit)
+        assertTrue(old.await() is SessionChanged)
+        assertFalse(coord.hasSession())
+    }
+    @Test
+    fun replacingAgreementClearsOldSnapshotButSameAgreementRotationPreservesIt() {
+        val kv = MemoryKv()
+        val store = SecureDpcStore(kv, ReversibleTestCipher())
+        store.saveSession("account", "refresh")
+        store.saveEnrolledAgreement("loan-a", "token-a", "key-a")
+        kv.map[SecureDpcStore.KEY_ENCRYPTED_SNAPSHOT] = "enc:previous snapshot"
+        store.saveEnrolledAgreement("loan-a", "token-a-renewed", "key-a")
+        assertEquals("enc:previous snapshot", kv.map[SecureDpcStore.KEY_ENCRYPTED_SNAPSHOT])
+        assertEquals("loan-a" to "token-a-renewed", store.readEnrolledAgreement())
+        store.saveEnrolledAgreement("loan-b", "token-b")
+        assertNull(kv.map[SecureDpcStore.KEY_ENCRYPTED_SNAPSHOT])
+        assertNull(store.readKeyFingerprint())
+        assertEquals("loan-b" to "token-b", store.readEnrolledAgreement())
+        assertEquals("account" to "refresh", store.readSession())
+    }
+
+    @Test
+    fun displayCacheWipeKeysDoNotIncludeManagementOrAccountState() {
+        assertTrue("cached_upi_vpa" in assignmentDisplayKeys)
+        assertTrue("cached_profile_loan_id" in assignmentDisplayKeys)
+        assertFalse("applied_state" in assignmentDisplayKeys)
+        assertFalse(SecureDpcStore.KEY_ENCRYPTED_ACCESS in assignmentDisplayKeys)
+        assertFalse(SecureDpcStore.KEY_ENCRYPTED_TOKEN in assignmentDisplayKeys)
     }
 }

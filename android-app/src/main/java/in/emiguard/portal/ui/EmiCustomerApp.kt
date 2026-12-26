@@ -16,6 +16,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -175,7 +182,7 @@ internal fun EmiCustomerApp(
             }
         },
         bottomBar = {
-            EmiBottomNavigation(active = activeTab, tokens = tokens, onSelect = { activeTab = it })
+            if (activeRecord != null) EmiBottomNavigation(active = activeTab, tokens = tokens, onSelect = { activeTab = it })
         },
     ) { padding ->
         BoxWithConstraints(
@@ -190,19 +197,21 @@ internal fun EmiCustomerApp(
         ) {
             val isWide = maxWidth >= 600.dp
             val contentModifier = Modifier
-                .fillMaxSize()
                 .widthIn(max = if (maxWidth >= 840.dp) 820.dp else 680.dp)
+                .fillMaxSize()
 
             // Empty / Loading / Error state when no agreements are loaded yet
             if (activeRecord == null) {
                 Column(
                     modifier = contentModifier
                         .verticalScroll(rememberScrollState())
-                        .padding(EmiSpacing.xl),
+                        .padding(EmiSpacing.lg),
                     verticalArrangement = Arrangement.spacedBy(EmiSpacing.md),
                 ) {
                     ShopHeader()
                     if (state.busy) {
+                        Text("Loading your agreements…", style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         EmiSkeleton(Modifier.height(188.dp), tokens)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
                             repeat(4) { EmiSkeleton(Modifier.weight(1f).height(72.dp), tokens) }
@@ -211,17 +220,12 @@ internal fun EmiCustomerApp(
                         EmiSkeleton(Modifier.height(72.dp), tokens)
                     } else if (state.error != null) {
                         EmiErrorState(stringResource(state.error), tokens, onRetry = onRefresh)
-                        EmiEmptyState(
-                            title = "Unable to load agreements",
-                            body = "No placeholder balances are shown while offline. Check your connection and retry.",
-                            tokens = tokens,
-                            actionLabel = "Retry",
-                            onAction = onRefresh,
-                        )
+                        Text("Your current balance is unavailable. Check your connection and retry.", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         EmiEmptyState(
                             title = stringResource(R.string.no_agreements),
-                            body = "Sign in with the verified phone number or email your shop has on file, then scan the customer invitation.",
+                            body = "Use the account your shop has on file and scan the customer invitation to link an agreement.",
                             tokens = tokens,
                             actionLabel = stringResource(R.string.refresh),
                             onAction = onRefresh,
@@ -244,12 +248,20 @@ internal fun EmiCustomerApp(
                         }
                     }
                     OutlinedButton(
-                        onClick = onSignOut,
+                        onClick = { showSetup = true },
                         shape = RoundedCornerShape(EmiRadius.md),
-                        border = BorderStroke(1.dp, tokens.border),
-                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                    ) {
-                        Text(stringResource(R.string.sign_out))
+                        modifier = Modifier.fillMaxWidth().heightIn(min = EmiSpacing.minTouchTarget),
+                    ) { Text("Permissions & setup") }
+                    if (state.enrolledByDevice && state.deviceOwner) {
+                        Text(stringResource(R.string.device_signout_blocked), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        OutlinedButton(
+                            onClick = onSignOut,
+                            shape = RoundedCornerShape(EmiRadius.md),
+                            border = BorderStroke(1.dp, tokens.border),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = EmiSpacing.minTouchTarget),
+                        ) { Text(stringResource(R.string.sign_out)) }
                     }
                 }
                 return@BoxWithConstraints
@@ -347,7 +359,7 @@ internal fun EmiCustomerApp(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                TextButton(onClick = onRefresh, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                                TextButton(onClick = onRefresh, modifier = Modifier.heightIn(min = EmiSpacing.minTouchTarget)) {
                                     Text("Retry", color = tokens.warning, style = MaterialTheme.typography.labelLarge)
                                 }
                             }
@@ -500,11 +512,24 @@ internal fun EmiCustomerApp(
 
                         // 3. Quick Actions Row
                         item(key = "home-quick-actions") {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
-                                QuickActionPill(Modifier.weight(1f), "UPI QR", EmiIconKind.UPI, tokens) { showPaymentInfoSheet = true }
-                                QuickActionPill(Modifier.weight(1f), "Schedule", EmiIconKind.EMI, tokens) { paymentSection = "schedule"; activeTab = EmiNavTab.PAYMENTS }
-                                QuickActionPill(Modifier.weight(1f), "History", EmiIconKind.PAYMENTS, tokens) { paymentSection = "history"; activeTab = EmiNavTab.PAYMENTS }
-                                QuickActionPill(Modifier.weight(1f), "Support", EmiIconKind.PHONE, tokens) { activeTab = EmiNavTab.SUPPORT }
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val compact = maxWidth < 600.dp || LocalDensity.current.fontScale > 1.2f
+                                Column(verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                                        QuickActionPill(Modifier.weight(1f), "UPI QR", EmiIconKind.UPI, tokens) { showPaymentInfoSheet = true }
+                                        QuickActionPill(Modifier.weight(1f), "Schedule", EmiIconKind.EMI, tokens) { paymentSection = "schedule"; activeTab = EmiNavTab.PAYMENTS }
+                                        if (!compact) {
+                                            QuickActionPill(Modifier.weight(1f), "History", EmiIconKind.PAYMENTS, tokens) { paymentSection = "history"; activeTab = EmiNavTab.PAYMENTS }
+                                            QuickActionPill(Modifier.weight(1f), "Support", EmiIconKind.PHONE, tokens) { activeTab = EmiNavTab.SUPPORT }
+                                        }
+                                    }
+                                    if (compact) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                                            QuickActionPill(Modifier.weight(1f), "History", EmiIconKind.PAYMENTS, tokens) { paymentSection = "history"; activeTab = EmiNavTab.PAYMENTS }
+                                            QuickActionPill(Modifier.weight(1f), "Support", EmiIconKind.PHONE, tokens) { activeTab = EmiNavTab.SUPPORT }
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -529,7 +554,7 @@ internal fun EmiCustomerApp(
                                             color = tokens.info,
                                             modifier = Modifier.weight(1f),
                                         )
-                                        TextButton(onClick = onRequestNotifications, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                                        TextButton(onClick = onRequestNotifications, modifier = Modifier.heightIn(min = EmiSpacing.minTouchTarget)) {
                                             Text(stringResource(R.string.permission_allow_notifications), color = tokens.info)
                                         }
                                     }
@@ -692,7 +717,7 @@ internal fun EmiCustomerApp(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(4.dp),
+                                    modifier = Modifier.padding(4.dp).selectableGroup(),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     SegmentTabButton(
@@ -1112,7 +1137,7 @@ internal fun EmiCustomerApp(
                             ) {
                                 Column(modifier = Modifier.padding(EmiSpacing.lg), verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
                                     Text("Appearance", style = MaterialTheme.typography.titleSmall)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
                                         EmiThemeMode.entries.forEach { mode ->
                                             FilterChip(
                                                 selected = themeMode == mode,
@@ -1145,7 +1170,7 @@ internal fun EmiCustomerApp(
                                         showSetup = true
                                     }
                                     HorizontalDivider(color = tokens.border)
-                                    ProfileRow("About EMIGuard", "Version ${BuildConfig.VERSION_NAME} · Commercial locks disabled", EmiIconKind.INFO) {}
+                                    ProfileRow("About EMIGuard", "Version ${BuildConfig.VERSION_NAME} · Commercial locks disabled", EmiIconKind.INFO)
                                 }
                             }
                         }
@@ -1207,9 +1232,9 @@ internal fun EmiCustomerApp(
 
                 EmiBottomSheet("Pay via Owner UPI", { showPaymentInfoSheet = false }) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(EmiSpacing.md),
                     ) {
                         // Amount Summary Strip
                         Surface(
@@ -1278,7 +1303,7 @@ internal fun EmiCustomerApp(
                                 },
                                 shape = RoundedCornerShape(EmiRadius.pill),
                                 border = BorderStroke(1.dp, if (copiedUpi) tokens.success else tokens.border),
-                                modifier = Modifier.defaultMinSize(minHeight = 44.dp),
+                                modifier = Modifier.heightIn(min = EmiSpacing.minTouchTarget),
                             ) {
                                 EmiIcon(
                                     kind = if (copiedUpi) EmiIconKind.CHECK else EmiIconKind.COPY,
@@ -1356,8 +1381,8 @@ internal fun EmiCustomerApp(
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.info,
                     )
-                    LazyColumn(modifier = Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(HOW_TO_TOPICS) { (title, body) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
+                        HOW_TO_TOPICS.forEach { (title, body) ->
                             Surface(
                                 shape = RoundedCornerShape(EmiRadius.md),
                                 color = tokens.subtleSurface,
@@ -1496,14 +1521,14 @@ private fun KeyValueRow(label: String, value: String) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(12.dp))
         Text(
             value,
-            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
         )
     }
 }
@@ -1517,18 +1542,17 @@ private fun SegmentTabButton(
     onClick: () -> Unit,
 ) {
     Surface(
-        modifier = modifier.height(40.dp).clip(RoundedCornerShape(EmiRadius.sm)).clickable(onClick = onClick),
+        modifier = modifier.heightIn(min = EmiSpacing.minTouchTarget).clip(RoundedCornerShape(EmiRadius.sm)).selectable(selected = selected, role = Role.Tab, onClick = onClick),
         shape = RoundedCornerShape(EmiRadius.sm),
         color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
         border = if (selected) BorderStroke(1.dp, tokens.border) else null,
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(EmiSpacing.sm)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -1543,15 +1567,15 @@ private fun QuickActionPill(
     onClick: () -> Unit,
 ) {
     Surface(
-        modifier = modifier.defaultMinSize(minHeight = 76.dp).clip(RoundedCornerShape(EmiRadius.md)).clickable(onClick = onClick),
+        modifier = modifier.heightIn(min = EmiSpacing.minTouchTarget).clip(RoundedCornerShape(EmiRadius.md)).clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(EmiRadius.md),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, tokens.border),
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier.padding(EmiSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EmiSpacing.sm),
         ) {
             Box(
                 modifier = Modifier.size(34.dp).clip(CircleShape).background(tokens.brandSoft),
@@ -1559,18 +1583,18 @@ private fun QuickActionPill(
             ) {
                 EmiIcon(icon, tokens.brandAccent, 18.dp)
             }
-            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun ProfileRow(title: String, subtitle: String, icon: EmiIconKind, onClick: () -> Unit) {
+private fun ProfileRow(title: String, subtitle: String, icon: EmiIconKind, onClick: (() -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 58.dp)
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = EmiSpacing.lg, vertical = EmiSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EmiSpacing.md),
@@ -1580,7 +1604,7 @@ private fun ProfileRow(title: String, subtitle: String, icon: EmiIconKind, onCli
             Text(title, style = MaterialTheme.typography.bodyMedium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        EmiIcon(EmiIconKind.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 16.dp)
+        if (onClick != null) EmiIcon(EmiIconKind.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 16.dp)
     }
 }
 
@@ -1670,7 +1694,7 @@ private fun SyncStatus(context: Context, tokens: EmiSemanticColors) {
             enabled = queued != true,
             shape = RoundedCornerShape(EmiRadius.md),
             border = BorderStroke(1.dp, tokens.border),
-            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = EmiSpacing.minTouchTarget),
             onClick = {
                 prefs.edit().putBoolean("bg_sync_auth_rejected", false).apply()
                 queued = runCatching { DeviceSyncJobService.wake(context) }.getOrDefault(false)

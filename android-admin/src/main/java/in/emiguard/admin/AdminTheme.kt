@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -26,21 +29,28 @@ import java.text.NumberFormat
 import java.util.Locale
 
 internal object AdminSpacing {
-    val xs = 4.dp
-    val sm = 8.dp
-    val md = 12.dp
-    val lg = 16.dp
-    val xl = 20.dp
-    val xxl = 24.dp
+    val xs = AdminGeneratedTokens.Spacing.s1
+    val sm = AdminGeneratedTokens.Spacing.s2
+    val md = AdminGeneratedTokens.Spacing.s3
+    val lg = AdminGeneratedTokens.Spacing.s4
+    val xl = AdminGeneratedTokens.Spacing.s5
+    val xxl = AdminGeneratedTokens.Spacing.s6
 }
 
 internal object AdminRadius {
-    val sm = 10.dp
-    val md = 14.dp
-    val lg = 18.dp
-    val xl = 24.dp
-    val pill = 999.dp
+    val sm = AdminGeneratedTokens.Radius.rmd
+    val md = AdminGeneratedTokens.Radius.rlg
+    val lg = AdminGeneratedTokens.Radius.rxl
+    val xl = AdminGeneratedTokens.Radius.r2Xl
+    val pill = AdminGeneratedTokens.Radius.rfull
 }
+
+internal enum class AdminAppearance {
+    SYSTEM, LIGHT, DARK, OCEAN, EDITORIAL,
+}
+
+private fun contrastContent(background: Color): Color =
+    if (background.luminance() > 0.179f) Color.Black else Color.White
 
 @Immutable
 internal data class AdminSemanticColors(
@@ -59,85 +69,78 @@ internal data class AdminSemanticColors(
     val warningSoft: Color,
     val danger: Color,
     val dangerSoft: Color,
+) {
+    val onBrandAccent: Color get() = contrastContent(brandAccent)
+    val onDealerTeal: Color get() = contrastContent(dealerTeal)
+    val onSuccess: Color get() = contrastContent(success)
+    val onWarning: Color get() = contrastContent(warning)
+    val onDanger: Color get() = contrastContent(danger)
+}
+
+private fun AdminGeneratedTokens.Palette.semanticColors() = AdminSemanticColors(
+    commandHeader = hero,
+    onCommandHeader = onHero,
+    commandMuted = heroMuted,
+    brandAccent = accent,
+    brandSoft = accentSoft,
+    dealerTeal = success,
+    dealerTealSoft = successSoft,
+    border = border,
+    subtleSurface = surfaceSubtle,
+    success = success,
+    successSoft = successSoft,
+    warning = warning,
+    warningSoft = warningSoft,
+    danger = danger,
+    dangerSoft = dangerSoft,
 )
 
-private val AdminLightTokens = AdminSemanticColors(
-    commandHeader = Color(0xFF0F172A),
-    onCommandHeader = Color(0xFFF8FAFC),
-    commandMuted = Color(0xFF94A3B8),
-    brandAccent = Color(0xFFE8590C),
-    brandSoft = Color(0xFFFFF4EC),
-    dealerTeal = Color(0xFF0D9488),
-    dealerTealSoft = Color(0xFFECFDF5),
-    border = Color(0xFFE2E8F0),
-    subtleSurface = Color(0xFFF1F5F9),
-    success = Color(0xFF059669),
-    successSoft = Color(0xFFECFDF5),
-    warning = Color(0xFFD97706),
-    warningSoft = Color(0xFFFFFBEB),
-    danger = Color(0xFFDC2626),
-    dangerSoft = Color(0xFFFEF2F2),
-)
+private fun AdminGeneratedTokens.Palette.colorScheme(isDark: Boolean): ColorScheme {
+    val primaryAction = if (isDark) accent else hero
+    val base = if (isDark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = primaryAction,
+        onPrimary = contrastContent(primaryAction),
+        primaryContainer = accentSoft,
+        onPrimaryContainer = textPrimary,
+        inversePrimary = accent,
+        secondary = success,
+        onSecondary = contrastContent(success),
+        secondaryContainer = successSoft,
+        onSecondaryContainer = success,
+        tertiary = accent,
+        onTertiary = contrastContent(accent),
+        tertiaryContainer = accentSoft,
+        onTertiaryContainer = textPrimary,
+        background = background,
+        onBackground = textPrimary,
+        surface = surface,
+        onSurface = textPrimary,
+        surfaceVariant = surfaceSubtle,
+        onSurfaceVariant = textSecondary,
+        surfaceTint = primaryAction,
+        inverseSurface = if (isDark) textPrimary else hero,
+        inverseOnSurface = if (isDark) background else onHero,
+        surfaceBright = surface,
+        surfaceDim = surfaceSunken,
+        surfaceContainerLowest = surfaceSunken,
+        surfaceContainerLow = surface,
+        surfaceContainer = surface,
+        surfaceContainerHigh = surfaceSubtle,
+        surfaceContainerHighest = surfaceSubtle,
+        outline = textMuted,
+        outlineVariant = border,
+        scrim = Color.Black,
+        error = danger,
+        onError = contrastContent(danger),
+        errorContainer = dangerSoft,
+        onErrorContainer = danger,
+    )
+}
 
-private val AdminDarkTokens = AdminSemanticColors(
-    commandHeader = Color(0xFF0B1120),
-    onCommandHeader = Color(0xFFF8FAFC),
-    commandMuted = Color(0xFF94A3B8),
-    brandAccent = Color(0xFFFF9254),
-    brandSoft = Color(0xFF3A2215),
-    dealerTeal = Color(0xFF2DD4BF),
-    dealerTealSoft = Color(0xFF132E2B),
-    border = Color(0xFF273244),
-    subtleSurface = Color(0xFF1E293B),
-    success = Color(0xFF34D399),
-    successSoft = Color(0xFF112E24),
-    warning = Color(0xFFFBBF24),
-    warningSoft = Color(0xFF332611),
-    danger = Color(0xFFF87171),
-    dangerSoft = Color(0xFF3A1A1A),
-)
-
-private val AdminLightScheme = lightColorScheme(
-    primary = Color(0xFF0F172A),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE2E8F0),
-    onPrimaryContainer = Color(0xFF0F172A),
-    secondary = Color(0xFF0D9488),
-    onSecondary = Color.White,
-    tertiary = Color(0xFFE8590C),
-    onTertiary = Color.White,
-    background = Color(0xFFF4F6F9),
-    onBackground = Color(0xFF0F172A),
-    surface = Color.White,
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFF1F5F9),
-    onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFFCBD5E1),
-    outlineVariant = Color(0xFFE2E8F0),
-    error = Color(0xFFDC2626),
-    errorContainer = Color(0xFFFEF2F2),
-    onErrorContainer = Color(0xFFB91C1C),
-)
-
-private val AdminDarkScheme = darkColorScheme(
-    primary = Color(0xFF2DD4BF),
-    onPrimary = Color(0xFF042F2E),
-    primaryContainer = Color(0xFF132E2B),
-    onPrimaryContainer = Color(0xFF99F6E4),
-    secondary = Color(0xFFFF9254),
-    onSecondary = Color(0xFF2C1004),
-    background = Color(0xFF0F172A),
-    onBackground = Color(0xFFF8FAFC),
-    surface = Color(0xFF182234),
-    onSurface = Color(0xFFF8FAFC),
-    surfaceVariant = Color(0xFF1E293B),
-    onSurfaceVariant = Color(0xFF94A3B8),
-    outline = Color(0xFF334155),
-    outlineVariant = Color(0xFF273244),
-    error = Color(0xFFF87171),
-    errorContainer = Color(0xFF3A1A1A),
-    onErrorContainer = Color(0xFFFCA5A5),
-)
+private val LocalAdminSemanticColors = staticCompositionLocalOf {
+    AdminGeneratedTokens.light.semanticColors()
+}
 
 private val AdminTypography = Typography(
     headlineLarge = TextStyle(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, fontFeatureSettings = "tnum"),
@@ -154,25 +157,33 @@ private val AdminTypography = Typography(
 )
 
 @Composable
-internal fun adminTokens(dark: Boolean = isSystemInDarkTheme()): AdminSemanticColors =
-    if (dark) AdminDarkTokens else AdminLightTokens
+internal fun adminTokens(): AdminSemanticColors = LocalAdminSemanticColors.current
 
 @Composable
 internal fun AdminTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    appearance: AdminAppearance = AdminAppearance.SYSTEM,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) AdminDarkScheme else AdminLightScheme,
-        typography = AdminTypography,
-        shapes = Shapes(
-            small = RoundedCornerShape(AdminRadius.sm),
-            medium = RoundedCornerShape(AdminRadius.md),
-            large = RoundedCornerShape(AdminRadius.lg),
-            extraLarge = RoundedCornerShape(AdminRadius.xl),
-        ),
-        content = content,
-    )
+    val darkTheme = appearance == AdminAppearance.DARK ||
+        (appearance == AdminAppearance.SYSTEM && isSystemInDarkTheme())
+    val palette = when (appearance) {
+        AdminAppearance.OCEAN -> AdminGeneratedTokens.ocean
+        AdminAppearance.EDITORIAL -> AdminGeneratedTokens.editorial
+        else -> if (darkTheme) AdminGeneratedTokens.dark else AdminGeneratedTokens.light
+    }
+    CompositionLocalProvider(LocalAdminSemanticColors provides palette.semanticColors()) {
+        MaterialTheme(
+            colorScheme = palette.colorScheme(darkTheme),
+            typography = AdminTypography,
+            shapes = Shapes(
+                small = RoundedCornerShape(AdminRadius.sm),
+                medium = RoundedCornerShape(AdminRadius.md),
+                large = RoundedCornerShape(AdminRadius.lg),
+                extraLarge = RoundedCornerShape(AdminRadius.xl),
+            ),
+            content = content,
+        )
+    }
 }
 
 internal fun formatAdminInr(paise: Long): String =
