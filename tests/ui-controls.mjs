@@ -102,9 +102,17 @@ export async function checkDirectoryControls(page) {
       const cards = directory.locator(".worker-card-rect");
       if (await cards.count()) {
         const first = cards.first();
+        assert.equal(await first.locator(".worker-rect-check").count(), 0, "Selection hidden until requested");
+        await directory.getByRole("button", {name: "Select users", exact: true}).click();
         const avatar = await first.locator(".worker-rect-avatar").boundingBox();
         const select = await first.locator(".worker-rect-check").boundingBox();
         assert.ok(avatar && select && avatar.x + avatar.width <= select.x, "Selection never overlays avatar");
+        await directory.getByRole("button", {name: "Done", exact: true}).click();
+        await first.getByRole("button", {name: /^View profile for/}).click();
+        const profile = page.getByRole("dialog", {name: /profile/});
+        await profile.waitFor();
+        await profile.getByRole("button", {name: "Close profile"}).click();
+        await profile.waitFor({state:"hidden"});
         const noAgreement = directory.locator('.worker-card-rect[data-status="No agreement"]');
         if (await noAgreement.count()) {
           assert.equal(await noAgreement.first().locator(".worker-progress-block, .worker-rect-finance").count(), 0);

@@ -1,4 +1,4 @@
-import { Camera, Check, ChevronRight, Download, FileText, Link2, UserMinus } from "lucide-react";
+import { Check, ChevronRight, Download, FileText, Link2, UserMinus } from "lucide-react";
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { EmptyState, StatusBadge } from "../../../design-system";
 import { Archive } from "../../data/pages/archive";
@@ -82,11 +82,13 @@ export function WorkersPage({
   onOpenSalesForCustomer,
   onOpenAction,
 }: WorkersPageProps) {
+  const [selectionMode, setSelectionMode] = useState(false);
   const [profileCustomer, setProfileCustomer] = useState<{ row: Row; tab: "details" | "photos" | "sales" | "payments" } | null>(null);
   const items = customerDirectory.items;
   const visibleIds = items.map((c) => c.id);
   const activeSelected = items.filter((c) => selectedCustomers.includes(c.id));
   const allChecked = visibleIds.length > 0 && activeSelected.length === visibleIds.length;
+  const selecting = selectionMode || selectedCustomers.length > 0;
   const showActions = Boolean(owner && workspace.documents);
 
   const totalPending = items.reduce((acc, c) => acc + Number(c.outstanding || 0), 0);
@@ -158,6 +160,14 @@ export function WorkersPage({
       <div className="workers-main">
         <div className="workers-filter-bar" role="region" aria-label="Workers filters">
           {customerDirectory.controls}
+          {customerDirectory.view === "grid" && items.length > 0 && (
+            <button type="button" className="worker-select-mode" aria-pressed={selecting} onClick={() => {
+              if (selecting) { setSelectedCustomers([]); setSelectionMode(false); }
+              else setSelectionMode(true);
+            }}>
+              {selecting ? "Done" : "Select users"}
+            </button>
+          )}
           {owner && workspace.archive && (
             <Archive
               kind="customer"
@@ -196,11 +206,7 @@ export function WorkersPage({
                 const hasAgreement = Number(c.count || 0) > 0;
                 const status = hasAgreement ? String(c.tags.at(-1) || "Active") : "No agreement";
                 const checked = selectedCustomers.includes(c.id);
-                const dueLabel = c.outstanding > 0
-                  ? (c.nextDue ? `Due ${date(c.nextDue, true)}` : "Pending balance")
-                  : c.count > 0
-                    ? "Settled"
-                    : "No sales yet";
+
 
                 return (
                   <article
@@ -209,98 +215,50 @@ export function WorkersPage({
                     data-status={status}
                   >
                     <div className="worker-rect-main">
-                      <div className="worker-rect-thumb">
-                        <UserAvatar customer={c.id} name={c.name}
-                          load={owner ? workspace.documents?.profilePhoto : undefined} />
-                      </div>
-
-                      <div className="worker-rect-body">
-                        <div className="worker-rect-top">
-                          <h3 className="worker-rect-name">
-                            <button
-                              type="button"
-                              className="cust-person"
-                              onClick={() => setProfileCustomer({ row: c, tab: "details" })}
-                            >
-                              {c.name}
-                            </button>
-                          </h3>
-                        </div>
-                        <p className="worker-rect-contact">
-                          <span className="ds-mono">{mask(c.phone)}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="ds-numeric">{c.count} {c.count === 1 ? "sale" : "sales"}</span>
-                          {Number(c.guaranteeCount || 0) > 0 ? (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="ds-numeric">
-                                {c.guaranteeCount} {c.guaranteeCount === 1 ? "guarantee" : "guarantees"}
+                      <button type="button" className="worker-contact-open"
+                        aria-label={selecting ? `Select ${c.name}` : `View profile for ${c.name}`}
+                        onClick={() => selecting
+                          ? toggleSelect(c.id, !checked)
+                          : setProfileCustomer({ row: c, tab: "details" })}>
+                        <span className="worker-rect-thumb">
+                          <UserAvatar customer={c.id} name={c.name}
+                            load={owner ? workspace.documents?.profilePhoto : undefined} />
+                        </span>
+                        <span className="worker-rect-body">
+                          <span className="worker-rect-name">{c.name}</span>
+                          <span className="worker-rect-contact">
+                            <span className="ds-mono">{mask(c.phone)}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{c.count} {c.count === 1 ? "sale" : "sales"}</span>
+                            {Number(c.guaranteeCount || 0) > 0 && (
+                              <span>· {c.guaranteeCount} {c.guaranteeCount === 1 ? "guarantee" : "guarantees"}</span>
+                            )}
+                          </span>
+                          <span className="worker-rect-status">
+                            <StatusBadge status={status} />
+                            {c.branchName && <span className="worker-rect-due">{c.branchName}</span>}
+                          </span>
+                          {hasAgreement && (
+                            <span className="worker-rect-finance">
+                              <span className="worker-finance-cell">
+                                <span>Balance</span>
+                                <strong className="ds-numeric" data-pending={c.outstanding > 0}>{money(c.outstanding)}</strong>
                               </span>
-                            </>
-                          ) : null}
-                          {c.branchName ? (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span>{c.branchName}</span>
-                            </>
-                          ) : null}
-                        </p>
-                        <div className="worker-rect-status">
-                          <StatusBadge status={status} />
-                          {hasAgreement && !c.nextDue && <span className="worker-rect-due">{dueLabel}</span>}
-                        </div>
-                      </div>
-                      <label className="worker-rect-check" aria-label={`Select ${c.name}`}>
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e) => toggleSelect(c.id, e.target.checked)}
-                          />
-                        </label>
-                    </div>
-
-                    {hasAgreement ? (
-                      <div className="worker-rect-finance">
-                        <div>
-                          <span>Pending balance</span>
-                          <strong className="ds-numeric" data-pending={c.outstanding > 0}>{money(c.outstanding)}</strong>
-                        </div>
-                        <div>
-                          <span>Next EMI</span>
-                          <strong className="ds-numeric">{c.nextDue && c.nextDueAmount != null ? money(c.nextDueAmount) : "—"}</strong>
-                          {c.nextDue && <small>Due {date(c.nextDue, true)}</small>}
-                        </div>
-                      </div>
-                    ) : null}
-                    <div className="worker-card-footer">
-                      <button
-                        type="button"
-                        className="worker-view-btn worker-profile-link"
-                        onClick={() => setProfileCustomer({ row: c, tab: "details" })}
-                      >
-                        View profile <ChevronRight size={16} aria-hidden="true" />
+                              <span className="worker-finance-cell">
+                                <span>Next EMI</span>
+                                <strong className="ds-numeric">{c.nextDue && c.nextDueAmount != null ? money(c.nextDueAmount) : "—"}</strong>
+                                {c.nextDue && <small>{date(c.nextDue, true)}</small>}
+                              </span>
+                            </span>
+                          )}
+                        </span>
+                        {!selecting && <ChevronRight className="worker-contact-chevron" size={16} aria-hidden="true" />}
                       </button>
-                      {showActions && (
-                        <button
-                          type="button"
-                          className="outline"
-                          title="Customer photo & KYC documents"
-                          onClick={() => setProfileCustomer({ row: c, tab: "photos" })}
-                        >
-                          <Camera size={14} aria-hidden="true" />
-                          <span>Photo</span>
-                        </button>
-                      )}
-                      {showActions && workspace.linkCustomer && (
-                        <button
-                          type="button"
-                          className="cust-icon-btn is-neutral"
-                          aria-label="Link customer account"
-                          title="Link customer account"
-                          onClick={() => onOpenAction(c.id, "Link customer account")}
-                        >
-                          <Link2 size={14} />
-                        </button>
+                      {selecting && (
+                        <label className="worker-rect-check" aria-label={`Select ${c.name}`}>
+                          <input type="checkbox" checked={checked}
+                            onChange={(e) => toggleSelect(c.id, e.target.checked)} />
+                        </label>
                       )}
                     </div>
                   </article>
