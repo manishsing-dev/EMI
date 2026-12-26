@@ -16,7 +16,9 @@ internal data class Terms(
 
 internal data class Sale(
     val customer: Customer?, val name: String, val phone: String, val device: Device,
-    val signer: String, val terms: Terms,
+    val signer: String, val terms: Terms, val email: String = "",
+    // Optional full identifier for an exact server-side inventory preflight; never use it to substitute stock.
+    val imei: String = "",
 ) {
     fun payload(shop: Shop): JSONObject = terms.payload("p_").apply {
         put("p_shop", shop.id)
@@ -24,6 +26,7 @@ internal data class Sale(
         put("p_customer_mode", if (customer == null) "new" else "existing")
         put("p_customer_name", name)
         put("p_customer_phone", phone)
+        put("p_customer_email", if (customer == null && email.isNotBlank()) email else JSONObject.NULL)
         put("p_device_source", "inventory")
         put("p_device_id", device.id)
         put("p_model", device.model)
@@ -31,10 +34,18 @@ internal data class Sale(
         put("p_signer", signer)
         put("p_enrollment_status", "pending_scan")
         put("p_issue_token", false)
-        listOf("p_customer_email", "p_customer_address", "p_customer_notes", "p_brand", "p_serial",
+        listOf("p_customer_address", "p_customer_notes", "p_brand", "p_serial",
             "p_imei1", "p_imei2", "p_imei_override_reason", "p_enrollment_note", "p_enrollment_reference"
         ).forEach { put(it, JSONObject.NULL) }
     }
+}
+
+/** Match only the server's zero-interest schedule for the exact quote requested. */
+internal fun Terms.matchesZeroInterestQuote(quote: List<Instalment>?): Boolean {
+    if (fee != 0L || bps != 0 || method != "Flat" || price <= deposit || quote == null || quote.size != months) return false
+    if (quote.isEmpty() || quote.first().date != firstDue || quote.any { it.amount <= 0L }) return false
+    if (!quote.withIndex().all { (index, row) -> row.date == firstDue.plusMonths(index.toLong()) }) return false
+    return runCatching { quote.fold(0L) { total, row -> Math.addExact(total, row.amount) } }.getOrNull() == price - deposit
 }
 
 internal fun customerPhone(value: String): String? =

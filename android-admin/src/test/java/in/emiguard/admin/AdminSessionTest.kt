@@ -1,5 +1,6 @@
 package `in`.emiguard.admin
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -105,5 +106,27 @@ class AdminSessionTest {
         val token = mgr.activeToken()
         assertEquals("acc-restored", token.access)
         assertEquals("ref-rotated", persisted)
+    }
+    @Test
+    fun oldRequestCannotRetryWithAnotherAccountsCredentials() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val complete = CompletableDeferred<Unit>()
+        val mgr = AdminSessionManager({ 1000L }, {}, {}, { error("No cross-account refresh") })
+        mgr.establish(TokenPair("account-a", "ref-a", 5000L, true))
+        val old = async {
+            runCatching {
+                mgr.withRetryOn401 { used ->
+                    assertEquals("account-a", used.access)
+                    started.complete(Unit)
+                    complete.await()
+                    throw BackendError(401, "expired")
+                }
+            }.exceptionOrNull()
+        }
+        started.await()
+        mgr.establish(TokenPair("account-b", "ref-b", 5000L, true))
+        complete.complete(Unit)
+        assertTrue(old.await() is AdminSessionChanged)
+        assertEquals("account-b", mgr.current?.access)
     }
 }

@@ -31,3 +31,7 @@ The portfolio refreshes on demand and after supported writes. Data stays in memo
 The device release screen uses a new additive database function. Deploy the migration through the authorized database release process to enable it in a hosted environment. It returns existing pending requests on retry and uses the device receipt as confirmation. The app currently supports settled agreements through this workflow. Cancellation, void, return and replacement decisions remain in the website workflows.
 
 The [feature parity matrix](FEATURE_PARITY.md) tracks implementation and gaps for each baseline feature. The [integration and verification report](INTEGRATION.md) documents the backend contracts and test evidence.
+
+## Native UI and correctness refresh
+
+The native workspace now has role-scoped overview, customers, sales, stock, payments and settings/report views, agreement summary/installment/receipt/device-history and separate owner invitation panels, explicit inventory selection and server identity preflight, confirmation of the returned finance schedule, and accessible native sheets. For shop members only, the cash/UPI/bank receipt methods use the existing correct ledger RPC; branch collection remains cash only. Device history and release status report what the server confirms. Unsupported live commands are not presented as successful. Debug CI uses a fixture backend; it is not a configured production APK. See the root FEATURE_PARITY.md for tested scope and outstanding advanced native modules.

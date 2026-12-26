@@ -90,3 +90,38 @@ jobs:
             android-app/build/reports/lint-results-debug.html
             android-app/build/reports/lint-results-debug.xml
           retention-days: 30
+
+  android-admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build, test and lint native admin debug APK
+        env:
+          EMIGUARD_ADMIN_DEVELOPMENT_URL: "https://ci-fixture.supabase.co"
+          EMIGUARD_ADMIN_DEVELOPMENT_KEY: "sb_publishable_ci_fixture_key"
+        run: node scripts/build-admin-android.mjs debug
+      - name: Upload native admin APK and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMIGuard-Admin-debug-apk
+          path: dist-android/admin/debug/
+          retention-days: 30
+      - name: Upload native admin test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-android-test-and-lint
+          path: |
+            android-admin/build/reports/tests/testDebugUnitTest/
+            android-admin/build/test-results/testDebugUnitTest/
+            android-admin/build/reports/lint-results-debug.html
+            android-admin/build/reports/lint-results-debug.xml
+          retention-days: 30

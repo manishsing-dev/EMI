@@ -106,5 +106,6 @@ dependencies {
     implementation 'androidx.compose.material:material-icons-core:1.6.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.3'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.3'
+    implementation 'com.google.zxing:core:3.5.4' // Same QR encoder/decoder dependency as android-app.
     testImplementation 'junit:junit:4.13.2'
 }

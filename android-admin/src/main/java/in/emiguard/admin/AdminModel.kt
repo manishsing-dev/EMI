@@ -22,6 +22,7 @@ internal data class AdminState(
     val workspace: Workspace? = null,
     val updated: Instant? = null,
     val error: String? = null,
+    val notice: String? = null,
     val receipt: String? = null,
     val quote: List<Instalment>? = null,
     val created: String? = null,
@@ -29,6 +30,7 @@ internal data class AdminState(
     val checkIn: Pair<String, CheckIn>? = null,
     val events: Pair<String, List<DeviceEvent>>? = null,
     val release: Pair<String, ReleaseState>? = null,
+    val invite: AdminInvite? = null,
 )
 
 internal class AdminModel(application: Application) : AndroidViewModel(application) {
@@ -46,6 +48,8 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     private fun Session.toPair() = TokenPair(access, refresh, expiresAt, aal2)
     private fun TokenPair.toSession() = Session(access, refresh, expiresAt, aal2)
     private var pendingSession: Session? = null
+    private var quotedSale: Sale? = null
+    private var inviteEpoch = 0L
     private val mutable = MutableStateFlow(AdminState(api.configured))
     val state = mutable.asStateFlow()
 
@@ -93,12 +97,17 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     fun shops() = run { loadShops() }
 
     private suspend fun loadShops() {
+        quotedSale = null
+        clearInvite()
         mutable.update { it.copy(selected = null, workspace = null, updated = null, shops = emptyList(), receipt = null, quote = null, created = null, staff = null, checkIn = null, events = null, release = null) }
         val shops = withActive { current -> withContext(Dispatchers.IO) { api.shops(current) } }
         mutable.update { it.copy(shops = shops) }
     }
 
     fun select(shop: Shop) = run {
+        check(state.value.shops.any { it == shop })
+        quotedSale = null
+        clearInvite()
         mutable.update { it.copy(selected = shop, workspace = null, updated = null, receipt = null, quote = null, created = null, staff = null, checkIn = null, events = null, release = null) }
         refreshWorkspace(shop, 0)
     }
@@ -113,11 +122,17 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
         mutable.update { it.copy(workspace = workspace, updated = Instant.now()) }
     }
 
-    fun cash(agreement: Agreement, amount: Long, reference: String) = run {
+    fun cash(agreement: Agreement, amount: Long, reference: String) = payment(agreement, amount, "cash", reference)
+
+    fun payment(agreement: Agreement, amount: Long, mode: String, reference: String) = run {
         val workspace = checkNotNull(state.value.workspace)
-        check(workspace.collect && workspace.agreements.any { it.id == agreement.id })
+        val target = workspace.agreements.singleOrNull { it.id == agreement.id }
+        check(workspace.collect && target != null && !target.onHold && !target.closed &&
+            amount > 0 && amount <= target.balance && reference.trim().length >= 3)
+        check(mode in setOf("cash", "upi", "bank_transfer") && (workspace.shop.branch == null || mode == "cash"))
+        mutable.update { it.copy(receipt = null) }
         val receipt = try {
-            withActive { current -> withContext(Dispatchers.IO) { api.cash(current, workspace.shop, agreement, amount, reference) } }
+            withActive { current -> withContext(Dispatchers.IO) { api.payment(current, workspace.shop, checkNotNull(target), amount, mode, reference) } }
         } catch (error: java.io.IOException) {
             if (error is BackendError && error.status < 500) throw error
             throw UnconfirmedPayment(error)
@@ -132,43 +147,86 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
 
     fun clearReceipt() { mutable.update { it.copy(receipt = null) } }
 
-    fun quote(terms: Terms) = run {
-        val rows = withActive { current -> withContext(Dispatchers.IO) { api.quote(current, terms) } }
+    fun quote(sale: Sale) = run {
+        quotedSale = null
+        mutable.update { it.copy(quote = null) }
+        val shop = checkNotNull(state.value.selected)
+        check(shop.branch == null && shop.role == "owner" && shop.inventoryEnabled)
+        val rows = withActive { current ->
+            withContext(Dispatchers.IO) {
+                api.validateSaleIdentity(current, shop, sale)
+                api.quote(current, sale.terms)
+            }
+        }
+        check(rows.isNotEmpty())
+        quotedSale = sale
         mutable.update { it.copy(quote = rows) }
     }
 
-    fun clearQuote() { mutable.update { it.copy(quote = null, created = null) } }
+    fun clearQuote() {
+        quotedSale = null
+        mutable.update { it.copy(quote = null, created = null) }
+    }
 
     fun createSale(sale: Sale) = run {
         val shop = checkNotNull(state.value.selected)
-        check(shop.branch == null && shop.role == "owner" && shop.inventoryEnabled && state.value.quote != null)
-        val created = withActive { current ->
-            val fresh = withContext(Dispatchers.IO) { api.shops(current) }.singleOrNull { it.id == shop.id }
-            if (fresh == null || !fresh.inventoryEnabled || fresh.role != "owner") throw BackendError(403, "42501")
-            withContext(Dispatchers.IO) { api.createSale(current, shop, sale) }
+        val workspace = checkNotNull(state.value.workspace)
+        check(shop.branch == null && shop.role == "owner" && shop.inventoryEnabled && state.value.quote?.isNotEmpty() == true)
+        check(quotedSale == sale)
+        check(workspace.devices.any { it.id == sale.device.id && !it.sold && !it.archived })
+        check(sale.customer == null || workspace.customers.any { it.id == sale.customer.id && !it.archived })
+        val created = try {
+            withActive { current ->
+                val fresh = withContext(Dispatchers.IO) { api.shops(current) }.singleOrNull { it.id == shop.id && it.branch == null }
+                if (fresh == null || !fresh.inventoryEnabled || fresh.role != "owner") throw BackendError(403, "42501")
+                withContext(Dispatchers.IO) {
+                    api.validateSaleIdentity(current, shop, sale)
+                    api.createSale(current, shop, sale)
+                }
+            }
+        } catch (error: java.io.IOException) {
+            if (error is BackendError && error.status < 500) throw error
+            throw UnconfirmedSale(error)
+        } catch (error: org.json.JSONException) {
+            throw UnconfirmedSale(error)
         }
+        quotedSale = null
         mutable.update { it.copy(created = created, quote = null) }
+        refreshWorkspace(shop, 0)
+    }
+
+    fun registerInventory(item: InventoryRegistration) = run {
+        val shop = checkNotNull(state.value.selected)
+        val workspace = checkNotNull(state.value.workspace)
+        check(shop.branch == null && shop.role in setOf("owner", "clerk") && shop.inventoryEnabled && workspace.canSeeInventory)
+        check(item.branch in shop.branches)
+        withActive { current -> withContext(Dispatchers.IO) { api.registerInventory(current, shop, item) } }
+        mutable.update { it.copy(notice = "Inventory device registered.") }
         refreshWorkspace(shop, 0)
     }
 
     fun createCustomer(name: String, phone: String) = run {
         val shop = checkNotNull(state.value.selected)
         check(shop.branch == null && shop.role == "owner")
-        withActive { current -> withContext(Dispatchers.IO) { api.createCustomer(current, shop, name, phone) } }
-        mutable.update { it.copy(created = "Customer created") }
+        val normalized = customerPhone(phone) ?: throw BackendError(400, "22023")
+        check(name.trim().length >= 2)
+        withActive { current -> withContext(Dispatchers.IO) { api.createCustomer(current, shop, name.trim(), normalized) } }
+        mutable.update { it.copy(notice = "Customer created.") }
         refreshWorkspace(shop, 0)
     }
 
     fun archive(customer: Customer, reason: String) = run {
         val shop = checkNotNull(state.value.selected)
         check(shop.branch == null && shop.role == "owner")
-        withActive { current -> withContext(Dispatchers.IO) { api.archive(current, shop, customer, reason) } }
-        mutable.update { it.copy(created = if (customer.archived) "Customer restored" else "Customer archived") }
+        check(reason.trim().length >= 3 && state.value.workspace?.customers?.any { it.id == customer.id && it.archived == customer.archived } == true)
+        withActive { current -> withContext(Dispatchers.IO) { api.archive(current, shop, customer, reason.trim()) } }
+        mutable.update { it.copy(notice = if (customer.archived) "Customer restored." else "Customer archived.") }
         refreshWorkspace(shop, 0)
     }
 
     fun staff() = run {
         val shop = checkNotNull(state.value.selected)
+        check(shop.branch == null && shop.role == "owner")
         val rows = withActive { current -> withContext(Dispatchers.IO) { api.staff(current, shop) } }
         mutable.update { it.copy(staff = rows) }
     }
@@ -176,18 +234,51 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     fun events(agreement: Agreement) = run {
         val shop = checkNotNull(state.value.selected)
         check(shop.branch == null && shop.role in setOf("owner", "cashier"))
-        mutable.update { it.copy(checkIn = null, events = null) }
+        check(state.value.workspace?.agreements?.any { it.id == agreement.id } == true)
+        mutable.update { it.copy(checkIn = null, events = null, release = null) }
         val rows = withActive { current -> withContext(Dispatchers.IO) { api.deviceEvents(current, shop, agreement) } }
         mutable.update { if (it.selected == shop) it.copy(events = agreement.id to rows) else it }
         val heartbeat = withActive { current -> withContext(Dispatchers.IO) { api.checkIn(current, shop, agreement) } }
         mutable.update { if (it.selected == shop) it.copy(checkIn = agreement.id to heartbeat) else it }
+        // Read-only eligibility/status query; null reason is explicitly the backend's status path.
+        val release = withActive { current -> withContext(Dispatchers.IO) { api.release(current, shop, agreement, null) } }
+        mutable.update { if (it.selected == shop) it.copy(release = agreement.id to release) else it }
     }
     fun release(agreement: Agreement, reason: String? = null) = run {
         val shop = checkNotNull(state.value.selected)
-        check(shop.branch == null && (reason == null || shop.role == "owner"))
+        val eligibility = state.value.release
+        check(shop.branch == null && shop.role == "owner" && !reason.isNullOrBlank() &&
+            agreement.balance == 0L && !agreement.onHold && !agreement.closed &&
+            eligibility?.first == agreement.id && eligibility?.second?.eligible == true)
         mutable.update { it.copy(release = null) }
         val status = withActive { current -> withContext(Dispatchers.IO) { api.release(current, shop, agreement, reason) } }
         mutable.update { it.copy(release = agreement.id to status) }
+    }
+
+    fun clearInvite() {
+        inviteEpoch++
+        mutable.update { it.copy(invite = null) }
+    }
+
+    fun issueInvite(agreement: Agreement, kind: AdminInviteKind) = run {
+        val shop = checkNotNull(state.value.selected)
+        val current = state.value.workspace?.agreements?.singleOrNull { it.id == agreement.id }
+        check(shop.branch == null && shop.role == "owner" && current != null && !current.closed)
+        check(kind != AdminInviteKind.DEVICE || current.release != "confirmed")
+        clearInvite()
+        val epoch = inviteEpoch
+        val issued = try {
+            withActive { token -> withContext(Dispatchers.IO) { api.issueInvite(token, shop, checkNotNull(current), kind) } }
+        } catch (error: java.io.IOException) {
+            if (error is BackendError && error.status < 500) throw error
+            throw UnconfirmedInvite(error)
+        } catch (error: org.json.JSONException) {
+            throw UnconfirmedInvite(error)
+        }
+        if (inviteEpoch == epoch && state.value.selected == shop) {
+            mutable.update { it.copy(invite = issued) }
+        }
+        refreshWorkspace(shop, state.value.workspace?.page ?: 0)
     }
 
     fun logout() = run {
@@ -204,13 +295,15 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
 
     private suspend fun clearSession() {
         pendingSession = null
+        quotedSale = null
+        inviteEpoch++
         mutable.value = AdminState(api.configured, busy = true)
         withContext(Dispatchers.IO) { sessionManager.clear() }
     }
 
     private fun run(action: suspend () -> Unit) {
         if (mutable.value.busy) return
-        mutable.update { it.copy(busy = true, error = null) }
+        mutable.update { it.copy(busy = true, error = null, notice = null) }
         viewModelScope.launch {
             try {
                 action()
@@ -219,6 +312,9 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
             } catch (error: Exception) {
                 val message = when {
                     error is UnconfirmedPayment -> "Payment outcome is unknown. Check the ledger and retry only with the same amount and reference."
+                    error is UnconfirmedSale -> "Sale outcome is unknown. Return to the workspace and refresh before attempting another sale."
+                    error is UnconfirmedInvite -> "Invitation response could not be confirmed. No QR is displayed; check status before requesting a new invitation."
+                    error is IllegalStateException || error is IllegalArgumentException -> "Review the selected records, permissions and entered values before continuing."
                     error is BackendError && AdminSessionManager.isPermanentAuthRevocation(error) -> {
                         clearSession()
                         "Your session has expired. Sign in again to continue."
@@ -247,6 +343,8 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     }
 
     private class UnconfirmedPayment(cause: Throwable) : Exception(cause)
+    private class UnconfirmedSale(cause: Throwable) : Exception(cause)
+    private class UnconfirmedInvite(cause: Throwable) : Exception(cause)
 }
 
 

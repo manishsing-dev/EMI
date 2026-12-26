@@ -96,16 +96,50 @@ internal class AdminApi {
                 "p_action" to "read", "p_data" to json("page" to page)))), shop, page)
         }
 
-    fun cash(session: Session, shop: Shop, agreement: Agreement, amount: Long, reference: String): String {
+    fun cash(session: Session, shop: Shop, agreement: Agreement, amount: Long, reference: String): String =
+        payment(session, shop, agreement, amount, "cash", reference)
+
+    fun payment(session: Session, shop: Shop, agreement: Agreement, amount: Long, mode: String, reference: String): String {
+        require(mode in setOf("cash", "upi", "bank_transfer"))
         val args = json("p_shop" to shop.id, "p_loan" to agreement.id, "p_amount" to amount, "p_ref" to reference)
         return if (shop.branch == null) {
-            JSONArray("[${rpc(session, "post_cash", args)}]").getString(0)
+            require(shop.role in setOf("owner", "cashier"))
+            if (mode == "cash") JSONArray("[${rpc(session, "post_cash", args)}]").getString(0)
+            else JSONArray("[${rpc(session, "post_payment", args.put("p_mode", mode))}]").getString(0)
         } else {
+            require(mode == "cash")
             JSONObject(rpc(session, "branch_workspace", json("p_shop" to shop.id, "p_action" to "collect",
                 "p_data" to json("loan" to agreement.id, "amount" to amount, "ref" to reference))))
                 .getString("receipt")
         }.also { require(runCatching { java.util.UUID.fromString(it) }.isSuccess) }
     }
+
+    // Full identifiers are supplied only for the authorized exact-match RPCs;
+    // no suffix matching or fallback device selection can determine the record.
+    fun validateSaleIdentity(session: Session, shop: Shop, sale: Sale) {
+        require(shop.branch == null && shop.role == "owner")
+        val lookup = JSONObject(rpc(session, "lookup_customer_by_phone",
+            json("p_shop" to shop.id, "p_phone" to sale.phone)))
+        if (lookup.optBoolean("invalid")) throw BackendError(400,"22023")
+        if (sale.customer == null) {
+            if (lookup.getBoolean("found")) throw BackendError(409,"23505")
+        } else if (!lookup.getBoolean("found") || lookup.text("id") != sale.customer.id) {
+            throw BackendError(400,"22023")
+        }
+        if (sale.imei.isNotBlank()) {
+            val identified = JSONObject(rpc(session, "check_device_identifiers",
+                json("p_shop" to shop.id, "p_serial" to JSONObject.NULL, "p_imei1" to sale.imei, "p_imei2" to JSONObject.NULL)))
+            if (identified.text("match") != "available_inventory" || identified.text("device_id") != sale.device.id)
+                throw BackendError(400,"22023")
+        }
+    }
+
+    fun registerInventory(session: Session, shop: Shop, item: InventoryRegistration): String =
+        JSONArray("[${rpc(session, "register_device_inventory", json(
+            "p_shop" to shop.id, "p_brand" to item.brand, "p_model" to item.model, "p_serial" to item.serial,
+            "p_imei1" to item.imei1, "p_imei2" to (item.imei2 ?: JSONObject.NULL), "p_branch" to item.branch,
+            "p_purchase_price" to item.purchasePrice, "p_down_payment" to item.downPayment
+        ))}]").getString(0).also { require(runCatching { java.util.UUID.fromString(it) }.isSuccess) }
 
     fun quote(session: Session, terms: Terms): List<Instalment> =
         JSONArray(rpc(session, "schedule", terms.payload())).objects().map {
@@ -115,6 +149,27 @@ internal class AdminApi {
 
     fun createSale(session: Session, shop: Shop, sale: Sale): String =
         JSONObject(rpc(session, "complete_new_sale", sale.payload(shop))).getString("agreement_id")
+
+    fun issueInvite(session: Session, shop: Shop, agreement: Agreement, kind: AdminInviteKind): AdminInvite {
+        require(shop.branch == null && shop.role == "owner")
+        return when (kind) {
+            AdminInviteKind.DEVICE -> {
+                val raw = JSONArray("[${rpc(session, "issue_device_enrollment_token", json(
+                    "p_shop" to shop.id, "p_loan" to agreement.id
+                ))}]").getString(0)
+                AdminInvite(agreement.id, kind, deviceInvitePayload(agreement.id, raw))
+            }
+            AdminInviteKind.CUSTOMER -> {
+                val result = JSONObject(rpc(session, "issue_qr_session", json(
+                    "p_shop" to shop.id, "p_loan" to agreement.id, "p_qr_kind" to "customer_link", "p_ttl_minutes" to 15
+                )))
+                require(result.text("qr_kind") == "customer_link" && result.text("loan_id") == agreement.id)
+                val expiry = result.getString("expires_at")
+                require(java.time.OffsetDateTime.parse(expiry).toInstant().isAfter(java.time.Instant.now()))
+                AdminInvite(agreement.id, kind, customerInvitePayload(result.getString("code")), expiry)
+            }
+        }
+    }
 
     fun createCustomer(session: Session, shop: Shop, name: String, phone: String) {
         request("/rest/v1/customers", session.access, json("shop" to shop.id, "name" to name, "phone" to phone))
@@ -192,11 +247,16 @@ internal class SessionStore(context: Context) {
 
     fun load(): String? {
         val parts = prefs.getString("refresh", null)?.split('.') ?: return null
+        if (parts.size != 2) throw java.security.GeneralSecurityException("Invalid stored session")
         val decoder = java.util.Base64.getDecoder()
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, decoder.decode(parts[0])))
+        try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, decoder.decode(parts[0])))
+            }
+            return String(cipher.doFinal(decoder.decode(parts[1])), Charsets.UTF_8)
+        } catch (malformed: IllegalArgumentException) {
+            throw java.security.GeneralSecurityException("Invalid stored session", malformed)
         }
-        return String(cipher.doFinal(decoder.decode(parts[1])), Charsets.UTF_8)
     }
 
     fun clear() { check(prefs.edit().clear().commit()) }

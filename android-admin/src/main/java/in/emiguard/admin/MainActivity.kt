@@ -35,10 +35,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        val prefs = getSharedPreferences("admin_appearance", MODE_PRIVATE)
+        val initialAppearance = AdminAppearance.entries.firstOrNull { it.name == prefs.getString("mode", null) }
+            ?: AdminAppearance.SYSTEM
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
-            AdminTheme {
-                AdminAppRoot(state, model)
+            var appearance by remember { mutableStateOf(initialAppearance) }
+            AdminTheme(appearance = appearance) {
+                AdminAppRoot(state, model, appearance) { next ->
+                    appearance = next
+                    prefs.edit().putString("mode", next.name).apply()
+                }
             }
         }
     }
@@ -47,16 +54,16 @@ class MainActivity : ComponentActivity() {
 private enum class AdminRoute { WORKSPACE, NEW_SALE }
 
 @Composable
-private fun AdminAppRoot(state: AdminState, model: AdminModel) {
+private fun AdminAppRoot(
+    state: AdminState,
+    model: AdminModel,
+    appearance: AdminAppearance,
+    onAppearanceChange: (AdminAppearance) -> Unit,
+) {
     var route by rememberSaveable { mutableStateOf(AdminRoute.WORKSPACE) }
-    var pendingSale by remember { mutableStateOf<Sale?>(null) }
 
-    LaunchedEffect(state.quote, pendingSale) {
-        val sale = pendingSale
-        if (sale != null && state.quote != null && !state.busy) {
-            pendingSale = null
-            model.createSale(sale)
-        }
+    LaunchedEffect(state.selected?.id, state.selected?.branch, state.verified) {
+        if (!state.verified || state.selected == null) route = AdminRoute.WORKSPACE
     }
 
     if (!state.verified || state.selected == null) {
@@ -66,81 +73,65 @@ private fun AdminAppRoot(state: AdminState, model: AdminModel) {
 
     val workspace = state.workspace
     val shop = checkNotNull(state.selected)
-    val today = workspace?.today ?: LocalDate.now()
-    val uiAgreements = remember(workspace, today) {
-        workspace?.agreements?.map { it.toAdminUi(workspace, today) }.orEmpty()
-    }
-
-    state.receipt?.let { receipt ->
-        AlertDialog(
-            onDismissRequest = model::clearReceipt,
-            title = { Text("Payment recorded") },
-            text = { Text("Ledger entry $receipt") },
-            confirmButton = { TextButton(model::clearReceipt) { Text("Done") } },
-        )
-    }
-
+    val today = workspace?.today
     when (route) {
-        AdminRoute.WORKSPACE -> AdminWorkspace(
-            shopName = shop.name,
-            agreements = uiAgreements,
-            busy = state.busy,
-            errorMessage = state.error,
-            onRefresh = { model.refresh() },
-            onNewSale = {
-                model.clearQuote()
-                pendingSale = null
-                route = AdminRoute.NEW_SALE
-            },
-            onRecordPayment = { agreementId, amountPaise, _, reference ->
-                val target = workspace?.agreements?.firstOrNull { it.id == agreementId } ?: return@AdminWorkspace
-                model.cash(target, amountPaise, reference)
-            },
-            onDeviceCommand = { agreementId, command, note ->
-                val target = workspace?.agreements?.firstOrNull { it.id == agreementId } ?: return@AdminWorkspace
-                when (command) {
-                    AdminDeviceCommand.UNLOCK -> if (shop.branch == null && shop.role == "owner") {
-                        model.release(target, note.ifBlank { null })
-                    } else {
-                        model.events(target)
+        AdminRoute.WORKSPACE -> key(shop.id, shop.branch, shop.role) {
+            AdminWorkspace(
+                state = state,
+                appearance = appearance,
+                onAppearanceChange = onAppearanceChange,
+                onRefresh = { model.refresh() },
+                onChangeShop = { route = AdminRoute.WORKSPACE; model.shops() },
+                onNewSale = {
+                    if (workspace != null && today != null && shop.branch == null &&
+                        shop.role == "owner" && shop.inventoryEnabled && !state.busy) {
+                        model.clearQuote()
+                        route = AdminRoute.NEW_SALE
                     }
-                    else -> model.events(target)
-                }
-            },
-            onSignOut = {
-                route = AdminRoute.WORKSPACE
-                pendingSale = null
-                model.logout()
-            },
-        )
+                },
+                onRecordPayment = { agreement, amount, mode, reference -> model.payment(agreement, amount, mode, reference) },
+                onPaymentDismiss = model::clearReceipt,
+                onLoadDevice = model::events,
+                onRequestRelease = { agreement, reason -> model.release(agreement, reason) },
+                onLoadStaff = model::staff,
+                onCreateCustomer = model::createCustomer,
+                onArchiveCustomer = model::archive,
+                onPage = { page -> model.refresh(page) },
+                onRegisterInventory = model::registerInventory,
+                onIssueInvite = model::issueInvite,
+                onClearInvite = model::clearInvite,
+                onSignOut = { route = AdminRoute.WORKSPACE; model.logout() },
+            )
+        }
 
-        AdminRoute.NEW_SALE -> AdminSaleWizard(
-            busy = state.busy,
-            createdQrPayload = state.created,
-            onBack = {
-                pendingSale = null
-                model.clearQuote()
-                route = AdminRoute.WORKSPACE
-            },
-            onCreateSale = { draft ->
-                val ws = workspace ?: return@AdminSaleWizard
-                val sale = draft.toSale(ws, today) ?: return@AdminSaleWizard
-                pendingSale = sale
-                model.quote(sale.terms)
-            },
-            onDone = {
-                pendingSale = null
-                model.clearQuote()
-                route = AdminRoute.WORKSPACE
-            },
-        )
+        AdminRoute.NEW_SALE -> if (workspace != null && today != null && shop.branch == null && shop.role == "owner" && shop.inventoryEnabled) {
+            AdminSaleWizard(
+                workspace = workspace,
+                today = today,
+                busy = state.busy,
+                error = state.error,
+                quote = state.quote,
+                createdAgreementId = state.created,
+                onBack = { model.clearQuote(); route = AdminRoute.WORKSPACE },
+                onQuote = model::quote,
+                onClearQuote = model::clearQuote,
+                onCreateSale = model::createSale,
+                onDone = { model.clearQuote(); route = AdminRoute.WORKSPACE },
+            )
+        } else {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(AdminSpacing.lg), verticalArrangement = Arrangement.spacedBy(AdminSpacing.md)) {
+                Text("Sale workspace unavailable", style = MaterialTheme.typography.titleLarge)
+                Text("Refresh the authorized workspace before creating a sale.")
+                Button(onClick = { route = AdminRoute.WORKSPACE }) { Text("Back to workspace") }
+            }
+        }
     }
 }
 
 @Composable
 private fun AdminEntryScreen(state: AdminState, model: AdminModel) {
     val tokens = adminTokens()
-    var email by rememberSaveable { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var factor by remember(state.factors) { mutableIntStateOf(0) }
@@ -170,7 +161,7 @@ private fun AdminEntryScreen(state: AdminState, model: AdminModel) {
                             .background(tokens.brandAccent.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        AdminIcon(AdminIconKind.SHIELD, tokens.brandAccent, 24.dp)
+                        AdminIcon(AdminIconKind.SHIELD, tokens.onCommandHeader, 24.dp)
                     }
                     Text(
                         if (state.verified) "Choose a workspace" else "EMIGuard Admin",
@@ -269,7 +260,7 @@ private fun AdminEntryScreen(state: AdminState, model: AdminModel) {
                                     code = ""
                                 },
                                 shape = RoundedCornerShape(AdminRadius.md),
-                                colors = ButtonDefaults.buttonColors(containerColor = tokens.brandAccent, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = tokens.brandAccent, contentColor = tokens.onBrandAccent),
                                 modifier = Modifier.fillMaxWidth().height(50.dp),
                             ) { Text("Verify") }
                             TextButton(model::logout, enabled = !state.busy) { Text("Use another account") }
@@ -302,11 +293,11 @@ private fun AdminEntryScreen(state: AdminState, model: AdminModel) {
                                     password = ""
                                 },
                                 shape = RoundedCornerShape(AdminRadius.md),
-                                colors = ButtonDefaults.buttonColors(containerColor = tokens.brandAccent, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = tokens.brandAccent, contentColor = tokens.onBrandAccent),
                                 modifier = Modifier.fillMaxWidth().height(50.dp),
                             ) {
                                 if (state.busy) {
-                                    CircularProgressIndicator(strokeWidth = 2.dp, color = Color.White, modifier = Modifier.size(18.dp))
+                                    CircularProgressIndicator(strokeWidth = 2.dp, color = tokens.onBrandAccent, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                 }
                                 Text("Sign In", style = MaterialTheme.typography.labelLarge)
