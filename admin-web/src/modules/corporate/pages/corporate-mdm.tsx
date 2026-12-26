@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   FileCheck2,
   Lock,
@@ -144,7 +144,7 @@ export function CorporateMdmConsole({
 }) {
   const tabsId = useId();
   const owner = workspace.role === "owner";
-  const client = connect();
+  const client = useMemo(() => connect(), []);
   const [tab, setTab] = useState<MdmTab>("devices");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

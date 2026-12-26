@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertBanner, Badge, Button } from "../../../design-system";
 import { connect } from "../../../shared/lib/hosted";
 import { formatDateTimeIST } from "../../../design-system/utilities/format";
@@ -22,7 +22,7 @@ type RecoveryStatus = {
 export function CorporateRecoveryPolicyPanel({ shop, loanId, released }: {
   shop: string; loanId: string; released: boolean;
 }) {
-  const client = connect();
+  const client = useMemo(() => connect(), []);
   const [status, setStatus] = useState<RecoveryStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

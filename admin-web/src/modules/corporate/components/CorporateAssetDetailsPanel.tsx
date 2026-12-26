@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { CorporateRecoveryPolicyPanel } from "./CorporateRecoveryPolicyPanel";
 import {
   AlertTriangle,
@@ -132,7 +132,7 @@ export function CorporateAssetDetailsPanel({
   owner: boolean;
   offlineReviewHours?: number;
 }) {
-  const client = connect();
+  const client = useMemo(() => connect(), []);
   const tabsId = useId();
   const [data, setData] = useState<AssetDetailsData | null>(null);
   const [tab, setTab] = useState<AssetTab>("overview");
