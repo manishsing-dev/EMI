@@ -93,6 +93,7 @@ export function AgreementQrPairing({
   const canCustomerQr = owner && Boolean(workspace.deviceRegistry?.issueQrSession);
   const canStatementLink = owner && Boolean(workspace.manageBorrowerLink);
   const [mode, setMode] = useState<QrMode>("device");
+  const [deviceQrKind, setDeviceQrKind] = useState<"enterprise" | "compact">("compact");
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -256,20 +257,54 @@ export function AgreementQrPairing({
           <div className="qr-hub-stage" ref={deviceQrRef}>
             {primaryQrValue ? (
               <div className="qr-hub-frame qr-printable">
-                <QrCodeSvg
-                  value={primaryQrValue}
-                  size={provPayload ? 204 : 192}
-                  label={
-                    provPayload
-                      ? "Android Enterprise provisioning QR code"
-                      : "EMIGuard Android app activation QR code"
-                  }
-                />
-                <span className="qr-hub-caption">
-                  {provPayload
-                    ? "Android Enterprise Device Owner QR"
-                    : "Installed app activation QR"}
-                </span>
+                {Boolean(provPayload && activationCode) && (
+                  <div className="qr-hub-tabs" role="tablist" aria-label="QR format">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={deviceQrKind === "compact"}
+                      className={deviceQrKind === "compact" ? "qr-hub-tab is-active" : "qr-hub-tab"}
+                      onClick={() => setDeviceQrKind("compact")}
+                    >
+                      In-app scanner (fast)
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={deviceQrKind === "enterprise"}
+                      className={deviceQrKind === "enterprise" ? "qr-hub-tab is-active" : "qr-hub-tab"}
+                      onClick={() => setDeviceQrKind("enterprise")}
+                    >
+                      Factory-reset (6-tap)
+                    </button>
+                  </div>
+                )}
+                {(() => {
+                  const useEnterprise = Boolean(provPayload) && (!activationCode || deviceQrKind === "enterprise");
+                  const displayQr = useEnterprise
+                    ? primaryQrValue
+                    : activationCode
+                      ? (activationCode.startsWith("EMIGUARD:ACT:1:") ? activationCode : `EMIGUARD:ACT:1:${activationCode}`)
+                      : primaryQrValue;
+                  return (
+                    <>
+                      <QrCodeSvg
+                        value={displayQr}
+                        size={useEnterprise ? 204 : 196}
+                        label={
+                          useEnterprise
+                            ? "Android Enterprise provisioning QR code"
+                            : "EMIGuard compact in-app activation QR code"
+                        }
+                      />
+                      <span className="qr-hub-caption">
+                        {useEnterprise
+                          ? "Android Enterprise Device Owner QR"
+                          : "Installed app activation QR (fast scan)"}
+                      </span>
+                    </>
+                  );
+                })()}
                 <small className="ds-caption">
                   {current.model} · #{shortId}
                 </small>
