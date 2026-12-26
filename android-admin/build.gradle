@@ -112,8 +112,13 @@ tasks.configureEach {
         }
     }
     if (name == 'preReleaseBuild') doFirst {
-        if (!signingReady || !config('PRODUCTION')[0]) {
-            throw new GradleException('Production backend configuration and admin release signing are required.')
+        def (origin, publicKey) = config('PRODUCTION')
+        def productionOrigin = providers.environmentVariable('EMIGUARD_PRODUCTION_ORIGIN').orNull?.replaceAll('/$', '')
+        def stagingOrigin = providers.environmentVariable('EMIGUARD_STAGING_BACKEND_URL').orNull?.replaceAll('/$', '')
+        if (!signingReady || !origin || !publicKey || origin != productionOrigin ||
+            origin == stagingOrigin || origin.contains('zemqoiraiiuchmfukirf') || origin.contains('ci-fixture') ||
+            publicKey == 'sb_publishable_ci_fixture_key') {
+            throw new GradleException('Admin release requires the explicit approved production origin, publishable key and separate admin release signing; staging/CI fixtures are prohibited.')
         }
     }
 }

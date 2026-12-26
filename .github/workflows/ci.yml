@@ -149,7 +149,16 @@ jobs:
           curl --fail --silent --show-error --connect-timeout 10 --max-time 25 --output /dev/null \
             --header "apikey: $EMIGUARD_ADMIN_CONNECTED_QA_KEY" "${EMIGUARD_ADMIN_CONNECTED_QA_URL%/}/auth/v1/settings"
           echo "Public authentication endpoint reachable."
-          node scripts/build-admin-android.mjs connectedQa
+          # Retry only transient Maven Central throttling, not code or test failures.
+          for attempt in 1 2 3; do
+            set +e
+            node scripts/build-admin-android.mjs connectedQa 2>&1 | tee "$RUNNER_TEMP/admin-connected-build.log"
+            result=${PIPESTATUS[0]}
+            set -e
+            if [ "$result" = 0 ]; then break; fi
+            if [ "$attempt" = 3 ] || ! grep -Fq "Received status code 429" "$RUNNER_TEMP/admin-connected-build.log"; then exit "$result"; fi
+            sleep "$((attempt * 20))"
+          done
       - name: Upload separate connected QA APK and checksum
         uses: actions/upload-artifact@v4
         with:
