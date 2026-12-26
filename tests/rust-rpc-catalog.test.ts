@@ -8,6 +8,11 @@ test("Rust native RPC catalog derives from the current SQL lineage and covers cl
   const result = spawnSync(process.execPath, ["backend-rust/tools/generate-rpc-catalog.mjs", "--check"], { encoding: "utf8", timeout: 120000 });
   assert.equal(result.status, 0, result.stderr);
   const catalog = JSON.parse(readFileSync("backend-rust/contracts/rpc-catalog.json", "utf8"));
+  const tableCatalog = JSON.parse(readFileSync("backend-rust/contracts/table-catalog.json","utf8"));
+  assert.ok(tableCatalog.tables.length >= 17);
+  assert.ok(tableCatalog.tables.every((table: {rls:boolean})=>table.rls));
+  const customer=tableCatalog.tables.find((table: {name:string})=>table.name==="customers");
+  assert.equal(customer.columns.find((column: {name:string})=>column.name==="phone").read,false);
   const names = new Set<string>(catalog.entries.map((entry: {name: string}) => entry.name));
   const calls = new Set<string>();
   function scan(path: string) {

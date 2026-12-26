@@ -78,6 +78,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/workspaces/{shop}/snapshot", get(snapshot))
         .route("/api/v1/workspaces/{shop}/payments/cash", post(cash_payment))
         .route("/api/v1/rpc/{name}", post(native_rpc))
+        .route("/api/v1/data/{table}/query", post(native_table_query))
         .route("/api/v1/{domain}/rpc/{name}", post(native_domain_rpc))
         .route("/rest/v1/rpc/{name}", any(legacy_rpc))
         .route("/realtime/v1/websocket", get(realtime::websocket))
@@ -340,6 +341,16 @@ async fn invoke_native_rpc(state:&AppState, domain:Option<&str>, name:&str,
         }
         Err(err)=>native_response(Err(err)),
     }
+}
+async fn native_table_query(State(state):State<AppState>,Path(table):Path<String>,headers:HeaderMap,
+    Json(query):Json<crate::table_catalog::QueryRequest>)->Response{
+    let Some(native)=&state.native else{return error(StatusCode::SERVICE_UNAVAILABLE,"native_postgres_not_configured")};
+    if !origin_allowed(&state,&headers){return error(StatusCode::FORBIDDEN,"origin_not_allowed")}
+    if !credentials_allowed(&headers){return error(StatusCode::BAD_REQUEST,"invalid_client_credentials")}
+    let Some(token)=native_token(&headers)else{return error(StatusCode::UNAUTHORIZED,"authorization_required")};
+    let api_key=headers.get("apikey").and_then(|v|v.to_str().ok());
+    let _permit=match state.http_slots.clone().try_acquire_owned(){Ok(permit)=>permit,Err(_)=>return error(StatusCode::SERVICE_UNAVAILABLE,"capacity_busy")};
+    native_response(native.query_table(&table,api_key,token,&query).await)
 }
 async fn native_rpc(State(state):State<AppState>,Path(name):Path<String>,headers:HeaderMap,Json(input):Json<Value>)->Response{
     invoke_native_rpc(&state,None,&name,&headers,input,false).await

@@ -94,6 +94,18 @@ impl NativeDomain {
         Ok(RpcOutput{value,returns_void:plan.returns_void})
     }
 
+    pub async fn query_table(&self,table:&str,api_key:Option<&str>,token:&str,request:&crate::table_catalog::QueryRequest)->Result<Value,DomainError>{
+        if api_key!=Some(self.public_key.as_ref()){return Err(DomainError::Unauthorized)}
+        let plan=crate::table_catalog::plan(table,request).map_err(DomainError::Plan)?;
+        let mut tx=self.transaction(token).await?;
+        let raw=sqlx::query_scalar::<_,String>(&plan.sql).persistent(false)
+            .bind(serde_json::to_string(&plan.filter_values).map_err(|_|DomainError::Unavailable)?)
+            .bind(plan.limit).bind(plan.offset).fetch_one(&mut *tx).await?;
+        let value=serde_json::from_str(&raw).map_err(|_|DomainError::Unavailable)?;
+        tx.commit().await?;
+        Ok(value)
+    }
+
     pub async fn snapshot(&self,token:&str,shop:Uuid) -> Result<Value,DomainError> {
         let mut tx=self.transaction(token).await?;
         let json=sqlx::query_scalar::<_,String>("select public.retail_snapshot($1::uuid)::text")
@@ -211,6 +223,12 @@ mod tests {
             "alter table rust_contract_auth.tenant_rows enable row level security",
             "grant usage on schema rust_contract_auth to authenticated",
             "grant select on rust_contract_auth.tenant_rows to authenticated",
+            "create table public.customers(id uuid primary key,shop uuid not null,name text not null,phone text)",
+            "insert into public.customers values('10000000-0000-4000-8000-000000000101','10000000-0000-4000-8000-000000000002','Fixture A','private-test-only'),('10000000-0000-4000-8000-000000000102','10000000-0000-4000-8000-000000000003','Fixture B','private-test-only')",
+            "alter table public.customers enable row level security",
+            "grant select(id,shop,name) on public.customers to authenticated",
+            "create policy native_fixture_customer on public.customers to authenticated using(shop::text=current_setting('request.jwt.claim.sub',true))",
+
             "create policy tenant_fixture on rust_contract_auth.tenant_rows to authenticated using(owner_id::text=current_setting('request.jwt.claim.sub',true))",
             "create function public.corporate_set_offline_review_hours(p_shop uuid,p_hours integer) returns integer language plpgsql as $$ begin if current_user<>'authenticated' or p_shop::text<>current_setting('request.jwt.claim.sub',true) then raise exception 'fixture forbidden' using errcode='42501'; end if; return p_hours; end $$",
             "revoke all on function public.corporate_set_offline_review_hours(uuid,integer) from public",
@@ -238,6 +256,14 @@ mod tests {
                 let result=domain.call_rpc(None,"corporate_set_offline_review_hours",Some("sb_publishable_fixture"),Some(&token),
                     serde_json::json!({"p_shop":"10000000-0000-4000-8000-000000000002","p_hours":72})).await.unwrap();
                 assert_eq!(result.value,serde_json::json!(72));
+                let query:crate::table_catalog::QueryRequest=serde_json::from_value(serde_json::json!({"columns":["id","name"],"filters":[{"column":"name","op":"eq","value":"Fixture A"}]})).unwrap();
+                let rows=domain.query_table("customers",Some("sb_publishable_fixture"),&token,&query).await.unwrap();
+                assert_eq!(rows,serde_json::json!([{"id":"10000000-0000-4000-8000-000000000101","name":"Fixture A"}]));
+                let foreign:crate::table_catalog::QueryRequest=serde_json::from_value(serde_json::json!({"columns":["id","name"],"filters":[{"column":"name","op":"eq","value":"Fixture B"}]})).unwrap();
+                assert_eq!(domain.query_table("customers",Some("sb_publishable_fixture"),&token,&foreign).await.unwrap(),serde_json::json!([]));
+                let restricted:crate::table_catalog::QueryRequest=serde_json::from_value(serde_json::json!({"columns":["phone"]})).unwrap();
+                assert!(matches!(domain.query_table("customers",Some("sb_publishable_fixture"),&token,&restricted).await,Err(DomainError::Plan(crate::rpc_catalog::PlanError::Forbidden))));
+
                 assert!(matches!(domain.call_rpc(None,"corporate_set_offline_review_hours",Some("sb_publishable_fixture"),Some(&token),
                     serde_json::json!({"p_shop":"10000000-0000-4000-8000-000000000003","p_hours":72})).await,Err(DomainError::Database(_))));
                 let borrower=domain.call_rpc(None,"borrower_status_by_token",Some("sb_publishable_fixture"),None,

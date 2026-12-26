@@ -120,6 +120,36 @@ create function auth.jwt() returns jsonb language sql stable as $$ select '{}'::
    groups.map(group=>`        Some("${group}") => ${group}::dispatch(backend, name, credentials, input).await,\n`).join("")+
    '        _ => Err(DomainError::Plan(crate::rpc_catalog::PlanError::NotFound)),\n    }\n}\n';
  writeGenerated("backend-rust/src/modules/mod.rs",index);
+ // Native query inventory covers actual client-visible direct tables, not
+ // storage buckets or private schemas. Preserve column-level grants and RLS.
+ const tables=["agreements","cases","corporate_branches","corporate_company_settings","corporate_departments",
+   "corporate_device_policies","corporate_recovery_incidents","customers","device_commands","device_heartbeats",
+   "devices","entries","fg_families","financial_documents","kyc_documents","members","shops"];
+ const tableResult=await db.query(`
+   select c.relname as name, c.relrowsecurity as rls,
+   coalesce((select jsonb_agg(jsonb_build_object('name',a.attname,'type',pg_catalog.format_type(a.atttypid,null),
+      'read',has_column_privilege('authenticated',c.oid,a.attnum,'SELECT'),
+      'insert',has_column_privilege('authenticated',c.oid,a.attnum,'INSERT'),
+      'update',has_column_privilege('authenticated',c.oid,a.attnum,'UPDATE')) order by a.attnum)
+      from pg_attribute a where a.attrelid=c.oid and a.attnum>0 and not a.attisdropped),'[]'::jsonb) as columns,
+   coalesce((select jsonb_agg(a.attname order by k.pos) from pg_index i
+      cross join lateral unnest(i.indkey) with ordinality k(attnum,pos)
+      join pg_attribute a on a.attrelid=c.oid and a.attnum=k.attnum
+      where i.indrelid=c.oid and i.indisprimary),'[]'::jsonb) as primary_key
+   from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public'
+    and c.relkind='r' and c.relname=any($1::text[]) order by c.relname
+ `,[tables]);
+ if(tableResult.rows.length!==tables.length)throw Error("Direct client table catalog is incomplete");
+ for(const row of tableResult.rows){
+   if(!row.rls)throw Error("Native query table requires RLS: "+row.name);
+   const columns=row.columns.filter(c=>c.read);
+   if(!columns.length)throw Error("Native query table has no authenticated read columns: "+row.name);
+   // Compile projection shape without fetching or mutating records.
+   await db.exec(`prepare emi_table_check as select ${columns.map(c=>quoted(c.name)).join(",")} from public.${quoted(row.name)} limit 1; deallocate emi_table_check;`);
+ }
+ const tableJson=JSON.stringify({schema:"emiguard-native-table-catalog-v1",tables:tableResult.rows},null,2)+"\n";
+ writeGenerated("backend-rust/contracts/table-catalog.json",tableJson);
+ console.log("Verified RLS and authenticated column grants for",tableResult.rows.length,"direct client tables");
  console.log("Migrated",files.length,"files; explicit-grant functions",entries.length,"native candidates",entries.filter(e=>e.native_candidate).length);
  console.log("Unsupported/external-only:",entries.filter(e=>!e.native_candidate).map(e=>e.name).join(", "));
  console.log("Domains:",JSON.stringify(Object.fromEntries([...new Set(entries.map(e=>e.domain))].map(d=>[d,entries.filter(e=>e.domain===d).length]))));

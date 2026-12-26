@@ -77,3 +77,14 @@ The existing SQL migrations remain under `supabase/migrations/`; they require an
 - `EMI_RPC_MODE=bridge` is the safe default. Opt-in `native` intercepts plain JSON POSTs on legacy `/rest/v1/rpc/{function}` when `EMI_DOMAIN_MODE=postgres`; requests relying on PostgREST filtered projection, embedded relations, range, alternate representations or GET must stay on the compatibility route until specifically tested.
 - Direct table REST query grammar, full Auth provider, object storage, provider functions and realtime service remain compatibility adapters. They are not claimed to be independently reimplemented. Existing full feature functionality stays routed to the configured authorized compatible services throughout the migration. Native RPC coverage is catalog/SQL-shape verified; representative real PostgreSQL role/caller execution is tested, not every possible live business input.
 - Regenerate after changing migrations: `node backend-rust/tools/generate-rpc-catalog.mjs`. The npm regression checks catalog/source coverage; there is no generated dummy business data in runtime.
+
+### Native table queries
+
+`POST /api/v1/data/{table}/query` uses an authenticated JWT and the exact project public client key. The generated `contracts/table-catalog.json` inventories the 17 directly used tables, primary keys, actual column-level grants, and enabled RLS. Requests must explicitly select readable columns; structured comparison/null/in filters are validated on readable columns and bound to PostgreSQL, with stable primary-key pagination, maximum 200 rows, and bounded offset. No wildcard access, private phone/serial filters, raw SQL, arbitrary joins or generic financial table writes.
+
+Example **request structure**, not live data:
+```json
+{"columns":["id","name"],"filters":[{"column":"name","op":"eq","value":"<name>"}],"order":[{"column":"name","desc":false}],"limit":50,"offset":0}
+```
+
+The current native data endpoint returns a JSON row array. Existing direct-table PostgREST relationship embeddings, filters and insert/update contracts stay bridged until each caller is migrated and tested. Financial/role/state mutations continue through named, authorized PostgreSQL RPCs, not a generic table write API.
