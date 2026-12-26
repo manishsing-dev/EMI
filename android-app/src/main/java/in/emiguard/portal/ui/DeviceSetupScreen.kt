@@ -4,8 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -20,8 +18,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,13 +61,19 @@ internal fun buildDeviceSetupChecklist(
     val health = DeviceHealthCollector.collect(context)
     val screenLockOk = health.optBoolean("screen_lock_compliant", false)
     val encrypted = health.optBoolean("encryption_compliant", false)
-    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-    val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
-    val online = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    val online = readInternetReadiness(context)
     val cameraGranted = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     val locationGranted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val notificationsEnabled = context.getSystemService(android.app.NotificationManager::class.java)?.areNotificationsEnabled() == true
+    val runtimeNotificationGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    val alertsAllowed = notificationsEnabled && runtimeNotificationGranted
     val enrolled = EmiguardDeviceAdminReceiver.enrolledAgreement(context) != null
+    val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+    val lastAttempt = prefs.getLong("last_bg_sync_at", 0L)
+    val lastSuccess = prefs.getLong("last_successful_sync", 0L)
+    val lastFailure = lastAttempt > lastSuccess && !prefs.getString("last_bg_sync_error", null).isNullOrBlank()
 
     val openAppSettings: () -> Unit = {
         runCatching {
@@ -79,44 +85,48 @@ internal fun buildDeviceSetupChecklist(
     }
 
     return listOfNotNull(
-        SetupChecklistItem(
+        if (BuildConfig.IS_CORPORATE_MDM) SetupChecklistItem(
             title = "Android Enterprise Enrollment",
             reason = "Required for company-owned Device Owner protection.",
             required = true,
             status = if (isOwner) SetupStatus.MANAGED else SetupStatus.ACTION_REQUIRED,
-        ),
-        SetupChecklistItem(
+        ) else null,
+        if (BuildConfig.IS_CORPORATE_MDM) SetupChecklistItem(
             title = "Company Asset Identity",
             reason = "Links this handset to the assigned company asset.",
             required = true,
             status = if (enrolled) SetupStatus.GRANTED else SetupStatus.NOT_CONFIGURED,
             actionLabel = if (enrolled) null else "Verify",
             onAction = if (enrolled) null else onRefresh,
-        ),
+        ) else null,
         SetupChecklistItem(
             title = "Notifications",
             reason = "Shows recovery alerts and sync status.",
-            required = true,
-            status = if (notificationsGranted || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            required = BuildConfig.IS_CORPORATE_MDM,
+            status = if (alertsAllowed) {
                 SetupStatus.GRANTED
             } else {
                 SetupStatus.ACTION_REQUIRED
             },
-            actionLabel = if (notificationsGranted || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null else "Allow",
-            onAction = if (notificationsGranted || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null else onRequestNotifications,
+            actionLabel = if (alertsAllowed) null else if (runtimeNotificationGranted) "Open settings" else "Allow",
+            onAction = if (alertsAllowed) null else if (runtimeNotificationGranted) openAppSettings else onRequestNotifications,
         ),
         SetupChecklistItem(
             title = "Network Connectivity",
-            reason = "Needed to receive commands and report device state.",
+            reason = when (online) {
+                InternetReadiness.VALIDATED -> "Android confirms internet access. The server status is checked separately."
+                InternetReadiness.UNVALIDATED -> "A network is connected, but internet access is not verified."
+                InternetReadiness.OFFLINE -> "No active network. Connect to Wi-Fi or mobile data."
+            },
             required = true,
-            status = if (online) SetupStatus.GRANTED else SetupStatus.ACTION_REQUIRED,
-            actionLabel = if (online) null else "Retry",
-            onAction = if (online) null else onRefresh,
+            status = if (online == InternetReadiness.VALIDATED) SetupStatus.GRANTED else SetupStatus.ACTION_REQUIRED,
+            actionLabel = if (online == InternetReadiness.VALIDATED) null else "Retry",
+            onAction = if (online == InternetReadiness.VALIDATED) null else onRefresh,
         ),
         SetupChecklistItem(
             title = "Device Security Compliance",
             reason = "Checks screen lock and device encryption.",
-            required = true,
+            required = BuildConfig.IS_CORPORATE_MDM,
             status = when {
                 screenLockOk && encrypted -> SetupStatus.GRANTED
                 !screenLockOk || !encrypted -> SetupStatus.ACTION_REQUIRED
@@ -133,11 +143,15 @@ internal fun buildDeviceSetupChecklist(
         ),
         SetupChecklistItem(
             title = "Background Sync Readiness",
-            reason = "Keeps status up to date when the app is closed.",
-            required = true,
-            status = if (enrolled) SetupStatus.GRANTED else SetupStatus.NOT_CONFIGURED,
-            actionLabel = if (enrolled) "App Settings" else null,
-            onAction = if (enrolled) openAppSettings else null,
+            reason = when {
+                lastFailure -> "The last background check failed. Retry when connected."
+                lastSuccess > 0L -> "A previous background check succeeded."
+                else -> "Waiting for a successful background check."
+            },
+            required = BuildConfig.IS_CORPORATE_MDM,
+            status = when { !enrolled -> SetupStatus.NOT_CONFIGURED; lastFailure -> SetupStatus.FAILED; lastSuccess > 0L -> SetupStatus.GRANTED; else -> SetupStatus.NOT_CONFIGURED },
+            actionLabel = if (enrolled) "Refresh" else null,
+            onAction = if (enrolled) onRefresh else null,
         ),
         SetupChecklistItem(
             title = "Camera (QR Scanning)",
@@ -149,33 +163,25 @@ internal fun buildDeviceSetupChecklist(
         ),
         SetupChecklistItem(
             title = "Location (Lost-Device Recovery)",
-            reason = if (BuildConfig.IS_CORPORATE_MDM) {
-                "Enable Location so company admins can recover lost corporate devices."
-            } else {
-                "Optional — foreground recovery only. No continuous tracking."
-            },
+            reason = "Optional for a recovery request you approve while using the app. Not needed for routine use.",
             required = false,
             status = if (locationGranted) SetupStatus.GRANTED else SetupStatus.OPTIONAL,
             actionLabel = if (locationGranted) null else "Open Settings",
             onAction = if (locationGranted) null else openAppSettings,
         ),
-        if (BuildConfig.IS_CORPORATE_MDM && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val bgLocGranted = context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
-            SetupChecklistItem(
-                title = "Location (Allow All the Time)",
-                reason = "Corporate asset recovery — select 'Allow all the time' in App Permissions.",
-                required = false,
-                status = if (bgLocGranted) SetupStatus.GRANTED else SetupStatus.OPTIONAL,
-                actionLabel = if (bgLocGranted) null else "Open Permissions",
-                onAction = if (bgLocGranted) null else openAppSettings,
-            )
-        } else null,
+        if (BuildConfig.IS_CORPORATE_MDM && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) SetupChecklistItem(
+            title = "Background location",
+            reason = "Not requested here. Recovery requests use the existing approval and operating-system permission flow.",
+            required = false,
+            status = if (context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED)
+                SetupStatus.GRANTED else SetupStatus.OPTIONAL,
+        ) else null,
         run {
             val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
             val batteryExempt = runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
             SetupChecklistItem(
                 title = "Background Activity (Unrestricted Battery)",
-                reason = "Lets EMIGuard receive push alerts and device commands reliably without opening the app.",
+                reason = "Optional Android power setting; delivery can still be delayed by the operating system.",
                 required = false,
                 status = if (batteryExempt) SetupStatus.GRANTED else SetupStatus.OPTIONAL,
                 actionLabel = if (batteryExempt) null else "Allow",
@@ -206,7 +212,25 @@ internal fun DeviceSetupScreen(
 ) {
     val context = LocalContext.current
     val tokens = emiTokens(themeMode)
-    val items = buildDeviceSetupChecklist(context, notificationsGranted, onRequestNotifications, onRefresh)
+    val owner = LocalLifecycleOwner.current
+    val network = rememberInternetReadiness()
+    var revision by remember { mutableIntStateOf(0) }
+    DisposableEffect(owner, context) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) revision++ }
+        owner.lifecycle.addObserver(observer)
+        val prefs = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key in setOf("last_successful_sync", "last_bg_sync_at", "last_bg_sync_error")) revision++
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            owner.lifecycle.removeObserver(observer)
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+    val items = remember(revision, network, notificationsGranted, onRequestNotifications, onRefresh) {
+        buildDeviceSetupChecklist(context, notificationsGranted, onRequestNotifications, onRefresh)
+    }
     val requiredItems = items.filter { it.required }
     val optionalItems = items.filterNot { it.required }
     val requiredReadyCount = requiredItems.count {
@@ -218,8 +242,8 @@ internal fun DeviceSetupScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = EmiSpacing.lg, vertical = EmiSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm),
     ) {
         item {
             Surface(
@@ -254,7 +278,7 @@ internal fun DeviceSetupScreen(
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            if (allRequiredReady) "All required protections and sync checks are active."
+                            if (allRequiredReady) "All required checks currently pass."
                             else "${requiredItems.size - requiredReadyCount} required check(s) left before handover.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -264,18 +288,20 @@ internal fun DeviceSetupScreen(
             }
         }
 
-        if (!allRequiredReady) {
+        item {
+            OutlinedButton(
+                onClick = { revision++; onRefresh() },
+                modifier = Modifier.fillMaxWidth().heightIn(min = EmiSpacing.minTouchTarget),
+                shape = RoundedCornerShape(EmiRadius.md),
+            ) { Text("Refresh checks") }
+        }
+        val nextAction = requiredItems.firstOrNull {
+            it.status != SetupStatus.GRANTED && it.status != SetupStatus.MANAGED && it.onAction != null
+        }
+        if (!allRequiredReady && nextAction != null) {
             item {
                 Button(
-                    onClick = {
-                        if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            onRequestNotifications()
-                        } else {
-                            requiredItems.firstOrNull {
-                                it.status != SetupStatus.GRANTED && it.status != SetupStatus.MANAGED && it.onAction != null
-                            }?.onAction?.invoke()
-                        }
-                    },
+                    onClick = { nextAction.onAction?.invoke() },
                     shape = RoundedCornerShape(EmiRadius.md),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -283,7 +309,7 @@ internal fun DeviceSetupScreen(
                     ),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
-                    Text("Fix Next Required Item", style = MaterialTheme.typography.labelLarge)
+                    Text("Review: ${nextAction.title}", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -308,7 +334,7 @@ private fun SetupChecklistRowCard(
     tokens: EmiSemanticColors,
 ) {
     val isDone = row.status == SetupStatus.GRANTED || row.status == SetupStatus.MANAGED
-    val needsAction = row.status == SetupStatus.ACTION_REQUIRED || row.status == SetupStatus.FAILED
+    val needsAction = row.status == SetupStatus.ACTION_REQUIRED || row.status == SetupStatus.FAILED || (row.required && row.status == SetupStatus.NOT_CONFIGURED)
     val tone = when {
         isDone -> EmiBadgeTone.SUCCESS
         needsAction -> EmiBadgeTone.WARNING
@@ -331,7 +357,7 @@ private fun SetupChecklistRowCard(
         border = BorderStroke(1.dp, if (needsAction) tokens.warning.copy(alpha = 0.45f) else tokens.border),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.padding(EmiSpacing.md), verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
             Row(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -351,10 +377,9 @@ private fun SetupChecklistRowCard(
                     Text(row.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm),
             ) {
                 EmiStatusIndicator(label = row.status.label, tone = tone, tokens = tokens)
                 if (row.actionLabel != null && row.onAction != null) {
@@ -363,7 +388,7 @@ private fun SetupChecklistRowCard(
                             onClick = row.onAction,
                             shape = RoundedCornerShape(EmiRadius.pill),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                            modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = EmiSpacing.minTouchTarget),
                         ) { Text(row.actionLabel, style = MaterialTheme.typography.labelMedium) }
                     } else {
                         OutlinedButton(
@@ -371,7 +396,7 @@ private fun SetupChecklistRowCard(
                             shape = RoundedCornerShape(EmiRadius.pill),
                             border = BorderStroke(1.dp, tokens.border),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                            modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = EmiSpacing.minTouchTarget),
                         ) { Text(row.actionLabel, style = MaterialTheme.typography.labelMedium) }
                     }
                 }

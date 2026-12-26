@@ -515,11 +515,11 @@ internal object DeviceControlManager {
     }
 
     /**
-     * Turns on the Android OS Location toggle on corporate-owned Device Owner devices (Android 9+)
+     * Turns on the Android OS Location toggle on supported corporate-owned Device Owner devices (Android 11+)
      * when Theft / Lost-Device Recovery Mode activates. Never throws on unmanaged phones.
      */
     fun enableLocationIfDeviceOwner(context: Context): Boolean {
-        if (!BuildConfig.IS_CORPORATE_MDM || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        if (!BuildConfig.IS_CORPORATE_MDM || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         return runCatching {
             val manager = dpm(context)
             if (!manager.isDeviceOwnerApp(context.packageName)) return@runCatching false

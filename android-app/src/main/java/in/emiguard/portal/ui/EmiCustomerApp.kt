@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -98,6 +99,8 @@ internal fun EmiCustomerApp(
 
     val tokens = emiTokens(themeMode)
     val context = LocalContext.current
+    var showSetup by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = showSetup) { showSetup = false }
     var activeTab by rememberSaveable { mutableStateOf(EmiNavTab.HOME) }
     var paymentSection by rememberSaveable { mutableStateOf("schedule") }
     var selectedId by rememberSaveable(state.linkedStatement) { mutableStateOf(state.linkedStatement) }
@@ -111,6 +114,21 @@ internal fun EmiCustomerApp(
     var showEmergency by rememberSaveable { mutableStateOf(false) }
     var emergencyCode by remember { mutableStateOf("") }
     var showShopDisplay by rememberSaveable { mutableStateOf(false) }
+
+    if (showSetup) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = EmiSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { showSetup = false }) { Text("Back") }
+                Text("Permissions & setup", style = MaterialTheme.typography.titleMedium)
+            }
+            HorizontalDivider(color = tokens.border)
+            Box(Modifier.weight(1f)) {
+                DeviceSetupScreen(themeMode, notificationsGranted, onRequestNotifications, onRefresh)
+            }
+        }
+        return
+    }
 
     val count = state.agreements.length()
     val safeIdx = CustomerInvitation.statementIndex(
@@ -1123,13 +1141,8 @@ internal fun EmiCustomerApp(
                                 Column {
                                     ProfileRow("How to use EMIGuard", "Interactive 8-topic guide", EmiIconKind.HELP) { showTutorialsSheet = true }
                                     HorizontalDivider(color = tokens.border)
-                                    ProfileRow("Notifications & permissions", if (notificationsGranted) "Allowed" else "Action needed", EmiIconKind.BELL) {
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                            )
-                                        }
+                                    ProfileRow("Permissions & setup", "View device and app permission status", EmiIconKind.BELL) {
+                                        showSetup = true
                                     }
                                     HorizontalDivider(color = tokens.border)
                                     ProfileRow("About EMIGuard", "Version ${BuildConfig.VERSION_NAME} · Commercial locks disabled", EmiIconKind.INFO) {}
@@ -1575,6 +1588,7 @@ private fun ProfileRow(title: String, subtitle: String, icon: EmiIconKind, onCli
 private fun SyncStatus(context: Context, tokens: EmiSemanticColors) {
     val prefs = remember(context) { context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Context.MODE_PRIVATE) }
     var attempt by remember { mutableLongStateOf(prefs.getLong("last_bg_sync_at", 0L)) }
+    var success by remember { mutableLongStateOf(prefs.getLong("last_successful_sync", 0L)) }
     var errorCode by remember { mutableStateOf(prefs.getString("last_bg_sync_error", null)) }
     var failureReason by remember { mutableStateOf(prefs.getString("last_bg_sync_reason", null)) }
     var failedStep by remember { mutableStateOf(prefs.getString("last_bg_sync_step", null)) }
@@ -1584,20 +1598,16 @@ private fun SyncStatus(context: Context, tokens: EmiSemanticColors) {
 
     DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
-            when (key) {
-                "last_bg_sync_at" -> {
-                    attempt = p.getLong(key, 0L)
-                    errorCode = p.getString("last_bg_sync_error", null)
-                    failureReason = p.getString("last_bg_sync_reason", null)
-                    failedStep = p.getString("last_bg_sync_step", null)
-                    authRejected = p.getBoolean("bg_sync_auth_rejected", false)
-                    queued = null
-                }
-                "last_bg_sync_error" -> errorCode = p.getString(key, null)
-                "last_bg_sync_reason" -> failureReason = p.getString(key, null)
-                "last_bg_sync_step" -> failedStep = p.getString(key, null)
-                "bg_sync_auth_rejected" -> authRejected = p.getBoolean(key, false)
-                "last_push_reg_error" -> pushError = p.getString(key, null)
+            if (key in setOf("last_bg_sync_at", "last_successful_sync", "last_bg_sync_error",
+                    "last_bg_sync_reason", "last_bg_sync_step", "bg_sync_auth_rejected", "last_push_reg_error")) {
+                attempt = p.getLong("last_bg_sync_at", 0L)
+                success = p.getLong("last_successful_sync", 0L)
+                errorCode = p.getString("last_bg_sync_error", null)
+                failureReason = p.getString("last_bg_sync_reason", null)
+                failedStep = p.getString("last_bg_sync_step", null)
+                authRejected = p.getBoolean("bg_sync_auth_rejected", false)
+                pushError = p.getString("last_push_reg_error", null)
+                if (key != "last_push_reg_error") queued = null
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -1610,8 +1620,8 @@ private fun SyncStatus(context: Context, tokens: EmiSemanticColors) {
         }
     }
 
-    val success = remember(attempt) { prefs.getLong("last_successful_sync", 0L) }
-    val hasSyncError = attempt > success && errorCode != null
+    val hasSyncError = attempt >= success && errorCode != null
+    val network = rememberInternetReadiness()
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -1621,8 +1631,8 @@ private fun SyncStatus(context: Context, tokens: EmiSemanticColors) {
         ) {
             Text("Device sync", style = MaterialTheme.typography.titleSmall)
             EmiStatusIndicator(
-                label = if (hasSyncError) "Attention" else if (success > 0) "Synced" else "Pending",
-                tone = if (hasSyncError) EmiBadgeTone.WARNING else if (success > 0) EmiBadgeTone.SUCCESS else EmiBadgeTone.NEUTRAL,
+                label = when { network != InternetReadiness.VALIDATED -> "Offline / no internet"; queued == true -> "Queued"; hasSyncError -> "Attention"; success > 0 -> "Last sync succeeded"; else -> "Pending" },
+                tone = if (hasSyncError || network != InternetReadiness.VALIDATED) EmiBadgeTone.WARNING else if (queued == true) EmiBadgeTone.INFO else if (success > 0) EmiBadgeTone.SUCCESS else EmiBadgeTone.NEUTRAL,
                 tokens = tokens,
             )
         }
@@ -1631,6 +1641,10 @@ private fun SyncStatus(context: Context, tokens: EmiSemanticColors) {
             else "No successful sync recorded yet",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (attempt > 0) Text(
+            "Last attempted sync · ${DateFormat.getDateTimeInstance().format(Date(attempt))}",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (hasSyncError) {
             val summaryText = if (errorCode == "PendingRetry") {
@@ -1647,7 +1661,7 @@ private fun SyncStatus(context: Context, tokens: EmiSemanticColors) {
             }
         }
         pushError?.let {
-            Text("Push registration pending ($it).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Push registration is pending.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!BuildConfig.PUSH_CONFIGURED) {
             Text("Periodic checks only · Push messaging is not configured", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
