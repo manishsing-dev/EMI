@@ -61,8 +61,8 @@ export function WorkerProfileDialog({
         className="worker-profile-sheet"
         aria-label={`${customer.name} profile`}
       >
-        <div className="row">
-          <div className="cust-person">
+        <div className="worker-profile-header">
+          <div className="worker-profile-identity">
             <span aria-hidden="true" className={`avatar a${Number.isNaN(avatarTone) ? 0 : avatarTone}`}>
               {initials(customer.name)}
             </span>
@@ -75,7 +75,7 @@ export function WorkerProfileDialog({
               </small>
             </span>
           </div>
-          <div className="row">
+          <div className="worker-profile-actions">
             <StatusBadge status={status} />
             <button type="button" className="outline" aria-label="Close profile" onClick={onClose}>
               <X size={16} />
@@ -284,8 +284,8 @@ export function WorkerProfileDialog({
           </div>
         )}
 
-        <div className="row">
-          <div className="row">
+        <div className="worker-profile-footer">
+          <div className="worker-profile-actions">
             {owner && workspace.linkCustomer && (
               <button
                 type="button"
