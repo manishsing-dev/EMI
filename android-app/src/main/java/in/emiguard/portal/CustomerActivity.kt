@@ -808,6 +808,22 @@ private fun Portal(
                                         locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                                     }) { Text("Allow location while using Safety Guard") }
                                 }
+                                val batteryExempt = remember(state.lastSync) {
+                                    val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+                                    runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
+                                }
+                                if (!batteryExempt) {
+                                    TextButton(onClick = {
+                                        val req = Intent(
+                                            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                            Uri.parse("package:${context.packageName}"),
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        val fallback = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        runCatching { context.startActivity(req) }
+                                            .onFailure { runCatching { context.startActivity(fallback) } }
+                                    }) { Text("Allow background activity (unrestricted battery)") }
+                                }
                             }
                             item {
                                 Text("Support and recovery", style = MaterialTheme.typography.titleMedium)

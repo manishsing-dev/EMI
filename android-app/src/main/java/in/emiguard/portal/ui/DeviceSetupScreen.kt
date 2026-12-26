@@ -154,6 +154,30 @@ internal fun buildDeviceSetupChecklist(
             actionLabel = if (locationGranted) null else "Open Settings",
             onAction = if (locationGranted) null else openAppSettings,
         ),
+        run {
+            val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+            val batteryExempt = runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
+            SetupChecklistItem(
+                title = "Background Activity (Unrestricted Battery)",
+                reason = "Lets EMIGuard receive push alerts and device commands reliably without opening the app.",
+                required = false,
+                status = if (batteryExempt) SetupStatus.GRANTED else SetupStatus.OPTIONAL,
+                actionLabel = if (batteryExempt) null else "Allow",
+                onAction = if (batteryExempt) null else {
+                    {
+                        val requestIntent = Intent(
+                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:${context.packageName}"),
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        val fallbackIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { context.startActivity(requestIntent) }
+                            .onFailure { runCatching { context.startActivity(fallbackIntent) } }
+                            .onFailure { openAppSettings() }
+                    }
+                },
+            )
+        },
     )
 }
 

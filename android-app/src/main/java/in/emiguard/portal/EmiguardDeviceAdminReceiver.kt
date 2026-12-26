@@ -19,6 +19,20 @@ class EmiguardDeviceAdminReceiver : DeviceAdminReceiver() {
         if (EmiguardFeatureFlags.APPLY_PROTECTION_ON_PROVISIONING) {
             DeviceControlManager.applyActiveEmiProtection(context)
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching {
+                val dpm = context.getSystemService(DevicePolicyManager::class.java)
+                val admin = android.content.ComponentName(context, EmiguardDeviceAdminReceiver::class.java)
+                if (dpm?.isDeviceOwnerApp(context.packageName) == true) {
+                    dpm.setPermissionGrantState(
+                        admin,
+                        context.packageName,
+                        android.Manifest.permission.POST_NOTIFICATIONS,
+                        DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
+                    )
+                }
+            }
+        }
         DeviceSyncJobService.schedule(context)
         val launch = Intent(context, CustomerActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
