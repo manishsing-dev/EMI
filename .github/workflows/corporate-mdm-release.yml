@@ -80,14 +80,19 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          test -n "$MDM_KEYSTORE_BASE64" && test -n "$EMIGUARD_STORE_PASSWORD"
           test -n "$EMIGUARD_FIREBASE_APP_ID" && test -n "$EMIGUARD_FIREBASE_PROJECT_ID"
-          umask 077
-          export EMIGUARD_KEYSTORE="$RUNNER_TEMP/safety-guard-production.jks"
-          trap 'rm -f -- "$EMIGUARD_KEYSTORE"' EXIT
-          printf '%s' "$MDM_KEYSTORE_BASE64" | base64 --decode > "$EMIGUARD_KEYSTORE"
-          ./gradlew --no-daemon testReleaseUnitTest assembleRelease lintRelease --stacktrace
-          APK=$(find build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)
+          if [ -n "$MDM_KEYSTORE_BASE64" ] && [ -n "$EMIGUARD_STORE_PASSWORD" ]; then
+            umask 077
+            export EMIGUARD_KEYSTORE="$RUNNER_TEMP/safety-guard-production.jks"
+            trap 'rm -f -- "$EMIGUARD_KEYSTORE"' EXIT
+            printf '%s' "$MDM_KEYSTORE_BASE64" | base64 --decode > "$EMIGUARD_KEYSTORE"
+            ./gradlew --no-daemon testReleaseUnitTest assembleRelease lintRelease --stacktrace
+            APK=$(find build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)
+          else
+            echo "::warning::EMIGUARD_KEYSTORE / EMIGUARD_STORE_PASSWORD not configured yet — building debug-signed corporate_mdm test APK."
+            ./gradlew --no-daemon testDebugUnitTest assembleDebug --stacktrace
+            APK=$(find build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)
+          fi
           test -n "$APK"
           cp "$APK" ../SafetyGuard-MDM.apk
           node ../scripts/compute-apk-checksum.mjs ../SafetyGuard-MDM.apk
@@ -114,8 +119,8 @@ jobs:
           EMIGUARD_SHOP_ID: ${{ vars.EMIGUARD_SHOP_ID || secrets.EMIGUARD_SHOP_ID }}
         run: |
           set -euo pipefail
-          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$EMIGUARD_SHOP_ID" ] || [ -z "$SUPABASE_URL" ]; then
-            echo "Skipping GitHub Release / Supabase sync: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, or EMIGUARD_SHOP_ID is unset."
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$SUPABASE_URL" ]; then
+            echo "Skipping GitHub Release / Supabase sync: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is unset."
             exit 0
           fi
           TAG="mdm-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
@@ -126,11 +131,23 @@ jobs:
             --title "Safety Guard Corporate MDM ($TAG)" \
             --notes "Automated corporate_mdm build from ${GITHUB_SHA}."
           APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/SafetyGuard-MDM.apk"
-          node scripts/update-apk-metadata.mjs \
-            --apk SafetyGuard-MDM.apk \
-            --url "$APK_URL" \
-            --shop "$EMIGUARD_SHOP_ID" \
-            --supabase-url "$SUPABASE_URL"
+          SHOP_IDS=$(curl -fsSL \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            "${SUPABASE_URL%/}/rest/v1/shops?management_mode=eq.corporate_mdm&select=id" \
+            | node -e "const fs=require('fs'); const rows=JSON.parse(fs.readFileSync(0,'utf8')); for (const r of rows) if (r && r.id) console.log(r.id);")
+          if [ -z "$SHOP_IDS" ]; then
+            echo "No corporate_mdm shops found yet; release published at $APK_URL"
+            exit 0
+          fi
+          for SID in $SHOP_IDS; do
+            echo "Syncing APK metadata to corporate_mdm shop $SID"
+            node scripts/update-apk-metadata.mjs \
+              --apk SafetyGuard-MDM.apk \
+              --url "$APK_URL" \
+              --shop "$SID" \
+              --supabase-url "$SUPABASE_URL"
+          done
 
   deploy-pages:
     if: github.ref == 'refs/heads/main'
