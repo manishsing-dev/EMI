@@ -1,0 +1,324 @@
+use crate::{config::Config, database, realtime};
+use axum::{
+    Json, Router,
+    body::{Body, to_bytes},
+    extract::{Path, Request, State},
+    http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, header},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use futures_util::StreamExt;
+use reqwest::{Client, redirect::Policy};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use std::{sync::Arc, time::Duration};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tower_http::cors::{AllowOrigin, Any, CorsLayer};
+use url::Url;
+use uuid::Uuid;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub(crate) upstream: Url,
+    pub(crate) client: Client,
+    pub(crate) pool: PgPool,
+    pub(crate) allowed_origins: Vec<HeaderValue>,
+    pub(crate) http_slots: Arc<Semaphore>,
+    pub(crate) upload_slots: Arc<Semaphore>,
+    pub(crate) websocket_slots: Arc<Semaphore>,
+    api_body_limit: usize,
+    upload_body_limit: usize,
+    native: Option<crate::domain::NativeDomain>,
+}
+
+impl AppState {
+    pub fn new(config: Config, pool: PgPool) -> Result<Self, reqwest::Error> {
+        let client = Client::builder()
+            .redirect(Policy::none())
+            .no_proxy()
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(config.upstream_timeout)
+            .pool_max_idle_per_host(32)
+            .build()?;
+        Ok(Self {
+            upstream: config.upstream,
+            client,
+            pool,
+            allowed_origins: config.allowed_origins,
+            http_slots: Arc::new(Semaphore::new(config.http_capacity)),
+            upload_slots: Arc::new(Semaphore::new(config.upload_capacity)),
+            websocket_slots: Arc::new(Semaphore::new(config.websocket_capacity)),
+            api_body_limit: config.api_body_limit,
+            upload_body_limit: config.upload_body_limit,
+            native: None,
+        })
+    }
+
+    pub fn with_native(mut self, native: Option<crate::domain::NativeDomain>) -> Self {
+        self.native=native;
+        self
+    }
+}
+
+pub fn router(state: AppState) -> Router {
+    let cors = CorsLayer::new()
+        .allow_origin(AllowOrigin::list(state.allowed_origins.clone()))
+        .allow_methods([Method::GET, Method::HEAD, Method::POST, Method::PUT,
+            Method::PATCH, Method::DELETE, Method::OPTIONS])
+        .allow_headers(Any)
+        .expose_headers([header::CONTENT_RANGE, header::ETAG, header::LOCATION,
+            header::RETRY_AFTER, HeaderName::from_static("preference-applied"),
+            HeaderName::from_static("range-unit")]);
+    Router::new()
+        .route("/healthz", get(health))
+        .route("/readyz", get(readiness))
+        // Typed Rust domain endpoints. The existing PostgreSQL RPCs remain the
+        // authoritative transactional/security boundary; no client supplied SQL.
+        .route("/api/v1/workspaces/{shop}/snapshot", get(snapshot))
+        .route("/api/v1/workspaces/{shop}/payments/cash", post(cash_payment))
+        .route("/realtime/v1/websocket", get(realtime::websocket))
+        .fallback(bridge)
+        .layer(cors)
+        .with_state(state)
+}
+
+async fn health() -> Json<Value> {
+    Json(json!({"status":"ok","service":"emiguard-backend","version":env!("CARGO_PKG_VERSION")}))
+}
+
+async fn readiness(State(state): State<AppState>) -> Response {
+    if database::ready(&state.pool).await { Json(json!({"status":"ready","schema":"verified"})).into_response() }
+    else { error(StatusCode::SERVICE_UNAVAILABLE, "database_or_schema_not_ready") }
+}
+
+pub(crate) fn error(status: StatusCode, code: &'static str) -> Response {
+    (status, Json(json!({"error":code}))).into_response()
+}
+
+pub(crate) fn origin_allowed(state: &AppState, headers: &HeaderMap) -> bool {
+    match headers.get(header::ORIGIN) {
+        Some(origin) => state.allowed_origins.iter().any(|allowed| allowed == origin),
+        None => true, // native clients and authenticated server integrations
+    }
+}
+
+const PREFIXES: &[&str] = &["/auth/v1", "/rest/v1", "/storage/v1", "/functions/v1", "/realtime/v1"];
+
+fn namespace(path: &str) -> Option<&'static str> {
+    PREFIXES.iter().copied().find(|prefix| path == *prefix ||
+        path.strip_prefix(*prefix).is_some_and(|suffix| suffix.starts_with('/')))
+}
+
+/// Construct from an operator-configured origin and validated relative request URI.
+/// Never accept an upstream host, absolute URL, redirect, or URL credentials from the caller.
+pub(crate) fn upstream_target(origin: &Url, uri: &Uri) -> Option<Url> {
+    if uri.scheme().is_some() || uri.authority().is_some() { return None; }
+    let path = uri.path();
+    let prefix = namespace(path)?;
+    let lowercase = path.to_ascii_lowercase();
+    if path.contains('\\') || lowercase.contains("%5c") || lowercase.contains("%2e")
+        || path.split('/').any(|segment| segment == "." || segment == "..") {
+        return None;
+    }
+    let relative = uri.path_and_query()?.as_str();
+    let target = Url::parse(&format!("{}{}", origin.as_str().trim_end_matches('/'), relative)).ok()?;
+    if target.origin() != origin.origin() || namespace(target.path()) != Some(prefix) { return None; }
+    Some(target)
+}
+
+// Do not copy Hop-by-Hop, Host, cookies, forwarded identity or arbitrary
+// connection headers. Auth, payment signature and existing RPC headers pass unchanged.
+const REQUEST_HEADERS: &[&str] = &[
+    "authorization","apikey","content-type","content-encoding","accept",
+    "accept-profile","content-profile","prefer","range","range-unit",
+    "if-match","if-none-match","if-modified-since","if-unmodified-since",
+    "user-agent","x-client-info","x-upsert","cache-control","content-range",
+    "content-disposition","origin","x-razorpay-signature","x-razorpay-event-id",
+    "x-dispatch-secret","x-region","x-retry-count",
+];
+const RESPONSE_HEADERS: &[&str] = &[
+    "content-type","content-encoding","content-disposition","content-range","accept-ranges",
+    "etag","last-modified","cache-control","expires","location","retry-after",
+    "preference-applied","www-authenticate","range-unit","vary",
+];
+
+pub(crate) fn credentials_allowed(headers: &HeaderMap) -> bool {
+    for name in ["authorization", "apikey"] {
+        if headers.get_all(name).iter().count() > 1 { return false; }
+        if let Some(value) = headers.get(name) {
+            let Ok(value) = value.to_str() else { return false; };
+            if value.to_ascii_lowercase().contains("sb_secret_") { return false; }
+        }
+    }
+    true
+}
+
+fn request_headers(headers: &HeaderMap) -> HeaderMap {
+    let mut out = HeaderMap::new();
+    for key in REQUEST_HEADERS {
+        for value in headers.get_all(*key) {
+            out.append(HeaderName::from_static(key),value.clone());
+        }
+    }
+    out
+}
+
+fn permitted_method(method: &Method) -> bool {
+    matches!(method.as_str(), "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS")
+}
+
+fn capacity(state: &AppState, path: &str) -> Option<OwnedSemaphorePermit> {
+    let slots = if namespace(path) == Some("/storage/v1") {
+        state.upload_slots.clone()
+    } else { state.http_slots.clone() };
+    slots.try_acquire_owned().ok()
+}
+
+async fn bridge(State(state): State<AppState>, request: Request) -> Response {
+    let (parts, body) = request.into_parts();
+    if !origin_allowed(&state, &parts.headers) { return error(StatusCode::FORBIDDEN, "origin_not_allowed"); }
+    if !credentials_allowed(&parts.headers) { return error(StatusCode::BAD_REQUEST, "invalid_client_credentials"); }
+    if !permitted_method(&parts.method) { return error(StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed"); }
+    let Some(target) = upstream_target(&state.upstream, &parts.uri) else {
+        return error(StatusCode::NOT_FOUND, "route_not_found");
+    };
+    let permit = match capacity(&state, parts.uri.path()) { Some(permit) => permit, None => return error(StatusCode::SERVICE_UNAVAILABLE,"capacity_busy") };
+    let limit = if namespace(parts.uri.path()) == Some("/storage/v1") { state.upload_body_limit } else { state.api_body_limit };
+    if parts.headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<usize>().ok()).is_some_and(|size| size > limit) {
+        return error(StatusCode::PAYLOAD_TOO_LARGE,"payload_too_large");
+    }
+    let body = match to_bytes(body,limit).await {
+        Ok(body) => body,
+        Err(_) => return error(StatusCode::PAYLOAD_TOO_LARGE,"payload_too_large_or_incomplete"),
+    };
+    match state.client.request(parts.method,target).headers(request_headers(&parts.headers)).body(body).send().await {
+        Ok(r) => relay_response(r,permit),
+        Err(_) => error(StatusCode::BAD_GATEWAY,"upstream_unavailable"),
+    }
+}
+
+fn relay_response(upstream: reqwest::Response, permit: OwnedSemaphorePermit) -> Response {
+    let status = upstream.status();
+    let mut builder = Response::builder().status(status);
+    if let Some(headers) = builder.headers_mut() {
+        for key in RESPONSE_HEADERS {
+            for value in upstream.headers().get_all(*key) {
+                headers.append(HeaderName::from_static(key),value.clone());
+            }
+        }
+    }
+    // Hold load-shedding capacity until the response finishes streaming or is dropped.
+    let stream = upstream.bytes_stream().map(move |chunk| { let _keep = &permit; chunk });
+    builder.body(Body::from_stream(stream)).unwrap_or_else(|_| error(StatusCode::BAD_GATEWAY, "upstream_response_invalid"))
+}
+
+async fn rpc(state: &AppState, headers: HeaderMap, name: &str, body: Value) -> Response {
+    if !origin_allowed(state,&headers) { return error(StatusCode::FORBIDDEN,"origin_not_allowed"); }
+    if !credentials_allowed(&headers) { return error(StatusCode::BAD_REQUEST,"invalid_client_credentials"); }
+    if !headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok())
+        .is_some_and(|value| value.starts_with("Bearer ") && value.len()>7) {
+        return error(StatusCode::UNAUTHORIZED,"authorization_required");
+    }
+    let Ok(uri) = format!("/rest/v1/rpc/{name}").parse::<Uri>() else { return error(StatusCode::INTERNAL_SERVER_ERROR,"route_invalid"); };
+    let Some(target) = upstream_target(&state.upstream,&uri) else { return error(StatusCode::INTERNAL_SERVER_ERROR,"route_invalid"); };
+    let permit = match capacity(state,uri.path()){Some(permit)=>permit,None=>return error(StatusCode::SERVICE_UNAVAILABLE,"capacity_busy")};
+    let mut forwarded = request_headers(&headers);
+    forwarded.remove(header::CONTENT_ENCODING);
+    forwarded.remove(header::CONTENT_TYPE);
+    // RPC permissions, MFA, tenant isolation, exact paise and idempotency are
+    // enforced by the existing PostgreSQL function under the caller's token.
+    match state.client.post(target).headers(forwarded).json(&body).send().await {
+        Ok(r)=>relay_response(r,permit),
+        Err(_)=>error(StatusCode::BAD_GATEWAY,"upstream_unavailable"),
+    }
+}
+
+fn native_token(headers:&HeaderMap)->Option<&str>{
+    headers.get(header::AUTHORIZATION)?.to_str().ok()?.strip_prefix("Bearer ").filter(|value|!value.is_empty())
+}
+fn native_response(result:Result<Value,crate::domain::DomainError>)->Response{
+    match result {
+        Ok(value)=>Json(value).into_response(),
+        Err(crate::domain::DomainError::Unauthorized)=>error(StatusCode::UNAUTHORIZED,"authorization_required"),
+        Err(crate::domain::DomainError::Database(err))=>{
+            let code=err.as_database_error().and_then(|e|e.code());
+            match code.as_deref(){
+                Some("42501")=>error(StatusCode::FORBIDDEN,"forbidden"),
+                Some("23505")=>error(StatusCode::CONFLICT,"conflict"),
+                Some("22023"|"23514")=>error(StatusCode::UNPROCESSABLE_ENTITY,"validation_failed"),
+                Some("57014"|"55P03")=>error(StatusCode::SERVICE_UNAVAILABLE,"database_busy"),
+                _=>error(StatusCode::INTERNAL_SERVER_ERROR,"database_request_failed"),
+            }
+        }
+        Err(crate::domain::DomainError::Unavailable)=>error(StatusCode::SERVICE_UNAVAILABLE,"database_unavailable"),
+    }
+}
+
+async fn snapshot(State(state): State<AppState>, Path(shop): Path<Uuid>, headers: HeaderMap) -> Response {
+    if let Some(native)=&state.native{
+        if !origin_allowed(&state,&headers){return error(StatusCode::FORBIDDEN,"origin_not_allowed");}
+        if !credentials_allowed(&headers){return error(StatusCode::BAD_REQUEST,"invalid_client_credentials");}
+        let Some(token)=native_token(&headers) else{return error(StatusCode::UNAUTHORIZED,"authorization_required");};
+        let _permit=match state.http_slots.clone().try_acquire_owned(){Ok(permit)=>permit,Err(_)=>return error(StatusCode::SERVICE_UNAVAILABLE,"capacity_busy")};
+        return native_response(native.snapshot(token,shop).await);
+    }
+    rpc(&state,headers,"retail_snapshot",json!({"p_shop":shop})).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CashPayment {
+    loan: Uuid,
+    amount_paise: i64,
+    reference: String,
+}
+
+async fn cash_payment(State(state): State<AppState>, Path(shop): Path<Uuid>, headers: HeaderMap,
+    Json(payment): Json<CashPayment>) -> Response {
+    let reference = payment.reference.trim();
+    if payment.amount_paise <= 0 || reference.is_empty() || reference.chars().count() > 100 {
+        return error(StatusCode::UNPROCESSABLE_ENTITY,"invalid_payment");
+    }
+    if let Some(native)=&state.native{
+        if !origin_allowed(&state,&headers){return error(StatusCode::FORBIDDEN,"origin_not_allowed");}
+        if !credentials_allowed(&headers){return error(StatusCode::BAD_REQUEST,"invalid_client_credentials");}
+        let Some(token)=native_token(&headers) else{return error(StatusCode::UNAUTHORIZED,"authorization_required");};
+        let _permit=match state.http_slots.clone().try_acquire_owned(){Ok(permit)=>permit,Err(_)=>return error(StatusCode::SERVICE_UNAVAILABLE,"capacity_busy")};
+        return native_response(native.post_cash(token,shop,payment.loan,payment.amount_paise,reference).await);
+    }
+    rpc(&state,headers,"post_cash",json!({
+        "p_shop":shop,"p_loan":payment.loan,"p_amount":payment.amount_paise,"p_ref":reference
+    })).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn fixed_prefix_and_origin_only() {
+        let origin = Url::parse("https://api.example.test/").unwrap();
+        let uri = "/rest/v1/rpc/retail_snapshot?foo=bar".parse().unwrap();
+        assert_eq!(upstream_target(&origin,&uri).unwrap().as_str(),"https://api.example.test/rest/v1/rpc/retail_snapshot?foo=bar");
+        for bad in ["https://attacker.test/rest/v1","/rest/v10","/rest/v1/../auth/v1","/rest/v1/%2E%2E","/private/v1","/"] {
+            if let Ok(uri) = bad.parse() { assert!(upstream_target(&origin,&uri).is_none(), "{bad}"); }
+        }
+        assert!(upstream_target(&origin,&"/storage/v1/object/private/file.pdf".parse().unwrap()).is_some());
+    }
+    #[test]
+    fn credential_and_proxy_headers() {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::AUTHORIZATION,HeaderValue::from_static("Bearer test-public-token"));
+        headers.insert("apikey",HeaderValue::from_static("sb_publishable_test"));
+        headers.insert("x-forwarded-user",HeaderValue::from_static("attacker"));
+        headers.insert(header::HOST,HeaderValue::from_static("evil.test"));
+        assert!(credentials_allowed(&headers));
+        let forwarded=request_headers(&headers);
+        assert!(forwarded.contains_key(header::AUTHORIZATION));
+        assert!(!forwarded.contains_key("x-forwarded-user"));
+        assert!(!forwarded.contains_key(header::HOST));
+        headers.insert("apikey",HeaderValue::from_static("sb_secret_not_a_public_key"));
+        assert!(!credentials_allowed(&headers));
+    }
+}
