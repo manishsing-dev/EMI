@@ -2,6 +2,14 @@
 name: Deploy EMIGuard to Pages
 
 on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+      - "backend/**"
+      - "android-app/**"
+      - "android-admin/**"
   workflow_dispatch:
     inputs:
       staging_profile:
@@ -37,10 +45,10 @@ jobs:
 
       - name: Build app for GitHub Pages (/EMI/)
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || vars.EMIGUARD_PUBLISHABLE_KEY || secrets.EMIGUARD_PUBLISHABLE_KEY }}
           VITE_EMIGUARD_PROFILE: ${{ inputs.staging_profile && 'staging' || 'production' }}
-          VITE_EMIGUARD_PRODUCTION_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+          VITE_EMIGUARD_PRODUCTION_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN || vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
         run: |
           test -n "$VITE_SUPABASE_URL" || { echo "::error::Configure the selected Supabase project URL before deployment."; exit 1; }
           test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "::error::Configure the selected Supabase publishable key before deployment."; exit 1; }
