@@ -1616,3 +1616,105 @@
     &[aria-pressed="true"] { background: var(--accent-soft); }
   }
 }
+
+/* Contact-style sales cards use the same calm surface and information hierarchy. */
+.app.workspace-shell .sales-directory {
+  .compact-record-card {
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    box-shadow: none;
+  }
+  .sale-contact-open {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    inline-size: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-primary);
+    text-align: start;
+    box-shadow: none;
+    white-space: normal;
+  }
+  .sale-contact-avatar {
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+    flex: 0 0 var(--control-touch-height);
+    block-size: var(--control-touch-height);
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+    font-weight: var(--p-weight-semibold);
+    font-size: var(--type-body);
+    .worker-rect-avatar { display: grid; place-items: center; position: relative; inline-size: 100%; block-size: 100%; border: 0; background: transparent; color: inherit; font: inherit; }
+    img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
+    img[hidden] { display: none; }
+  }
+  .sale-contact-content { display: grid; flex: 1 1 auto; min-inline-size: 0; gap: var(--p-space-0-5); }
+  .sale-contact-name { font-size: var(--type-body); font-weight: var(--p-weight-semibold); overflow-wrap: anywhere; }
+  .sale-contact-meta, .sale-contact-status, .sale-contact-finance small { color: var(--text-muted); font-size: var(--type-label); overflow-wrap: anywhere; }
+  .sale-contact-status { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
+  .sale-contact-finance {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    padding-block-start: var(--space-1);
+    > span { display: grid; align-content: start; gap: var(--p-space-0-5); min-inline-size: 0; }
+    > span + span { border-inline-start: var(--border-width) solid var(--border-subtle); padding-inline-start: var(--space-2); }
+    strong { font-size: var(--type-body); overflow-wrap: anywhere; }
+    strong[data-pending="true"] { color: var(--status-danger-text); }
+  }
+  .sale-contact-chevron { flex: none; align-self: center; color: var(--text-muted); }
+}
+
+@include bp.respond-down("mobile-nav") {
+  .app.workspace-shell main > article.workspace-page:has(.list-primary-action) {
+    padding-block-end: calc(var(--mobile-nav-h) + var(--space-16) + var(--space-4) + var(--safe-bottom));
+    > .row.title > button.list-primary-action {
+      position: fixed;
+      z-index: var(--z-nav);
+      inset-inline-end: max(var(--space-4), var(--safe-right));
+      inset-block-end: calc(var(--mobile-nav-h) + var(--space-3) + var(--safe-bottom));
+      min-block-size: var(--space-12);
+      inline-size: auto;
+      max-inline-size: calc(100% - var(--space-8));
+      padding-inline: var(--space-4);
+      border-radius: var(--radius-pill);
+      box-shadow: var(--p-shadow-md);
+    }
+  }
+  html:has(.app.workspace-shell), .app.workspace-shell,
+  .app.workspace-shell .workers-directory > .workers-directory-summary,
+  .app.workspace-shell .sales-directory .sales-summary-rail {
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
+  .app.workspace-shell .sales-directory .sales-summary-rail {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(calc(var(--space-10) * 3), 1fr);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline proximity;
+    .alloc-summary-divider { display: none; }
+    .alloc-summary-cell { scroll-snap-align: start; justify-items: start; text-align: start; padding-inline: var(--space-2); }
+    .alloc-summary-cell ~ .alloc-summary-cell { border-inline-start: var(--border-width) solid var(--border-subtle); border-radius: 0; }
+  }
+}
+@include bp.respond-down("md") {
+  .app.workspace-shell .sales-directory .ds-datagrid-grid-view .ds-col-picker { display: none; }
+}
+.app.workspace-shell .sales-directory .compact-record-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  .sale-contact-open { flex: 1 1 auto; }
+}

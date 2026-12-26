@@ -59,6 +59,8 @@ export interface DataGridProps<T extends { id: string }> {
   defaultView?: DataViewMode;
   defaultPageSize?: number;
   onRowClick?: (item: T) => void;
+  /** Optional compact card template; the table and its column preferences remain unchanged. */
+  renderCard?: (item: T) => ReactNode;
   className?: string;
 }
 
@@ -87,6 +89,7 @@ export function DataGrid<T extends { id: string }>({
   defaultView,
   defaultPageSize = 25,
   onRowClick,
+  renderCard,
   className,
 }: DataGridProps<T>) {
   const baseStorageKey = `grid-${name.toLowerCase().replace(/\s+/g, "-")}`;
@@ -161,6 +164,7 @@ export function DataGrid<T extends { id: string }>({
   const [widths, setWidths] = useState<Record<number, number>>({});
   const [hidden, setHidden] = useState<number[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
+  const [compactSelecting, setCompactSelecting] = useState(false);
   const columnPickerId = useId();
   const selectAllRef = useRef<HTMLInputElement>(null);
 
@@ -455,6 +459,13 @@ export function DataGrid<T extends { id: string }>({
             </Button>
           )}
 
+          {renderCard && view === "grid" && showSelection && (
+            <Button variant="ghost" size="sm" aria-pressed={compactSelecting || selected.length > 0}
+              onClick={() => {
+                if (compactSelecting || selected.length > 0) { setCompactSelecting(false); setSelected([]); }
+                else setCompactSelecting(true);
+              }}>{compactSelecting || selected.length > 0 ? "Done" : "Select"}</Button>
+          )}
           <ViewToggle
             value={view}
             onChange={setView}
@@ -528,6 +539,15 @@ export function DataGrid<T extends { id: string }>({
         <div className="ds-card-grid" aria-label={name}>
           {pageSlice.map((item) => {
             const isSelected = selectedSet.has(item.id);
+            if (renderCard) return (
+              <article key={item.id} className={cn("ds-record-card compact-record-card", isSelected && "is-selected")}>
+                {showSelection && (compactSelecting || selected.length > 0) && (
+                  <input type="checkbox" className="ds-record-check" aria-label={`Select ${item.id}`}
+                    checked={isSelected} onChange={(e) => toggleRowSelection(item.id, e.target.checked)} />
+                )}
+                {renderCard(item)}
+              </article>
+            );
             return (
               <article
                 key={item.id}

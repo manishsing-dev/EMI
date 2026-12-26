@@ -68,7 +68,7 @@ export function AppTitleBar({
         </div>
       </div>
       {page < 5 && (owner || page === 4 || (clerk && page === 2)) && (
-        <button type="button" className="primary" data-tour="primary-action" onClick={onLaunch}>
+        <button type="button" className={page === 1 || page === 3 ? "primary list-primary-action" : "primary"} data-tour="primary-action" onClick={onLaunch}>
           <Plus aria-hidden="true" />
           {action === "Add customer" ? "Add Device User" : action}
         </button>

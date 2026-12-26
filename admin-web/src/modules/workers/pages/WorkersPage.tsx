@@ -10,7 +10,7 @@ import { initials, mask } from "../../../shell/constants";
 
 type ProfilePhotoLoader = NonNullable<NonNullable<Workspace["documents"]>["profilePhoto"]>;
 
-function UserAvatar({ customer, name, load }: { customer: string; name: string; load?: ProfilePhotoLoader }) {
+export function UserAvatar({ customer, name, load }: { customer: string; name: string; load?: ProfilePhotoLoader }) {
   const target = useRef<HTMLSpanElement>(null);
   const [photo, setPhoto] = useState<{ customer: string; url: string; loader: ProfilePhotoLoader } | null>(null);
   useEffect(() => {
@@ -52,6 +52,7 @@ type WorkersPageProps = {
   customerDirectory: {
     view: string;
     items: Row[];
+    summaryItems: Row[];
     controls: ReactNode;
     footer: ReactNode;
   };
@@ -91,13 +92,14 @@ export function WorkersPage({
   const selecting = selectionMode || selectedCustomers.length > 0;
   const showActions = Boolean(owner && workspace.documents);
 
-  const totalPending = items.reduce((acc, c) => acc + Number(c.outstanding || 0), 0);
-  const totalPaid = items.reduce((acc, c) => acc + Number(c.totalPaid || 0), 0);
+  const summaryItems = customerDirectory.summaryItems;
+  const totalPending = summaryItems.reduce((acc, c) => acc + Number(c.outstanding || 0), 0);
+  const totalPaid = summaryItems.reduce((acc, c) => acc + Number(c.totalPaid || 0), 0);
   const totalRepayment = totalPaid + totalPending;
   const collectionPct = totalRepayment > 0 ? Math.round((totalPaid / totalRepayment) * 100) : 0;
-  const activeCount = items.filter((c) => c.tags.includes("Active")).length;
-  const overdueCount = items.filter((c) => c.tags.includes("Overdue")).length;
-  const completedCount = items.filter((c) => c.tags.includes("Completed")).length;
+  const activeCount = summaryItems.filter((c) => c.tags.includes("Active")).length;
+  const overdueCount = summaryItems.filter((c) => c.tags.includes("Overdue")).length;
+  const completedCount = summaryItems.filter((c) => c.tags.includes("Completed")).length;
 
   const exportSelected = () => {
     if (!activeSelected.length) return;
@@ -133,7 +135,7 @@ export function WorkersPage({
       <div role="region" className="workers-kpi-strip workers-directory-summary" aria-label="Workers summary" tabIndex={0}>
         <div className="workers-kpi-card" data-tone="neutral">
           <span>Total</span>
-          <strong className="ds-numeric">{items.length}</strong>
+          <strong className="ds-numeric">{summaryItems.length}</strong>
         </div>
         <div className="workers-kpi-card" data-tone="warning">
           <span>Active</span>

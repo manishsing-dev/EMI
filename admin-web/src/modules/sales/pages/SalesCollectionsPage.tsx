@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Calendar,
   CalendarClock,
+  ChevronRight,
   CreditCard,
   Plus,
   Receipt,
@@ -26,7 +27,8 @@ import { date, money } from "../../../shared/components/charts";
 import { Grid } from "../../../shared/components/grid";
 import { ENROLLMENT_LABELS, type EnrollmentStatus } from "../../../shared/lib/sale-utils";
 import { sum, type Row, type Workspace } from "../../../shared/types/model";
-import { mask } from "../../../shell/constants";
+import { initials, mask } from "../../../shell/constants";
+import { UserAvatar } from "../../workers/pages/WorkersPage";
 import { EMI_FILTER_PILLS, matchesEmiFilter } from "../../../app/lib/portfolioFilters";
 
 type PaymentSortKey = "next_due" | "due_desc" | "balance_asc" | "name_asc";
@@ -484,8 +486,8 @@ export function SalesCollectionsPage({
       )}
 
       {page === 3 && saleView === "sales" && (
-        <section className="u-stack-md">
-          <div className="alloc-summary-strip" role="region" aria-label="Allocation summary">
+        <section className="u-stack-md sales-directory">
+          <div className="alloc-summary-strip sales-summary-rail" tabIndex={0} role="region" aria-label="Allocation summary">
             <button
               type="button"
               className="alloc-summary-cell"
@@ -534,6 +536,29 @@ export function SalesCollectionsPage({
             allowExport={owner}
             defaultView="list"
             className="sales-records-grid"
+            renderCard={(sale) => (
+              <button type="button" className="sale-contact-open" onClick={() => open(sale)}
+                aria-label={`View sale for ${sale.name} · ${sale.model}`}>
+                <span className="sale-contact-avatar" aria-hidden="true">
+                  {sale.customer ? <UserAvatar customer={sale.customer} name={sale.name}
+                    load={owner ? workspace.documents?.profilePhoto : undefined} /> : initials(sale.name)}
+                </span>
+                <span className="sale-contact-content">
+                  <strong className="sale-contact-name">{sale.name}</strong>
+                  <span className="sale-contact-meta">{sale.model} · {mask(String(sale.phone || ""))}</span>
+                  <span className="sale-contact-status">
+                    <StatusBadge status={sale.onHold ? "Hold" : sale.status} />
+                    {sale.sale_type === "cash" && <span>Cash sale</span>}
+                  </span>
+                  <span className="sale-contact-finance">
+                    <span><small>Balance</small><strong data-pending={sale.balance > 0}>{money(sale.balance)}</strong></span>
+                    <span><small>Next EMI</small><strong>{sale.next ? money(sale.next.remaining || 0) : "—"}</strong>
+                      {sale.next && <small>{date(sale.next.day, true)}</small>}</span>
+                  </span>
+                </span>
+                <ChevronRight size={16} aria-hidden="true" className="sale-contact-chevron" />
+              </button>
+            )}
             filterChoices={filterPills}
             totalBeforeFilters={list.length}
             onClearFilters={filter || enrollFilter || search.trim() ? clearAccountFilters : undefined}
