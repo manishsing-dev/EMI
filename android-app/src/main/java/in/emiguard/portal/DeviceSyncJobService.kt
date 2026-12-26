@@ -205,14 +205,49 @@ class DeviceSyncJobService : JobService() {
 
                 val recoveryActive = companyManaged && liveStatus.optBoolean("recovery_active", false)
                 val recoveryIncident = liveStatus.optJSONObject("recovery_incident")
-                prefs.edit()
+                val editor = prefs.edit()
                     .putString("credential_kind", credentialKind)
                     .putString("credential_expires_at", credentialExpiresAt)
                     .putBoolean("recovery_active", recoveryActive)
                     .putString("asset_ref", liveStatus.optString("asset_ref", loanId.take(8).uppercase()))
                     .putString("recovery_message", recoveryIncident?.optString("recovery_message").orEmpty())
                     .putString("recovery_support_contact", recoveryIncident?.optString("support_contact").orEmpty())
-                    .apply()
+
+                // One-time cache of company & assigned-device profile details after enrollment (avoids repeated re-downloads).
+                if (prefs.getString("cached_profile_loan_id", null) != loanId) {
+                    val shopName = liveStatus.optString("shop_name").ifBlank { liveStatus.optString("company_name") }
+                    val shopAddress = liveStatus.optString("shop_address").ifBlank { liveStatus.optString("company_address") }
+                    val shopPhone = liveStatus.optString("shop_phone").ifBlank { liveStatus.optString("support_phone") }
+                    val deviceLabel = liveStatus.optString("device").ifBlank { liveStatus.optString("model") }
+                    val deviceUser = liveStatus.optString("customer").ifBlank { liveStatus.optString("employee_name") }
+                    val logoUrl = liveStatus.optString("logo_url").ifBlank { liveStatus.optString("company_logo_url") }
+                    editor
+                        .putString("cached_profile_loan_id", loanId)
+                        .putString("cached_shop_name", shopName)
+                        .putString("cached_shop_address", shopAddress)
+                        .putString("cached_shop_phone", shopPhone)
+                        .putString("cached_device_label", deviceLabel)
+                        .putString("cached_device_user", deviceUser)
+                        .putString("cached_logo_url", logoUrl)
+                    if (logoUrl.startsWith("https://")) {
+                        runCatching {
+                            val target = java.io.File(context.filesDir, "company_logo.img")
+                            if (!target.exists() || prefs.getString("cached_logo_file_url", null) != logoUrl) {
+                                val conn = java.net.URL(logoUrl).openConnection() as java.net.HttpURLConnection
+                                conn.connectTimeout = 5000
+                                conn.readTimeout = 5000
+                                if (conn.responseCode == 200) {
+                                    conn.inputStream.use { input ->
+                                        target.outputStream().use { output -> input.copyTo(output) }
+                                    }
+                                    editor.putString("cached_logo_file_url", logoUrl)
+                                }
+                                conn.disconnect()
+                            }
+                        }
+                    }
+                }
+                editor.apply()
                 val balancePaise = liveStatus.getLong("balance")
                 val dpd = liveStatus.optInt("dpd", 0)
                 val onHold = liveStatus.optBoolean("on_hold", false)

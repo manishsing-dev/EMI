@@ -751,13 +751,16 @@ private fun Portal(
                     val isFullLock = appliedState == "FULL_RESTRICTED"
                     if (recoveryActive) {
                         TheftModeScreen(
-                            companyName = firstAgreement?.optString("shop_name").orEmpty(),
+                            companyName = firstAgreement?.optString("shop_name").orEmpty()
+                                .ifBlank { dpcPrefs.getString("cached_shop_name", "").orEmpty() },
                             assetId = dpcPrefs.getString("asset_ref", null)
                                 ?.takeIf { it.isNotBlank() } ?: firstId.take(8).uppercase(),
-                            companyAddress = firstAgreement?.optString("shop_address").orEmpty(),
+                            companyAddress = firstAgreement?.optString("shop_address").orEmpty()
+                                .ifBlank { dpcPrefs.getString("cached_shop_address", "").orEmpty() },
                             supportPhone = dpcPrefs.getString("recovery_support_contact", null)
                                 ?.takeIf { it.isNotBlank() }
-                                ?: firstAgreement?.optString("support_phone").orEmpty(),
+                                ?: firstAgreement?.optString("support_phone").orEmpty()
+                                    .ifBlank { dpcPrefs.getString("cached_shop_phone", "").orEmpty() },
                             recoveryMessage = dpcPrefs.getString("recovery_message", null)
                                 ?.takeIf { it.isNotBlank() }
                                 ?: "This device is a registered company-owned asset and has been reported lost or stolen. Please contact the company using the information below to arrange its safe return.",
@@ -786,7 +789,13 @@ private fun Portal(
                             }
                         } else {
                         val support = firstPolicy?.optString("shop_phone").orEmpty()
+                            .ifBlank { dpcPrefs.getString("cached_shop_phone", "").orEmpty() }
                         val deviceUser = firstAgreement?.optString("customer").orEmpty()
+                            .ifBlank { dpcPrefs.getString("cached_device_user", "").orEmpty() }
+                        val cachedShopName = firstPolicy?.optString("shop_name").orEmpty()
+                            .ifBlank { dpcPrefs.getString("cached_shop_name", "").orEmpty() }
+                        val cachedDeviceLabel = firstAgreement?.optString("device").orEmpty()
+                            .ifBlank { dpcPrefs.getString("cached_device_label", "").orEmpty() }
                         val corporateEnrollment = firstPolicy?.optString("management_mode") == "corporate_mdm"
                         LazyColumn(
                             modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
@@ -797,11 +806,11 @@ private fun Portal(
                                 Card(Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(EmiSpacing.xl), verticalArrangement = Arrangement.spacedBy(EmiSpacing.sm)) {
                                         Text("Safety Guard", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                                        Text(firstPolicy?.optString("shop_name").orEmpty().ifBlank { "Company device" },
+                                        Text(cachedShopName.ifBlank { "Company device" },
                                             style = MaterialTheme.typography.headlineSmall)
                                         Text("Asset ${dpcPrefs.getString("asset_ref", null) ?: firstId.take(8).uppercase()}",
                                             style = MaterialTheme.typography.labelLarge)
-                                        firstAgreement?.optString("device")?.takeIf(String::isNotBlank)?.let { Text(it) }
+                                        cachedDeviceLabel.takeIf(String::isNotBlank)?.let { Text(it) }
                                         if (deviceUser.isNotBlank()) Text("Device User · $deviceUser")
                                     }
                                 }
