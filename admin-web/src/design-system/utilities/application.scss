@@ -856,6 +856,71 @@
   margin-block: 0;
 }
 
+/* Fix double borders on search wrappers and align inline search icon cleanly */
+.app :is(.ds-datagrid-search, .ds-search, .inv-search-wrap) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-field-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+}
+
+.app :is(.ds-datagrid-search, .ds-search, .inv-search-wrap):focus-within {
+  border-color: var(--accent-primary);
+}
+
+.app :is(.ds-datagrid-search, .ds-search, .inv-search-wrap) input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--type-body-sm);
+}
+
+/* Tighten vertical page chrome gaps across Inventory, Sales, Device Users & All Devices */
+.app .workers-shell.inv-compact-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.app .inv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.app .inv-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.app :is(.directory, .financing-center) {
+  gap: var(--space-3);
+}
+
+.app .sale-view-tabs {
+  margin-block: 0;
+}
+
+.app .workers-main {
+  min-height: 0;
+}
+
 .app :is(
   .ds-tabs,
   .ds-tabs-segmented,

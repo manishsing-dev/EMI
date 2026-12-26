@@ -84,10 +84,29 @@ export function InventoryPage({
   };
 
   return (
-    <section className="directory devices workers-shell">
+    <section className="directory devices workers-shell inv-compact-shell">
+      <div role="region" className="workers-kpi-strip" aria-label="Inventory summary">
+        <div className="workers-kpi-card" data-tone="neutral">
+          <span>Total devices</span>
+          <strong className="ds-numeric">{allItems.length}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="success">
+          <span>Available</span>
+          <strong className="ds-numeric">{availableCount}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="info">
+          <span>Sold / Assigned</span>
+          <strong className="ds-numeric">{soldCount}</strong>
+        </div>
+        <div className="workers-kpi-card" data-tone="warning">
+          <span>Branches</span>
+          <strong className="ds-numeric">{branches.length}</strong>
+        </div>
+      </div>
+
       <div className="workers-main">
-        <div className="workers-filter-bar" role="region" aria-label="Inventory filters">
-          <div className="row">
+        <div className="workers-filter-bar inv-toolbar" role="region" aria-label="Inventory filters">
+          <div className="row inv-toolbar-group">
             <button
               type="button"
               className="outline"
@@ -121,8 +140,8 @@ export function InventoryPage({
             )}
           </div>
 
-          <div className="row">
-            <label className="cust-search-wrap" aria-label="Keyword search">
+          <div className="row inv-toolbar-group">
+            <label className="inv-search-wrap" aria-label="Keyword search">
               <Search size={14} aria-hidden="true" />
               <input
                 type="search"
@@ -279,25 +298,6 @@ export function InventoryPage({
         )}
 
         {inventoryDirectory.footer}
-      </div>
-
-      <div role="region" className="workers-kpi-strip" aria-label="Inventory summary">
-        <div className="workers-kpi-card" data-tone="neutral">
-          <span>Total devices</span>
-          <strong className="ds-numeric">{allItems.length}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone="success">
-          <span>Available</span>
-          <strong className="ds-numeric">{availableCount}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone="info">
-          <span>Sold / Assigned</span>
-          <strong className="ds-numeric">{soldCount}</strong>
-        </div>
-        <div className="workers-kpi-card" data-tone="warning">
-          <span>Branches</span>
-          <strong className="ds-numeric">{branches.length}</strong>
-        </div>
       </div>
     </section>
   );
