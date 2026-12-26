@@ -1,17 +1,14 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { FilterX, LayoutGrid, List, Search, Smartphone } from "lucide-react";
-import { EmptyState, StatusBadge } from "../../../design-system";
+import { SlidersHorizontal, Search, Smartphone } from "lucide-react";
+import { useDirectory } from "../../../shared/hooks/directory";
+import { BottomSheet, EmptyState, StatusBadge, ViewToggle } from "../../../design-system";
 import { Archive } from "../../data/pages/archive";
 import type { Row, Workspace } from "../../../shared/types/model";
 import { mask } from "../../../shell/constants";
 
 type InventoryPageProps = {
-  inventoryDirectory: {
-    view: string;
-    items: Row[];
-    controls: ReactNode;
-    footer: ReactNode;
-  };
+  allItems: Row[];
+  context: string;
   owner: boolean;
   workspace: Workspace;
   archivableDevices: Row[];
@@ -21,7 +18,8 @@ type InventoryPageProps = {
 };
 
 export function InventoryPage({
-  inventoryDirectory,
+  allItems,
+  context,
   owner,
   workspace,
   archivableDevices,
@@ -31,9 +29,9 @@ export function InventoryPage({
   const [keyword, setKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "available" | "sold">("all");
   const [branchFilter, setBranchFilter] = useState("all");
-  const [viewMode, setViewMode] = useState<"table" | "grid">("table");
+  const [sheetOpen, setSheetOpen] = useState(false);
 
-  const allItems = inventoryDirectory.items;
+
   const branches = useMemo(
     () => Array.from(new Set(allItems.map((d) => String(d.branch || "")).filter(Boolean))).sort(),
     [allItems],
@@ -55,6 +53,9 @@ export function InventoryPage({
     });
   }, [allItems, keyword, statusFilter, branchFilter]);
 
+  const { items, footer, view, viewAs, order, setOrder } = useDirectory(
+    filtered, false, JSON.stringify([context, keyword, statusFilter, branchFilter]),
+  );
   const availableCount = allItems.filter((d) => d.tags[0] === "Available").length;
   const soldCount = allItems.length - availableCount;
   const hasFilters = keyword.trim() !== "" || statusFilter !== "all" || branchFilter !== "all";
@@ -83,6 +84,24 @@ export function InventoryPage({
     return raw.charAt(0).toUpperCase() + raw.slice(1).replaceAll("_", " ");
   };
 
+  const filters = (
+    <div className="inventory-options">
+      <label>Branch
+        <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
+          <option value="all">All branches</option>
+          {branches.map((branch) => <option key={branch}>{branch}</option>)}
+        </select>
+      </label>
+      <label>Sort devices
+        <select value={order} onChange={(e) => setOrder(e.target.value)}>
+          <option value="default">Available first</option>
+          <option value="az">Model A–Z</option>
+          <option value="za">Model Z–A</option>
+        </select>
+      </label>
+    </div>
+  );
+
   return (
     <section className="directory devices workers-shell inv-compact-shell">
       <div role="region" className="workers-kpi-strip" aria-label="Inventory summary">
@@ -106,68 +125,17 @@ export function InventoryPage({
 
       <div className="workers-main">
         <div className="workers-filter-bar inv-toolbar" role="region" aria-label="Inventory filters">
+          <label className="inv-search-wrap">
+            <Search size={16} aria-hidden="true" />
+            <input type="search" aria-label="Search inventory" value={keyword}
+              onChange={(e) => setKeyword(e.target.value)} placeholder="Find a device" />
+          </label>
+          <button type="button" className="outline inv-filter-trigger"
+            aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>
+            <SlidersHorizontal size={16} aria-hidden="true" /> Filters
+          </button>
+          {filters}
           <div className="row inv-toolbar-group">
-            <button
-              type="button"
-              className="outline"
-              disabled={!hasFilters}
-              onClick={clearFilters}
-            >
-              <FilterX size={14} aria-hidden="true" /> Clear Filters
-            </button>
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as "all" | "available" | "sold")}
-            >
-              <option value="all">All statuses ({allItems.length})</option>
-              <option value="available">Available ({availableCount})</option>
-              <option value="sold">Sold / Assigned ({soldCount})</option>
-            </select>
-            {branches.length > 1 && (
-              <select
-                aria-label="Filter by branch"
-                value={branchFilter}
-                onChange={(e) => setBranchFilter(e.target.value)}
-              >
-                <option value="all">All branches</option>
-                {branches.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          <div className="row inv-toolbar-group">
-            <label className="inv-search-wrap" aria-label="Keyword search">
-              <Search size={14} aria-hidden="true" />
-              <input
-                type="search"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder="Keyword Search"
-              />
-            </label>
-            <button
-              type="button"
-              className={viewMode === "table" ? "primary" : "outline"}
-              aria-label="Table view"
-              title="Table view"
-              onClick={() => setViewMode("table")}
-            >
-              <List size={14} />
-            </button>
-            <button
-              type="button"
-              className={viewMode === "grid" ? "primary" : "outline"}
-              aria-label="Card grid view"
-              title="Card grid view"
-              onClick={() => setViewMode("grid")}
-            >
-              <LayoutGrid size={14} />
-            </button>
             {owner && workspace.archive && (
               <Archive
                 kind="device"
@@ -184,9 +152,29 @@ export function InventoryPage({
           </div>
         </div>
 
-        {viewMode === "table" ? (
-          <div className="scroll cust-table-wrap">
-            <table className="cust-table">
+        <div className="inventory-chips" role="group" aria-label="Filter by status">
+          {(["all", "available", "sold"] as const).map((key) => (
+            <button type="button" key={key} aria-pressed={statusFilter === key}
+              onClick={() => setStatusFilter(key)}>
+              {{all: "All", available: "Available", sold: "Assigned"}[key]}
+            </button>
+          ))}
+        </div>
+        <div className="inventory-results">
+          <output>{filtered.length} of {allItems.length} devices{branchFilter !== "all" && ` · ${branchFilter}`}</output>
+          {hasFilters && <button type="button" className="outline" onClick={clearFilters}>Clear filters</button>}
+          <ViewToggle value={view} onChange={viewAs} label="Inventory view mode" />
+        </div>
+        <BottomSheet open={sheetOpen} title="Inventory filters" onClose={() => setSheetOpen(false)}
+          footer={<>
+            <button className="outline" type="button" onClick={clearFilters}>Clear filters</button>
+            <button className="primary" type="button" onClick={() => setSheetOpen(false)}>Show {filtered.length} devices</button>
+          </>}>
+          {filters}
+        </BottomSheet>
+        {view === "list" ? (
+          <div className="scroll cust-table-wrap" role="region" aria-label="Device inventory" tabIndex={0}>
+            <table className="cust-table" aria-label="Devices in inventory">
               <thead>
                 <tr>
                   <th>Device</th>
@@ -198,7 +186,7 @@ export function InventoryPage({
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((d) => {
+                {items.map((d) => {
                   const isAvailable = d.tags[0] === "Available";
                   return (
                     <tr key={d.id}>
@@ -248,7 +236,7 @@ export function InventoryPage({
           />
         ) : (
           <div className="workers-card-grid">
-            {filtered.map((d) => {
+            {items.map((d) => {
               const isAvailable = d.tags[0] === "Available";
               return (
                 <article
@@ -297,7 +285,7 @@ export function InventoryPage({
           </div>
         )}
 
-        {inventoryDirectory.footer}
+        {footer}
       </div>
     </section>
   );

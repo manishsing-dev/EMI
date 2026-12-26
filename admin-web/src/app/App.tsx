@@ -194,7 +194,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
     };
   }), true, branch + "|" + search);
   const availableIds = new Set(stock.map((d) => d.id));
-  const inventoryDirectory = useDirectory(devices.filter((d) => (!branch || branch === d.branch) && match(d.brand, d.model, d.serial, d.imei1_tail, d.imei2_tail)).map((d) => ({ ...d, tags: [availableIds.has(d.id) ? "Available" : "Sold"] })).sort((a, b) => Number(b.tags[0] === "Available") - Number(a.tags[0] === "Available")), false, branch + "|" + search);
+  const inventoryItems = devices.filter((d) => (!branch || branch === d.branch) && match(d.brand, d.model, d.serial, d.imei1_tail, d.imei2_tail)).map((d) => ({ ...d, tags: [availableIds.has(d.id) ? "Available" : "Sold"] })).sort((a, b) => Number(b.tags[0] === "Available") - Number(a.tags[0] === "Available"));
 
   const person = (l: Row) => renderPerson(l, open);
   const accounts = (items: Row[]) => renderAccounts(items, filter, today, open);
@@ -301,7 +301,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
       )}
       {page === 2 && (
         <InventoryPage
-          inventoryDirectory={inventoryDirectory} owner={owner} workspace={workspace}
+          allItems={inventoryItems} context={JSON.stringify([branch, search])} owner={owner} workspace={workspace}
           archivableDevices={data.devices.filter((d) => !d.sold && (!branch || d.branch === branch))}
           onReload={reload} onOpenRegistration={() => { setRegistrationPrefill(undefined); show("Open Android registration"); }}
           renderTable={renderTable}

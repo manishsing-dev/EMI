@@ -80,7 +80,7 @@ export function DashboardPage({
   open,
   onManageStaff,
 }: DashboardPageProps) {
-  const collected = metrics.find(([label]) => label === "Collected this month") ?? metrics[0];
+  const collected = metrics.find(([label]) => label === "This month · collected") ?? metrics[0];
   const dueToday = metrics.find(([label]) => label === "Due today") ?? metrics[1];
   const overdue = metrics.find(([label]) => label === "Overdue") ?? metrics[2];
   const leftToCollect = metrics.find(([label]) => label === "Left to collect") ?? metrics[3];
@@ -147,7 +147,7 @@ export function DashboardPage({
           >
             <span className="hero-balance-collected-label">
               <HandCoins size={14} aria-hidden="true" />
-              This month
+              This month · collected
             </span>
             <strong className="ds-numeric">{money(collected?.[1] ?? 0)}</strong>
             <small>{collected?.[4]}</small>
@@ -183,7 +183,7 @@ export function DashboardPage({
           className="hero-balance-footer"
           onClick={() => go(4)}
         >
-          <span>View collections &amp; payment history</span>
+          <span>Payment history</span>
           <ChevronRight size={16} aria-hidden="true" />
         </button>
       </section>

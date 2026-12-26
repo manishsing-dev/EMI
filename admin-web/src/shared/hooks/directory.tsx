@@ -13,7 +13,7 @@ export function useDirectory(
 ) {
   const [view, viewAs] = usePersistedViewMode(
     customers ? "directory-customers" : "directory-inventory",
-    "grid",
+    customers ? "grid" : "list",
   );
   const [choice, filter] = useState("All");
   const [order, sort] = useState("default");
@@ -42,6 +42,12 @@ export function useDirectory(
   return {
     items: filtered.slice(index * 12, index * 12 + 12),
     view,
+    viewAs,
+    order,
+    setOrder: (value: string) => {
+      sort(value);
+      move(0);
+    },
     controls: (
       <div className="directory-tools">
         <div className="directory-title">
