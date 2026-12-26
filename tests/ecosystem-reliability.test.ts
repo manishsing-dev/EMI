@@ -103,7 +103,7 @@ set demo.uid='${platformAdmin}';`,
     const rawToken = sale.enrollment_token;
     assert.ok(rawToken && rawToken.length >= 20);
 
-    await t.test("2. Authoritative command lifecycle distinguishes DELIVERED -> EXECUTING -> VERIFIED and UNSUPPORTED", async () => {
+    await t.test("2. Authoritative command lifecycle distinguishes DELIVERED -> EXECUTING -> VERIFIED and UNSUPPORTED", async (phase) => {
       // Exchange token + report capabilities + heartbeat
       const [{ ex }] = await q(
         `select public.exchange_enrollment_token($1, $2) as ex`,
@@ -151,6 +151,50 @@ set demo.uid='${platformAdmin}';`,
       assert.equal(evidence.frp_policy_active, false);
       assert.equal(evidence.corporate_recovery_readiness, "API_UNAVAILABLE");
       assert.equal(evidence.protection_probe_status.frp_policy_active, "UNAVAILABLE");
+
+      await phase.test("Corporate enterprise recovery requires assignment, notice, separate owner approval and device credential", async () => {
+        const recoveryIds = ["100000000000000000001", "200000000000000000002"];
+        const secondOwner = "30000000-0000-4000-8000-000000000010";
+        await q(`insert into auth.users(id,email,email_confirmed_at) values ($1,'reviewer@example.invalid',now())`, [secondOwner]);
+        await q(`insert into public.members(shop,actor,role) values ($1,$2,'owner')`, [shopA,secondOwner]);
+        const prepare = () => q(`select public.corporate_prepare_enterprise_recovery($1,$2,$3,true) as result`, [shopA,loanId,recoveryIds]);
+        const devicePolicy = async (token=deviceToken) => (await q(`select public.corporate_enterprise_recovery_by_token($1,$2) as result`, [loanId,token]))[0].result;
+        await assert.rejects(prepare(), {code: "42501"});
+        await assert.rejects(devicePolicy(rawToken), {code: "42501"});
+        const [{id: emp}] = await q(`insert into public.corporate_employees(shop,name,employee_code,department,phone) values($1,'Test Employee','TEST-RECOVERY','IT','') returning id`, [shopA]);
+        await q(`select public.corporate_assign_device($1,$2,$3,'Corporate test assignment')`, [shopA,loanId,emp]);
+        const [{notice}] = await q(`select public.corporate_publish_consent_version($1,'Recovery notice','Company-owned spare device recovery policy') as notice`, [shopA]);
+        await q(`select public.corporate_accept_consent_by_token($1,$2,$3)`, [loanId,notice.version,deviceToken]);
+        await assert.rejects(q(`select public.corporate_prepare_enterprise_recovery($1,$2,$3,false)`, [shopA,loanId,recoveryIds]), {code:"22023"});
+        const [{result: prepared}] = await prepare();
+        assert.equal(prepared.state,"pending");
+        assert.deepEqual(await devicePolicy(), {action:"none"});
+        const decide = (approve:boolean) => q(`select public.corporate_decide_enterprise_recovery($1,$2,$3,$4) as result`, [shopA,loanId,prepared.revision,approve]);
+        await assert.rejects(decide(true), {code:"42501"});
+        await db.exec(`set demo.uid='${corpOwnerB}'`);
+        await assert.rejects(decide(true), {code:"42501"});
+        await db.exec(`set demo.uid='${secondOwner}'; set test.aal='aal1'`);
+        await assert.rejects(decide(true), {code:"42501"});
+        await db.exec("set test.aal='aal2'");
+        const [{result: approved}] = await decide(true);
+        assert.equal(approved.state,"approved");
+        const policy = await devicePolicy();
+        assert.deepEqual(policy.account_ids,recoveryIds);
+        const [{result: status}] = await q(`select public.corporate_enterprise_recovery_status($1,$2) as result`,[shopA,loanId]);
+        assert.equal(status.state,"approved");
+        assert.equal("account_ids" in status,false);
+        assert.deepEqual(status.account_id_tails, ["0001","0002"]);
+        await db.exec("set role authenticated");
+        await assert.rejects(q(`select account_ids from corporate_private.enterprise_recovery_policies`), {code:"42501"});
+        await db.exec("reset role");
+        // A new notice invalidates previously approved assignment-policy authorization.
+        await q(`select public.corporate_publish_consent_version($1,'New recovery notice','Review updated enterprise recovery policy')`,[shopA]);
+        assert.equal((await devicePolicy()).action,"clear");
+        const [{result: disabled}] = await decide(false);
+        assert.equal(disabled.state,"disabled");
+        assert.equal((await devicePolicy()).action,"clear");
+        await db.exec(`set demo.uid='${corpOwnerA}'`);
+      });
 
       // Queue FULL_RESTRICT & RING_PHONE commands as owner A
       const [{ cmd1 }] = await q(

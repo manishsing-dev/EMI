@@ -279,7 +279,24 @@ class DeviceSyncJobService : JobService() {
                         context,
                         verifiedCorporateAssignment = companyManaged && credentialKind == "enrolled_device",
                     )
-                    repo.reportCapabilities(loanId, caps, activeToken)
+                    if (companyManaged && credentialKind == "enrolled_device" &&
+                        CorporateRecoveryPolicy.activationAllowed(
+                            BuildConfig.IS_CORPORATE_MDM, true,
+                            EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED, isOwner,
+                            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R,
+                        ) && !prefs.contains("pending_release_ack_cmd_id") &&
+                        !liveStatus.optString("policy_tier").contains("RELEASE", ignoreCase = true)) {
+                        val result = runCatching {
+                            val approved = repo.corporateEnterpriseRecovery(loanId, activeToken)
+                            CorporateRecoveryPolicy.reconcileApprovedPolicy(context, loanId, true, approved)
+                        }.getOrElse { "CONFIGURATION_UNVERIFIED" }
+                        // Re-read actual OS evidence after a policy reconciliation.
+                        val observed = DeviceControlManager.probeCapabilities(context, true)
+                        observed.put("corporate_recovery_result", result)
+                        repo.reportCapabilities(loanId, observed, activeToken)
+                    } else {
+                        repo.reportCapabilities(loanId, caps, activeToken)
+                    }
                 }
 
                 currentStep = "poll_commands"

@@ -223,6 +223,13 @@ internal class PortalRepository(
         Unit
     }
 
+    suspend fun corporateEnterpriseRecovery(agreementId: String, enrollmentToken: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            JSONObject(request("/rest/v1/rpc/corporate_enterprise_recovery_by_token",
+                JSONObject().put("p_agreement", agreementId)
+                    .put("p_enrollment_token", enrollmentToken.trim())))
+        }
+
     suspend fun reportCapabilities(
         agreementId: String,
         capabilities: JSONObject,

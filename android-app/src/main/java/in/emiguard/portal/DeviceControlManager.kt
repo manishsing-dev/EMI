@@ -448,7 +448,7 @@ internal object DeviceControlManager {
                 manager.setLockTaskPackages(component, emptyArray())
                 activity?.runCatching { stopLockTask() }
                 updateReminderNotification(context, false, "")
-                CorporateRecoveryPolicy.clearExistingPolicyBeforeRelease(manager, component)
+                CorporateRecoveryPolicy.clearExistingPolicyBeforeRelease(context, manager, component)
                 manager.clearDeviceOwnerApp(context.packageName)
 
                 // Post-condition verification: confirm OS actually relinquished ownership.

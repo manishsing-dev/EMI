@@ -1,9 +1,20 @@
 package `in`.emiguard.portal
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CorporateRecoveryPolicyTest {
+    @Test fun activationCannotBeEnabledByReleaseBuildAlone() {
+        assertTrue(CorporateRecoveryPolicy.activationAllowed(true, true, true, true, true))
+        assertFalse(CorporateRecoveryPolicy.activationAllowed(false, true, true, true, true))
+        assertFalse(CorporateRecoveryPolicy.activationAllowed(true, false, true, true, true))
+        assertFalse(CorporateRecoveryPolicy.activationAllowed(true, true, false, true, true))
+        assertFalse(CorporateRecoveryPolicy.activationAllowed(true, true, true, false, true))
+        assertFalse(CorporateRecoveryPolicy.activationAllowed(true, true, true, true, false))
+    }
+
     @Test fun corporateBuildAndVerifiedAssignmentAreBothRequired() {
         assertEquals(CorporateRecoveryPolicy.Readiness.NOT_CORPORATE_BUILD,
             CorporateRecoveryPolicy.readiness(false, true, true, true, ProtectionEvidence.ACTIVE))

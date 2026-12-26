@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from "react";
+import { CorporateRecoveryPolicyPanel } from "./CorporateRecoveryPolicyPanel";
 import {
   AlertTriangle,
   ExternalLink,
@@ -764,6 +765,12 @@ export function CorporateAssetDetailsPanel({
           ))}
 
         {tab === "capabilities" && (
+          <>
+          {owner && data.management_mode === "corporate_mdm" &&
+            <CorporateRecoveryPolicyPanel shop={shop} loanId={loanId} released={released} />}
+          {!released && avail.state !== "online" && (
+            <AlertBanner tone="warning">Management is not currently verified. A missing heartbeat does not prove a reset or tampering, and does not release this asset.</AlertBanner>
+          )}
           <div className="mdm-table-wrap">
             <table className="mdm-table">
               <thead>
@@ -790,6 +797,7 @@ export function CorporateAssetDetailsPanel({
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {tab === "commands" && (
