@@ -1398,14 +1398,23 @@ export function DeviceFinancing({
                   setError("");
                   setFeedback("");
                   try {
+                    const msg = reason.trim().length >= 5 ? reason.trim() : "Reported lost from Device Controls";
                     const { data: incidentId, error: rpcErr } = await sb.rpc("corporate_report_recovery_incident", {
                       p_shop: workspace.shop,
                       p_loan: selected.loan,
                       p_incident_type: "lost",
-                      p_reason: reason.trim().length >= 5 ? reason.trim() : "Reported lost from Device Controls",
+                      p_reason: msg,
                     });
                     if (rpcErr) throw rpcErr;
-                    setFeedback(`Lost-device recovery incident logged (${String(incidentId).slice(0, 8)}).`);
+                    if (corporateMdmProfile) {
+                      await api.issueCommand(selected.loan, "request_full_restriction", msg);
+                    }
+                    await reload();
+                    setFeedback(
+                      corporateMdmProfile
+                        ? `Lost-device mode activated & pushed to phone (${String(incidentId).slice(0, 8)}).`
+                        : `Lost-device recovery incident logged (${String(incidentId).slice(0, 8)}).`,
+                    );
                   } catch (err) {
                     setError(errorMessage(err));
                   } finally {
@@ -1433,20 +1442,28 @@ export function DeviceFinancing({
                       .eq("shop", workspace.shop)
                       .eq("loan", selected.loan)
                       .eq("status", "open")
-                      .order("reported_at", { ascending: false })
-                      .limit(1);
-                    const openId = openRows?.[0]?.id;
-                    if (!openId) {
-                      setFeedback("No open recovery incident found for this device.");
-                      return;
+                      .order("reported_at", { ascending: false });
+                    let resolvedCount = 0;
+                    for (const row of openRows ?? []) {
+                      const { error: rpcErr } = await sb.rpc("corporate_resolve_recovery_incident", {
+                        p_shop: workspace.shop,
+                        p_incident_id: row.id,
+                        p_resolution_note: "Marked recovered from Device Controls",
+                      });
+                      if (rpcErr) throw rpcErr;
+                      resolvedCount += 1;
                     }
-                    const { error: rpcErr } = await sb.rpc("corporate_resolve_recovery_incident", {
-                      p_shop: workspace.shop,
-                      p_incident_id: openId,
-                      p_resolution_note: "Marked recovered from Device Controls",
-                    });
-                    if (rpcErr) throw rpcErr;
-                    setFeedback("Recovery incident marked recovered.");
+                    if (corporateMdmProfile) {
+                      await api.issueCommand(selected.loan, "restore_access", "Device marked recovered from Device Controls");
+                    }
+                    await reload();
+                    setFeedback(
+                      resolvedCount > 0
+                        ? `Marked recovered (${resolvedCount} incident${resolvedCount === 1 ? "" : "s"} closed) & pushed unlock to phone.`
+                        : corporateMdmProfile
+                          ? "No open incident — pushed unlock & sync to clear Lost screen on phone."
+                          : "No open recovery incident found for this device.",
+                    );
                   } catch (err) {
                     setError(errorMessage(err));
                   } finally {
