@@ -727,3 +727,69 @@
   z-index: var(--z-sticky);
   background: var(--bg-surface-subtle);
 }
+
+.app dialog.agreement-route-page .agreement-modal.agreement-workspace {
+  .agreement-hero-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-2);
+    row-gap: var(--space-2);
+  }
+  .agreement-hero-top > .agreement-hero-identity { min-width: 0; }
+  .agreement-hero-reference {
+    grid-column: 1 / -1;
+    font-size: var(--type-caption);
+    color: var(--text-secondary);
+    line-height: var(--p-leading-snug);
+    overflow-wrap: anywhere;
+  }
+  .agreement-hero .agreement-hero-identity .agreement-device {
+    font-size: var(--type-section-title);
+    word-break: normal;
+  }
+  .agreement-customer-verification .terms-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .agreement-user-identity {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--entity-card-banner-bg);
+  }
+  .agreement-user-avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--control-touch-height);
+    height: var(--control-touch-height);
+    border-radius: var(--radius-full);
+    background: var(--bg-surface);
+    color: var(--accent-primary);
+    font-weight: var(--p-weight-bold);
+    border: var(--border-width) solid var(--border-subtle);
+  }
+  .agreement-user-identity > div {
+    min-width: 0;
+    display: grid;
+    gap: var(--space-1);
+    overflow-wrap: anywhere;
+  }
+  .agreement-user-identity > div > strong {
+    font-size: var(--type-card-title);
+    color: var(--text-primary);
+  }
+  .agreement-customer-verification .terms-grid > div {
+    align-items: baseline;
+    padding-inline: var(--space-1);
+  }
+  .agreement-customer-verification .terms-grid > div > small {
+    flex: none;
+  }
+  .agreement-device-actions .quick-control-strip-head > strong {
+    font-size: var(--type-card-title);
+  }
+}

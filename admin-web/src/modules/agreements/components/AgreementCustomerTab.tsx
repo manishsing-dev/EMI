@@ -38,15 +38,16 @@ export function AgreementCustomerTab({
 
         </div>
 
+        <div className="agreement-user-identity">
+          <span className="agreement-user-avatar" aria-hidden="true">
+            {String(current.name || "").trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join("").toUpperCase() || "U"}
+          </span>
+          <div>
+            <strong>{current.name}</strong>
+            <span className="ds-caption">Mobile <span className="ds-mono">{mask(current.phone)}</span></span>
+          </div>
+        </div>
         <div className="terms-grid">
-          <div>
-            <small>Name</small>
-            <span>{current.name}</span>
-          </div>
-          <div>
-            <small>Mobile</small>
-            <span className="ds-mono">{mask(current.phone)}</span>
-          </div>
           <div>
             <small>Branch</small>
             <span>{current.branch}</span>

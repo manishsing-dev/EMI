@@ -289,3 +289,10 @@
     .settings-content .corp-member-controls { flex-wrap: wrap; min-width: 0; }
   }
 }
+
+.app .settings-shell.settings-polished .settings-display .ds-select {
+  width: 100%;
+}
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .app .settings-shell.settings-polished .settings-display .ds-select::picker-icon { margin-inline-start: auto; }
+}
