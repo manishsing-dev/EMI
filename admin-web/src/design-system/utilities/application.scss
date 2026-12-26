@@ -3208,7 +3208,7 @@
 .app dialog.agreement-route-page > .row:first-child {
   position: sticky;
   top: 0;
-  z-index: var(--z-sticky);
+  z-index: calc(var(--z-sticky) + 20);
   padding: var(--space-3) var(--space-4);
   margin-block-end: var(--space-4);
   border: var(--border-width) solid var(--border-subtle);
@@ -3760,25 +3760,39 @@
   }
 
   .app .workers-kpi-strip {
-    display: flex;
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-2);
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    scroll-snap-type: x proximity;
+    overflow: visible;
     padding-block: var(--p-space-0-5) var(--space-1);
   }
 
-  .app .workers-kpi-strip::-webkit-scrollbar {
-    display: none;
+  .app .workers-kpi-card {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
   }
 
-  .app .workers-kpi-card {
-    flex: 0 0 auto;
-    min-width: 118px;
-    scroll-snap-align: start;
+  .app .ds-dataview-toolbar-main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    width: 100%;
+  }
+
+  .app .ds-dataview-toolbar-main > * {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .app .ds-entity-card-head {
+    gap: var(--space-3);
+  }
+
+  .app .ds-entity-card-select {
+    position: static;
+    margin-inline-end: var(--space-1);
   }
 
   .app .workers-summary-panel {
