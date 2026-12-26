@@ -233,3 +233,59 @@
     .provider-actions > button { flex: 1 1 auto; }
   }
 }
+
+/* Hidden staff and branch roles use compact list cards on phones, while
+   preserving the original accessible table and all management controls. */
+.app .settings-shell.settings-polished {
+  .settings-content :is(.admin-card-panel, .corp-card, .admin-form-card) {
+    min-width: 0;
+    padding: var(--space-3);
+    gap: var(--space-3);
+    border-color: var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: none;
+  }
+  .settings-content :is(.admin-panel-head, .corp-card-head) {
+    min-width: 0;
+    gap: var(--space-2);
+    h2 { font-size: var(--type-card-title); overflow-wrap: anywhere; }
+    p { margin-block: var(--space-1) 0; }
+  }
+  .settings-content :is(.corp-card, .admin-form-card) :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  @include bp.respond-down("md") {
+    .settings-content :is(.settings-staff-table, .settings-branches-table) {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      thead { position: absolute; width: var(--border-width); height: var(--border-width); overflow: hidden; clip-path: inset(50%); }
+      tbody { display: grid; gap: var(--space-2); }
+      tbody tr {
+        display: grid;
+        gap: var(--space-1);
+        border: var(--border-width) solid var(--border-subtle);
+        border-radius: var(--radius-lg);
+        background: var(--bg-surface);
+        padding: var(--space-2) var(--space-3);
+        min-width: 0;
+      }
+      td { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); min-width: 0; padding: var(--space-1) 0; border: 0; overflow-wrap: anywhere; }
+      td[data-label]::before { content: attr(data-label); color: var(--text-secondary); font-size: var(--type-caption); flex: none; }
+      td[data-label="Account"] { font-weight: var(--p-weight-semibold); }
+      td[data-label="Action"] { align-items: center; }
+      td[data-label="Action"] button { min-height: var(--control-touch-height); }
+      td[data-label="Permissions"] .branch-perm-chips { justify-content: end; min-width: 0; }
+    }
+    .settings-content .admin-form-card .fields,
+    .settings-content .corp-card .sa-inline-form {
+      grid-template-columns: minmax(0, 1fr);
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .settings-content .corp-card-head { flex-wrap: wrap; }
+    .settings-content .corp-member-row { flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
+    .settings-content .corp-member-controls { flex-wrap: wrap; min-width: 0; }
+  }
+}

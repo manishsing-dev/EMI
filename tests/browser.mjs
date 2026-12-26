@@ -50,7 +50,7 @@ try {
   assert.equal(await page.getByRole("button", { name: "Ring phone", exact: true }).isDisabled(), true);
   assert.equal(await page.getByRole("button", { name: "Live location", exact: true }).isDisabled(), true);
   await page.getByRole("button", { name: "View agreement" }).first().click();
-  await page.getByRole("dialog").getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Device", exact: true }).click();
+  await page.getByRole("dialog").getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Enrollment QR", exact: true }).click();
   await page.getByRole("dialog").locator("#sale-enrollment").waitFor();
   await click("Close");
   await page.setViewportSize({ width: 390, height: 940 });
@@ -203,8 +203,10 @@ try {
   await form.getByRole("button",{name:/Release device/}).first().click();
   await form.getByRole("heading",{name:/Agreement review/}).waitFor();
   assert.equal(await form.getByRole("button", {name:/Choose reason/}).isDisabled(), true);
-  await form.getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Device", exact: true }).click();
+  await form.getByRole("tablist", { name: "Agreement sections" }).getByRole("tab", { name: "Enrollment QR", exact: true }).click();
   await form.locator("#sale-enrollment").waitFor();
+  await form.getByRole("tab", {name:"Device actions",exact:true}).click();
+  assert.equal(await form.locator("#sale-enrollment").count(),0);
   const device = form.locator(".financing-detail");
   await device.waitFor({timeout:10000});
   assert.match(await form.locator(".agreement-device").innerText(), /Galaxy A55/i);

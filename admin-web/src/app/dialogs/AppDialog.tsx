@@ -42,7 +42,7 @@ interface AppDialogProps {
   setLinkNotice: (msg: string) => void;
   setEnrollmentEdit: (v: boolean) => void;
   setShowSaleDevice: (v: boolean) => void;
-  setSaleTab: (tab: "overview" | "payments" | "device" | "guarantors" | "customer" | "documents" | "actions" | "activity") => void;
+  setSaleTab: (tab: "overview" | "payments" | "device" | "enrollment" | "guarantors" | "customer" | "documents" | "actions" | "activity") => void;
   printButton: ReactNode;
   pick: (loanId: string) => void;
   show: (nextModal: string) => void;
@@ -158,12 +158,12 @@ export function AppDialog({
               setLinkNotice(
                 res.saleType === "cash"
                   ? "Cash sale recorded cleanly without financing lock."
-                  : "Sale saved. Issue an enrollment credential from the Device tab when ready.",
+                  : "Sale saved. Issue an enrollment credential from the Enrollment QR tab when ready.",
               );
             }
             setEnrollmentEdit(false);
             setShowSaleDevice(res.saleType !== "cash");
-            setSaleTab(res.saleType === "cash" ? "overview" : "device");
+            setSaleTab(res.saleType === "cash" ? "overview" : "enrollment");
             pick(res.agreementId);
             show("Agreement details");
           }}

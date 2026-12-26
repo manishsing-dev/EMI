@@ -25,7 +25,7 @@ export function AgreementCustomerTab({
 
   return (
     <div className="sale-module-stack">
-      <section className="agreement-card" aria-label="Device user verification">
+      <section className="agreement-card agreement-customer-verification" aria-label="Device user verification">
         <div className="agreement-card-head">
           <div className="agreement-card-title-group">
             <h3>
@@ -35,18 +35,7 @@ export function AgreementCustomerTab({
               Customer and branch signatory recorded on this agreement.
             </p>
           </div>
-          {!clerk && (
-            <div className="agreement-card-actions">
-              <Button
-                variant="outline"
-                size="sm"
-                leftIcon={<Users size={14} />}
-                onClick={onManageGuarantor}
-              >
-                Guarantors &amp; references ({guarantorCount})
-              </Button>
-            </div>
-          )}
+
         </div>
 
         <div className="terms-grid">
@@ -67,6 +56,18 @@ export function AgreementCustomerTab({
             <span>{current.signer}</span>
           </div>
         </div>
+          {!clerk && (
+            <div className="agreement-card-actions">
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<Users size={14} />}
+                onClick={onManageGuarantor}
+              >
+                Guarantors &amp; references ({guarantorCount})
+              </Button>
+            </div>
+          )}
       </section>
 
       {workspace.documents && (

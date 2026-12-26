@@ -18,6 +18,7 @@ export type SaleTab =
   | "overview"
   | "payments"
   | "device"
+  | "enrollment"
   | "guarantors"
   | "customer"
   | "documents"
@@ -93,7 +94,7 @@ export function AgreementHero({
 
   return (
     <>
-      <section className="agreement-hero" aria-label="Agreement summary">
+      <section className="agreement-hero" data-compact={saleTab !== "overview" || undefined} aria-label="Agreement summary">
         <div className="agreement-hero-feature">
           <div className="agreement-hero-top">
             <div className="agreement-hero-identity">
@@ -195,7 +196,7 @@ export function AgreementHero({
 
       {current.balance > 0 &&
         !current.onHold &&
-        saleTab !== "payments" &&
+        saleTab === "overview" &&
         !releaseWizardOpen && (
           <div className="agreement-sticky-pay">
             <div className="agreement-sticky-pay-info">
@@ -232,7 +233,8 @@ export function AgreementHero({
             count: paymentCount > 0 ? paymentCount : undefined,
           },
           { key: "customer", label: "Device User" },
-          { key: "device", label: "Device" },
+          ...(!isCash ? [{ key: "enrollment" as const, label: "Enrollment QR" }] : []),
+          { key: "device", label: isCash ? "Device" : "Device actions" },
           {
             key: "guarantors",
             label: "Guarantors",

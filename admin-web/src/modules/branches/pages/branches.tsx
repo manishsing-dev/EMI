@@ -175,7 +175,7 @@ export function BranchAdmin({
             />
           ) : (
             <div className="scroll">
-              <table className="admin-table">
+              <table className="admin-table settings-branches-table">
                 <thead>
                   <tr>
                     <th>Account</th>
@@ -193,14 +193,14 @@ export function BranchAdmin({
                         key={p.actor}
                         className={isEditing ? "is-selected" : undefined}
                       >
-                        <td>
+                        <td data-label="Account">
                           <strong>{p.email}</strong>
                         </td>
-                        <td>{p.branch}</td>
-                        <td>
+                        <td data-label="Branch">{p.branch}</td>
+                        <td data-label="Role">
                           <Badge tone="info">{title(p.job)}</Badge>
                         </td>
-                        <td>
+                        <td data-label="Permissions">
                           {p.suspended ? (
                             <StatusBadge status="Suspended" label="Suspended" />
                           ) : (
@@ -213,7 +213,7 @@ export function BranchAdmin({
                             </div>
                           )}
                         </td>
-                        <td className="u-text-right">
+                        <td data-label="Action" className="u-text-right">
                           <Button
                             variant={isEditing ? "primary" : "outline"}
                             size="sm"

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Palette, Trash2, Upload } from "lucide-react";
-import { AlertBanner, Button } from "../../../design-system";
+import { AlertBanner, Button, LoadingIndicator } from "../../../design-system";
 import type { connect } from "../../../shared/lib/hosted";
 
 const bucket = "corporate-private-media";
@@ -44,7 +44,8 @@ export function CorporateBranding({
       const result = await client.rpc("corporate_company_branding", {
         p_company: company,
       });
-      if (!current || result.error) return;
+      if (!current) return;
+      if (result.error) { setError("Could not load company branding. Check connection and access."); return; }
       const values: Branding = result.data[0] ?? {
         logo_path: null,
         accent_color: null,
@@ -121,7 +122,11 @@ export function CorporateBranding({
     }
   }
 
-  if (!branding || (!canManage && !logo && !branding.accent_color)) return null;
+  if (!branding) {
+    if (!canManage) return null;
+    return <section className="panel corp-card" aria-label="Company branding">{error ? <AlertBanner tone="danger">{error}</AlertBanner> : <LoadingIndicator label="Loading company branding…" />}</section>;
+  }
+  if (!canManage && !logo && !branding.accent_color) return null;
 
   return (
     <section

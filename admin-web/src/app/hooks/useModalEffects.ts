@@ -6,6 +6,7 @@ type SaleTab =
   | "overview"
   | "payments"
   | "device"
+  | "enrollment"
   | "guarantors"
   | "customer"
   | "documents"
@@ -116,7 +117,7 @@ export function useModalEffects({
           setPaymentsView("schedule");
         } else if (
           deepTab &&
-          ["overview", "payments", "device", "guarantors", "customer", "documents", "actions", "activity"].includes(deepTab)
+          ["overview", "payments", "device", "enrollment", "guarantors", "customer", "documents", "actions", "activity"].includes(deepTab)
         ) {
           setSaleTab(deepTab as SaleTab);
         }

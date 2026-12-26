@@ -383,6 +383,20 @@ try {
         await page.setViewportSize({width:1440,height:900});
       }
       if (name === "inventory") await checkMobileTools(page, theme);
+      if (name === "settings") {
+        await page.setViewportSize({width:390,height:820});
+        const settingsNav = page.getByRole("navigation",{name:"Settings menu"});
+        for (const label of ["Company","Branding","Team","Data management","Compliance","Support"]) {
+          const item = settingsNav.getByRole("button",{name:label,exact:true});
+          if (await item.count()) {
+            await item.click();
+            await page.locator(".settings-content > *").first().waitFor();
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
+          }
+        }
+        await settingsNav.getByRole("button",{name:"Company",exact:true}).click();
+        await page.setViewportSize({width:1440,height:900});
+      }
       if (name === "payments") {
         await page.setViewportSize({width:390, height:820});
         const paymentTabs = page.getByRole("tablist",{name:"Payment sections"});
@@ -436,14 +450,20 @@ try {
       name: "Agreement sections",
     });
     const deviceTab = agreementTabs.getByRole("tab", {
-      name: "Device",
+      name: "Device actions",
       exact: true,
     });
     await deviceTab.click();
     await agreement
-      .getByRole("tabpanel", { name: "Device", exact: true })
+      .getByRole("tabpanel", { name: "Device actions", exact: true })
       .waitFor();
     await checkView(page, "agreement-device", theme);
+    assert.equal(await agreement.locator("#sale-enrollment").count(),0);
+    await agreementTabs.getByRole("tab", {name:"Enrollment QR",exact:true}).click();
+    await agreement.getByRole("tabpanel", {name:"Enrollment QR",exact:true}).waitFor();
+    assert.equal(await agreement.locator("#sale-device").count(),0);
+    await agreement.locator("#sale-enrollment").waitFor();
+    await checkView(page,"agreement-enrollment",theme);
     await deviceTab.focus();
     await page.keyboard.press("Home");
     await agreement

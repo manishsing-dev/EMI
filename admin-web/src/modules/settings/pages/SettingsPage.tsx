@@ -144,6 +144,12 @@ export function SettingsPage({
   ];
 
   const visibleMenu = menuItems.filter((item) => item.show);
+  const teamOptions = [
+    ...(workspace.staff ? [{ key: "staff" as const, label: "Staff" }] : []),
+    ...(workspace.branchAdmin ? [{ key: "branches" as const, label: "Branches" }] : []),
+    ...(owner ? [{ key: "org" as const, label: "Team & Org" }] : []),
+  ];
+  const activeTeamSub = teamOptions.some(t => t.key === teamSub) ? teamSub : teamOptions[0]?.key ?? "org";
   const activeKey: SideMenuKey = visibleMenu.some((item) => item.key === sideKey)
     ? sideKey
     : "company";
@@ -230,29 +236,25 @@ export function SettingsPage({
             <Tabs<typeof teamSub>
               className="settings-subnav"
               label="Team settings"
-              active={teamSub}
+              active={activeTeamSub}
               onChange={(key) => {
                 setTeamSub(key);
                 if (key === "org") setCorpTab("team");
                 else setSettingsTab(key);
               }}
-              items={[
-                ...(workspace.staff ? [{ key: "staff" as const, label: "Staff" }] : []),
-                ...(workspace.branchAdmin ? [{ key: "branches" as const, label: "Branches" }] : []),
-                ...(owner ? [{ key: "org" as const, label: "Team & Org" }] : []),
-              ]}
+              items={teamOptions}
             />
-            {teamSub === "staff" && workspace.staff && (
+            {activeTeamSub === "staff" && workspace.staff && (
               <Staff
                 key={shop + "-" + branch}
                 revision={staffRevision}
                 workspace={workspace}
               />
             )}
-            {teamSub === "branches" && workspace.branchAdmin && (
+            {activeTeamSub === "branches" && workspace.branchAdmin && (
               <BranchAdmin api={workspace.branchAdmin} branches={branches} revision={staffRevision} />
             )}
-            {teamSub === "org" && owner && (
+            {activeTeamSub === "org" && owner && (
               <CorporateWorkspaceSection
                 company={workspace.shop}
                 owner={owner}
