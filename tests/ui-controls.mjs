@@ -96,6 +96,9 @@ export async function checkDirectoryControls(page) {
       assert.ok(metrics && records && metrics.y + metrics.height <= records.y, "KPI summary precedes directory");
       assert.ok(await summary.locator(".workers-kpi-card").first().evaluate(el =>
         getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"), "KPI cells stay transparent");
+      if (width <= 360) {
+        assert.ok(await summary.evaluate(el => el.scrollWidth > el.clientWidth), "KPI rail scrolls horizontally");
+      }
       const cards = directory.locator(".worker-card-rect");
       if (await cards.count()) {
         const first = cards.first();
@@ -104,7 +107,7 @@ export async function checkDirectoryControls(page) {
         assert.ok(avatar && select && avatar.x + avatar.width <= select.x, "Selection never overlays avatar");
         const noAgreement = directory.locator('.worker-card-rect[data-status="No agreement"]');
         if (await noAgreement.count()) {
-          assert.equal(await noAgreement.first().locator(".worker-progress-block").count(), 0);
+          assert.equal(await noAgreement.first().locator(".worker-progress-block, .worker-rect-finance").count(), 0);
           assert.equal(await noAgreement.first().getByText("Settled", { exact: true }).count(), 0);
         }
       }

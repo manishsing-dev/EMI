@@ -1,5 +1,5 @@
 import { Camera, Check, ChevronRight, Download, FileText, Link2, UserMinus } from "lucide-react";
-import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { EmptyState, StatusBadge } from "../../../design-system";
 import { Archive } from "../../data/pages/archive";
 import { WorkerProfileDialog } from "../components/WorkerProfileDialog";
@@ -7,6 +7,46 @@ import type { Row, Workspace } from "../../../shared/types/model";
 import { csvCell } from "../../../design-system/utilities/format";
 import { date, money } from "../../../shared/components/charts";
 import { initials, mask } from "../../../shell/constants";
+
+type ProfilePhotoLoader = NonNullable<NonNullable<Workspace["documents"]>["profilePhoto"]>;
+
+function UserAvatar({ customer, name, load }: { customer: string; name: string; load?: ProfilePhotoLoader }) {
+  const target = useRef<HTMLSpanElement>(null);
+  const [photo, setPhoto] = useState<{ customer: string; url: string; loader: ProfilePhotoLoader } | null>(null);
+  useEffect(() => {
+    if (!load) return;
+    let active = true;
+    let objectUrl: string | undefined;
+    let started = false;
+    const begin = () => {
+      if (started) return;
+      started = true;
+      void load(customer).then((blob) => {
+        if (!active || !blob) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPhoto({ customer, url: objectUrl, loader: load });
+      }).catch(() => {});
+    };
+    const observer = typeof IntersectionObserver === "undefined" ? null :
+      new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) { observer?.disconnect(); begin(); }
+      });
+    if (observer && target.current) observer.observe(target.current);
+    else begin();
+    return () => {
+      active = false;
+      observer?.disconnect();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [customer, load]);
+  const current = photo?.customer === customer && photo.loader === load ? photo.url : null;
+  return (
+    <span ref={target} className="worker-rect-avatar" aria-hidden="true">
+      {initials(name)}
+      {current && <img src={current} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} />}
+    </span>
+  );
+}
 
 type WorkersPageProps = {
   customerDirectory: {
@@ -88,7 +128,7 @@ export function WorkersPage({
 
   return (
     <section className="directory customers workers-shell workers-directory">
-      <div role="region" className="workers-kpi-strip workers-directory-summary" aria-label="Workers summary">
+      <div role="region" className="workers-kpi-strip workers-directory-summary" aria-label="Workers summary" tabIndex={0}>
         <div className="workers-kpi-card" data-tone="neutral">
           <span>Total</span>
           <strong className="ds-numeric">{items.length}</strong>
@@ -156,9 +196,6 @@ export function WorkersPage({
                 const hasAgreement = Number(c.count || 0) > 0;
                 const status = hasAgreement ? String(c.tags.at(-1) || "Active") : "No agreement";
                 const checked = selectedCustomers.includes(c.id);
-                const paidAmt = Number(c.totalPaid || 0);
-                const totalAmt = Number(c.totalRepayment || c.outstanding || 0);
-                const pct = totalAmt > 0 ? Math.min(100, Math.round((paidAmt / totalAmt) * 100)) : 0;
                 const dueLabel = c.outstanding > 0
                   ? (c.nextDue ? `Due ${date(c.nextDue, true)}` : "Pending balance")
                   : c.count > 0
@@ -173,12 +210,8 @@ export function WorkersPage({
                   >
                     <div className="worker-rect-main">
                       <div className="worker-rect-thumb">
-                        <span
-                          aria-hidden="true"
-                          className="worker-rect-avatar"
-                        >
-                          {initials(c.name)}
-                        </span>
+                        <UserAvatar customer={c.id} name={c.name}
+                          load={owner ? workspace.documents?.profilePhoto : undefined} />
                       </div>
 
                       <div className="worker-rect-body">
@@ -192,14 +225,6 @@ export function WorkersPage({
                               {c.name}
                             </button>
                           </h3>
-                          {hasAgreement && (
-                          <strong
-                            className="worker-rect-amount ds-numeric"
-                            data-has-due={c.outstanding > 0 ? "true" : "false"}
-                          >
-                            {c.outstanding > 0 ? money(c.outstanding) : "Settled"}
-                          </strong>
-                          )}
                         </div>
                         <p className="worker-rect-contact">
                           <span className="ds-mono">{mask(c.phone)}</span>
@@ -222,7 +247,7 @@ export function WorkersPage({
                         </p>
                         <div className="worker-rect-status">
                           <StatusBadge status={status} />
-                          {hasAgreement && <span className="worker-rect-due">{dueLabel}</span>}
+                          {hasAgreement && !c.nextDue && <span className="worker-rect-due">{dueLabel}</span>}
                         </div>
                       </div>
                       <label className="worker-rect-check" aria-label={`Select ${c.name}`}>
@@ -234,22 +259,19 @@ export function WorkersPage({
                         </label>
                     </div>
 
-                    {hasAgreement && (
-                    <div className="worker-progress-block">
-                      <div className="worker-progress-label">
-                        <span>Repayment progress</span>
-                        <span className="ds-numeric">{pct}% paid</span>
+                    {hasAgreement ? (
+                      <div className="worker-rect-finance">
+                        <div>
+                          <span>Pending balance</span>
+                          <strong className="ds-numeric" data-pending={c.outstanding > 0}>{money(c.outstanding)}</strong>
+                        </div>
+                        <div>
+                          <span>Next EMI</span>
+                          <strong className="ds-numeric">{c.nextDue && c.nextDueAmount != null ? money(c.nextDueAmount) : "—"}</strong>
+                          {c.nextDue && <small>Due {date(c.nextDue, true)}</small>}
+                        </div>
                       </div>
-                      <div className="worker-progress-track" aria-hidden="true">
-                        <div
-                          className="worker-progress-fill"
-                          data-status={status}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    )}
+                    ) : null}
                     <div className="worker-card-footer">
                       <button
                         type="button"

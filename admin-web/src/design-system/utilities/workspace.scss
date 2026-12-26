@@ -1501,3 +1501,74 @@
   font-size: var(--type-label);
   font-weight: var(--p-weight-medium);
 }
+
+/* Native contact-style cards and a swipeable mobile metric rail. */
+.app.workspace-shell .workers-directory {
+  > .workers-directory-summary:focus-visible {
+    outline: var(--border-width) solid var(--accent-primary);
+    outline-offset: var(--space-1);
+  }
+  .worker-card.worker-card-rect {
+    border-radius: var(--radius-md);
+    padding: var(--space-3);
+  }
+  .worker-rect-avatar {
+    position: relative;
+    overflow: hidden;
+    img {
+      position: absolute;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+      border-radius: var(--radius-pill);
+    }
+    img[hidden] { display: none; }
+  }
+  .worker-rect-finance {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    padding: var(--space-2);
+    background: var(--bg-surface-subtle);
+    border-radius: var(--radius-md);
+    > div {
+      display: grid;
+      min-inline-size: 0;
+      align-content: start;
+      gap: var(--p-space-0-5);
+    }
+    > div + div {
+      border-inline-start: var(--border-width) solid var(--border-subtle);
+      padding-inline-start: var(--space-2);
+    }
+    span, small {
+      color: var(--text-muted);
+      font-size: var(--type-label);
+      overflow-wrap: anywhere;
+    }
+    strong {
+      font-size: var(--type-body);
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+    }
+    strong[data-pending="true"] { color: var(--status-danger-text); }
+  }
+  @include bp.respond-down("mobile-nav") {
+    > .workers-directory-summary {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(calc(var(--space-10) * 3), 1fr);
+      overflow-x: auto;
+      overflow-y: hidden;
+      overscroll-behavior-inline: contain;
+      scroll-snap-type: inline proximity;
+      scrollbar-width: thin;
+      > .workers-kpi-card {
+        scroll-snap-align: start;
+        border-block-start: 0;
+        &:nth-child(n + 2) { border-inline-start: var(--border-width) solid var(--border-subtle); }
+      }
+    }
+  }
+}

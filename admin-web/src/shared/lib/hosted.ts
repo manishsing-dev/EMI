@@ -297,6 +297,30 @@ export function hosted(
         if (error) throw error;
         return data;
       },
+      // Use only an explicitly classified, verified customer portrait. Never surface ID or
+      // address proof, pending/rejected material, or a public storage URL in the directory.
+      profilePhoto: m.role === "owner" ? async (customer) => {
+        const { data, error } = await client
+          .from("kyc_documents")
+          .select("object_path,mime_type")
+          .eq("shop", shop)
+          .eq("customer", customer)
+          .eq("doc_type", "customer_photo")
+          .eq("status", "verified")
+          .in("mime_type", ["image/jpeg", "image/png"])
+          .order("uploaded_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (error || !data) return null;
+        const path = String(data.object_path ?? "");
+        const prefix = shop + "/" + customer + "/";
+        if (!path.startsWith(prefix) || !/^[a-f0-9-]{36}\.(jpg|png)$/i.test(path.slice(prefix.length))) return null;
+        const result = await client.storage.from("kyc-private").download(path);
+        const file = result.data;
+        if (result.error || !file || !["image/jpeg", "image/png"].includes(file.type) ||
+            file.size === 0 || file.size > 5 * 1024 * 1024) return null;
+        return file;
+      } : undefined,
       async financial(kind, id) {
         const { data, error } = await client
           .from("financial_documents")

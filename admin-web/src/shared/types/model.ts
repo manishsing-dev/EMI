@@ -399,6 +399,7 @@ export type Workspace = {
     list: (customer: string) => Promise<string[]>;
     upload: (customer: string, file: File, docType?: string) => Promise<void>;
     download: (customer: string, name: string) => Promise<Blob>;
+    profilePhoto?: (customer: string) => Promise<Blob | null>;
     financial: (kind: string, id: string) => Promise<Row | null>;
     recordKycMeta?: (
       customer: string,
