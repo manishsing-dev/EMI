@@ -1,6 +1,7 @@
 import {
   BadgeCheck,
   CircleDollarSign,
+  ChevronRight,
   ShieldAlert,
   Users,
   WalletCards,
@@ -24,6 +25,8 @@ export function PortfolioPulse({
   onPeriodChange,
   showSummary = true,
   showInsights = false,
+  compactSummary = false,
+  onOpenInsights,
 }: {
   loans: Row[];
   ledger: Row[];
@@ -39,6 +42,8 @@ export function PortfolioPulse({
   onPeriodChange: (days: 7 | 30 | 90) => void;
   showSummary?: boolean;
   showInsights?: boolean;
+  compactSummary?: boolean;
+  onOpenInsights?: () => void;
 }) {
   const day = dateValue || today;
   const totals = new Map<
@@ -105,6 +110,11 @@ export function PortfolioPulse({
       "blue",
     ] as const,
   ];
+  // Overview repeats neither the active-plan count nor overdue balance shown in
+  // the collection hero. Detailed figures remain reachable under Insights.
+  const overviewSummaries = compactSummary
+    ? summaries.filter(([label]) => ["Device Users", "Paid off", "On hold"].includes(label))
+    : summaries;
   function download() {
     const rows = [
       [
@@ -144,26 +154,20 @@ export function PortfolioPulse({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <section className="pulse dashboard-portfolio">
+    <section className={`pulse dashboard-portfolio${compactSummary ? " dashboard-portfolio-compact" : ""}`}>
       <div className="dashboard-section-heading">
         <div>
-          <span className="dashboard-eyebrow">
-            {showInsights ? "COLLECTIONS & PERFORMANCE" : "AT A GLANCE"}
-          </span>
-          <h2>{showInsights ? "Collections & reports" : "Your shop summary"}</h2>
-          <p>
-            {showInsights
-              ? "Branch collection totals and agreement health."
-              : "Select a metric to filter records."}
-          </p>
+          <h2>{showInsights ? "Collections & reports" : "Your portfolio"}</h2>
+          {showInsights && <p>Branch collection totals and agreement health.</p>}
         </div>
+        {compactSummary && onOpenInsights && <button type="button" className="link dashboard-insights-link" onClick={onOpenInsights}>View insights <ChevronRight size={14} aria-hidden="true" /></button>}
       </div>
       {showSummary && (
-        <div className="pulse-stats dashboard-snapshot">
-          {summaries.map(([name, value, Icon, onClick, tone]) => (
+        <div className={`dashboard-summary-strip${compactSummary ? " is-compact" : ""}`} role="region" aria-label="Portfolio metrics" tabIndex={0}>
+          {overviewSummaries.map(([name, value, Icon, onClick, tone]) => (
             <button key={name} type="button" data-tone={tone} onClick={onClick}>
               <span className="dashboard-snapshot-label">
-                <Icon aria-hidden="true" />
+                <Icon size={14} aria-hidden="true" />
                 {name}
               </span>
               <strong className="ds-numeric">{value}</strong>

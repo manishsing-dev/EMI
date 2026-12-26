@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ChevronDown, ChevronRight, Store, Smartphone } from "lucide-react";
 export type Summary = {
   enrolled: number;
   recent: number;
@@ -79,32 +80,48 @@ export function Operations({
     ["Released", data.released, 8, "green"],
     ["Open tills", data.openShifts, 12, "blue"],
   ];
+  const attention = [
+    data.stale > 0 ? `${data.stale} idle` : "",
+    data.noSignal > 0 ? `${data.noSignal} no signal` : "",
+    data.pending > 0 ? `${data.pending} waiting` : "",
+    data.failed > 0 ? `${data.failed} failed in 24h` : "",
+  ].filter(Boolean);
   return (
-    <section className="pulse ops">
+    <section className="pulse ops ops-compact">
       <div className="ops-header">
         <div className="ops-header-title">
-          <span className="dashboard-eyebrow">Device &amp; cash</span>
-          <h2>Operations snapshot</h2>
+          <h2>Device &amp; cash operations</h2>
+          <small>{branch || "All branches"}</small>
         </div>
-        <small className="ops-timestamp">
-          {branch || "All branches"} ·{" "}
-          {new Date(data.asOf).toLocaleTimeString("en-IN", {
-            timeZone: "Asia/Kolkata",
-          })}{" "}
-          IST
+      </div>
+      <div className="ops-overview-rows">
+        <button type="button" onClick={() => go(8)}>
+          <span className="ops-row-icon"><Smartphone size={18} aria-hidden="true" /></span>
+          <span><strong>Devices</strong><small>{data.enrolled ? `${data.recent} recent check-ins · ${data.enrolled} enrolled` : "No enrolled devices"}</small></span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+        {attention.length > 0 && <p className="ops-attention" role="status">{attention.join(" · ")}</p>}
+        <button type="button" onClick={() => go(12)}>
+          <span className="ops-row-icon"><Store size={18} aria-hidden="true" /></span>
+          <span><strong>Cash tills</strong><small>{data.openShifts} open</small></span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <details className="ops-full-metrics">
+        <summary>All operations metrics <ChevronDown size={16} aria-hidden="true" /></summary>
+        <div className="ops-compact-list" role="region" aria-label="Device and till activity metrics">
+          {metrics.map(([name, n, target, tone]) => (
+            <button key={name} type="button" data-tone={tone} onClick={() => go(target)}>
+              <span>{name}</span>
+              <strong className="ds-numeric">{n}</strong>
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+        <small className="ops-note">
+          Last update {new Date(data.asOf).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST · Recorded setup status only; missing signal does not confirm lock.
         </small>
-      </div>
-      <div className="pulse-stats ops-stats-rail" role="region" aria-label="Device and till activity metrics">
-        {metrics.map(([name, n, target, tone]) => (
-          <button key={name} type="button" data-tone={tone} onClick={() => go(target)}>
-            <span className="ops-metric-label">{name}</span>
-            <strong className="ds-numeric">{n}</strong>
-          </button>
-        ))}
-      </div>
-      <small className="ops-note">
-        Recorded setup status only · missing signal does not confirm lock.
-      </small>
+      </details>
     </section>
   );
 }

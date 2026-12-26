@@ -50,16 +50,19 @@
   --p-ocean-accent-hover: #0369a1;
   --p-ocean-soft: #e0f2fe;
 
-  /* ---- Editorial Theme Primitives ---- */
-  --p-editorial-canvas: #f7f3eb;
-  --p-editorial-surface: #fdfbf7;
-  --p-editorial-subtle: #efe9dc;
-  --p-editorial-border: #dfd6c4;
-  --p-editorial-ink: #1f1b16;
-  --p-editorial-muted: #6b6154;
-  --p-editorial-accent: #c2552d;
-  --p-editorial-accent-hover: #a64320;
-  --p-editorial-soft: #faeae2;
+  /* ---- Editorial Theme Primitives (Parchment, Ink Navy & Terracotta) ---- */
+  --p-editorial-canvas: #f8f5ed;
+  --p-editorial-surface: #fdfbf5;
+  --p-editorial-elevated: #fffdf8;
+  --p-editorial-subtle: #ece7dc;
+  --p-editorial-border: #ded8ca;
+  --p-editorial-outline: #8f8273;
+  --p-editorial-ink: #0d1a2b;
+  --p-editorial-muted: #5f605c;
+  --p-editorial-accent: #a84b33;
+  --p-editorial-accent-hover: #873923;
+  --p-editorial-soft: #f5e5da;
+  --p-editorial-focus-halo: color-mix(in srgb, var(--p-editorial-accent) 22%, transparent);
 
   /* ---- Warm-Obsidian Navigation Rail Palette ---- */
   --p-rail-950: #092c29;
