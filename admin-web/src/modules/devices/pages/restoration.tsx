@@ -63,6 +63,7 @@ export function RestorePanel({
   return (
     <div className="restore-panel">
       <button
+        type="button"
         className="outline"
         disabled={busy}
         aria-expanded={open}
@@ -135,7 +136,7 @@ export function RestorePanel({
           {!item.latest_heartbeat && (
             <p>A device heartbeat is required before issuance.</p>
           )}
-          <button className="outline" disabled={busy} onClick={() => run()}>
+          <button type="button" className="outline" disabled={busy} onClick={() => run()}>
             Refresh history and hide code
           </button>
           {data && (
