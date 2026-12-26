@@ -45,7 +45,7 @@ export function AppTitleBar({
   return (
     <div className="row title">
       <div className="title-heading-block">
-        <h1>{heading}</h1>
+        <h1 id="workspace-title">{heading}</h1>
         <div className="title-meta-row">
           {hasWatch && (
             <small

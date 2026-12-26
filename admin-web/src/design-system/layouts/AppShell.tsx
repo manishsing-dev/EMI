@@ -81,6 +81,7 @@ export function AppShell({
         <article
           ref={pageRef}
           id="workspace-content"
+          aria-labelledby="workspace-title"
           tabIndex={-1}
           data-page={pageKey}
           className={cn("workspace-page", pageClassName)}

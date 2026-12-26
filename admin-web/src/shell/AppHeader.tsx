@@ -1,4 +1,5 @@
-import { Bell, ChevronDown, HelpCircle, MapPin, Menu, Palette, Search, X } from "lucide-react";
+import { useState } from "react";
+import { SlidersHorizontal, Bell, ChevronDown, HelpCircle, MapPin, Menu, Palette, Search, X } from "lucide-react";
 import { useDesignSystem, type ThemeMode } from "../design-system";
 
 interface AppHeaderProps {
@@ -33,9 +34,10 @@ export function AppHeader({
   hasAlerts,
   onOpenAlerts,
 }: AppHeaderProps) {
+  const [toolsOpen, setToolsOpen] = useState(false);
   const { themeMode, setThemeMode } = useDesignSystem();
   return (
-    <header>
+    <header data-tools={toolsOpen} data-filtered={Boolean(branch)}>
       <button
         className="nav-collapse"
         aria-expanded={!compact}
@@ -62,6 +64,15 @@ export function AppHeader({
           </button>
         )}
       </div>
+      <button
+        type="button"
+        className="header-tools"
+        aria-label={branch ? `Workspace options, branch ${branch}` : "Workspace options"}
+        aria-expanded={toolsOpen}
+        onClick={() => setToolsOpen(!toolsOpen)}
+      >
+        <SlidersHorizontal aria-hidden="true" />
+      </button>
       <label className="branch" data-tour="branch-filter">
         <MapPin aria-hidden="true" />
         <select

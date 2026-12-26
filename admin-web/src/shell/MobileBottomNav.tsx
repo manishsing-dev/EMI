@@ -1,4 +1,4 @@
-import { Files, LayoutDashboard, Settings, Shield, Smartphone, Users } from "lucide-react";
+import { Wallet, Files, LayoutDashboard, Settings, Shield, Smartphone, Users } from "lucide-react";
 import { isPlatformAdminRouteHash } from "./constants";
 
 type MobileBottomNavProps = {
@@ -13,7 +13,7 @@ const NAV_ITEMS = [
   { idx: 1, label: "Users", accessibleLabel: "Device Users", Icon: Users },
   { idx: 3, label: "Sales", Icon: Files },
   { idx: 8, label: "Devices", Icon: Shield },
-  { idx: 7, label: "Settings", Icon: Settings },
+  { idx: 4, label: "Payments", Icon: Wallet },
 ] as const;
 
 const CLERK_ITEMS = [
@@ -43,7 +43,7 @@ export function MobileBottomNav({ page, clerk, inventoryEnabled, onSelectPage }:
             onSelectPage(item.idx);
           }}
         >
-          <item.Icon size={18} aria-hidden="true" />
+          <item.Icon size={20} aria-hidden="true" />
           <span>{item.label}</span>
         </button>
       ))}
