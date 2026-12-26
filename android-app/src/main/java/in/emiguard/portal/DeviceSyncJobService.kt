@@ -213,37 +213,47 @@ class DeviceSyncJobService : JobService() {
                     .putString("recovery_message", recoveryIncident?.optString("recovery_message").orEmpty())
                     .putString("recovery_support_contact", recoveryIncident?.optString("support_contact").orEmpty())
 
-                // One-time cache of company & assigned-device profile details after enrollment (avoids repeated re-downloads).
-                if (prefs.getString("cached_profile_loan_id", null) != loanId) {
-                    val shopName = liveStatus.optString("shop_name").ifBlank { liveStatus.optString("company_name") }
-                    val shopAddress = liveStatus.optString("shop_address").ifBlank { liveStatus.optString("company_address") }
-                    val shopPhone = liveStatus.optString("shop_phone").ifBlank { liveStatus.optString("support_phone") }
-                    val deviceLabel = liveStatus.optString("device").ifBlank { liveStatus.optString("model") }
-                    val deviceUser = liveStatus.optString("customer").ifBlank { liveStatus.optString("employee_name") }
-                    val logoUrl = liveStatus.optString("logo_url").ifBlank { liveStatus.optString("company_logo_url") }
-                    editor
-                        .putString("cached_profile_loan_id", loanId)
-                        .putString("cached_shop_name", shopName)
-                        .putString("cached_shop_address", shopAddress)
-                        .putString("cached_shop_phone", shopPhone)
-                        .putString("cached_device_label", deviceLabel)
-                        .putString("cached_device_user", deviceUser)
-                        .putString("cached_logo_url", logoUrl)
-                    if (logoUrl.startsWith("https://")) {
-                        runCatching {
-                            val target = java.io.File(context.filesDir, "company_logo.img")
-                            if (!target.exists() || prefs.getString("cached_logo_file_url", null) != logoUrl) {
-                                val conn = java.net.URL(logoUrl).openConnection() as java.net.HttpURLConnection
-                                conn.connectTimeout = 5000
-                                conn.readTimeout = 5000
-                                if (conn.responseCode == 200) {
-                                    conn.inputStream.use { input ->
-                                        target.outputStream().use { output -> input.copyTo(output) }
-                                    }
-                                    editor.putString("cached_logo_file_url", logoUrl)
+                // Keep company & assigned-device details fresh whenever non-blank values arrive from backend.
+                val shopName = liveStatus.optString("shop_name").ifBlank { liveStatus.optString("company_name") }
+                val shopAddress = liveStatus.optString("shop_address").ifBlank { liveStatus.optString("company_address") }
+                val shopPhone = liveStatus.optString("shop_phone").ifBlank { liveStatus.optString("support_phone") }
+                val deviceLabel = listOfNotNull(
+                    liveStatus.optString("device_brand").takeIf { it.isNotBlank() && it != "null" },
+                    liveStatus.optString("device_model").takeIf { it.isNotBlank() && it != "null" },
+                ).joinToString(" ").ifBlank {
+                    liveStatus.optString("device").ifBlank { liveStatus.optString("model") }
+                }
+                val deviceUser = liveStatus.optString("customer_name")
+                    .ifBlank { liveStatus.optString("customer").ifBlank { liveStatus.optString("employee_name") } }
+                val employeeCode = liveStatus.optString("employee_code").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                val department = liveStatus.optString("department").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                val upiVpa = liveStatus.optString("upi_vpa").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                val logoUrl = liveStatus.optString("logo_url").ifBlank { liveStatus.optString("company_logo_url") }
+                editor.putString("cached_profile_loan_id", loanId)
+                if (shopName.isNotBlank()) editor.putString("cached_shop_name", shopName)
+                if (shopAddress.isNotBlank()) editor.putString("cached_shop_address", shopAddress)
+                if (shopPhone.isNotBlank()) editor.putString("cached_shop_phone", shopPhone)
+                if (deviceLabel.isNotBlank()) editor.putString("cached_device_label", deviceLabel)
+                if (deviceUser.isNotBlank()) editor.putString("cached_device_user", deviceUser)
+                if (employeeCode.isNotBlank()) editor.putString("cached_employee_code", employeeCode)
+                if (department.isNotBlank()) editor.putString("cached_department", department)
+                if (upiVpa.isNotBlank()) editor.putString("cached_upi_vpa", upiVpa)
+                if (logoUrl.isNotBlank()) editor.putString("cached_logo_url", logoUrl)
+                // Download company logo image strictly once per URL.
+                if (logoUrl.startsWith("https://")) {
+                    runCatching {
+                        val target = java.io.File(context.filesDir, "company_logo.img")
+                        if (!target.exists() || prefs.getString("cached_logo_file_url", null) != logoUrl) {
+                            val conn = java.net.URL(logoUrl).openConnection() as java.net.HttpURLConnection
+                            conn.connectTimeout = 5000
+                            conn.readTimeout = 5000
+                            if (conn.responseCode == 200) {
+                                conn.inputStream.use { input ->
+                                    target.outputStream().use { output -> input.copyTo(output) }
                                 }
-                                conn.disconnect()
+                                editor.putString("cached_logo_file_url", logoUrl)
                             }
+                            conn.disconnect()
                         }
                     }
                 }

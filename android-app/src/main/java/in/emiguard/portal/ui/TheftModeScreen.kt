@@ -63,38 +63,62 @@ internal fun TheftModeScreen(
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // Crisp company brand header with logo
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = cardBg,
+                border = BorderStroke(1.dp, cardBorder),
+                shadowElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ShopLogo(46.dp)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            companyName.ifBlank { "Company Asset" },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ink,
+                        )
+                        Text(
+                            "Safety Guard · Asset Recovery",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = mutedText,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = crimsonSoft,
+                        border = BorderStroke(1.dp, crimson.copy(alpha = 0.28f)),
+                    ) {
+                        Box(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                            Text("Lost", color = crimson, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
             Box(
                 modifier = Modifier
-                    .size(80.dp)
+                    .size(76.dp)
                     .clip(CircleShape)
                     .background(crimson.copy(alpha = pulse * 0.45f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    modifier = Modifier.size(58.dp).clip(CircleShape).background(crimsonSoft),
+                    modifier = Modifier.size(54.dp).clip(CircleShape).background(crimsonSoft),
                     contentAlignment = Alignment.Center,
                 ) {
-                    EmiIcon(EmiIconKind.SHIELD, crimson, 28.dp, filled = true)
+                    EmiIcon(EmiIconKind.SHIELD, crimson, 26.dp, filled = true)
                 }
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    "Safety Guard · Asset Recovery",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = mutedText,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    companyName.ifBlank { "Company Asset" },
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = ink,
-                    textAlign = TextAlign.Center,
-                )
             }
 
             Surface(
@@ -120,6 +144,7 @@ internal fun TheftModeScreen(
                 shape = RoundedCornerShape(24.dp),
                 color = cardBg,
                 border = BorderStroke(1.dp, cardBorder),
+                shadowElevation = 1.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -131,20 +156,25 @@ internal fun TheftModeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("Asset ID:", style = MaterialTheme.typography.labelMedium, color = mutedText)
-                        Text(assetId, style = MaterialTheme.typography.titleSmall, color = ink)
+                        Text("#$assetId", style = MaterialTheme.typography.titleSmall, color = ink)
                     }
-                    if (companyAddress.isNotBlank()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Text("Return address", style = MaterialTheme.typography.labelMedium, color = mutedText)
-                            Spacer(Modifier.width(16.dp))
-                            Text(companyAddress, style = MaterialTheme.typography.bodySmall, color = ink, textAlign = TextAlign.End)
-                        }
+                    HorizontalDivider(color = cardBorder)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Text("Return address", style = MaterialTheme.typography.labelMedium, color = mutedText)
+                        Spacer(Modifier.width(16.dp))
+                        Text(
+                            companyAddress.ifBlank { "Contact company IT Support for return location" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (companyAddress.isNotBlank()) ink else mutedText,
+                            textAlign = TextAlign.End,
+                        )
                     }
                     if (supportPhone.isNotBlank()) {
+                        HorizontalDivider(color = cardBorder)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,

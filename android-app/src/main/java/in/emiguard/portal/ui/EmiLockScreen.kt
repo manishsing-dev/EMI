@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 internal fun EmiLockScreen(
     shopName: String,
     shopPhone: String,
+    shopAddress: String = "",
     upiVpa: String,
     agreementRef: String,
     overdueAmountPaise: Long,
@@ -84,34 +85,45 @@ internal fun EmiLockScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Top Brand & Lock Pill
-            Row(
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = cardBg,
+                border = BorderStroke(1.dp, border),
+                shadowElevation = 1.dp,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                ) {
-                    ShopLogo(42.dp)
-                    Column {
-                        Text(shopName.ifBlank { "Shivam Electronics" }, style = MaterialTheme.typography.titleSmall, color = ink)
-                        Text("Agreement #$agreementRef", style = MaterialTheme.typography.labelSmall, color = muted)
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = amberSoft,
-                    border = BorderStroke(1.dp, amber.copy(alpha = 0.28f)),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                     ) {
-                        EmiIcon(EmiIconKind.LOCK, amber, 13.dp)
-                        Text("Paused", style = MaterialTheme.typography.labelSmall, color = amber)
+                        ShopLogo(44.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(shopName.ifBlank { "Shivam Electronics" }, style = MaterialTheme.typography.titleSmall, color = ink)
+                            Text("Agreement #$agreementRef", style = MaterialTheme.typography.labelSmall, color = muted)
+                            if (shopAddress.isNotBlank()) {
+                                Text(shopAddress, style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 2)
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = amberSoft,
+                        border = BorderStroke(1.dp, amber.copy(alpha = 0.28f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            EmiIcon(EmiIconKind.LOCK, amber, 13.dp)
+                            Text("Paused", style = MaterialTheme.typography.labelSmall, color = amber)
+                        }
                     }
                 }
             }
@@ -121,6 +133,7 @@ internal fun EmiLockScreen(
                 shape = RoundedCornerShape(24.dp),
                 color = cardBg,
                 border = BorderStroke(1.dp, border),
+                shadowElevation = 1.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(

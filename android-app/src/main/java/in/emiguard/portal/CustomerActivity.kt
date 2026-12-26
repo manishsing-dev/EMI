@@ -350,12 +350,32 @@ internal class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 // Credential renewal is serialized inside DeviceSyncJobService (syncLock) to avoid rotation races.
                 val status = repository.borrowerStatusByToken(enrolled.first, enrolled.second)
                 val recoveryIncident = status.optJSONObject("recovery_incident")
-                context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE).edit()
+                val shopName = status.optString("shop_name").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                val shopAddress = status.optString("shop_address").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                val shopPhone = status.optString("shop_phone").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                val upiVpa = status.optString("upi_vpa").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                val deviceLabel = listOfNotNull(
+                    status.optString("device_brand").takeIf { it.isNotBlank() && it != "null" },
+                    status.optString("device_model").takeIf { it.isNotBlank() && it != "null" },
+                ).joinToString(" ")
+                val deviceUser = status.optString("customer_name").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                val employeeCode = status.optString("employee_code").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                val department = status.optString("department").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                val dpcEditor = context.getSharedPreferences(EmiguardDeviceAdminReceiver.PREFS_NAME, Application.MODE_PRIVATE).edit()
                     .putBoolean("recovery_active", status.optBoolean("recovery_active", false))
                     .putString("asset_ref", status.optString("asset_ref", enrolled.first.take(8).uppercase()))
                     .putString("recovery_message", recoveryIncident?.optString("recovery_message").orEmpty())
                     .putString("recovery_support_contact", recoveryIncident?.optString("support_contact").orEmpty())
-                    .apply()
+                    .putString("cached_profile_loan_id", enrolled.first)
+                if (shopName.isNotBlank()) dpcEditor.putString("cached_shop_name", shopName)
+                if (shopAddress.isNotBlank()) dpcEditor.putString("cached_shop_address", shopAddress)
+                if (shopPhone.isNotBlank()) dpcEditor.putString("cached_shop_phone", shopPhone)
+                if (upiVpa.isNotBlank()) dpcEditor.putString("cached_upi_vpa", upiVpa)
+                if (deviceLabel.isNotBlank()) dpcEditor.putString("cached_device_label", deviceLabel)
+                if (deviceUser.isNotBlank()) dpcEditor.putString("cached_device_user", deviceUser)
+                if (employeeCode.isNotBlank()) dpcEditor.putString("cached_employee_code", employeeCode)
+                if (department.isNotBlank()) dpcEditor.putString("cached_department", department)
+                dpcEditor.apply()
                 // Delivery and execution acknowledgements are tracked separately.
                 runCatching { DeviceSyncJobService.wake(context) }
                 val now = System.currentTimeMillis()
@@ -812,17 +832,21 @@ private fun Portal(
                         dpcPrefs.getBoolean("recovery_active", false)
                     val isFullLock = appliedState == "FULL_RESTRICTED"
                     if (recoveryActive) {
+                        val resolvedCompany = firstPolicy?.optString("shop_name")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: firstAgreement?.optString("shop")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_shop_name", "").orEmpty()
+                        val resolvedAddress = firstPolicy?.optString("shop_address")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_shop_address", "").orEmpty()
+                        val resolvedPhone = dpcPrefs.getString("recovery_support_contact", null)
+                            ?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: firstPolicy?.optString("shop_phone")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_shop_phone", "").orEmpty()
                         TheftModeScreen(
-                            companyName = firstAgreement?.optString("shop_name").orEmpty()
-                                .ifBlank { dpcPrefs.getString("cached_shop_name", "").orEmpty() },
+                            companyName = resolvedCompany,
                             assetId = dpcPrefs.getString("asset_ref", null)
                                 ?.takeIf { it.isNotBlank() } ?: firstId.take(8).uppercase(),
-                            companyAddress = firstAgreement?.optString("shop_address").orEmpty()
-                                .ifBlank { dpcPrefs.getString("cached_shop_address", "").orEmpty() },
-                            supportPhone = dpcPrefs.getString("recovery_support_contact", null)
-                                ?.takeIf { it.isNotBlank() }
-                                ?: firstAgreement?.optString("support_phone").orEmpty()
-                                    .ifBlank { dpcPrefs.getString("cached_shop_phone", "").orEmpty() },
+                            companyAddress = resolvedAddress,
+                            supportPhone = resolvedPhone,
                             recoveryMessage = dpcPrefs.getString("recovery_message", null)
                                 ?.takeIf { it.isNotBlank() }
                                 ?: "This device is a registered company-owned asset and has been reported lost or stolen. Please contact the company using the information below to arrange its safe return.",
@@ -872,14 +896,20 @@ private fun Portal(
                                 }
                             }
                         } else {
-                        val support = firstPolicy?.optString("shop_phone").orEmpty()
-                            .ifBlank { dpcPrefs.getString("cached_shop_phone", "").orEmpty() }
-                        val deviceUser = firstAgreement?.optString("customer").orEmpty()
-                            .ifBlank { dpcPrefs.getString("cached_device_user", "").orEmpty() }
-                        val cachedShopName = firstPolicy?.optString("shop_name").orEmpty()
-                            .ifBlank { dpcPrefs.getString("cached_shop_name", "").orEmpty() }
-                        val cachedDeviceLabel = firstAgreement?.optString("device").orEmpty()
-                            .ifBlank { dpcPrefs.getString("cached_device_label", "").orEmpty() }
+                        val support = firstPolicy?.optString("shop_phone")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_shop_phone", "").orEmpty()
+                        val shopAddress = firstPolicy?.optString("shop_address")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_shop_address", "").orEmpty()
+                        val deviceUser = firstAgreement?.optString("customer")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_device_user", "").orEmpty()
+                        val employeeCode = firstPolicy?.optString("employee_code")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_employee_code", "").orEmpty()
+                        val department = firstPolicy?.optString("department")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_department", "").orEmpty()
+                        val cachedShopName = firstPolicy?.optString("shop_name")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_shop_name", "").orEmpty()
+                        val cachedDeviceLabel = firstAgreement?.optString("device")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_device_label", "").orEmpty()
                         val corporateEnrollment = firstPolicy?.optString("management_mode") == "corporate_mdm"
                         val batteryExempt = remember(state.lastSync) {
                             val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
@@ -896,28 +926,43 @@ private fun Portal(
                                     shape = RoundedCornerShape(EmiRadius.xl),
                                     color = MaterialTheme.colorScheme.surface,
                                     border = BorderStroke(1.dp, corpTokens.border),
+                                    shadowElevation = 1.dp,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Column(
                                         Modifier.padding(20.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(14.dp),
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(EmiRadius.pill),
-                                                color = corpTokens.brandSoft,
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                modifier = Modifier.weight(1f).padding(end = 8.dp),
                                             ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                ) {
-                                                    EmiIcon(EmiIconKind.SHIELD, corpTokens.brandAccent, 13.dp, filled = true)
-                                                    Text("Safety Guard", style = MaterialTheme.typography.labelSmall, color = corpTokens.brandAccent)
+                                                `in`.emiguard.portal.ui.ShopLogo(48.dp)
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(EmiRadius.pill),
+                                                        color = corpTokens.brandSoft,
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                        ) {
+                                                            EmiIcon(EmiIconKind.SHIELD, corpTokens.brandAccent, 11.dp, filled = true)
+                                                            Text("Safety Guard", style = MaterialTheme.typography.labelSmall, color = corpTokens.brandAccent)
+                                                        }
+                                                    }
+                                                    Text(
+                                                        cachedShopName.ifBlank { "Company device" },
+                                                        style = MaterialTheme.typography.titleLarge,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                    )
                                                 }
                                             }
                                             EmiStatusIndicator(
@@ -926,31 +971,62 @@ private fun Portal(
                                                 tokens = corpTokens,
                                             )
                                         }
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(
-                                                cachedShopName.ifBlank { "Company device" },
-                                                style = MaterialTheme.typography.headlineSmall,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                            cachedDeviceLabel.takeIf(String::isNotBlank)?.let {
-                                                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        cachedDeviceLabel.takeIf(String::isNotBlank)?.let {
+                                            Surface(
+                                                shape = RoundedCornerShape(EmiRadius.md),
+                                                color = corpTokens.subtleSurface,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                ) {
+                                                    EmiIcon(EmiIconKind.DEVICE, MaterialTheme.colorScheme.onSurface, 16.dp)
+                                                    Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                                                }
                                             }
                                         }
                                         HorizontalDivider(color = corpTokens.border)
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         ) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Text("Asset ID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 Text("#$assetIdText", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                                             }
                                             if (deviceUser.isNotBlank()) {
-                                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Text("Device User", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text("Assigned employee", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     Text(deviceUser, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                                                 }
+                                            }
+                                        }
+                                        if (employeeCode.isNotBlank() || department.isNotBlank()) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                if (employeeCode.isNotBlank()) {
+                                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text("Employee ID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        Text(employeeCode, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                                                    }
+                                                }
+                                                if (department.isNotBlank()) {
+                                                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text("Department", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        Text(department, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (shopAddress.isNotBlank()) {
+                                            HorizontalDivider(color = corpTokens.border)
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text("Company location", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(shopAddress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                                             }
                                         }
                                     }
@@ -1165,12 +1241,23 @@ private fun Portal(
                         }
                         }
                     } else if (isFullLock) {
+                        val lockShopName = firstPolicy?.optString("shop_name")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: firstAgreement?.optString("shop")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_shop_name", "").orEmpty()
+                        val lockShopPhone = firstPolicy?.optString("shop_phone")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_shop_phone", "").orEmpty()
+                        val lockShopAddress = firstPolicy?.optString("shop_address")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_shop_address", "").orEmpty()
+                        val lockUpi = firstPolicy?.optString("upi_vpa")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: dpcPrefs.getString("cached_upi_vpa", "").orEmpty()
                         EmiLockScreen(
-                            shopName = firstAgreement?.optString("shop_name").orEmpty(),
-                            shopPhone = firstAgreement?.optString("support_phone").orEmpty(),
-                            upiVpa = firstAgreement?.optString("owner_upi_vpa").orEmpty(),
+                            shopName = lockShopName,
+                            shopPhone = lockShopPhone,
+                            shopAddress = lockShopAddress,
+                            upiVpa = lockUpi,
                             agreementRef = firstId.take(8).uppercase(),
                             overdueAmountPaise = firstPolicy?.optLong("overdue_amount_paise")
+                                ?: firstPolicy?.optLong("balance")
                                 ?: firstAgreement?.optLong("next_due_amount") ?: 0L,
                             dpd = firstPolicy?.optInt("dpd") ?: 0,
                             lastSyncText = state.lastSync?.let {
