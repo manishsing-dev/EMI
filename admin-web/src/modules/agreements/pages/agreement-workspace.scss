@@ -59,7 +59,7 @@
     border-radius: var(--radius-lg);
   }
   .agreement-hero .agreement-device {
-    font-size: var(--type-page-title);
+    font-size: var(--type-card-title);
     color: var(--text-primary);
     line-height: var(--p-leading-tight);
     overflow-wrap: anywhere;
@@ -88,8 +88,8 @@
   }
   .agreement-hero .agreement-balance {
     color: var(--text-primary);
-    font-size: var(--type-amount-lg);
-    font-weight: var(--p-weight-semibold);
+    font-size: var(--type-stat, var(--type-amount-lg));
+    font-weight: var(--p-weight-bold);
     overflow-wrap: anywhere;
   }
   .agreement-hero .agreement-progress-meta {
@@ -146,6 +146,29 @@
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: calc(-1 * var(--focus-ring-width));
   }
+
+  .agreement-status-disclosure {
+    min-width: 0;
+    border-radius: var(--radius-lg);
+  }
+  .agreement-status-disclosure > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    min-height: var(--control-touch-height);
+    color: var(--text-secondary);
+    font-size: var(--type-label);
+    cursor: pointer;
+    list-style: none;
+  }
+  .agreement-status-disclosure > summary::-webkit-details-marker { display: none; }
+  .agreement-status-disclosure[open] > summary svg { transform: rotate(180deg); }
+  .agreement-status-disclosure[open] > summary { border-block-end: var(--border-width) solid var(--border-subtle); }
+  .agreement-next-copy { display: grid; gap: var(--space-0-5); min-width: 0; }
+  .agreement-next-copy > span, .agreement-next-copy > small { font-size: var(--type-caption); }
+  .agreement-next-copy > strong { font-size: var(--type-amount-md); color: var(--text-primary); line-height: var(--p-leading-tight); }
 
   .agreement-sticky-pay {
     display: flex;
@@ -470,10 +493,12 @@
 
   @media (max-width: 768px) {
     .agreement-hero-feature { padding: var(--space-3); gap: var(--space-2); }
+    .agreement-hero-top { align-items: center; }
+    .agreement-hero-identity { flex: 1 1 min-content; }
     .agreement-hero .agreement-hero-stats {
-      grid-template-columns: none;
-      grid-auto-flow: column;
-      grid-auto-columns: minmax(calc(var(--space-16) * 2), 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-flow: row;
+      grid-auto-columns: auto;
     }
     .agreement-hero .agreement-hero-stats > div { padding: var(--space-2) var(--space-3); }
     .sale-workspace-tabs.ds-tabs .ds-tab { padding-inline: var(--space-2); }
@@ -484,7 +509,7 @@
   }
   @media (max-width: 480px) {
     .agreement-hero .agreement-balance {
-      font-size: var(--type-page-title);
+      font-size: var(--type-stat, var(--type-amount-lg));
     }
     .agreement-hero .agreement-progress-meta {
       width: 100%;
@@ -507,3 +532,24 @@
     .terms-grid > div { padding: var(--space-2) var(--space-3); }
   }
 }
+
+/* Native-style agreement drawer: one quiet sticky toolbar, not a nested card. */
+.app dialog.agreement-route-page[open] {
+  scrollbar-width: none;
+  > .row:first-child {
+    padding: var(--space-2) var(--space-2);
+    margin-block-end: var(--space-1);
+    border: 0;
+    border-block-end: var(--border-width) solid var(--border-subtle);
+    border-radius: 0;
+    background: var(--bg-canvas);
+    box-shadow: none;
+  }
+  > small { display: block; margin-block-end: var(--space-2); }
+  .dialog-heading > button.outline {
+    border: 0;
+    background: transparent;
+    padding-inline: var(--space-2);
+  }
+}
+.app dialog.agreement-route-page[open]::-webkit-scrollbar { display: none; }

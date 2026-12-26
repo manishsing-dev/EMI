@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { CalendarClock, CreditCard, Smartphone } from "lucide-react";
+import { CalendarClock, ChevronDown, CreditCard, Smartphone } from "lucide-react";
 import { AlertBanner, Button, StatusBadge, Tabs } from "../../../design-system";
 import { date, money } from "../../../shared/components/charts";
 import {
@@ -139,7 +139,9 @@ export function AgreementHero({
 
         </div>
 
-        <div className="agreement-hero-stats" role="region" aria-label="Agreement metrics" tabIndex={0}>
+        <details className="agreement-status-disclosure">
+          <summary><span>Agreement status{!isCash ? ` · ${lifecycle.label}` : ""}</span><ChevronDown size={16} aria-hidden="true" /></summary>
+          <div className="agreement-hero-stats" role="region" aria-label="Agreement metrics">
           <div>
             <span>{isCash ? "Sale type" : "Financial"}</span>
             <strong>
@@ -187,7 +189,8 @@ export function AgreementHero({
                 : "Independent"}
             </strong>
           </div>
-        </div>
+          </div>
+        </details>
       </section>
 
       {current.balance > 0 &&
@@ -197,11 +200,11 @@ export function AgreementHero({
           <div className="agreement-sticky-pay">
             <div className="agreement-sticky-pay-info">
               <CalendarClock size={16} aria-hidden="true" />
-              <span>
-                {current.next
-                  ? `Next installment: ${money(current.next.remaining)} due ${date(current.next.day, true)}`
-                  : `Remaining balance: ${money(current.balance)}`}
-              </span>
+              <div className="agreement-next-copy">
+                <span>{current.next ? "Next installment" : "Remaining balance"}</span>
+                <strong className="ds-numeric">{money(current.next ? current.next.remaining : current.balance)}</strong>
+                {current.next && <small>Due {date(current.next.day, true)}</small>}
+              </div>
             </div>
             <Button
               variant="primary"
@@ -223,17 +226,17 @@ export function AgreementHero({
         onChange={onSelectTab}
         items={[
           { key: "overview", label: "Overview" },
+          {
+            key: "payments",
+            label: isCash ? "Payments" : "EMI & Payments",
+            count: paymentCount > 0 ? paymentCount : undefined,
+          },
           { key: "customer", label: "Device User" },
           { key: "device", label: "Device" },
           {
             key: "guarantors",
             label: "Guarantors",
             count: guarantorCount > 0 ? guarantorCount : undefined,
-          },
-          {
-            key: "payments",
-            label: isCash ? "Payments" : "EMI & Payments",
-            count: paymentCount > 0 ? paymentCount : undefined,
           },
           { key: "documents", label: "Documents" },
           { key: "actions", label: "Actions" },
