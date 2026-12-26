@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   type KeyboardEventHandler,
   type MouseEvent,
   type ReactNode,
@@ -39,6 +40,11 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pageRef = useRef<HTMLElement>(null);
+  const [contentScrolled, setContentScrolled] = useState(false);
+  useEffect(() => {
+    pageRef.current?.scrollTo({ top: 0 });
+    setContentScrolled(false);
+  }, [pageKey]);
   const { resolvedTheme } = useDesignSystem();
 
   // Lock background scroll while the mobile navigation drawer is open
@@ -84,6 +90,8 @@ export function AppShell({
           aria-labelledby="workspace-title"
           tabIndex={-1}
           data-page={pageKey}
+          data-content-scrolled={contentScrolled}
+          onScroll={(event) => setContentScrolled(event.currentTarget.scrollTop > 0)}
           className={cn("workspace-page", pageClassName)}
         >
           {children}

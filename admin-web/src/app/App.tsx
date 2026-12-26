@@ -137,7 +137,7 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
     }
     if (i === 17) window.location.hash = SUPER_ADMIN_HASH;
     else if (isPlatformAdminRouteHash(window.location.hash)) window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    setSaleView("sales"); setPage(i); find(""); select(f); setCurrentMonthOnly(monthly); toggle(false); show(""); limit(12); window.scrollTo(0, 0);
+    setSaleView("sales"); setPage(i); find(""); select(f); setCurrentMonthOnly(monthly); toggle(false); show(""); limit(12); document.getElementById("workspace-content")?.scrollTo({top: 0}); window.scrollTo(0, 0);
   };
   const open = (l: Row, m = "Agreement details", tab: typeof saleTab = "overview") => {
     setShowSaleDevice(true); setReleaseShortcut(false); setReleaseWizardOpen(false); setVoidWizardOpen(false); setRevealToken(false); setSaleTab(tab); pick(l.id); show(m);

@@ -210,11 +210,14 @@ export async function checkSalesControls(page) {
   await agreement.waitFor();
   await agreement.getByRole("button", {name: "Close", exact: true}).click();
   await agreement.waitFor({state:"hidden"});
-  await page.evaluate(() => scrollTo(0, 460));
+  await page.evaluate(() => document.getElementById("workspace-content").scrollTo(0, 460));
   await page.locator('.workspace-toolbar[data-scrolled="true"]').waitFor();
   assert.equal((await header.boundingBox()).y, 0);
+  assert.equal(await page.evaluate(() => window.scrollY), 0, "Mobile document stays fixed");
+  const pageTitle = page.locator(".workspace-page > .title");
+  assert.ok(Math.abs((await pageTitle.boundingBox()).y - (await header.boundingBox()).height) <= 8, "Page title stays under fixed header");
   await capture(page, "sales-scrolled-390");
-  await page.evaluate(() => scrollTo(0, 0));
+  await page.evaluate(() => document.getElementById("workspace-content").scrollTo(0, 0));
   await page.locator('.workspace-toolbar[data-scrolled="false"]').waitFor();
   assert.ok(await header.evaluate((el) => getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"));
   await page.setViewportSize(desktop);

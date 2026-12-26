@@ -2170,3 +2170,195 @@
     select { inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; min-block-size: var(--control-touch-height); }
   }
 }
+
+/* Fleet first: setup and compliance tools have their own panels, not a stack
+   above the device directory. Device status and authorization remain unchanged. */
+.app.workspace-shell .financing-center {
+  .fleet-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    .financing-status { min-inline-size: 0; overflow-wrap: anywhere; }
+    .fleet-refresh { min-block-size: var(--control-touch-height); flex: none; }
+  }
+  .fleet-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); width: 100%; }
+  .fleet-tabs .ds-tab { min-inline-size: 0; min-block-size: var(--control-touch-height); padding-inline: var(--space-1); white-space: normal; overflow-wrap: anywhere; }
+  .fleet-tab-panel { display: grid; min-inline-size: 0; gap: var(--space-3); }
+  .fleet-summary {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    background: var(--bg-surface);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    > div { display: grid; gap: var(--space-1); padding: var(--space-3); min-inline-size: 0; }
+    > div + div { border-inline-start: var(--border-width) solid var(--border-subtle); }
+    span { font-size: var(--type-label); color: var(--text-secondary); }
+    strong { font-size: var(--type-card-title); color: var(--text-primary); }
+    strong[data-attention="true"] { color: var(--status-warning-text); }
+  }
+  .fleet-directory {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    .financing-panel-title { margin: 0 0 var(--space-3); padding: 0; border: 0; }
+  }
+  .fleet-mobile-list { display: grid; gap: var(--space-2); min-inline-size: 0; }
+  .fleet-device-card {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    width: 100%;
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    text-align: start;
+    white-space: normal;
+    box-shadow: none;
+    &:hover { background: var(--surface-hover); }
+    > svg { flex: none; color: var(--text-muted); }
+  }
+  .fleet-device-thumb {
+    flex: 0 0 var(--space-12);
+    block-size: var(--space-12);
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-lg);
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+    svg { inline-size: var(--space-6); block-size: var(--space-6); }
+  }
+  .fleet-device-info {
+    display: grid;
+    flex: 1;
+    min-inline-size: 0;
+    gap: var(--space-1);
+    > strong { font-size: var(--type-body); overflow-wrap: anywhere; }
+    > small { font-size: var(--type-label); color: var(--text-secondary); overflow-wrap: anywhere; }
+  }
+  .fleet-card-status {
+    justify-self: start;
+    max-inline-size: 100%;
+    border-radius: var(--radius-pill);
+    padding: var(--p-space-0-5) var(--space-2);
+    background: var(--bg-surface-subtle);
+    color: var(--text-secondary);
+    font-size: var(--type-label);
+    text-transform: capitalize;
+    &[data-tone="success"] { background: var(--status-success-bg); color: var(--status-success-text); }
+    &[data-tone="warning"] { background: var(--status-warning-bg); color: var(--status-warning-text); }
+  }
+  .fleet-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    > span { display: grid; gap: var(--p-space-0-5); min-inline-size: 0; }
+    small { font-size: var(--type-caption); color: var(--text-muted); }
+    strong { font-size: var(--type-label); overflow-wrap: anywhere; }
+  }
+}
+.app.workspace-shell .financing-center .fleet-directory {
+  border-radius: 0;
+  overflow: visible;
+  .financing-panel-title { gap: var(--space-1); margin: 0 0 var(--space-2); }
+  .financing-panel-title p { margin: var(--p-space-0-5) 0 0; font-size: var(--type-label); }
+}
+.app.workspace-shell .financing-center .fleet-tab-panel {
+  .financing-qr-panel {
+    display: grid;
+    gap: var(--space-3);
+    h3, p { margin: 0; }
+    .fleet-provision-help {
+      border-block-start: var(--border-width) solid var(--border-subtle);
+      padding-block-start: var(--space-2);
+      summary { min-block-size: var(--control-touch-height); color: var(--accent-primary); cursor: pointer; font-size: var(--type-label); }
+      p + p { margin-block-start: var(--space-2); }
+    }
+  }
+  .fleet-compliance-intro {
+    h2 { margin: 0; font-size: var(--type-section-title); }
+    p { margin: var(--space-1) 0 0; color: var(--text-secondary); font-size: var(--type-label); }
+  }
+  .financing-rules { box-shadow: none; }
+  .financing-kpis {
+    gap: 0;
+    grid-template-columns: repeat(6,minmax(0,1fr));
+    background: var(--bg-surface);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    > div {
+      min-inline-size: 0;
+      min-block-size: 0;
+      padding: var(--space-3);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      & + div { border-inline-start: var(--border-width) solid var(--border-subtle); }
+      strong { font-size: var(--type-card-title); }
+      span { font-size: var(--type-label); }
+    }
+  }
+}
+@include bp.respond-down("md") {
+  .app.workspace-shell .financing-center .fleet-tab-panel .financing-kpis {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(calc(var(--space-10) * 3),1fr);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    scroll-snap-type: inline proximity;
+    &::-webkit-scrollbar { display: none; }
+    > div { scroll-snap-align: start; }
+  }
+}
+
+/* Native mobile viewport: only the workspace article scrolls. The toolbar,
+   sticky page title, bottom navigation and floating actions retain their place. */
+@include bp.respond-down("mobile-nav") {
+  html:has(.app.workspace-shell) { overflow: hidden; overscroll-behavior: none; }
+  .app.workspace-shell {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    .workspace-main {
+      display: flex;
+      flex-direction: column;
+      block-size: calc(100dvh - var(--mobile-nav-h) - var(--safe-bottom));
+      min-block-size: 0;
+      overflow: hidden;
+      > .workspace-toolbar { flex: none; position: relative; inset-block-start: auto; }
+      > article.workspace-page {
+        flex: 1 1 auto;
+        min-block-size: 0;
+        min-inline-size: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior-y: contain;
+        scrollbar-width: none;
+        padding-block-end: var(--space-4);
+        &::-webkit-scrollbar { display: none; }
+        &:has(.list-primary-action) {
+          padding-block-end: calc(var(--space-16) + var(--space-4));
+        }
+        > .row.title {
+          position: sticky;
+          inset-block-start: 0;
+          z-index: var(--z-sticky);
+          padding-block: var(--space-1) var(--space-2);
+          background: var(--bg-canvas);
+        }
+        &[data-content-scrolled="true"] > .row.title {
+          box-shadow: 0 var(--border-width) var(--border-subtle);
+        }
+      }
+    }
+  }
+}
