@@ -88,3 +88,5 @@ Example **request structure**, not live data:
 ```
 
 The current native data endpoint returns a JSON row array. Existing direct-table PostgREST relationship embeddings, filters and insert/update contracts stay bridged until each caller is migrated and tested. Financial/role/state mutations continue through named, authorized PostgreSQL RPCs, not a generic table write API.
+
+Additional fixed Rust mutation APIs (when native mode is configured): `POST /api/v1/workspaces/{shop}/customers`, `/inventory/devices`, `/cases`, and `/cases/{case_id}/resolve`. These match the existing direct customer/inventory/dispute operations and execute fixed parameterized SQL under caller RLS. They cannot issue arbitrary table writes; financing, payments, staff changes and remote controls remain on the authorized named SQL RPCs. Provider-family and service-only function structures are explicit in `providers.rs`; GoTrue-compatible Auth, PostgREST compatibility, object storage and edge functions remain service adapters until independent provider parity is validated.

@@ -39,6 +39,11 @@ jobs:
         working-directory: backend-rust
     steps:
       - uses: actions/checkout@v4
+      - name: Apply canonical migrations in a separate disposable PostgreSQL database
+        working-directory: .
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash backend-rust/tools/check-postgres-schema.sh "$POSTGRES_CONTAINER"
       - name: Select Rust toolchain
         run: |
           rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
