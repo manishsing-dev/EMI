@@ -72,10 +72,10 @@
   [data-density="compact"],
   [data-density="comfortable"],
   [data-density="spacious"] {
-    --density-control-h: 44px;
-    --density-control-h-sm: 44px;
-    --density-control-h-lg: 48px;
-    --density-nav-item-h: 44px;
-    --density-table-row-h: 48px;
+    --density-control-h: var(--control-touch-height);
+    --density-control-h-sm: var(--control-touch-height);
+    --density-control-h-lg: var(--mobile-nav-item-height);
+    --density-nav-item-h: var(--control-touch-height);
+    --density-table-row-h: var(--mobile-nav-item-height);
   }
 }

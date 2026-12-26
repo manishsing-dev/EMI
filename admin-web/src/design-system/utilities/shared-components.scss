@@ -1784,3 +1784,51 @@
   display: inline-flex;
   flex: none;
 }
+/* Keep touch metrics independent of the desktop density. */
+@include bp.respond-down("md") {
+  :is(.app, .access-layout, .platform-shell, .ds-overlay-root) {
+    :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select) {
+      min-block-size: var(--control-touch-height);
+      font-size: var(--input-font-size-mobile);
+    }
+    :is(button, summary, .access-back):not(.ds-backdrop) {
+      min-block-size: var(--control-touch-height);
+    }
+    :is(.ds-icon-btn, .auth-password-toggle, .ds-toast-close, button[aria-label="Close"]) {
+      min-inline-size: var(--control-touch-height);
+    }
+    :focus-visible {
+      scroll-margin-block: var(--header-h) var(--mobile-nav-clearance);
+    }
+  }
+  .app dialog.wizard-dialog[open] {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    block-size: 100dvh;
+    max-block-size: 100dvh;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    padding-block-start: max(var(--safe-top), var(--space-2));
+    overscroll-behavior: contain;
+  }
+  .app .wizard-dialog .wizard-footer {
+    padding-block-end: calc(var(--space-2) + var(--safe-bottom));
+    background: var(--bg-surface);
+  }
+}
+
+.ds-bottom-sheet .ds-drawer-body {
+  overscroll-behavior: contain;
+}
+
+.ds-entity-card-head .ds-entity-card-meta {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app :is(.mobile-nav-item, .filter-pill, .quick-action-tile):active:not(:disabled) {
+    transform: scale(var(--motion-press-scale));
+  }
+}
