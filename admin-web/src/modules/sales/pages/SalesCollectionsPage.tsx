@@ -539,24 +539,29 @@ export function SalesCollectionsPage({
             renderCard={(sale) => (
               <button type="button" className="sale-contact-open" onClick={() => open(sale)}
                 aria-label={`View sale for ${sale.name} · ${sale.model}`}>
-                <span className="sale-contact-avatar" aria-hidden="true">
-                  {sale.customer ? <UserAvatar customer={sale.customer} name={sale.name}
-                    load={owner ? workspace.documents?.profilePhoto : undefined} /> : initials(sale.name)}
-                </span>
-                <span className="sale-contact-content">
-                  <strong className="sale-contact-name">{sale.name}</strong>
-                  <span className="sale-contact-meta">{sale.model} · {mask(String(sale.phone || ""))}</span>
-                  <span className="sale-contact-status">
-                    <StatusBadge status={sale.onHold ? "Hold" : sale.status} />
-                    {sale.sale_type === "cash" && <span>Cash sale</span>}
-                  </span>
-                  <span className="sale-contact-finance">
-                    <span><small>Balance</small><strong data-pending={sale.balance > 0}>{money(sale.balance)}</strong></span>
-                    <span><small>Next EMI</small><strong>{sale.next ? money(sale.next.remaining || 0) : "—"}</strong>
-                      {sale.next && <small>{date(sale.next.day, true)}</small>}</span>
+                <span className="contact-gradient-band">
+                  <StatusBadge status={sale.onHold ? "Hold" : sale.status} />
+                  <span className="contact-gradient-balance">
+                    <small>Outstanding</small>
+                    <strong className="ds-numeric">{money(sale.balance)}</strong>
                   </span>
                 </span>
-                <ChevronRight size={16} aria-hidden="true" className="sale-contact-chevron" />
+                <span className="contact-gradient-panel">
+                  <span className="sale-contact-avatar contact-gradient-avatar" aria-hidden="true">
+                    {sale.customer ? <UserAvatar customer={sale.customer} name={sale.name}
+                      load={owner ? workspace.documents?.profilePhoto : undefined} /> : initials(sale.name)}
+                  </span>
+                  <span className="sale-contact-content">
+                    <strong className="sale-contact-name">{sale.name}</strong>
+                    <span className="sale-contact-meta">{sale.model} · {mask(String(sale.phone || ""))}</span>
+                    {sale.sale_type === "cash" && <span className="sale-contact-status">Cash sale</span>}
+                    <span className="sale-contact-finance contact-gradient-next">
+                      <small>Next EMI</small><strong>{sale.next ? money(sale.next.remaining || 0) : "—"}</strong>
+                      {sale.next && <small>· {date(sale.next.day, true)}</small>}
+                    </span>
+                  </span>
+                  <ChevronRight size={16} aria-hidden="true" className="sale-contact-chevron" />
+                </span>
               </button>
             )}
             filterChoices={filterPills}
