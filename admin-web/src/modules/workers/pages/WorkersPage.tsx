@@ -222,39 +222,41 @@ export function WorkersPage({
                         onClick={() => selecting
                           ? toggleSelect(c.id, !checked)
                           : setProfileCustomer({ row: c, tab: "details" })}>
-                        <span className="worker-rect-thumb">
-                          <UserAvatar customer={c.id} name={c.name}
-                            load={owner ? workspace.documents?.profilePhoto : undefined} />
+                        <span className="contact-gradient-band">
+                          <StatusBadge status={status} />
+                          {hasAgreement ? (
+                            <span className="contact-gradient-balance">
+                              <small>Outstanding</small>
+                              <strong className="ds-numeric">{money(c.outstanding)}</strong>
+                            </span>
+                          ) : <span className="contact-gradient-balance"><small>Profile only</small></span>}
                         </span>
-                        <span className="worker-rect-body">
-                          <span className="worker-rect-name">{c.name}</span>
-                          <span className="worker-rect-contact">
-                            <span className="ds-mono">{mask(c.phone)}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{c.count} {c.count === 1 ? "sale" : "sales"}</span>
-                            {Number(c.guaranteeCount || 0) > 0 && (
-                              <span>· {c.guaranteeCount} {c.guaranteeCount === 1 ? "guarantee" : "guarantees"}</span>
-                            )}
+                        <span className="contact-gradient-panel">
+                          <span className="worker-rect-thumb contact-gradient-avatar">
+                            <UserAvatar customer={c.id} name={c.name}
+                              load={owner ? workspace.documents?.profilePhoto : undefined} />
                           </span>
-                          <span className="worker-rect-status">
-                            <StatusBadge status={status} />
+                          <span className="worker-rect-body">
+                            <span className="worker-rect-name">{c.name}</span>
+                            <span className="worker-rect-contact">
+                              <span className="ds-mono">{mask(c.phone)}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{c.count} {c.count === 1 ? "sale" : "sales"}</span>
+                              {Number(c.guaranteeCount || 0) > 0 && (
+                                <span>· {c.guaranteeCount} {c.guaranteeCount === 1 ? "guarantee" : "guarantees"}</span>
+                              )}
+                            </span>
                             {c.branchName && <span className="worker-rect-due">{c.branchName}</span>}
-                          </span>
-                          {hasAgreement && (
-                            <span className="worker-rect-finance">
-                              <span className="worker-finance-cell">
-                                <span>Balance</span>
-                                <strong className="ds-numeric" data-pending={c.outstanding > 0}>{money(c.outstanding)}</strong>
-                              </span>
-                              <span className="worker-finance-cell">
+                            {hasAgreement && (
+                              <span className="worker-rect-finance contact-gradient-next">
                                 <span>Next EMI</span>
                                 <strong className="ds-numeric">{c.nextDue && c.nextDueAmount != null ? money(c.nextDueAmount) : "—"}</strong>
-                                {c.nextDue && <small>{date(c.nextDue, true)}</small>}
+                                {c.nextDue && <small>· {date(c.nextDue, true)}</small>}
                               </span>
-                            </span>
-                          )}
+                            )}
+                          </span>
+                          {!selecting && <ChevronRight className="worker-contact-chevron" size={16} aria-hidden="true" />}
                         </span>
-                        {!selecting && <ChevronRight className="worker-contact-chevron" size={16} aria-hidden="true" />}
                       </button>
                       {selecting && (
                         <label className="worker-rect-check" aria-label={`Select ${c.name}`}>

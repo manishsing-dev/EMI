@@ -107,6 +107,8 @@ export async function checkDirectoryControls(page) {
       const cards = directory.locator(".worker-card-rect");
       if (await cards.count()) {
         const first = cards.first();
+        assert.ok(await first.evaluate(el => getComputedStyle(el).backgroundImage.includes("linear-gradient")), "Profile card uses a theme-aware gradient");
+        assert.equal(await first.locator(".contact-gradient-panel").count(), 1);
         assert.equal(await first.locator(".worker-rect-check").count(), 0, "Selection hidden until requested");
         await directory.getByRole("button", {name: "Select users", exact: true}).click();
         const avatar = await first.locator(".worker-rect-avatar").boundingBox();
@@ -169,7 +171,11 @@ export async function checkSalesControls(page) {
   await capture(page, "sales-empty-390");
   await grid.getByRole("button", { name: "Clear filters" }).click();
   assert.equal(await search.inputValue(), "");
-  await grid.locator(".compact-record-card").first().waitFor();
+  const saleCard = grid.locator(".compact-record-card").first();
+  await saleCard.waitFor();
+  assert.ok(await saleCard.evaluate(el => getComputedStyle(el).backgroundImage.includes("linear-gradient")));
+  assert.ok(await saleCard.locator(".contact-gradient-balance").getByText("Outstanding", {exact: true}).isVisible());
+  assert.ok(await saleCard.locator(".contact-gradient-panel").getByText("Next EMI", {exact: true}).isVisible());
   const add = page.getByRole("button", {name: "New sale", exact: true});
   assert.equal(await add.evaluate(el => getComputedStyle(el).position), "fixed");
   const rail = page.locator(".sales-summary-rail");

@@ -1718,3 +1718,79 @@
   gap: var(--space-2);
   .sale-contact-open { flex: 1 1 auto; }
 }
+
+/* Layered profile card: gradient carries meaningful financial state, and the
+   quiet inset surface contains identity + next installment. Shared across lists. */
+.app.workspace-shell :is(.workers-directory, .sales-directory) {
+  :is(.worker-card.worker-card-rect, .compact-record-card) {
+    padding: var(--space-1);
+    border-radius: var(--radius-xl);
+    background: linear-gradient(125deg,
+      color-mix(in srgb, var(--accent-primary) 17%, var(--bg-surface)),
+      color-mix(in srgb, var(--status-warning-bg) 70%, var(--bg-surface)));
+    &:has(.contact-gradient-band .contact-gradient-balance strong) {
+      min-inline-size: 0;
+    }
+  }
+  :is(.worker-contact-open, .sale-contact-open) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    border-radius: var(--radius-lg);
+    border: 0;
+    background: transparent;
+    white-space: normal;
+    &:hover { background: transparent; }
+  }
+  .contact-gradient-band {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    padding: var(--space-2) var(--space-3) var(--space-3);
+    color: var(--text-primary);
+    .ds-badge { flex-shrink: 0; }
+  }
+  .contact-gradient-balance {
+    display: grid;
+    gap: var(--p-space-0-5);
+    text-align: end;
+    min-inline-size: 0;
+    small { font-size: var(--type-label); color: var(--text-secondary); }
+    strong { font-size: var(--type-card-title); font-weight: var(--p-weight-semibold); overflow-wrap: anywhere; }
+  }
+  .contact-gradient-panel {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    padding: var(--space-2) var(--space-3) var(--space-3);
+    .contact-gradient-avatar {
+      position: relative;
+      margin-block-start: calc(var(--space-3) * -1);
+      box-shadow: 0 0 0 var(--space-1) var(--bg-surface);
+      border-radius: var(--radius-pill);
+      flex: 0 0 var(--control-touch-height);
+    }
+    .worker-rect-body, .sale-contact-content { flex: 1 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+    .contact-gradient-next {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-1);
+      padding-block-start: var(--space-1);
+      color: var(--text-secondary);
+      background: transparent;
+      font-size: var(--type-label);
+      > strong { font-size: var(--type-body); color: var(--text-primary); }
+      > span, > small { font-size: var(--type-label); color: var(--text-muted); }
+    }
+  }
+  :is(.worker-card.is-selected, .compact-record-card.is-selected) {
+    border-color: var(--accent-primary);
+  }
+}
