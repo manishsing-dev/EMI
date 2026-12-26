@@ -2010,3 +2010,31 @@
     &::-webkit-scrollbar { display: none; }
   }
 }
+
+/* User count and view switch belong to the transparent page title, not a second toolbar. */
+.app.workspace-shell .directory-page-title {
+  .directory-heading-line { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+  .directory-count-pill {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-inline-size: var(--space-6);
+    padding: var(--p-space-0-5) var(--space-1);
+    border-radius: var(--radius-pill);
+    color: var(--text-secondary);
+    background: var(--bg-surface-subtle);
+    font-size: var(--type-label);
+    font-weight: var(--p-weight-semibold);
+    flex: none;
+  }
+  .directory-title-view { flex: none; }
+}
+@include bp.respond-down("md") {
+  .app.workspace-shell .directory-page-title {
+    flex-wrap: nowrap;
+    align-items: center;
+    .title-heading-block { min-width: 0; }
+    .directory-heading-line { flex-wrap: wrap; }
+  }
+  .app.workspace-shell .workers-directory .directory-tools { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

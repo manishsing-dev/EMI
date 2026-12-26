@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Camera, ChevronRight, FileText, Link2, Receipt, ShieldCheck, User, UserMinus, X } from "lucide-react";
+import { ArrowRight, Camera, ChevronRight, FileText, Link2, Receipt, ShieldCheck, Smartphone, User, UserMinus, X } from "lucide-react";
 import { Button, EmptyState, IconButton, StatusBadge, TabPanel, Tabs } from "../../../design-system";
 import { KycFiles } from "../../documents/pages/documents";
 import { date, money } from "../../../shared/components/charts";
@@ -133,24 +133,23 @@ export function WorkerProfileDialog({
       </header>
 
       <div className="worker-profile-body">
-        <dl className="worker-profile-metrics" aria-label="Device user summary">
-          <div>
-            <dt>Sales</dt>
-            <dd className="ds-numeric">{personLoans.length}</dd>
+        <div className="worker-profile-metrics" role="region" aria-label="Device user summary">
+          <button type="button" className="worker-profile-metric" onClick={() => setTab("sales")}
+            aria-label={`View sales: ${personLoans.length}`}>
+            <span>Sales</span><strong className="ds-numeric">{personLoans.length}</strong>
+          </button>
+          <button type="button" className="worker-profile-metric" data-tone="success" onClick={() => setTab("payments")}
+            aria-label={`View paid amounts: ${money(paidAmt)}`}>
+            <span>Paid</span><strong className="ds-numeric">{money(paidAmt)}</strong>
+          </button>
+          <button type="button" className="worker-profile-metric" data-tone={pendingAmt > 0 ? (customer.tags?.includes("Overdue") ? "danger" : "warning") : "neutral"}
+            onClick={() => setTab("sales")} aria-label={`View outstanding agreements: ${money(pendingAmt)}`}>
+            <span>Pending</span><strong className="ds-numeric">{money(pendingAmt)}</strong>
+          </button>
+          <div className="worker-profile-metric">
+            <span>Guarantees</span><strong className="ds-numeric">{Number(customer.guaranteeCount || 0)}</strong>
           </div>
-          <div data-tone="success">
-            <dt>Paid</dt>
-            <dd className="ds-numeric">{money(paidAmt)}</dd>
-          </div>
-          <div data-tone={pendingAmt > 0 ? "danger" : "neutral"}>
-            <dt>Pending</dt>
-            <dd className="ds-numeric">{money(pendingAmt)}</dd>
-          </div>
-          <div>
-            <dt>Guarantees</dt>
-            <dd className="ds-numeric">{Number(customer.guaranteeCount || 0)}</dd>
-          </div>
-        </dl>
+        </div>
 
         <Tabs<ProfileTab>
           id={tabsId}
@@ -168,7 +167,7 @@ export function WorkerProfileDialog({
 
         {tab === "details" && (
           <TabPanel tabsId={tabsId} tabKey={tab} active className="worker-profile-panel">
-            <h3>Personal information</h3>
+            <h3><User size={18} aria-hidden="true" /> Personal information</h3>
             <dl className="worker-profile-fields">
               {fields.map(({ label, value, mono, wide }) => (
                 <div key={label} className={wide ? "worker-profile-field-wide" : undefined}>
@@ -224,6 +223,7 @@ export function WorkerProfileDialog({
                     <button type="button" className="worker-profile-sale-row"
                       aria-label={`Open agreement for ${l.device?.model || l.model || "device"}`}
                       onClick={() => { onClose(); onOpenLoan(l); }}>
+                      <span className="worker-profile-device-thumb" aria-hidden="true"><Smartphone size={30} strokeWidth={1.6} /></span>
                       <span className="worker-profile-sale-main">
                         <span className="worker-profile-record-heading">
                           <span className="worker-profile-record-title">

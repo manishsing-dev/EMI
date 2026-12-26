@@ -319,6 +319,7 @@ export function DeviceFinancing({
   const [mobile, setMobile] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches);
   const [sheetOpen, setSheetOpen] = useState(Boolean(initialLoan && !compact));
   const useSheet = mobile && !embedded && !focusRelease;
+  useEffect(() => { if (!useSheet) setSheetOpen(false); }, [useSheet]);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 768px)");
     const onChange = (event: MediaQueryListEvent) => setMobile(event.matches);
@@ -353,7 +354,7 @@ export function DeviceFinancing({
   const [confirmAction, setConfirmAction] = useState<DeviceControlAction | null>(null);
   const openDetails = (id: string) => {
     setSelectedId(id);
-    setSheetOpen(Boolean(id));
+    setSheetOpen(Boolean(id) && useSheet);
     setConfirmAction(null);
     setReason("");
     setError("");

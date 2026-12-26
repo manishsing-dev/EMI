@@ -94,6 +94,10 @@ export async function checkDirectoryControls(page) {
       const metrics = await summary.boundingBox();
       const records = await directory.boundingBox();
       assert.ok(metrics && records && metrics.y + metrics.height <= records.y, "KPI summary precedes directory");
+      const titleRow = page.locator(".directory-page-title");
+      assert.equal(await titleRow.locator(".directory-count-pill").count(),1);
+      assert.equal(await titleRow.getByRole("group",{name:"Customers view mode"}).count(),1);
+      assert.equal(await tools.getByRole("group",{name:"Customers view mode"}).count(),0,"No duplicate view controls below header");
       assert.ok(await summary.locator(".workers-kpi-card").first().evaluate(el =>
         getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"), "KPI cells stay transparent");
       if (width <= 360) {
@@ -129,7 +133,9 @@ export async function checkDirectoryControls(page) {
         assert.ok(allTabBounds.every(box => Math.abs(box.top - allTabBounds[0].top) < 1 && box.right <= page.viewportSize().width), "Profile tabs fit on one row");
         const initialProfileBounds = await profile.boundingBox();
         const initialTabBounds = await profileTabs.boundingBox();
-        await profileTabs.getByRole("tab",{name:"Sales",exact:true}).click();
+        await profile.getByRole("button",{name:/View paid amounts/}).click();
+        await profile.getByRole("heading",{name:"Payment history"}).waitFor();
+        await profile.getByRole("button",{name:/View outstanding agreements/}).click();
         await profile.getByRole("heading",{name:"Sales & EMI agreements"}).waitFor();
         if (width <= 640) {
           const [afterProfileBounds, afterTabBounds] = await Promise.all([profile.boundingBox(), profileTabs.boundingBox()]);

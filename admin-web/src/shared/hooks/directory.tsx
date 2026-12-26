@@ -42,6 +42,9 @@ export function useDirectory(
   return {
     items: filtered.slice(index * 12, index * 12 + 12),
     summaryItems: records,
+    itemCount: filtered.length,
+    itemCountLabel: `${filtered.length} ${unitLabel}`,
+    viewControl: <ViewToggle value={view} onChange={viewAs} label={customers ? "Customers view mode" : "Inventory view mode"} />,
     view,
     viewAs,
     order,
@@ -51,12 +54,10 @@ export function useDirectory(
     },
     controls: (
       <div className="directory-tools">
-        <div className="directory-title">
+        {!customers && <div className="directory-title">
           <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>
-            {filtered.length} {unitLabel}
-          </span>
-        </div>
+          <span>{filtered.length} {unitLabel}</span>
+        </div>}
         <Select
           aria-label="Filter by status"
           value={choice}
@@ -86,11 +87,9 @@ export function useDirectory(
           <option value="za">Z to A</option>
           {customers && <option value="balance">Highest balance</option>}
         </Select>
-        <ViewToggle
-          value={view}
-          onChange={viewAs}
-          label={customers ? "Customers view mode" : "Inventory view mode"}
-        />
+        {!customers && <ViewToggle
+          value={view} onChange={viewAs} label="Inventory view mode"
+        />}
       </div>
     ),
     footer: pages > 1 && (

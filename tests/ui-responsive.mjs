@@ -309,6 +309,10 @@ try {
     }
     if (theme === "light") await checkWorkspaceControls(page);
     await page.setViewportSize({width:390,height:820});
+    const homeSale = page.getByRole("button",{name:"New sale",exact:true});
+    assert.equal(await homeSale.evaluate(el => getComputedStyle(el).position),"fixed");
+    const [homeSaleBox,homeDock] = await Promise.all([homeSale.boundingBox(),page.getByRole("navigation",{name:"Quick navigation"}).boundingBox()]);
+    assert.ok(homeSaleBox && homeDock && homeSaleBox.y + homeSaleBox.height <= homeDock.y,"Dashboard new sale floats above navigation");
     await page.getByRole("tab",{name:"Device controls",exact:true}).click();
     const deviceSelect=page.getByLabel("Select a device",{exact:true});
     await deviceSelect.waitFor();
