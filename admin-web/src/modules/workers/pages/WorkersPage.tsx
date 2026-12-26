@@ -1,7 +1,8 @@
 import { Camera, Check, Download, FileText, Link2, UserMinus } from "lucide-react";
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { EmptyState, StatusBadge } from "../../../design-system";
 import { Archive } from "../../data/pages/archive";
+import { WorkerProfileDialog } from "../components/WorkerProfileDialog";
 import type { Row, Workspace } from "../../../shared/types/model";
 import { csvCell } from "../../../design-system/utilities/format";
 import { date, money } from "../../../shared/components/charts";
@@ -19,7 +20,10 @@ type WorkersPageProps = {
   owner: boolean;
   workspace: Workspace;
   unlinkedCustomers: Row[];
+  loans?: Row[];
+  ledger?: Row[];
   onReload: () => Promise<void>;
+  onOpenLoan?: (loan: Row) => void;
   onOpenSalesForCustomer: (name: string) => void;
   onOpenAction: (customerId: string, modal: string) => void;
 };
@@ -31,10 +35,14 @@ export function WorkersPage({
   owner,
   workspace,
   unlinkedCustomers,
+  loans = [],
+  ledger = [],
   onReload,
+  onOpenLoan,
   onOpenSalesForCustomer,
   onOpenAction,
 }: WorkersPageProps) {
+  const [profileCustomer, setProfileCustomer] = useState<{ row: Row; tab: "details" | "photos" | "sales" | "payments" } | null>(null);
   const items = customerDirectory.items;
   const visibleIds = items.map((c) => c.id);
   const activeSelected = items.filter((c) => selectedCustomers.includes(c.id));
@@ -155,7 +163,15 @@ export function WorkersPage({
 
                       <div className="worker-rect-body">
                         <div className="worker-rect-top">
-                          <h3 className="worker-rect-name">{c.name}</h3>
+                          <h3 className="worker-rect-name">
+                            <button
+                              type="button"
+                              className="cust-person"
+                              onClick={() => setProfileCustomer({ row: c, tab: "details" })}
+                            >
+                              {c.name}
+                            </button>
+                          </h3>
                           <strong
                             className="worker-rect-amount ds-numeric"
                             data-has-due={c.outstanding > 0 ? "true" : "false"}
@@ -207,16 +223,16 @@ export function WorkersPage({
                       <button
                         type="button"
                         className="primary worker-view-btn"
-                        onClick={() => onOpenSalesForCustomer(c.name)}
+                        onClick={() => setProfileCustomer({ row: c, tab: "details" })}
                       >
-                        View sales
+                        View profile
                       </button>
                       {showActions && (
                         <button
                           type="button"
                           className="outline"
                           title="Customer photo & KYC documents"
-                          onClick={() => onOpenAction(c.id, "Private documents")}
+                          onClick={() => setProfileCustomer({ row: c, tab: "photos" })}
                         >
                           <Camera size={14} aria-hidden="true" />
                           <span>Photo</span>
@@ -303,7 +319,7 @@ export function WorkersPage({
                         <button
                           type="button"
                           className="cust-person"
-                          onClick={() => onOpenSalesForCustomer(c.name)}
+                          onClick={() => setProfileCustomer({ row: c, tab: "details" })}
                         >
                           <span aria-hidden="true" className={"avatar a" + (Number.isNaN(avatarTone) ? 0 : avatarTone)}>
                             {initials(c.name)}
@@ -344,7 +360,7 @@ export function WorkersPage({
                             className="cust-icon-btn is-info"
                             aria-label="Customer photo and private documents"
                             title="Photo & private documents"
-                            onClick={() => onOpenAction(c.id, "Private documents")}
+                            onClick={() => setProfileCustomer({ row: c, tab: "photos" })}
                           >
                             <FileText size={15} />
                           </button>
@@ -410,6 +426,24 @@ export function WorkersPage({
           <strong className="ds-numeric">{collectionPct}%</strong>
         </div>
       </div>
+
+      {profileCustomer && (
+        <WorkerProfileDialog
+          customer={profileCustomer.row}
+          initialTab={profileCustomer.tab}
+          loans={loans}
+          ledger={ledger}
+          owner={owner}
+          workspace={workspace}
+          onClose={() => setProfileCustomer(null)}
+          onOpenLoan={(loan) => {
+            if (onOpenLoan) onOpenLoan(loan);
+            else onOpenSalesForCustomer(profileCustomer.row.name);
+          }}
+          onOpenSalesForCustomer={onOpenSalesForCustomer}
+          onOpenAction={onOpenAction}
+        />
+      )}
     </section>
   );
 }

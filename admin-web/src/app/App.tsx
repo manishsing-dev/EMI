@@ -293,7 +293,8 @@ export function App({ initial, workspace }: { initial: Data; workspace: Workspac
         <WorkersPage
           customerDirectory={customerDirectory} selectedCustomers={selectedCustomers} setSelectedCustomers={setSelectedCustomers}
           owner={owner} workspace={workspace} unlinkedCustomers={data.customers.filter((c) => !loans.some((l) => l.customer === c.id))}
-          onReload={reload} onOpenSalesForCustomer={(name) => { go(3); find(name); }}
+          loans={loans} ledger={ledger}
+          onReload={reload} onOpenLoan={open} onOpenSalesForCustomer={(name) => { go(3); find(name); }}
           onOpenAction={(customerId, nextModal) => { pick(customerId); show(nextModal); }}
         />
       )}
