@@ -616,19 +616,18 @@ private fun Portal(
     var phoneInput by remember { mutableStateOf("") }
     var otpCode by remember { mutableStateOf("") }
     var otpSent by remember { mutableStateOf(false) }
-    var creatingAccount by remember { mutableStateOf(false) }
+    var authTab by rememberSaveable { mutableStateOf("sign_in") }
     var formError by remember { mutableStateOf<Int?>(null) }
 
     var setup by remember { mutableStateOf(false) }
     var recovering by remember { mutableStateOf(false) }
-    var showDeviceActivation by rememberSaveable { mutableStateOf(false) }
     var activationAgreement by rememberSaveable { mutableStateOf("") }
     var activationCode by rememberSaveable { mutableStateOf("") }
     var showQrScanner by remember { mutableStateOf(false) }
     var scanNotice by remember { mutableStateOf<String?>(null) }
     val isRinging by DeviceRingManager.isRinging.collectAsStateWithLifecycle()
     LaunchedEffect(state.notice) {
-        if (state.notice == R.string.check_customer_email) creatingAccount = false
+        if (state.notice == R.string.check_customer_email) authTab = "sign_in"
     }
     if (showQrScanner) {
         QrScannerOverlay(
@@ -1236,228 +1235,402 @@ private fun Portal(
                 }
             }
         }
-        if (state.busy) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
-        state.error?.let { error -> item { Text(stringResource(error), color = tokens.danger) } }
-        state.notice?.let { notice -> item { Text(stringResource(notice), color = tokens.success) } }
-        if (recovering) {
-            item { PasswordRecovery(email) { recovering = false } }
-        } else {
-            if (showDeviceActivation) item {
+        if (state.busy) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp)) }
+        state.error?.let { error ->
+            item {
                 Surface(
-                    Modifier.fillMaxWidth().widthIn(max = 460.dp),
-                    shape = RoundedCornerShape(EmiRadius.xl),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, tokens.border),
+                    shape = RoundedCornerShape(EmiRadius.md),
+                    color = tokens.dangerSoft,
+                    border = BorderStroke(1.dp, tokens.danger.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
                 ) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Managed-device activation", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            "Use your shop’s device activation QR. To open your EMI agreement, sign in to your customer account first.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        EmiPrimaryButton(
-                            label = "Scan device activation QR",
-                            busy = state.busy,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            scanNotice = null
-                            showQrScanner = true
-                        }
-                        scanNotice?.let {
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.success)
-                        }
-                        HorizontalDivider(color = tokens.border)
-                        Text(
-                            "Or enter details manually:",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        EmiTextField(
-                            activationAgreement,
-                            { activationAgreement = it.trim() },
-                            "Agreement ID (UUID, optional if included in code)",
-                        )
-                        EmiTextField(
-                            activationCode,
-                            { activationCode = it },
-                            "Activation code or scanned QR payload",
-                            singleLine = false,
-                        )
-                        OutlinedButton(
-                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                            shape = RoundedCornerShape(EmiRadius.md),
-                            border = BorderStroke(1.dp, tokens.border),
-                            enabled = !state.busy && activationCode.trim().length >= 12,
-                            onClick = { model.activateDevice(activationCode, activationAgreement) },
-                        ) {
-                            Text("Activate & open dashboard")
-                        }
-                        Text(
-                            "How enrollment works: 1) Retailer creates your EMI sale · 2) Retailer shares a short-lived code/QR · 3) This app generates a hardware-backed Keystore key and opens your dashboard automatically.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        OutlinedButton(
-                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                            shape = RoundedCornerShape(EmiRadius.md),
-                            border = BorderStroke(1.dp, tokens.border),
-                            enabled = !state.busy,
-                            onClick = { setup = true },
-                        ) {
-                            Text(stringResource(R.string.retail_setup))
-                        }
-                        TextButton(
-                            onClick = { showDeviceActivation = false },
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                        ) {
-                            Text("Back to customer sign-in")
-                        }
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        EmiIcon(EmiIconKind.WARNING, tokens.danger, 16.dp)
+                        Text(stringResource(error), color = tokens.danger, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-            if (!showDeviceActivation) item {
+        }
+        state.notice?.let { notice ->
+            item {
                 Surface(
-                    Modifier.fillMaxWidth().widthIn(max = 460.dp),
-                    shape = RoundedCornerShape(EmiRadius.xl),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, tokens.border),
+                    shape = RoundedCornerShape(EmiRadius.md),
+                    color = tokens.successSoft,
+                    border = BorderStroke(1.dp, tokens.success.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
                 ) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(if (creatingAccount) R.string.create_customer_account else R.string.customer_sign_in),
-                            style = MaterialTheme.typography.titleLarge)
-                        if (!creatingAccount) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    enabled = phoneAvailable != false && !state.busy,
-                                    selected = phoneMode,
-                                    onClick = { phoneMode = true; formError = null },
-                                    label = { Text("Mobile OTP") },
-                                )
-                                FilterChip(
-                                    selected = !phoneMode,
-                                    onClick = { phoneMode = false; otpSent = false; formError = null },
-                                    label = { Text("Email") },
-                                )
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        EmiIcon(EmiIconKind.CHECK, tokens.success, 16.dp)
+                        Text(stringResource(notice), color = tokens.success, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        if (recovering) {
+            item {
+                Box(Modifier.fillMaxWidth().widthIn(max = 460.dp)) {
+                    PasswordRecovery(email) { recovering = false }
+                }
+            }
+        } else item {
+            val authTabs = listOf(
+                "sign_in" to "Sign in",
+                "sign_up" to "Sign up",
+                "admin" to "Admin",
+                "device" to "Device",
+            )
+            Surface(
+                Modifier.fillMaxWidth().widthIn(max = 460.dp),
+                shape = RoundedCornerShape(EmiRadius.xl),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, tokens.border),
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    // Unified 4-tab segmented switcher
+                    Surface(
+                        shape = RoundedCornerShape(EmiRadius.md),
+                        color = tokens.subtleSurface,
+                        border = BorderStroke(1.dp, tokens.border),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            authTabs.forEach { (id, label) ->
+                                val selected = authTab == id
+                                Surface(
+                                    onClick = {
+                                        if (!state.busy && authTab != id) {
+                                            authTab = id
+                                            formError = null
+                                            otpSent = false
+                                            password = ""
+                                            repeatPassword = ""
+                                            scanNotice = null
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(EmiRadius.sm),
+                                    color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                    border = if (selected) BorderStroke(1.dp, tokens.border) else null,
+                                    modifier = Modifier.weight(1f).height(40.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
                             }
                         }
-                        if (!creatingAccount && phoneAvailable == false) {
-                            Text(stringResource(R.string.email_only_sign_in), style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    when (authTab) {
+                        "sign_in" -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(stringResource(R.string.customer_sign_in), style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    if (phoneMode) "Sign in with your verified mobile number."
+                                    else stringResource(R.string.account_help),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            // Segmented Email / Mobile OTP toggle
+                            Surface(
+                                shape = RoundedCornerShape(EmiRadius.md),
+                                color = tokens.subtleSurface,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    listOf(false to "Email", true to "Mobile OTP").forEach { (isPhone, label) ->
+                                        val selected = phoneMode == isPhone
+                                        val enabled = if (isPhone) phoneAvailable != false && !state.busy else !state.busy
+                                        Surface(
+                                            onClick = {
+                                                if (enabled) {
+                                                    phoneMode = isPhone
+                                                    if (!isPhone) otpSent = false
+                                                    formError = null
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(EmiRadius.sm),
+                                            color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                            border = if (selected) BorderStroke(1.dp, tokens.border) else null,
+                                            modifier = Modifier.weight(1f).height(38.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = when {
+                                                        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                                        selected -> MaterialTheme.colorScheme.onSurface
+                                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (phoneAvailable == false) {
+                                Text(
+                                    stringResource(R.string.email_only_sign_in),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (phoneMode) {
+                                EmiTextField(
+                                    phoneInput,
+                                    { phoneInput = it.filter { ch -> ch.isDigit() || ch == '+' }.take(13); formError = null },
+                                    "Mobile number (+91… or 10 digits)",
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                )
+                                if (otpSent) {
+                                    EmiTextField(
+                                        otpCode,
+                                        { otpCode = it.filter(Char::isDigit).take(6); formError = null },
+                                        "6-digit SMS OTP",
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                    )
+                                }
+                                formError?.let { Text(stringResource(it), color = tokens.danger, style = MaterialTheme.typography.bodySmall) }
+                                val e164 = remember(phoneInput) {
+                                    val d = phoneInput.filter(Char::isDigit)
+                                    when {
+                                        d.length == 10 -> "+91$d"
+                                        d.length == 12 && d.startsWith("91") -> "+$d"
+                                        phoneInput.startsWith("+") && d.length in 10..15 -> "+$d"
+                                        else -> ""
+                                    }
+                                }
+                                EmiPrimaryButton(
+                                    label = if (otpSent) "Verify & Sign in" else "Send SMS OTP",
+                                    busy = state.busy,
+                                    enabled = e164.isNotEmpty() && (!otpSent || otpCode.length == 6),
+                                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                                ) {
+                                    if (!otpSent) {
+                                        model.sendPhoneOtp(e164) { otpSent = true }
+                                    } else {
+                                        model.verifyPhoneOtp(e164, otpCode)
+                                        otpCode = ""
+                                    }
+                                }
+                                if (otpSent) {
+                                    TextButton(
+                                        onClick = { otpSent = false; otpCode = "" },
+                                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                                    ) {
+                                        Text("Change mobile number")
+                                    }
+                                }
+                            } else {
+                                EmiTextField(
+                                    email,
+                                    { email = it; formError = null },
+                                    stringResource(R.string.email),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                )
+                                EmiTextField(
+                                    password,
+                                    { password = it; formError = null },
+                                    stringResource(R.string.password),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                    visualTransformation = PasswordVisualTransformation(),
+                                )
+                                formError?.let { Text(stringResource(it), color = tokens.danger, style = MaterialTheme.typography.bodySmall) }
+                                EmiPrimaryButton(
+                                    label = stringResource(R.string.sign_in),
+                                    busy = state.busy,
+                                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                                ) {
+                                    formError = when {
+                                        !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> R.string.signup_email_invalid
+                                        password.isEmpty() -> R.string.password_required
+                                        else -> null
+                                    }
+                                    if (formError == null) {
+                                        model.signIn(email, password)
+                                        password = ""
+                                    }
+                                }
+                                TextButton(
+                                    enabled = !state.busy,
+                                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                                    onClick = {
+                                        password = ""
+                                        recovering = true
+                                    },
+                                ) { Text(stringResource(R.string.forgot_password)) }
+                            }
                         }
-                        if (!creatingAccount && phoneMode) {
-                            Text(
-                                "Sign in with your verified mobile number — no email required. SMS OTP uses Supabase Auth (charges apply once SMS provider is enabled).",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+                        "sign_up" -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(stringResource(R.string.create_customer_account), style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    stringResource(R.string.signup_help),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            EmiTextField(
+                                email,
+                                { email = it; formError = null },
+                                stringResource(R.string.email),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             )
                             EmiTextField(
-                                phoneInput,
-                                { phoneInput = it.filter { ch -> ch.isDigit() || ch == '+' }.take(13); formError = null },
-                                "Mobile number (+91… or 10 digits)",
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                password,
+                                { password = it; formError = null },
+                                stringResource(R.string.password),
+                                supportingText = stringResource(R.string.signup_password_length),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                visualTransformation = PasswordVisualTransformation(),
                             )
-                            if (otpSent) {
-                                EmiTextField(
-                                    otpCode,
-                                    { otpCode = it.filter(Char::isDigit).take(6); formError = null },
-                                    "6-digit SMS OTP",
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            EmiTextField(
+                                repeatPassword,
+                                { repeatPassword = it; formError = null },
+                                stringResource(R.string.signup_confirm_password),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                visualTransformation = PasswordVisualTransformation(),
+                            )
+                            formError?.let { Text(stringResource(it), color = tokens.danger, style = MaterialTheme.typography.bodySmall) }
+                            EmiPrimaryButton(
+                                label = stringResource(R.string.signup_verify_email),
+                                busy = state.busy,
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                            ) {
+                                formError = when {
+                                    !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> R.string.signup_email_invalid
+                                    password.length < 12 -> R.string.signup_password_length
+                                    password != repeatPassword -> R.string.signup_password_mismatch
+                                    else -> null
+                                }
+                                if (formError == null) {
+                                    model.signUp(email, password)
+                                    password = ""
+                                    repeatPassword = ""
+                                }
+                            }
+                        }
+
+                        "admin" -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Admin & Retailer sign-in", style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    "Staff and company owners sign in with mandatory 2FA to register or manage company devices.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            formError?.let { Text(stringResource(it), color = tokens.danger, style = MaterialTheme.typography.bodySmall) }
-                            val e164 = remember(phoneInput) {
-                                val d = phoneInput.filter(Char::isDigit)
-                                when {
-                                    d.length == 10 -> "+91$d"
-                                    d.length == 12 && d.startsWith("91") -> "+$d"
-                                    phoneInput.startsWith("+") && d.length in 10..15 -> "+$d"
-                                    else -> ""
+                            Surface(
+                                shape = RoundedCornerShape(EmiRadius.md),
+                                color = tokens.subtleSurface,
+                                border = BorderStroke(1.dp, tokens.border),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(
+                                        "1. Sign in with your work email & password",
+                                        "2. Verify your 6-digit authenticator (2FA) code",
+                                        "3. Select your shop/branch & enroll the device",
+                                    ).forEach { line ->
+                                        Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                                    }
                                 }
                             }
                             EmiPrimaryButton(
-                                label = if (otpSent) "Verify & Sign in" else "Send SMS OTP",
+                                label = "Continue to Admin sign-in",
                                 busy = state.busy,
-                                enabled = e164.isNotEmpty() && (!otpSent || otpCode.length == 6),
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
                             ) {
-                                if (!otpSent) {
-                                    model.sendPhoneOtp(e164) { otpSent = true }
-                                } else {
-                                    model.verifyPhoneOtp(e164, otpCode)
-                                    otpCode = ""
-                                }
+                                email = ""
+                                password = ""
+                                setup = true
                             }
-                            if (otpSent) {
-                                TextButton(onClick = { otpSent = false; otpCode = "" }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-                                    Text("Change mobile number")
-                                }
+                            TextButton(
+                                enabled = !state.busy,
+                                modifier = Modifier.align(Alignment.CenterHorizontally),
+                                onClick = {
+                                    password = ""
+                                    recovering = true
+                                },
+                            ) { Text(stringResource(R.string.forgot_password)) }
+                        }
+
+                        "device" -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Managed-device activation", style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    "Scan the enrollment QR shown in Admin Web → Device control centre, or enter the code manually.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            EmiPrimaryButton(
+                                label = "Scan device activation QR",
+                                busy = state.busy,
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                            ) {
+                                scanNotice = null
+                                showQrScanner = true
+                            }
+                            scanNotice?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.success)
                             }
                             HorizontalDivider(color = tokens.border)
-                            OutlinedButton(modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                            Text(
+                                "Or enter details manually:",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            EmiTextField(
+                                activationAgreement,
+                                { activationAgreement = it.trim() },
+                                "Agreement ID (UUID, optional if in code)",
+                            )
+                            EmiTextField(
+                                activationCode,
+                                { activationCode = it },
+                                "Activation code or scanned QR payload",
+                                singleLine = false,
+                            )
+                            OutlinedButton(
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
                                 shape = RoundedCornerShape(EmiRadius.md),
                                 border = BorderStroke(1.dp, tokens.border),
-                                enabled = !state.busy, onClick = { email = ""; password = ""; setup = true }) {
-                                Text(stringResource(R.string.retail_setup))
+                                enabled = !state.busy && activationCode.trim().length >= 12,
+                                onClick = { model.activateDevice(activationCode, activationAgreement) },
+                            ) {
+                                Text("Activate & open dashboard")
                             }
-                        } else {
-                        Text(stringResource(if (creatingAccount) R.string.signup_help else R.string.account_help),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        EmiTextField(email, { email = it; formError = null }, stringResource(R.string.email),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                        EmiTextField(password, { password = it; formError = null }, stringResource(R.string.password),
-                            supportingText = if (creatingAccount) stringResource(R.string.signup_password_length) else null,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            visualTransformation = PasswordVisualTransformation())
-                        if (creatingAccount) {
-                            EmiTextField(repeatPassword, { repeatPassword = it; formError = null }, stringResource(R.string.signup_confirm_password),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                visualTransformation = PasswordVisualTransformation())
-                        }
-                        formError?.let { Text(stringResource(it), color = tokens.danger, style = MaterialTheme.typography.bodySmall) }
-                        EmiPrimaryButton(
-                            label = stringResource(if (creatingAccount) R.string.signup_verify_email else R.string.sign_in),
-                            busy = state.busy,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            formError = when {
-                                !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> R.string.signup_email_invalid
-                                creatingAccount && password.length < 12 -> R.string.signup_password_length
-                                creatingAccount && password != repeatPassword -> R.string.signup_password_mismatch
-                                password.isEmpty() -> R.string.password_required
-                                else -> null
-                            }
-                            if (formError == null) {
-                                if (creatingAccount) model.signUp(email, password) else model.signIn(email, password)
-                                password = ""
-                                repeatPassword = ""
-                            }
-                        }
-                        OutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                            shape = RoundedCornerShape(EmiRadius.md),
-                            border = BorderStroke(1.dp, tokens.border),
-                            onClick = {
-                                creatingAccount = !creatingAccount
-                                password = ""; repeatPassword = ""; formError = null
-                            }) { Text(stringResource(if (creatingAccount) R.string.signup_back else R.string.create_customer_account)) }
-                        if (!creatingAccount) {
-                            TextButton(enabled = !state.busy, modifier = Modifier.defaultMinSize(minHeight = 48.dp), onClick = {
-                                password = ""
-                                recovering = true
-                            }) { Text(stringResource(R.string.forgot_password)) }
-                            HorizontalDivider(color = tokens.border)
-                            OutlinedButton(modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                                shape = RoundedCornerShape(EmiRadius.md),
-                                border = BorderStroke(1.dp, tokens.border),
-                                enabled = !state.busy, onClick = { email = ""; password = ""; setup = true }) {
-                                Text(stringResource(R.string.retail_setup))
-                            }
-                        }
+                            Text(
+                                "1) Shop creates the sale/asset · 2) Shares a short-lived QR/code · 3) This app pairs securely and opens your dashboard.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
-            }
-            if (!showDeviceActivation && !creatingAccount) item {
-                TextButton(onClick = { showDeviceActivation = true }) { Text("Managed-device activation") }
             }
         }
     }

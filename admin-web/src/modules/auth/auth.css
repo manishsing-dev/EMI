@@ -110,6 +110,85 @@
   box-shadow: var(--shadow-card);
 }
 
+/* ---- Auth Tab Bar (Sign in / Sign up / Company) ---- */
+.auth-tablist {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--p-space-1);
+  padding: var(--p-space-1);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+}
+
+.auth-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--p-space-1-5);
+  min-block-size: 38px;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast),
+    border-color var(--motion-fast),
+    box-shadow var(--motion-fast);
+}
+
+.auth-tab:hover:not(:disabled):not(.is-active) {
+  color: var(--text-primary);
+}
+
+.auth-tab.is-active {
+  border-color: var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--p-shadow-xs);
+}
+
+.auth-tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 var(--p-border-3) var(--color-focus-halo);
+}
+
+.auth-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.auth-inline-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-link);
+  font-family: var(--font-sans);
+  font-size: var(--type-caption);
+  font-weight: var(--p-weight-semibold);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.auth-inline-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.auth-inline-link:focus-visible {
+  outline: none;
+  border-radius: var(--radius-xs);
+  box-shadow: 0 0 0 var(--p-border-2) var(--color-focus-halo);
+}
+
 .access-heading {
   display: grid;
   gap: var(--p-space-1-5);

@@ -650,6 +650,26 @@ export function Auth({
     "enroll",
   ].includes(step);
 
+  const authTabs: Array<{ id: "login" | "signup" | "company"; label: string }> = [
+    { id: "login", label: "Sign in" },
+    { id: "signup", label: "Sign up" },
+    { id: "company", label: "Company" },
+  ];
+
+  const handleAuthTab = (id: "login" | "signup" | "company") => {
+    if (busy) return;
+    fail("");
+    notify("");
+    if (id === "company") {
+      window.location.hash = "#/apply";
+      window.location.reload();
+      return;
+    }
+    set(id);
+  };
+
+  const showAuthTabs = step === "login" || step === "signup" || step === "forgot";
+
   return (
     <AccessLayout
       title={client ? titles[step] : "Supabase setup required"}
@@ -664,6 +684,43 @@ export function Auth({
         </AlertBanner>
       ) : (
         <>
+          {showAuthTabs && (
+            <div
+              className="auth-tablist"
+              role="tablist"
+              aria-label="Account access options"
+              onKeyDown={(e) => {
+                if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                const currentIdx = authTabs.findIndex((t) => t.id === step);
+                const start = currentIdx === -1 ? 0 : currentIdx;
+                const next =
+                  e.key === "ArrowRight"
+                    ? (start + 1) % authTabs.length
+                    : (start - 1 + authTabs.length) % authTabs.length;
+                const tabBtn = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next];
+                tabBtn?.focus();
+              }}
+            >
+              {authTabs.map((tab) => {
+                const selected = step === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    disabled={busy}
+                    className={`auth-tab${selected ? " is-active" : ""}`}
+                    onClick={() => handleAuthTab(tab.id)}
+                  >
+                    {tab.id === "company" ? <Building2 size={14} aria-hidden="true" /> : tab.id === "signup" ? <UserPlus size={14} aria-hidden="true" /> : <KeyRound size={14} aria-hidden="true" />}
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {(step === "loading" || step === "ready") && (
             <div className="auth-loading-box">
               <LoadingIndicator label="Verifying credentials and loading workspace…" />
@@ -799,7 +856,23 @@ export function Auth({
 
               {["login", "signup", "password"].includes(step) && (
                 <label>
-                  Password
+                  <span className="auth-label-row">
+                    <span>Password</span>
+                    {step === "login" && (
+                      <button
+                        type="button"
+                        className="auth-inline-link"
+                        disabled={busy}
+                        onClick={() => {
+                          fail("");
+                          notify("");
+                          set("forgot");
+                        }}
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </span>
                   <div className="auth-password-wrap">
                     <input
                       type={showPassword ? "text" : "password"}
@@ -920,53 +993,18 @@ export function Auth({
           {error && <AlertBanner tone="danger">{error}</AlertBanner>}
           {notice && <AlertBanner tone="info">{notice}</AlertBanner>}
 
-          {step === "login" && (
-            <div className="access-alternative">
-              <span className="access-divider-label">New to EMIGuard?</span>
-              <Button
-                variant="outline"
-                fullWidth
-                leftIcon={<Building2 size={15} />}
-                onClick={() => {
-                  window.location.hash = "#/apply";
-                  window.location.reload();
-                }}
-              >
-                Register your company
-              </Button>
-              <Button
-                variant="secondary"
-                fullWidth
-                disabled={busy}
-                leftIcon={<UserPlus size={15} />}
-                onClick={() => {
-                  fail("");
-                  notify("");
-                  set("signup");
-                }}
-              >
-                Create staff account
-              </Button>
-            </div>
-          )}
-
-          {step !== "loading" && step !== "ready" && (
+          {step !== "loading" && step !== "ready" && step !== "login" && step !== "signup" && (
             <Button
               variant="link"
               disabled={busy}
               onClick={() => {
                 fail("");
                 notify("");
-                if (step === "login") set("forgot");
-                else if (step === "forgot" || step === "signup") set("login");
+                if (step === "forgot") set("login");
                 else void logout();
               }}
             >
-              {step === "login"
-                ? "Forgot password?"
-                : step === "forgot" || step === "signup"
-                  ? "Back to sign in"
-                  : "Sign out"}
+              {step === "forgot" ? "Back to sign in" : "Sign out"}
             </Button>
           )}
         </>
