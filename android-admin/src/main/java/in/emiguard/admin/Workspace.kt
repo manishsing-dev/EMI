@@ -29,6 +29,7 @@ internal data class Workspace(
     val receipts: List<Receipt>, val today: LocalDate?, val collect: Boolean, val page: Int = 0,
     val hasMore: Boolean = false, val canSeeInventory: Boolean = true, val canSeeAgreements: Boolean = true,
     val retailSales: List<RetailSale> = emptyList(),
+    val disputes: List<AdminDispute> = emptyList(),
 ) {
     companion object {
         fun shop(data: JSONObject, shop: Shop): Workspace {
@@ -73,8 +74,11 @@ internal data class Workspace(
                     }.filter(String::isNotBlank).joinToString(" · "),
                     row.text("sold_at"), row.text("agreement_id"))
             }
+            val disputes = data.rows("cases").map {
+                AdminDispute(it.getString("id"), it.getString("loan"), it.text("reason"), it.text("opened"), it.text("resolution"))
+            }
             return Workspace(shop, agreements, customers, devices, receipts, today, collect = retail,
-                canSeeAgreements = retail, retailSales = retailSales)
+                canSeeAgreements = retail, retailSales = retailSales, disputes = disputes)
         }
 
         fun branch(data: JSONObject, shop: Shop, page: Int): Workspace {

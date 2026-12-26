@@ -20,7 +20,7 @@ internal class AdminApi {
     val configured = BuildConfig.BACKEND_URL.isNotEmpty()
 
     private fun request(path: String, token: String? = null, body: JSONObject? = null,
-                        method: String = if (body == null) "GET" else "POST"): String {
+                        method: String = if (body == null) "GET" else "POST", prefer: String? = null): String {
         check(configured)
         val connection = URL(BuildConfig.BACKEND_URL + path).openConnection() as HttpsURLConnection
         try {
@@ -30,6 +30,7 @@ internal class AdminApi {
             connection.requestMethod = method
             connection.setRequestProperty("apikey", BuildConfig.PUBLISHABLE_KEY)
             if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
+            if (prefer != null) connection.setRequestProperty("Prefer", prefer)
             if (body != null) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
@@ -100,12 +101,12 @@ internal class AdminApi {
         payment(session, shop, agreement, amount, "cash", reference)
 
     fun payment(session: Session, shop: Shop, agreement: Agreement, amount: Long, mode: String, reference: String): String {
-        require(mode in setOf("cash", "upi", "bank_transfer"))
+        val contract = requireNotNull(adminPaymentContract(shop.branch, mode))
         val args = json("p_shop" to shop.id, "p_loan" to agreement.id, "p_amount" to amount, "p_ref" to reference)
         return if (shop.branch == null) {
             require(shop.role in setOf("owner", "cashier"))
-            if (mode == "cash") JSONArray("[${rpc(session, "post_cash", args)}]").getString(0)
-            else JSONArray("[${rpc(session, "post_payment", args.put("p_mode", mode))}]").getString(0)
+            if (contract == "post_cash") JSONArray("[${rpc(session, contract, args)}]").getString(0)
+            else JSONArray("[${rpc(session, contract, args.put("p_mode", mode))}]").getString(0)
         } else {
             require(mode == "cash")
             JSONObject(rpc(session, "branch_workspace", json("p_shop" to shop.id, "p_action" to "collect",
@@ -120,16 +121,14 @@ internal class AdminApi {
         require(shop.branch == null && shop.role == "owner")
         val lookup = JSONObject(rpc(session, "lookup_customer_by_phone",
             json("p_shop" to shop.id, "p_phone" to sale.phone)))
-        if (lookup.optBoolean("invalid")) throw BackendError(400,"22023")
-        if (sale.customer == null) {
-            if (lookup.getBoolean("found")) throw BackendError(409,"23505")
-        } else if (!lookup.getBoolean("found") || lookup.text("id") != sale.customer.id) {
+        if (!saleCustomerMatches(sale.customer?.id, lookup.getBoolean("found"), lookup.text("id"), lookup.optBoolean("invalid"))) {
+            if (sale.customer == null && lookup.optBoolean("found")) throw BackendError(409,"23505")
             throw BackendError(400,"22023")
         }
         if (sale.imei.isNotBlank()) {
             val identified = JSONObject(rpc(session, "check_device_identifiers",
                 json("p_shop" to shop.id, "p_serial" to JSONObject.NULL, "p_imei1" to sale.imei, "p_imei2" to JSONObject.NULL)))
-            if (identified.text("match") != "available_inventory" || identified.text("device_id") != sale.device.id)
+            if (!saleStockMatches(sale.device.id, identified.text("match"), identified.text("device_id")))
                 throw BackendError(400,"22023")
         }
     }
@@ -189,8 +188,39 @@ internal class AdminApi {
     }
     fun staff(session: Session, shop: Shop): List<StaffMember> =
         JSONArray(rpc(session, "staff_list", json("p_shop" to shop.id))).objects().map {
-            StaffMember(it.text("email"), it.text("staff_role"))
+            StaffMember(it.text("email"), it.text("staff_role"), it.text("account"))
         }
+
+    fun setStaff(session: Session, shop: Shop, account: String, role: String) {
+        require(shop.role == "owner" && shop.branch == null)
+        require(runCatching { java.util.UUID.fromString(account) }.isSuccess)
+        require(role in setOf("cashier", "clerk", "remove"))
+        rpc(session, "set_staff", json("p_shop" to shop.id, "p_account" to account, "p_role" to role))
+    }
+
+    fun openDispute(session: Session, shop: Shop, agreement: Agreement, reason: String): String {
+        require(shop.role == "owner" && shop.branch == null)
+        require(reason.trim().length in 1..2000)
+        val result = JSONArray(request("/rest/v1/cases?select=id", session.access,
+            json("shop" to shop.id, "loan" to agreement.id, "reason" to reason.trim()),
+            method = "POST", prefer = "return=representation"))
+        require(result.length() == 1)
+        return result.getJSONObject(0).getString("id").also {
+            require(runCatching { java.util.UUID.fromString(it) }.isSuccess)
+        }
+    }
+
+    fun resolveDispute(session: Session, shop: Shop, dispute: AdminDispute, resolution: String) {
+        require(shop.role == "owner" && shop.branch == null)
+        require(dispute.resolution.isBlank() && resolution.trim().length in 1..2000)
+        val shopId = java.util.UUID.fromString(shop.id)
+        val disputeId = java.util.UUID.fromString(dispute.id)
+        val result = JSONArray(request("/rest/v1/cases?shop=eq.$shopId&id=eq.$disputeId&resolution=is.null&select=id",
+            session.access, json("resolution" to resolution.trim()), method = "PATCH", prefer = "return=representation"))
+        if (result.length() != 1 || result.getJSONObject(0).getString("id") != dispute.id) {
+            throw BackendError(409, "22023")
+        }
+    }
 
     fun checkIn(session: Session, shop: Shop, loan: Agreement): CheckIn {
         check(shop.branch == null && shop.role in setOf("owner", "cashier"))

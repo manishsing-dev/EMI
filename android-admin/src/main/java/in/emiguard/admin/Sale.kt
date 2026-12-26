@@ -57,7 +57,7 @@ internal fun customerPhone(value: String): String? =
         }
     }.takeIf { it.matches(Regex("[0-9]{10}")) }
 
-internal data class StaffMember(val email: String, val role: String)
+internal data class StaffMember(val email: String, val role: String, val account: String = "")
 internal data class DeviceEvent(val id: String, val kind: String, val status: String, val queued: String, val acknowledgement: String)
 
 internal data class ReleaseState(val status: String, val eligible: Boolean, val reference: String, val confirmedAt: String)
@@ -74,4 +74,20 @@ internal data class CheckIn(val timestamp: String, val version: String, val batt
             else -> "Recent check-in · Live connection unconfirmed"
         }
     }
+}
+
+
+/** Server lookup exact-ID checks are deliberately independent of masked display fields. */
+internal fun saleCustomerMatches(expectedId: String?, found: Boolean, returnedId: String?, invalid: Boolean): Boolean =
+    !invalid && if (expectedId == null) !found else found && returnedId == expectedId
+
+internal fun saleStockMatches(explicitId: String, match: String, returnedId: String?): Boolean =
+    explicitId.isNotBlank() && match == "available_inventory" && returnedId == explicitId
+
+internal fun adminPaymentContract(branch: String?, mode: String): String? = when {
+    branch != null && mode == "cash" -> "branch_workspace"
+    branch != null -> null
+    mode == "cash" -> "post_cash"
+    mode in setOf("upi", "bank_transfer") -> "post_payment"
+    else -> null
 }

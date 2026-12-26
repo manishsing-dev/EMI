@@ -231,6 +231,37 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
         mutable.update { it.copy(staff = rows) }
     }
 
+    fun updateStaff(account: String, role: String) = run {
+        val shop = checkNotNull(state.value.selected)
+        check(shop.branch == null && shop.role == "owner")
+        check(role in setOf("cashier", "clerk", "remove") && runCatching { java.util.UUID.fromString(account) }.isSuccess)
+        check(state.value.staff?.none { it.account == account && it.role == "owner" } != false)
+        withActive { current -> withContext(Dispatchers.IO) { api.setStaff(current, shop, account, role) } }
+        mutable.update { it.copy(notice = "Staff access updated.") }
+        val staff = withActive { current -> withContext(Dispatchers.IO) { api.staff(current, shop) } }
+        mutable.update { it.copy(staff = staff) }
+    }
+
+    fun openDispute(agreement: Agreement, reason: String) = run {
+        val workspace = checkNotNull(state.value.workspace)
+        val shop = workspace.shop
+        val target = workspace.agreements.singleOrNull { it.id == agreement.id }
+        check(shop.branch == null && shop.role == "owner" && target != null && reason.trim().length in 1..2000)
+        withActive { current -> withContext(Dispatchers.IO) { api.openDispute(current, shop, checkNotNull(target), reason) } }
+        mutable.update { it.copy(notice = "Dispute opened.") }
+        refreshWorkspace(shop, workspace.page)
+    }
+
+    fun resolveDispute(dispute: AdminDispute, resolution: String) = run {
+        val workspace = checkNotNull(state.value.workspace)
+        val shop = workspace.shop
+        val target = workspace.disputes.singleOrNull { it.id == dispute.id && it.resolution.isBlank() }
+        check(shop.branch == null && shop.role == "owner" && target != null && resolution.trim().length in 1..2000)
+        withActive { current -> withContext(Dispatchers.IO) { api.resolveDispute(current, shop, checkNotNull(target), resolution) } }
+        mutable.update { it.copy(notice = "Dispute resolved.") }
+        refreshWorkspace(shop, workspace.page)
+    }
+
     fun events(agreement: Agreement) = run {
         val shop = checkNotNull(state.value.selected)
         check(shop.branch == null && shop.role in setOf("owner", "cashier"))

@@ -61,6 +61,9 @@ private enum class Section(val title: String, val icon: AdminIconKind) {
 private enum class DetailTab(val title: String) {
     SUMMARY("Summary"), PAYMENTS("Payments"), DEVICE("Device status"), HISTORY("History"), ENROLLMENT("Enrollment QR"),
 }
+private enum class MoreSection(val title: String) {
+    REPORTS("Reports"), DISPUTES("Disputes"), STAFF("Staff"), SETTINGS("Settings"),
+}
 private data class Metric(val label: String, val value: String, val tint: Color)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,6 +80,9 @@ internal fun AdminWorkspace(
     onLoadDevice: (Agreement) -> Unit,
     onRequestRelease: (Agreement, String) -> Unit,
     onLoadStaff: () -> Unit,
+    onUpdateStaff: (String, String) -> Unit,
+    onOpenDispute: (Agreement, String) -> Unit,
+    onResolveDispute: (AdminDispute, String) -> Unit,
     onCreateCustomer: (String, String) -> Unit,
     onArchiveCustomer: (Customer, String) -> Unit,
     onPage: (Int) -> Unit,
@@ -115,7 +121,14 @@ internal fun AdminWorkspace(
     var customerId by remember(shop.id, shop.branch, shop.role) { mutableStateOf<String?>(null) }
     var customerForm by remember(shop.id, shop.branch, shop.role) { mutableStateOf(false) }
     var archiveId by remember(shop.id, shop.branch, shop.role) { mutableStateOf<String?>(null) }
-    var showStaff by remember(shop.id, shop.branch, shop.role) { mutableStateOf(false) }
+    var moreSection by rememberSaveable(shop.id, shop.branch, shop.role) { mutableStateOf(MoreSection.REPORTS) }
+    val moreSections = buildList {
+        add(MoreSection.REPORTS)
+        if (retail && canSeeAgreements) add(MoreSection.DISPUTES)
+        if (owner) add(MoreSection.STAFF)
+        add(MoreSection.SETTINGS)
+    }
+    LaunchedEffect(moreSections) { if (moreSection !in moreSections) moreSection = MoreSection.REPORTS }
     var inventoryForm by remember(shop.id, shop.branch, shop.role) { mutableStateOf(false) }
     val agreement = workspace?.agreements?.singleOrNull { it.id == detailId }
     val selectedCustomer = workspace?.customers?.singleOrNull { it.id == customerId }
@@ -471,19 +484,47 @@ internal fun AdminWorkspace(
                         }
                     }
                     Section.MORE -> {
-                        item("reports-title") { WorkspaceHeading("Reports · loaded records") }
-                        item("reports") { MetricRail(metrics(workspace, canSeeAgreements, canSeeStock, canSeeCustomers, canSeePayments, tokens), tokens) }
-                        item("reports-note") { WorkspaceNotice("Reports summarize only the authorized records loaded into this workspace. Full exports and other administrative functions are available in the web console.", tokens) }
-                        if (owner) {
-                            item("staff-title") { WorkspaceHeading("Staff access") }
-                            item("staff-action") { OutlinedButton(onClick = { showStaff = true; onLoadStaff() }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Load staff access list") } }
-                            if (showStaff) {
-                                val staff = state.staff
-                                if (staff.isNullOrEmpty()) item("staff-empty") { WorkspaceNotice(if (staff == null) "Staff list has not loaded." else "No staff records returned.", tokens) }
-                                items(staff.orEmpty()) { member -> WorkspaceCard { DetailLine("Account", member.email); DetailLine("Role", member.role) } }
+                        item("more-navigation") {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(AdminSpacing.sm)) {
+                                moreSections.forEach { destination ->
+                                    FilterChip(selected = destination == moreSection,
+                                        onClick = { moreSection = destination }, label = { Text(destination.title) },
+                                        modifier = Modifier.heightIn(min = 48.dp))
+                                }
                             }
                         }
-                        item("account") { AccountActions(shop, appearance, onAppearanceChange, onChangeShop, onSignOut) }
+                        when (moreSection) {
+                            MoreSection.REPORTS -> {
+                                item("reports-title") { WorkspaceHeading("Reports · loaded records") }
+                                item("reports") { MetricRail(metrics(workspace, canSeeAgreements, canSeeStock, canSeeCustomers, canSeePayments, tokens), tokens) }
+                                item("reports-note") { WorkspaceNotice("Reports summarize only the authorized records loaded into this workspace; totals are not full-business figures unless all records have loaded.", tokens) }
+                                if (retail && canSeeAgreements) item("ledger-export") {
+                                    AdminLedgerExportButton(workspace, enabled = !state.busy)
+                                }
+                            }
+                            MoreSection.DISPUTES -> {
+                                if (retail && canSeeAgreements) item("disputes-panel") {
+                                    AdminDisputesPanel(workspace, owner, state.busy, state.error,
+                                        { agreement, reason ->
+                                            if (owner && !state.busy && workspace.agreements.any { it.id == agreement.id }) onOpenDispute(agreement, reason)
+                                        },
+                                        { dispute, reason ->
+                                            if (owner && !state.busy) onResolveDispute(dispute, reason)
+                                        })
+                                }
+                            }
+                            MoreSection.STAFF -> {
+                                if (owner) item("staff-panel") {
+                                    WorkspaceHeading("Staff access")
+                                    AdminStaffAccessPanel(state.staff, state.busy, state.error, onLoadStaff,
+                                        { email, role -> if (owner && !state.busy) onUpdateStaff(email, role) })
+                                }
+                            }
+                            MoreSection.SETTINGS -> item("account") {
+                                AccountActions(shop, appearance, onAppearanceChange, onChangeShop, onSignOut)
+                            }
+                        }
                     }
                 }
                 if (shop.branch != null && (section == Section.SALES || section == Section.STOCK || section == Section.OVERVIEW)) {
