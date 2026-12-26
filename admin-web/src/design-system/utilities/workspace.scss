@@ -1091,9 +1091,10 @@
     }
     button.hero-balance-collected {
       grid-column: 1 / -1;
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
-      flex-wrap: wrap;
+      small { grid-column: 1 / -1; }
       gap: var(--space-2);
       strong { margin-inline-start: auto; }
     }
@@ -1103,6 +1104,21 @@
       strong { overflow-wrap: anywhere; }
     }
     .hero-balance-footer { min-height: var(--control-touch-height); }
+  }
+}
+
+.app .status-filter-trigger { display: none; }
+
+.app .ds-bottom-sheet .filter-pills {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: visible;
+  gap: var(--space-2);
+  .filter-pill {
+    width: 100%;
+    min-height: var(--control-touch-height);
+    justify-content: start;
+    .pill-count { margin-inline-start: auto; }
   }
 }
 
@@ -1152,11 +1168,13 @@
 }
 
 @include bp.respond-down("md") {
-  .app .alloc-filter-bar .filter-pills {
+  .app .alloc-filter-bar {
+    display: flex;
     flex-wrap: wrap;
-    overflow: visible;
-    gap: var(--space-1);
-    .filter-pill { min-height: var(--control-touch-height); }
+    align-items: center;
+    justify-content: space-between;
+    > .filter-pills { display: none; }
+    button.status-filter-trigger { display: inline-flex; }
   }
   .app .ds-entity-card-stats[data-count="4"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1206,4 +1224,55 @@
       margin-block-start: var(--space-1);
     }
   }
+}
+
+.app .workers-shell.inv-compact-shell {
+  align-items: stretch;
+  .workers-main { grid-template-columns: minmax(0, 1fr); }
+  .inventory-results, .inventory-chips { margin-block: 0; }
+  .inv-toolbar .inventory-options select { max-inline-size: var(--kpi-min-width); }
+}
+
+@include bp.respond-down("md") {
+  .app .reports-kpi-card .reports-kpi-value {
+    font-size: var(--type-amount-sm);
+    letter-spacing: normal;
+  }
+  .app .reports-kpi-card { padding: var(--space-3); }
+  .app .inventory-results .ds-view-toggle button {
+    min-inline-size: var(--control-touch-height);
+  }
+  .app .inv-compact-shell .workers-card-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kpi-min-width)), 1fr));
+    padding: 0;
+  }
+  .app .inv-compact-shell .workers-main { gap: var(--space-2); }
+  .app .inv-compact-shell .inv-toolbar { align-items: center; }
+}
+.app .portfolio-risk {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-start: var(--space-2);
+  width: 100%;
+  color: var(--text-secondary);
+  font-size: var(--type-label);
+  font-weight: var(--p-weight-medium);
+  progress {
+    width: 100%;
+    height: var(--space-1);
+    accent-color: var(--status-danger);
+  }
+}
+
+@include bp.respond-down("md") {
+  .app.workspace-shell main > article.workspace-page > .row.title {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    .title-heading-block { flex: 1 1 auto; }
+    button.primary { width: auto; padding-inline: var(--space-3); }
+  }
+  .app .title .title-date { display: none; }
+  .app .dashboard-page .title .title-date { display: inline-flex; }
 }

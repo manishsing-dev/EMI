@@ -324,6 +324,8 @@ export function Tabs<K extends string = string>({
             id={id ? `${id}-tab-${suffix}` : undefined}
             type="button"
             role="tab"
+            aria-label={typeof item.label === "string" ? item.label : undefined}
+            aria-description={item.count !== undefined ? `Count: ${item.count}` : undefined}
             aria-selected={selected}
             aria-controls={id ? `${id}-panel-${suffix}` : undefined}
             tabIndex={selected ? 0 : -1}

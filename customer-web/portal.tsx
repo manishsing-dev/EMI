@@ -68,7 +68,8 @@ function read(raw: string): Statement {
     /^\d{4}-\d{2}-\d{2}$/.test(s) &&
     new Date(s).toISOString().startsWith(s);
   if (
-    d.format !== "EMIGuard-demo-1" ||
+    (d.format !== "EMIGuard-demo-1" &&
+      !(import.meta.env.MODE === "demo" && d.format === "EMIGuard-statement-1")) ||
     !day(d.asOf) ||
     ![d.agreement, d.model, d.rate].every((x) => typeof x === "string") ||
     ![d.price, d.deposit, d.fee].every(Number.isSafeInteger) ||
@@ -327,7 +328,7 @@ function Portal() {
               <h1>My statement</h1>
               <p>
                 Offline demo viewer · Open a fictional statement exported from EMIGuard
-                (<code>EMIGuard-demo-1</code>). This copy is unverified and does not connect to
+                (JSON). This copy is unverified and does not connect to
                 live shop records.
               </p>
               <label>

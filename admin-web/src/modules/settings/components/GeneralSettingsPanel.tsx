@@ -41,6 +41,7 @@ export function GeneralSettingsPanel({
           Switch shop
         </button>
       )}
+      <h3>Display preferences</h3>
       <div className="settings-grid">
         <Field label="Appearance theme" htmlFor="settings-appearance">
           <Select

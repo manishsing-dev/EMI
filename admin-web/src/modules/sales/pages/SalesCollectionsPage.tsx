@@ -7,11 +7,13 @@ import {
   Plus,
   Receipt,
   ReceiptText,
+  SlidersHorizontal,
   Users,
   Wallet,
 } from "lucide-react";
 import {
   Badge,
+  BottomSheet,
   Button,
   DataView,
   EmptyState,
@@ -113,6 +115,7 @@ export function SalesCollectionsPage({
   open,
   onShowSaleDevice,
 }: SalesCollectionsPageProps) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortBy, setSortBy] = useState<PaymentSortKey>("next_due");
   const [paymentSearch, setPaymentSearch] = useState("");
 
@@ -182,6 +185,7 @@ export function SalesCollectionsPage({
 
   const hasAccountFilters = Boolean(filter || enrollFilter || search.trim() || branch);
   const clearAccountFilters = () => {
+    setFiltersOpen(false);
     select("");
     setEnrollFilter("");
     onSearchChange?.("");
@@ -189,7 +193,7 @@ export function SalesCollectionsPage({
   };
 
   const filterPills = (
-    <div className="filter-pills payments-filter-pills" role="group" aria-label="EMI due status filter">
+    <div className={page === 4 && !filtersOpen ? "filter-pills payments-filter-pills" : "filter-pills"} role="group" aria-label="EMI due status filter">
       {EMI_FILTER_PILLS.map(([key, label], index) => {
         const n = list.filter((l) => matchesEmiFilter(l, key, today, weekOut)).length;
         const active = filter === key;
@@ -201,6 +205,7 @@ export function SalesCollectionsPage({
             data-pill-key={key || "all"}
             className={active ? "filter-pill active" : "filter-pill"}
             onClick={() => {
+              setFiltersOpen(false);
               select(key);
               limit(12);
             }}
@@ -664,9 +669,18 @@ export function SalesCollectionsPage({
       {page === 4 && (
         <>
           <section className="panel payments-card">
-            <div className="payments-card-head">
-              <h2>Payments to collect</h2>
-              {filterPills}
+            <div className="payments-card-head payments-card-head-row alloc-filter-bar">
+              <h2>Payments to collect ({sortedRows.length})</h2>
+              <button type="button" className="outline status-filter-trigger"
+                aria-label={`Filter by payment status: ${filter || "All"}`}
+                aria-haspopup="dialog" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}>
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                {EMI_FILTER_PILLS.find(([key]) => key === filter)?.[1] ?? filter}
+              </button>
+              {!filtersOpen && filterPills}
+              <BottomSheet title="Payment status" open={filtersOpen} onClose={() => setFiltersOpen(false)}>
+                {filterPills}
+              </BottomSheet>
             </div>
             <DataView
               items={sortedRows.slice(0, count)}
