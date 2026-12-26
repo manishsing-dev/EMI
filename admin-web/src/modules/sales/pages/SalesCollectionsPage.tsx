@@ -172,7 +172,7 @@ export function SalesCollectionsPage({
     const [nextKey] = EMI_FILTER_PILLS[nextIndex];
     select(nextKey);
     limit(12);
-    const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('.filter-pill');
     const nextTab = tabs?.[nextIndex];
     if (nextTab) {
       nextTab.focus();
@@ -189,7 +189,7 @@ export function SalesCollectionsPage({
   };
 
   const filterPills = (
-    <div className="filter-pills payments-filter-pills" role="tablist" aria-label="EMI due status filter">
+    <div className="filter-pills payments-filter-pills" role="group" aria-label="EMI due status filter">
       {EMI_FILTER_PILLS.map(([key, label], index) => {
         const n = list.filter((l) => matchesEmiFilter(l, key, today, weekOut)).length;
         const active = filter === key;
@@ -197,9 +197,7 @@ export function SalesCollectionsPage({
           <button
             key={label}
             type="button"
-            role="tab"
-            aria-selected={active}
-            tabIndex={active ? 0 : -1}
+            aria-pressed={active}
             data-pill-key={key || "all"}
             className={active ? "filter-pill active" : "filter-pill"}
             onClick={() => {
@@ -724,8 +722,11 @@ export function SalesCollectionsPage({
                     {
                       icon: <Receipt size={14} />,
                       label: "Due amount",
+                      tone: loan.late > 0 ? "danger" : "default",
                       value: money(filter === "Due today" ? loan.due : loan.next?.remaining || 0),
                     },
+                    { label: "Paid", value: money(loan.paid || 0), tone: "success" },
+                    { label: "Outstanding", value: money(loan.balance) },
                   ]}
                   primaryAction={
                     <button

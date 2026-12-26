@@ -1832,3 +1832,19 @@
     transform: scale(var(--motion-press-scale));
   }
 }
+
+.borrower-portal .statement-balance {
+  display: block;
+  margin-block: var(--space-2);
+  font-size: var(--type-amount-lg);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.borrower-portal .panel p.row {
+  padding-block: var(--space-3);
+  border-block-start: var(--border-width) solid var(--border-subtle);
+  font-variant-numeric: tabular-nums;
+  span { text-align: end; }
+  small { display: block; color: var(--text-muted); }
+}

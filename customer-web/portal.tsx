@@ -163,10 +163,11 @@ function Portal() {
         </div>
 
         {!supabase && (
-          <div className="wizard-toggle-row" role="tablist" aria-label="Portal mode">
+          <div className="wizard-toggle-row" role="group" aria-label="Portal mode">
             <button
               type="button"
               className={mode === "live" ? "filter-pill active" : "filter-pill"}
+              aria-pressed={mode === "live"}
               onClick={() => setMode("live")}
             >
               Live EMI status
@@ -174,6 +175,7 @@ function Portal() {
             <button
               type="button"
               className={mode === "offline" ? "filter-pill active" : "filter-pill"}
+              aria-pressed={mode === "offline"}
               onClick={() => setMode("offline")}
             >
               Offline demo file (unverified)
@@ -246,7 +248,8 @@ function Portal() {
                           : live.compliance_state}
                     </span>
                   </div>
-                  <strong>{money(live.balance)}</strong>
+                  <small>Outstanding balance</small>
+                  <strong className="statement-balance">{money(live.balance)}</strong>
                   <small>
                     {live.customer_name} · {live.dpd} DPD · {live.method} {live.bps / 100}%
                     {live.enrollment_reference ? ` · Ref ${live.enrollment_reference}` : ""}
@@ -358,7 +361,7 @@ function Portal() {
               <>
                 <section className="panel">
                   <small>Outstanding as of {date(data.asOf, true)}</small>
-                  <strong>
+                  <strong className="statement-balance">
                     {money(
                       data.schedule.reduce((s, x) => s + x.amount - x.paid, 0),
                     )}

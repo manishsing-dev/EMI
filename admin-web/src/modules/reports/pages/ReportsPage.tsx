@@ -79,6 +79,7 @@ export function ReportsPage({ branch, list, ledger }: ReportsPageProps) {
           </span>
           <strong className="reports-kpi-value">{money(outstanding)}</strong>
           <small>{recoveryPct}% collected</small>
+          <progress aria-label="Portfolio collected" value={recoveryPct} max={100} />
         </div>
         <div className="reports-kpi-card" data-tone={overdue > 0 ? "danger" : "neutral"}>
           <span className="reports-kpi-label">
@@ -105,7 +106,7 @@ export function ReportsPage({ branch, list, ledger }: ReportsPageProps) {
         </div>
 
         <div className="scroll">
-          <table className="reports-table">
+          <table className="reports-table" aria-label="Portfolio summary">
             <thead>
               <tr>
                 <th>Metric</th>
@@ -116,7 +117,7 @@ export function ReportsPage({ branch, list, ledger }: ReportsPageProps) {
             <tbody>
               {breakdownRows.map(({ label, amount, category }) => (
                 <tr key={label}>
-                  <td>{label}</td>
+                  <th scope="row">{label}<small>{category}</small></th>
                   <td>
                     <span className="reports-category">{category}</span>
                   </td>
