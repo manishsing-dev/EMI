@@ -122,20 +122,70 @@ internal object DeviceControlManager {
         return packages
     }
 
+    private val protectedCorePackages = setOf(
+        "android",
+        "com.android.systemui",
+        "com.android.phone",
+        "com.android.telecom",
+        "com.android.server.telecom",
+        "com.android.settings",
+        "com.google.android.gms",
+        "com.google.android.gsf",
+        "com.android.providers.telephony",
+        "com.android.providers.contacts",
+        "com.android.providers.settings",
+        "com.android.providers.media",
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+        "com.android.permissioncontroller",
+        "com.google.android.permissioncontroller",
+        "com.android.documentsui",
+        "com.android.captiveportallogin",
+    )
+
     private fun suspendableUserPackages(context: Context): Array<String> {
         val keep = essentialPackages(context)
         val pm = context.packageManager
         return runCatching {
             pm.getInstalledApplications(0)
                 .filter { app ->
-                    (app.flags and ApplicationInfo.FLAG_SYSTEM) == 0 &&
-                        !keep.contains(app.packageName) &&
+                    !keep.contains(app.packageName) &&
+                        !protectedCorePackages.contains(app.packageName) &&
                         pm.getLaunchIntentForPackage(app.packageName) != null
                 }
                 .map { it.packageName }
                 .toTypedArray()
         }.getOrDefault(emptyArray())
     }
+
+    private fun setPartialLockRestrictions(
+        manager: DevicePolicyManager,
+        component: ComponentName,
+        blocked: Boolean,
+    ) {
+        runCatching { manager.setCameraDisabled(component, blocked) }
+        runCatching { manager.setScreenCaptureDisabled(component, blocked) }
+        val keys = listOf(
+            UserManager.DISALLOW_INSTALL_APPS,
+            UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
+            UserManager.DISALLOW_UNINSTALL_APPS,
+            UserManager.DISALLOW_DEBUGGING_FEATURES,
+            UserManager.DISALLOW_ADD_USER,
+            UserManager.DISALLOW_MODIFY_ACCOUNTS,
+            UserManager.DISALLOW_USB_FILE_TRANSFER,
+            UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA,
+            UserManager.DISALLOW_BLUETOOTH_SHARING,
+            UserManager.DISALLOW_CONFIG_TETHERING,
+        )
+        for (key in keys) {
+            runCatching { setRestriction(manager, component, key, blocked) }
+        }
+    }
+
+    private fun isAppStillSuspended(context: Context, pkg: String): Boolean = runCatching {
+        val info = context.packageManager.getApplicationInfo(pkg, 0)
+        (info.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
+    }.getOrDefault(false)
 
     private fun setRestriction(
         manager: DevicePolicyManager,
@@ -347,6 +397,7 @@ internal object DeviceControlManager {
                 setRestriction(manager, component, UserManager.DISALLOW_FACTORY_RESET, false)
                 setRestriction(manager, component, UserManager.DISALLOW_SAFE_BOOT, false)
                 setRestriction(manager, component, UserManager.DISALLOW_APPS_CONTROL, false)
+                setPartialLockRestrictions(manager, component, false)
                 manager.setUninstallBlocked(component, context.packageName, false)
                 manager.setLockTaskPackages(component, emptyArray())
                 activity?.runCatching { stopLockTask() }
@@ -379,6 +430,7 @@ internal object DeviceControlManager {
 
             when (plan.effectiveTier) {
                 PolicyTier.PARTIAL -> {
+                    setPartialLockRestrictions(manager, component, true)
                     val failedPkgs = if (userPkgs.isNotEmpty()) {
                         manager.setPackagesSuspended(component, userPkgs, true)
                     } else emptyArray()
@@ -434,20 +486,22 @@ internal object DeviceControlManager {
                     PolicyApplyResult(ok = true, verifiedState = "FULL_RESTRICTED")
                 }
                 else -> {
+                    setPartialLockRestrictions(manager, component, false)
                     val failedPkgs = if (userPkgs.isNotEmpty()) {
                         manager.setPackagesSuspended(component, userPkgs, false)
                     } else emptyArray()
+                    val stillSuspended = failedPkgs.filter { isAppStillSuspended(context, it) }
                     activity?.runCatching { stopLockTask() }
                     manager.setLockTaskPackages(component, emptyArray())
                     updateReminderNotification(context, false, "")
                     val lockCleared = manager.getLockTaskPackages(component).isEmpty()
-                    val ok = lockCleared && failedPkgs.isEmpty()
+                    val ok = lockCleared && stillSuspended.isEmpty()
                     PolicyApplyResult(
                         ok = ok,
                         verifiedState = if (ok) "ACTIVE_UNRESTRICTED" else "RESTORE_INCOMPLETE",
                         detail = when {
                             !lockCleared -> "Lock Task packages remained active"
-                            failedPkgs.isNotEmpty() -> "Failed to unsuspend ${failedPkgs.size} pkg(s)"
+                            stillSuspended.isNotEmpty() -> "Failed to unsuspend ${stillSuspended.size} pkg(s)"
                             else -> ""
                         },
                     )
