@@ -1,0 +1,48 @@
+name: PR QA artifact (isolated, non-deploying)
+on:
+  pull_request:
+    branches: [main, production]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: pr-qa-artifact-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  synthetic-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VITE_EMIGUARD_API_URL: https://emiguard-qa.invalid
+      VITE_EMIGUARD_API_PUBLIC_KEY: sb_publishable_pr_qa_fixture
+      VITE_SUPABASE_URL: https://emiguard-qa.invalid
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_pr_qa_fixture
+      VITE_EMIGUARD_PROFILE: staging
+      VITE_EMIGUARD_PRODUCTION_URL: https://emiguard-never-production.invalid
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Verify isolated configuration and negative cases
+        run: |
+          node scripts/check-pr-qa-env.mjs
+          node --test tests/pr-qa-isolation.test.mjs
+      - run: npm ci
+      - name: Synthetic staging build (never deploy)
+        run: |
+          node scripts/check-pr-qa-env.mjs
+          npx tsc --noEmit
+          npx vite build --outDir dist-pr-qa --base=/
+      - name: Attach isolation evidence
+        run: |
+          node scripts/check-pr-qa-env.mjs --artifact dist-pr-qa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EMIGuard-PR-fixture-web-not-for-deployment
+          path: dist-pr-qa/
+          if-no-files-found: error
+          retention-days: 7
