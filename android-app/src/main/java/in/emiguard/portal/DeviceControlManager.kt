@@ -37,7 +37,7 @@ internal object DeviceControlManager {
      * Probes real OS and permission capabilities for honest device readiness reporting.
      * Never reports unverified or simulated capabilities as true.
      */
-    fun probeCapabilities(context: Context): org.json.JSONObject {
+    fun probeCapabilities(context: Context, verifiedCorporateAssignment: Boolean = false): org.json.JSONObject {
         val manager = dpm(context)
         val isOwner = runCatching { manager.isDeviceOwnerApp(context.packageName) }.getOrDefault(false)
         val lockPermitted = isOwner && runCatching { manager.isLockTaskPermitted(context.packageName) }.getOrDefault(false)
@@ -51,8 +51,17 @@ internal object DeviceControlManager {
         val netEnabled = runCatching { lm?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) == true }.getOrDefault(false)
         val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
         val batteryExempt = runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
+        val protection = readProtectionEvidence(manager, admin(context), isOwner)
         return org.json.JSONObject()
             .put("device_owner_active", isOwner)
+            .put("adb_blocked", protection.getValue("adb_blocked").active)
+            .put("safe_boot_blocked", protection.getValue("safe_boot_blocked").active)
+            .put("factory_reset_blocked", protection.getValue("factory_reset_blocked").active)
+            .put("frp_policy_active", protection.getValue("frp_policy_active").active)
+            .put("device_capability_inspector", DeviceCapabilityInspector.collect(context, isOwner, protection.getValue("frp_policy_active")))
+            .put("protection_probe_status", org.json.JSONObject().apply {
+                protection.forEach { (key, value) -> put(key, value.name) }
+            })
             .put("lock_task_permitted", lockPermitted)
             .put("wipe_supported", isOwner && BuildConfig.IS_CORPORATE_MDM)
             .put("ring_notifications_enabled", notificationsEnabled)
@@ -63,6 +72,39 @@ internal object DeviceControlManager {
             .put("battery_optimization_exempt", batteryExempt)
             .put("background_sync_ready", isOwner || batteryExempt)
             .put("amapi_linked", false)
+            .apply {
+                // Consumer builds never participate in corporate recovery readiness.
+                if (BuildConfig.IS_CORPORATE_MDM) {
+                    put("corporate_recovery_readiness", CorporateRecoveryPolicy.readiness(
+                        isCorporateBuild = true,
+                        verifiedCorporateAssignment = verifiedCorporateAssignment,
+                        isDeviceOwner = isOwner,
+                        apiSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
+                        frpEvidence = protection.getValue("frp_policy_active"),
+                    ).name)
+                }
+            }
+    }
+
+    /**
+     * Query the admin's real restriction bundle and enterprise FRP presence.
+     * The latter says nothing about whether a hardware recovery wipe is blocked.
+     */
+    private fun readProtectionEvidence(
+        manager: DevicePolicyManager,
+        component: ComponentName,
+        owner: Boolean,
+    ): Map<String, ProtectionEvidence> {
+        val restrictions = if (owner) runCatching { manager.getUserRestrictions(component) } else null
+        fun restriction(key: String) = DeviceProtectionChecks.observe(owner) {
+            checkNotNull(restrictions).getOrThrow().getBoolean(key)
+        }
+        return linkedMapOf(
+            "adb_blocked" to restriction(UserManager.DISALLOW_DEBUGGING_FEATURES),
+            "safe_boot_blocked" to restriction(UserManager.DISALLOW_SAFE_BOOT),
+            "factory_reset_blocked" to restriction(UserManager.DISALLOW_FACTORY_RESET),
+            "frp_policy_active" to CorporateRecoveryPolicy.observe(manager, component, owner),
+        )
     }
 
     /** Reads actual Android OS policy state directly from DevicePolicyManager (never simulated). */
@@ -73,14 +115,17 @@ internal object DeviceControlManager {
             return linkedMapOf(
                 "Device Owner" to "NO (unmanaged)",
                 "Uninstall blocked" to "N/A",
-                "Factory reset blocked" to "N/A",
+                "ADB debugging restricted" to "N/A",
+                "Settings reset restricted" to "N/A",
                 "Safe boot blocked" to "N/A",
+                "Enterprise FRP policy" to "N/A",
                 "Apps control blocked" to "N/A",
                 "Lock task permitted" to "N/A",
                 "Lock task packages" to "0",
             )
         }
         val component = admin(context)
+        val evidence = readProtectionEvidence(manager, component, owner)
         val restrictions = runCatching { manager.getUserRestrictions(component) }.getOrNull()
         val uninstallBlocked = runCatching { manager.isUninstallBlocked(component, context.packageName) }.getOrDefault(false)
         val lockTaskPermitted = runCatching { manager.isLockTaskPermitted(context.packageName) }.getOrDefault(false)
@@ -88,8 +133,10 @@ internal object DeviceControlManager {
         return linkedMapOf(
             "Device Owner" to "YES (active)",
             "Uninstall blocked" to if (uninstallBlocked) "YES" else "NO",
-            "Factory reset blocked" to if (restrictions?.getBoolean(UserManager.DISALLOW_FACTORY_RESET) == true) "YES" else "NO",
-            "Safe boot blocked" to if (restrictions?.getBoolean(UserManager.DISALLOW_SAFE_BOOT) == true) "YES" else "NO",
+            "ADB debugging restricted" to evidence.getValue("adb_blocked").label,
+            "Settings reset restricted" to evidence.getValue("factory_reset_blocked").label,
+            "Safe boot blocked" to evidence.getValue("safe_boot_blocked").label,
+            "Enterprise FRP policy" to evidence.getValue("frp_policy_active").label,
             "Apps control blocked" to if (restrictions?.getBoolean(UserManager.DISALLOW_APPS_CONTROL) == true) "YES" else "NO",
             "Lock task permitted" to if (lockTaskPermitted) "YES" else "NO",
             "Lock task packages" to lockTaskCount.toString(),
@@ -232,7 +279,9 @@ internal object DeviceControlManager {
      * during an active, unpaid, non-disputed EMI enrollment. Always cleared on RELEASE_DEVICE / ₹0 balance.
      */
     fun applyActiveEmiProtection(context: Context): Boolean {
-        if (!EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) return false
+        // Safety Guard uses separately opted-in, server-verified corporate policy.
+        // Do not automatically reapply the EMI baseline at corporate boot or provisioning.
+        if (BuildConfig.IS_CORPORATE_MDM || BuildConfig.DEBUG || !EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED) return false
         val manager = dpm(context)
         if (!manager.isDeviceOwnerApp(context.packageName)) return false
         val component = admin(context)
@@ -402,6 +451,8 @@ internal object DeviceControlManager {
                 manager.setLockTaskPackages(component, emptyArray())
                 activity?.runCatching { stopLockTask() }
                 updateReminderNotification(context, false, "")
+                EnterprisePolicyManager.clearBeforeRelease(context, manager, component)
+                CorporateRecoveryPolicy.clearExistingPolicyBeforeRelease(context, manager, component)
                 manager.clearDeviceOwnerApp(context.packageName)
 
                 // Post-condition verification: confirm OS actually relinquished ownership.

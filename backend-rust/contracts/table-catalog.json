@@ -1,0 +1,1869 @@
+{
+  "schema": "emiguard-native-table-catalog-v1",
+  "tables": [
+    {
+      "name": "agreements",
+      "rls": true,
+      "columns": [
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "customer",
+          "read": true,
+          "type": "uuid",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "device",
+          "read": true,
+          "type": "uuid",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "price",
+          "read": true,
+          "type": "bigint",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "deposit",
+          "read": true,
+          "type": "bigint",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "fee",
+          "read": true,
+          "type": "bigint",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "bps",
+          "read": true,
+          "type": "integer",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "months",
+          "read": true,
+          "type": "integer",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "method",
+          "read": true,
+          "type": "text",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "first_due",
+          "read": true,
+          "type": "date",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "signer",
+          "read": true,
+          "type": "text",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "accepted_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "actor",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "enrollment_status",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "enrollment_note",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "imei_override_reason",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "enrollment_reference",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "enrollment_token_issued_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "enrollment_token_expires_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "voided_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "voided_by",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "void_reason",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "return_closed_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "cancelled_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "cancelled_by",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "cancel_reason",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "archived_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "archived_by",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "archive_reason",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "release_status",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "release_reference",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "release_reason",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "release_requested_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "release_confirmed_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "location_consent_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "location_consent_by",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "is_qa_fixture",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "qa_simulated_dpd",
+          "read": true,
+          "type": "integer",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "employee_code",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "department",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    },
+    {
+      "name": "cases",
+      "rls": true,
+      "columns": [
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "loan",
+          "read": true,
+          "type": "uuid",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "reason",
+          "read": true,
+          "type": "text",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "opened",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "resolution",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    },
+    {
+      "name": "corporate_branches",
+      "rls": true,
+      "columns": [
+        {
+          "name": "company_id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "name",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "company_id",
+        "id"
+      ]
+    },
+    {
+      "name": "corporate_company_settings",
+      "rls": true,
+      "columns": [
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "company_name",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "logo_path",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "address",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "support_phone",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "return_message",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "lock_screen_fields",
+          "read": true,
+          "type": "jsonb",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "updated_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "accent_color",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "offline_review_hours",
+          "read": true,
+          "type": "integer",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "shop"
+      ]
+    },
+    {
+      "name": "corporate_departments",
+      "rls": true,
+      "columns": [
+        {
+          "name": "company_id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "branch_id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "name",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "company_id",
+        "id"
+      ]
+    },
+    {
+      "name": "corporate_device_policies",
+      "rls": true,
+      "columns": [
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "loan",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "camera_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "screenshots_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "usb_file_transfer_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "external_storage_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "bluetooth_sharing_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "printing_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "unknown_sources_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "hotspot_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "wifi_config_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "factory_reset_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "safe_boot_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "debugging_features_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "add_user_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "modify_accounts_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "app_allowlist",
+          "read": true,
+          "type": "jsonb",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "app_blocklist",
+          "read": true,
+          "type": "jsonb",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "website_blocklist",
+          "read": true,
+          "type": "jsonb",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "password_min_length",
+          "read": true,
+          "type": "integer",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "updated_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "enforce_policy",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "policy_revision",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "apps_control_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "uninstall_apps_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "config_date_time_disabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    },
+    {
+      "name": "corporate_recovery_incidents",
+      "rls": true,
+      "columns": [
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "loan",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "device",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "incident_type",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "status",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "reason",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "recovery_message",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "support_contact",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "reported_by",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "reported_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "resolved_by",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "resolved_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "resolution_note",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    },
+    {
+      "name": "customers",
+      "rls": true,
+      "columns": [
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "name",
+          "read": true,
+          "type": "text",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "phone",
+          "read": false,
+          "type": "text",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "consent_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "phone_tail",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "email",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "address",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "notes",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "archived_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "alt_phone",
+          "read": false,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "alt_phone_tail",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "occupation",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "photo_path",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "signature_path",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "status",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "created_by",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "created_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    },
+    {
+      "name": "device_commands",
+      "rls": true,
+      "columns": [
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "seq",
+          "read": true,
+          "type": "bigint",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "idempotency_key",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "loan",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "device",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "command_type",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "status",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "payload",
+          "read": true,
+          "type": "jsonb",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "signature_sha256",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "queued_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "delivered_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "acked_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "failed_reason",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "lifecycle_state",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "expires_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "executing_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "executed_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "verified_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "verification_detail",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "capability_required",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "requested_by",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    },
+    {
+      "name": "device_heartbeats",
+      "rls": true,
+      "columns": [
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "loan",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "device",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "applied_state",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "app_version",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "battery_pct",
+          "read": true,
+          "type": "integer",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "network_type",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "recorded_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    },
+    {
+      "name": "devices",
+      "rls": true,
+      "columns": [
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "model",
+          "read": true,
+          "type": "text",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "serial",
+          "read": false,
+          "type": "text",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "branch",
+          "read": true,
+          "type": "text",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "serial_tail",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "sold",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "brand",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "imei1",
+          "read": false,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "imei2",
+          "read": false,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "purchase_price",
+          "read": true,
+          "type": "bigint",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "default_down_payment",
+          "read": true,
+          "type": "bigint",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "returned_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "return_reason",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "imei1_tail",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "imei2_tail",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "source",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "android_version",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "firmware_version",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "selected_provider",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "archived_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "ram_gb",
+          "read": true,
+          "type": "integer",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "storage_gb",
+          "read": true,
+          "type": "integer",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "color",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "purchase_date",
+          "read": true,
+          "type": "date",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "warranty_until",
+          "read": true,
+          "type": "date",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "condition",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "lifecycle_status",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "photo_paths",
+          "read": true,
+          "type": "jsonb",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "created_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    },
+    {
+      "name": "entries",
+      "rls": true,
+      "columns": [
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "loan",
+          "read": true,
+          "type": "uuid",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "ref",
+          "read": true,
+          "type": "text",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "amount",
+          "read": true,
+          "type": "bigint",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "posted",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "actor",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "undo",
+          "read": true,
+          "type": "uuid",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "reason",
+          "read": true,
+          "type": "text",
+          "insert": true,
+          "update": false
+        },
+        {
+          "name": "payment_mode",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    },
+    {
+      "name": "fg_families",
+      "rls": true,
+      "columns": [
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "name",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "created_by",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "timezone",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "location_retention_days",
+          "read": true,
+          "type": "integer",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "activity_retention_days",
+          "read": true,
+          "type": "integer",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "archived_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "created_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "updated_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    },
+    {
+      "name": "financial_documents",
+      "rls": true,
+      "columns": [
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "kind",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "source_id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "payload",
+          "read": true,
+          "type": "jsonb",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "issued_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "sha256_hex",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    },
+    {
+      "name": "kyc_documents",
+      "rls": true,
+      "columns": [
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "customer",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "object_path",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "doc_type",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "mime_type",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "size_bytes",
+          "read": true,
+          "type": "bigint",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "sha256_hex",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "status",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "uploaded_by",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "uploaded_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "reviewed_by",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "reviewed_at",
+          "read": true,
+          "type": "timestamp with time zone",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "review_note",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    },
+    {
+      "name": "members",
+      "rls": true,
+      "columns": [
+        {
+          "name": "shop",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "actor",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "role",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "shop",
+        "actor"
+      ]
+    },
+    {
+      "name": "shops",
+      "rls": true,
+      "columns": [
+        {
+          "name": "id",
+          "read": true,
+          "type": "uuid",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "name",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "branches",
+          "read": true,
+          "type": "text[]",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "gro_name",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "gro_email",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "gro_phone",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "upi_vpa",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "late_fee_bps",
+          "read": true,
+          "type": "integer",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "apk_download_url",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "apk_sha256",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "api_base_url",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "shop_address",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "shop_phone",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "shop_maps_url",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "manual_control_mode",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "inventory_integration_enabled",
+          "read": true,
+          "type": "boolean",
+          "insert": false,
+          "update": false
+        },
+        {
+          "name": "management_mode",
+          "read": true,
+          "type": "text",
+          "insert": false,
+          "update": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ]
+    }
+  ]
+}

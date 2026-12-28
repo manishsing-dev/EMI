@@ -275,8 +275,45 @@ class DeviceSyncJobService : JobService() {
                 runCatching {
                     val health = DeviceHealthCollector.collect(context)
                     repo.reportHealth(loanId, health, activeToken)
-                    val caps = DeviceControlManager.probeCapabilities(context)
-                    repo.reportCapabilities(loanId, caps, activeToken)
+                    val verifiedCompanyAssignment = companyManaged && credentialKind == "enrolled_device"
+                    val realCompany = EnterprisePolicyManager.permitted(BuildConfig.IS_CORPORATE_MDM,
+                        verifiedCompanyAssignment, isOwner, EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED, BuildConfig.DEBUG)
+                    val releasePending = prefs.contains("pending_release_ack_cmd_id") ||
+                        liveStatus.optString("policy_tier").contains("RELEASE", ignoreCase = true)
+                    val result = org.json.JSONObject()
+                    // On a verified mode exit, only clear enterprise policies applied
+                    // by this admin. Never activate corporate policies on retail devices.
+                    if (BuildConfig.IS_CORPORATE_MDM && !companyManaged && isOwner &&
+                        liveStatus.optString("management_mode").isNotBlank()) {
+                        runCatching {
+                            val manager = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
+                            val admin = android.content.ComponentName(context, EmiguardDeviceAdminReceiver::class.java)
+                            EnterprisePolicyManager.clearBeforeRelease(context, manager, admin)
+                            CorporateRecoveryPolicy.clearOnVerifiedModeExit(context, loanId, manager, admin)
+                        }.onFailure { result.put("corporate_policy_cleanup", "UNVERIFIED") }
+                    }
+                    if (realCompany && !releasePending &&
+                        appliedState !in listOf("PARTIAL_RESTRICTED", "FULL_RESTRICTED") && !recoveryActive) {
+                        // Existing recovery/lock command states are not overridden by organization defaults.
+                        val policyEvidence = runCatching {
+                            EnterprisePolicyManager.reconcile(context, verifiedCompanyAssignment,
+                                repo.corporateEffectivePolicy(loanId, activeToken))
+                        }.getOrElse { org.json.JSONObject().put("status", "CONFIGURATION_UNVERIFIED") }
+                        result.put("dynamic_policy", policyEvidence)
+                    }
+                    if (realCompany && !releasePending &&
+                        CorporateRecoveryPolicy.activationAllowed(BuildConfig.IS_CORPORATE_MDM, verifiedCompanyAssignment,
+                            EmiguardFeatureFlags.REAL_RESTRICTIONS_ENABLED, isOwner,
+                            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R)) {
+                        val recoveryResult = runCatching {
+                            val approved = repo.corporateEnterpriseRecovery(loanId, activeToken)
+                            CorporateRecoveryPolicy.reconcileApprovedPolicy(context, loanId, true, approved)
+                        }.getOrElse { "CONFIGURATION_UNVERIFIED" }
+                        result.put("corporate_recovery_result", recoveryResult)
+                    }
+                    val observed = DeviceControlManager.probeCapabilities(context, verifiedCompanyAssignment)
+                    result.keys().forEach { key -> observed.put(key, result.get(key)) }
+                    repo.reportCapabilities(loanId, observed, activeToken)
                 }
 
                 currentStep = "poll_commands"

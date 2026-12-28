@@ -1,0 +1,83 @@
+name: EMIGuard Rust PostgreSQL backend CI
+
+on:
+  push:
+    branches: ["gpt"]
+    paths:
+      - "backend-rust/**"
+      - ".github/workflows/rust-backend-ci.yml"
+  pull_request:
+    paths:
+      - "backend-rust/**"
+      - ".github/workflows/rust-backend-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: contract_test
+          POSTGRES_PASSWORD: contract_test_only
+          POSTGRES_DB: emi_contract_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U contract_test -d emi_contract_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      EMI_TEST_DATABASE_URL: postgres://contract_test:contract_test_only@127.0.0.1:5432/emi_contract_test
+    defaults:
+      run:
+        working-directory: backend-rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply canonical migrations in a separate disposable PostgreSQL database
+        working-directory: .
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash backend-rust/tools/check-postgres-schema.sh "$POSTGRES_CONTAINER"
+      - name: Select Rust toolchain
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
+          rustup override set 1.88.0
+      - name: Resolve exact lockfile bootstrap
+        run: |
+          if [ ! -f Cargo.lock ]; then cargo generate-lockfile; fi
+          cargo fetch --locked
+      - name: Generate ephemeral cryptographic test fixture
+        run: |
+          set -euo pipefail
+          umask 077
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -pkeyopt rsa_keygen_pubexp:65537 -out "$RUNNER_TEMP/emi-contract-key.pem"
+          MODULUS="$(openssl rsa -in "$RUNNER_TEMP/emi-contract-key.pem" -noout -modulus | cut -d= -f2)"
+          python3 - "$MODULUS" "$RUNNER_TEMP/emi-contract-jwks.json" <<'PYTHON'
+          import base64,json,sys
+          b64=lambda x:base64.urlsafe_b64encode(x).decode().rstrip("=")
+          with open(sys.argv[2],"w") as f:
+              json.dump({"keys":[{"kty":"RSA","kid":"ci-test-key","use":"sig","alg":"RS256","n":b64(bytes.fromhex(sys.argv[1])),"e":"AQAB"}]},f)
+          PYTHON
+          echo "EMI_TEST_RSA_PEM=$RUNNER_TEMP/emi-contract-key.pem" >> "$GITHUB_ENV"
+          echo "EMI_TEST_JWKS=$RUNNER_TEMP/emi-contract-jwks.json" >> "$GITHUB_ENV"
+      - name: Format bootstrap source and run verified tests
+        run: |
+          cargo fmt --all
+          cargo test --locked --all-targets
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo build --locked --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emiguard-rust-source-lock-and-binary
+          path: |
+            backend-rust/Cargo.lock
+            backend-rust/src/
+            backend-rust/tests/
+            backend-rust/target/release/emiguard-backend
+          retention-days: 7

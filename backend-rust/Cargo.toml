@@ -1,0 +1,27 @@
+[package]
+name = "emiguard-backend"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[dependencies]
+axum = { version = "=0.8.9", features = ["ws"] }
+tokio = { version = "=1.48.0", features = ["macros", "rt-multi-thread", "net", "signal", "time", "sync"] }
+reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls", "stream", "json"] }
+sqlx = { version = "=0.8.6", default-features = false, features = ["postgres", "runtime-tokio-rustls"] }
+tokio-tungstenite = { version = "=0.28.0", features = ["rustls-tls-webpki-roots"] }
+futures-util = "=0.3.31"
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.145"
+tower-http = { version = "=0.6.11", features = ["cors"] }
+tracing = "=0.1.41"
+tracing-subscriber = { version = "=0.3.20", features = ["fmt"] }
+url = "=2.5.7"
+uuid = { version = "=1.18.1", features = ["serde"] }
+jsonwebtoken = { version = "=10.3.0", default-features = false, features = ["rust_crypto","use_pem"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

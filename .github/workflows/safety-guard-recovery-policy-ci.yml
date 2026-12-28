@@ -1,0 +1,50 @@
+name: Safety Guard corporate recovery policy CI
+
+on:
+  push:
+    branches: ["gpt"]
+    paths:
+      - "android-app/src/main/java/in/emiguard/portal/CorporateRecoveryPolicy.kt"
+      - "android-app/src/test/java/in/emiguard/portal/CorporateRecoveryPolicyTest.kt"
+      - "android-app/src/main/java/in/emiguard/portal/EnterprisePolicyManager.kt"
+      - "android-app/src/main/java/in/emiguard/portal/DeviceCapabilityInspector.kt"
+      - "android-app/src/test/java/in/emiguard/portal/EnterprisePolicyManagerTest.kt"
+      - "android-app/build.gradle"
+      - ".github/workflows/safety-guard-recovery-policy-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  corporate-recovery-policy:
+    if: github.ref == 'refs/heads/gpt'
+    runs-on: ubuntu-latest
+    env:
+      EMIGUARD_PROFILE: corporate_mdm
+      EMIGUARD_ENABLE_REAL_RESTRICTIONS: "false"
+      EMIGUARD_ANDROID_ENV: development
+      EMIGUARD_BACKEND_URL: https://ci-fixture.supabase.co
+      EMIGUARD_PUBLISHABLE_KEY: sb_publishable_ci_fixture_key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test corporate development variant with actual restrictions disabled
+        working-directory: android-app
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug lintDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: safety-guard-recovery-policy-test-and-lint
+          path: |
+            android-app/build/reports/tests/testDebugUnitTest/
+            android-app/build/test-results/testDebugUnitTest/
+            android-app/build/reports/lint-results-debug.html
+            android-app/build/reports/lint-results-debug.xml
+          retention-days: 7

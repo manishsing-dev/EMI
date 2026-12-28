@@ -1,0 +1,70 @@
+name: Safety Guard production artifacts
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  corporate-production:
+    runs-on: ubuntu-latest
+    env:
+      EMIGUARD_PRODUCTION_ORIGIN: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+      EMIGUARD_STAGING_BACKEND_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
+      EMIGUARD_BACKEND_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+      EMIGUARD_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_PRODUCTION_PUBLISHABLE_KEY || secrets.EMIGUARD_PRODUCTION_PUBLISHABLE_KEY }}
+      EMIGUARD_FIREBASE_APP_ID: ${{ vars.EMIGUARD_FIREBASE_APP_ID || secrets.EMIGUARD_FIREBASE_APP_ID }}
+      EMIGUARD_FIREBASE_API_KEY: ${{ vars.EMIGUARD_FIREBASE_API_KEY || secrets.EMIGUARD_FIREBASE_API_KEY }}
+      EMIGUARD_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_FIREBASE_PROJECT_ID || secrets.EMIGUARD_FIREBASE_PROJECT_ID }}
+      EMIGUARD_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_FIREBASE_SENDER_ID || secrets.EMIGUARD_FIREBASE_SENDER_ID }}
+      EMIGUARD_STAGING_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_PROJECT_ID }}
+      EMIGUARD_RESTORE_SIGNING_PUBLIC_KEY: ${{ vars.EMIGUARD_RESTORE_SIGNING_PUBLIC_KEY || secrets.EMIGUARD_RESTORE_SIGNING_PUBLIC_KEY }}
+      EMIGUARD_PROFILE: corporate_mdm
+      EMIGUARD_ENABLE_REAL_RESTRICTIONS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Check company production configuration
+        env:
+          EMIGUARD_KEYSTORE_BASE64_INPUT: ${{ secrets.EMIGUARD_KEYSTORE_BASE64 || secrets.EMIGUARD_KEYSTORE }}
+          EMIGUARD_STORE_PASSWORD: ${{ secrets.EMIGUARD_STORE_PASSWORD }}
+          EMIGUARD_KEY_ALIAS: ${{ secrets.EMIGUARD_KEY_ALIAS }}
+          EMIGUARD_KEY_PASSWORD: ${{ secrets.EMIGUARD_KEY_PASSWORD }}
+        run: |
+          node scripts/validate-android-production-env.mjs customer
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 25 --output /dev/null \
+            --header "apikey: $EMIGUARD_PUBLISHABLE_KEY" "${EMIGUARD_BACKEND_URL%/}/auth/v1/settings"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile, test and sign corporate production APK and AAB
+        env:
+          EMIGUARD_KEYSTORE_BASE64_INPUT: ${{ secrets.EMIGUARD_KEYSTORE_BASE64 || secrets.EMIGUARD_KEYSTORE }}
+          EMIGUARD_STORE_PASSWORD: ${{ secrets.EMIGUARD_STORE_PASSWORD }}
+          EMIGUARD_KEY_ALIAS: ${{ secrets.EMIGUARD_KEY_ALIAS }}
+          EMIGUARD_KEY_PASSWORD: ${{ secrets.EMIGUARD_KEY_PASSWORD }}
+          EXPECTED_SIGNER: ${{ vars.EMIGUARD_APK_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export EMIGUARD_KEYSTORE="$RUNNER_TEMP/corporate-production.jks"
+          trap 'rm -f -- "$EMIGUARD_KEYSTORE"' EXIT
+          printf '%s' "$EMIGUARD_KEYSTORE_BASE64_INPUT" | base64 --decode > "$EMIGUARD_KEYSTORE"
+          pushd android-app
+          chmod +x gradlew
+          ./gradlew testCorporateProductionReleaseUnitTest lintCorporateProductionRelease assembleCorporateProductionRelease bundleCorporateProductionRelease --stacktrace
+          popd
+          mkdir -p dist-android
+          cp android-app/build/outputs/apk/corporateProductionRelease/*.apk dist-android/SafetyGuard-production.apk
+          cp android-app/build/outputs/bundle/corporateProductionRelease/*.aab dist-android/SafetyGuard-production.aab
+          bash scripts/verify-android-release-artifact.sh dist-android/SafetyGuard-production.apk dist-android/SafetyGuard-production.aab in.emiguard.portal "$EXPECTED_SIGNER" > dist-android/production-verification.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SafetyGuard-Corporate-Production
+          path: |
+            dist-android/SafetyGuard-production.apk
+            dist-android/SafetyGuard-production.aab
+            dist-android/production-verification.txt
+          retention-days: 7
