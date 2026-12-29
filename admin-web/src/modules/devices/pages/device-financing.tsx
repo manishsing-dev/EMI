@@ -1,5 +1,6 @@
 import { configuredBackendOrigin } from "../../../shared/lib/backend-config";
 import { RestorePanel } from "./restoration";
+import { CorporateFleetPermissionReview } from "../../corporate/components/CorporateFleetPermissionReview";
 import { CommandHistory } from "./command-history";
 import { connect as connectHosted } from "../../../shared/lib/hosted";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -254,21 +255,7 @@ function DeviceDetailsPresentation({ sheet, open, close, children }: { sheet: bo
   return sheet ? <BottomSheet open={open} onClose={close} title="Device actions" className="device-action-sheet">{children}</BottomSheet> : <>{children}</>;
 }
 
-export function DeviceFinancing({
-  initialLoan = "",
-  embedded = false,
-  compact = false,
-  focusRelease = false,
-  revision,
-  workspace,
-  loans,
-  today,
-  branch,
-  search,
-  onOpenAgreement,
-  onOpenFullControls,
-  onOpenReleaseWizard,
-}: {
+type DeviceFinancingProps = {
   initialLoan?: string;
   embedded?: boolean;
   compact?: boolean;
@@ -282,7 +269,28 @@ export function DeviceFinancing({
   onOpenAgreement: (loan: Row) => void;
   onOpenFullControls?: () => void;
   onOpenReleaseWizard?: () => void;
-}) {
+};
+
+export function DeviceFinancing(props: DeviceFinancingProps) {
+  const scope = JSON.stringify([props.workspace.shop, props.workspace.user, props.workspace.role, props.branch]);
+  return <ScopedDeviceFinancing key={scope} {...props} />;
+}
+
+function ScopedDeviceFinancing({
+  initialLoan = "",
+  embedded = false,
+  compact = false,
+  focusRelease = false,
+  revision,
+  workspace,
+  loans,
+  today,
+  branch,
+  search,
+  onOpenAgreement,
+  onOpenFullControls,
+  onOpenReleaseWizard,
+}: DeviceFinancingProps) {
   const fullMode = !embedded && !compact;
   type DeviceWorkspaceTab = "fleet" | "provisioning" | "compliance";
   const [workspaceTab, setWorkspaceTab] = useState<DeviceWorkspaceTab>("fleet");
@@ -1566,6 +1574,15 @@ export function DeviceFinancing({
           )}
 
           <p className="location-empty-note">Background location sharing is disabled.</p>
+
+          {owner && api?.permissionReview && shopCorporateMdm && !focusRelease && (
+            <CorporateFleetPermissionReview
+              shop={workspace.shop}
+              loan={selected.loan}
+              load={api.permissionReview}
+              released={selected.compliance_state === "RELEASED_COMPLETED" || selected.dpc_status?.enrollment_mode === "released"}
+            />
+          )}
 
           <details className="device-more-details">
             <summary>Integration diagnostics</summary>

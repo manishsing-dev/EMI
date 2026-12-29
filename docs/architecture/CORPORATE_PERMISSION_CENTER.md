@@ -11,3 +11,11 @@ Local verification:
 - `node tests/corporate-permission-browser.mjs` (requires installed Playwright Chromium or `EMI_CHROMIUM_PATH`): actual asset details component, synthetic isolated HTTP fixture, fresh/stale/failed/released, mobile and desktop widths. No external network or command RPC. Not a real-device or production backend test.
 
 No physical reset, FRP enablement, live device, client data, migration or deployment performed.
+
+## Fleet workspace integration
+
+The company owner now reaches the same permission evidence directly inside the existing Devices / fleet detail (including its mobile drawer), using **Review permissions**. The separate corporate detail component remains available; no command controls are added to the evidence view.
+
+- Only show the review for a server-reported corporate management mode, owner-scoped authenticated workspace and selected asset. The data loader uses that workspace's existing authenticated client, not a new sign-in or privileged key. Request only listed capability columns with both company and asset filters, plus the existing owner-only recovery status RPC. Reject mismatched scope; return only readiness fields, never recovery account identifiers, coordinates, or employee data. Read-only RPC/data contracts remain PostgreSQL/PostgREST compatible.
+- The fleet component and review state are scoped to the selected identity/company/role/branch and asset. Switching scope or closing the review discards its state and cancels in-flight reads. Refreshes are explicit or every 30 seconds while visible; unavailable reports fail closed independently. Neither a grant, reset-policy report nor heartbeat establishes hardware reset resistance.
+- Local Chromium actual Devices component fixture: desktop and 375px mobile drawer, on-demand reads, delayed prior-company response, role and retail transitions, mismatched response, failed refresh and no mutation RPC; verified all requests limited to the synthetic loopback endpoint. The PGlite migration fixture verifies authenticated owner projection, foreign-company denial, AAL1 recovery denial and anonymous denial. No database migration or live backend was accessed.

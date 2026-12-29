@@ -152,6 +152,39 @@ set demo.uid='${platformAdmin}';`,
       assert.equal(evidence.corporate_recovery_readiness, "API_UNAVAILABLE");
       assert.equal(evidence.protection_probe_status.frp_policy_active, "UNAVAILABLE");
 
+      await phase.test("Read-only permission review uses scoped authenticated capability and recovery evidence", async () => {
+        const read = (shop: string) => q(
+          "select shop,loan,verified_at,device_owner_active,ring_notifications_enabled,background_sync_ready from public.device_capabilities where shop=$1 and loan=$2",
+          [shop, loanId],
+        );
+        const recoveryStatus = () => q(
+          "select public.corporate_enterprise_recovery_status($1,$2) as result",
+          [shopA, loanId],
+        );
+        try {
+          await db.exec(`set demo.uid='${corpOwnerA}'; set test.aal='aal2'; set role authenticated`);
+          const rows = await read(shopA);
+          assert.equal(rows.length, 1);
+          assert.equal(rows[0].device_owner_active, true);
+          assert.equal(rows[0].ring_notifications_enabled, false);
+          assert.ok(rows[0].verified_at);
+          assert.deepEqual(await read(shopB), []);
+          const [{result}] = await recoveryStatus();
+          assert.equal(result.state, "not_configured");
+          assert.equal("account_ids" in result, false);
+          await db.exec("set test.aal='aal1'");
+          await assert.rejects(recoveryStatus(), {code:"42501"});
+          await db.exec(`set demo.uid='${corpOwnerB}'; set test.aal='aal2'`);
+          assert.deepEqual(await read(shopA), []);
+          await assert.rejects(recoveryStatus(), {code:"42501"});
+          await db.exec("reset role; set role anon");
+          await assert.rejects(read(shopA), {code:"42501"});
+          await assert.rejects(recoveryStatus(), {code:"42501"});
+        } finally {
+          await db.exec(`reset role; set demo.uid='${corpOwnerA}'; set test.aal='aal2'`);
+        }
+      });
+
       await phase.test("Corporate enterprise recovery requires assignment, notice, separate owner approval and device credential", async () => {
         const recoveryIds = ["100000000000000000001", "200000000000000000002"];
         const secondOwner = "30000000-0000-4000-8000-000000000010";
