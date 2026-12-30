@@ -1,7 +1,7 @@
 {
   "schema": "emiguard-rpc-catalog-v1",
   "source": "canonical SQL migration lineage",
-  "migration_count": 98,
+  "migration_count": 99,
   "entries": [
     {"domain":"compliance","name":"export_compliance_audit","roles":["authenticated"],"args":[{"name":"p_shop","type":"uuid","optional":false}],"returns_set":false,"returns_record":false,"return_type":"jsonb","native_candidate":true},
     {"domain":"compliance","name":"security_incident_index","roles":["authenticated"],"args":[{"name":"p_shop","type":"uuid","optional":false},{"name":"p_kind","type":"text","optional":false},{"name":"p_sale","type":"uuid","optional":false},{"name":"p_offset","type":"integer","optional":false}],"returns_set":false,"returns_record":false,"return_type":"jsonb","native_candidate":true},
