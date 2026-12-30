@@ -59,15 +59,29 @@ set test.aal='aal2'; set demo.uid='${owner}';`);
   for(let i=0;i<patterns.length;i++) assert.deepEqual(await page(a.id,...patterns[i]),baseline[i],JSON.stringify(patterns[i]));
   const newStart=performance.now();for(let i=0;i<20;i++)await page(a.id,'','all','TAG-02500');const newMs=performance.now()-newStart;
   console.log(`Synthetic inventory 10,000 total assets; 20 mid-page reads baseline ${oldMs.toFixed(1)}ms, bounded ${newMs.toFixed(1)}ms (PGlite, not production SLA)`);
+  // The existing compliance RPC is the only authority for page and filter scope.
+  const report=(company:string,after:string|null=null,exceptions=false)=>query(
+   'select * from public.corporate_compliance_page($1,$2,$3)',[company,after,exceptions]);
+  const report1=await report(a.id);
+  assert.equal(report1.length,51);
+  assert.equal(report1[0].asset_tag,'TAG-00001');
+  assert.equal(report1[49].asset_tag,'TAG-00050');
+  assert.equal((await report(a.id,report1[49].asset_tag))[0].asset_tag,'TAG-00051');
+  assert.equal((await report(a.id,'TAG-04990')).length,10);
+  assert.equal((await report(a.id,'TAG-05000')).length,0);
+  assert.equal((await report(a.id,null,true)).length,51);
+  assert.equal(report1.some(r=>'employee_code' in r),false);
+  await assert.rejects(report(b.id),{code:'42501'});
   await assert.rejects(page(b.id),{code:'42501'});
   await assert.rejects(page(a.id,'','all','x'.repeat(101)),{code:'22023'});
-  await db.exec("set test.aal='aal1'");await assert.rejects(page(a.id),{code:'42501'});
+  await db.exec("set test.aal='aal1'");await assert.rejects(page(a.id),{code:'42501'});await assert.rejects(report(a.id),{code:'42501'});
   await db.exec("reset role; set test.aal='aal2'");
   await query("update corporate_private.memberships set role='it_admin' where company_id=$1 and actor_id=$2",[a.id,owner]);
   await db.exec('set role authenticated');
+  await assert.rejects(report(a.id),{code:'42501'});
   const redacted=await page(a.id);
   assert.equal(redacted.assets[1].assigned,true);assert.equal(redacted.assets[1].employee_code,null);
   assert.equal((await page(a.id,'PRIVATE-CODE')).assets.length,0);
-  await db.exec("reset role; set role anon");await assert.rejects(page(a.id),{code:'42501'});
+  await db.exec("reset role; set role anon");await assert.rejects(page(a.id),{code:'42501'});await assert.rejects(report(a.id),{code:'42501'});
  }finally{await db.close()}
 });
