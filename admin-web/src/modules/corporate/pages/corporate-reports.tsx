@@ -171,74 +171,7 @@ export function AllocationEditor({ client, company }: Props) {
 
 export { ComplianceReport } from "../components/ComplianceReport";
 
-type Entry = {
-  employee_code: string;
-  assigned_at: string;
-  returned_at: string | null;
-};
-
-export function AssetHistory({
-  client,
-  company,
-  asset,
-  revision,
-}: Props & { asset: string; revision: number }) {
-  const [open, setOpen] = useState(false);
-  const [entries, setEntries] = useState<Entry[] | null>(null);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    let current = true;
-    setEntries(null);
-    setError(false);
-    void (async () => {
-      const result = await client.rpc("corporate_saas_asset_history", {
-        p_company: company,
-        p_asset: asset,
-      });
-      if (current) {
-        setEntries(result.data);
-        setError(!!result.error);
-      }
-    })();
-    return () => {
-      current = false;
-    };
-  }, [client, company, asset, open, revision]);
-
-  return (
-    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Recent assignments</summary>
-      {error ? (
-        <span className="ds-caption">History unavailable.</span>
-      ) : !entries ? (
-        <span className="ds-caption">Loading…</span>
-      ) : !entries.length ? (
-        <span className="ds-caption">No assignments.</span>
-      ) : (
-        <ol className="corp-history-list">
-          {entries.map((e) => (
-            <li key={e.assigned_at}>
-              <code className="ds-mono">{e.employee_code}</code> ·{" "}
-              <span className="ds-numeric">
-                {new Date(e.assigned_at).toLocaleString("en-IN")}
-              </span>{" "}
-              –{" "}
-              {e.returned_at ? (
-                <span className="ds-numeric">
-                  {new Date(e.returned_at).toLocaleString("en-IN")}
-                </span>
-              ) : (
-                <Badge tone="success">Current</Badge>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-    </details>
-  );
-}
+export { AssetHistory } from "../components/AssetHistory";
 
 type ReportArchive = {
   schedule: { cadence: string; next_run: string | null } | null;

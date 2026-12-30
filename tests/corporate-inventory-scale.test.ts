@@ -4,6 +4,7 @@ import { readdirSync,readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { bootstrap } from '../admin-web/src/modules/data/lib/demo.ts';
+import { parseAssignmentHistory } from '../admin-web/src/modules/corporate/lib/asset-history.ts';
 
 test('bounded inventory candidates preserve pagination, filtering, and tenant/role isolation',async()=>{
  const db=new PGlite({extensions:{pgcrypto}});
@@ -74,14 +75,26 @@ set test.aal='aal2'; set demo.uid='${owner}';`);
   await assert.rejects(report(b.id),{code:'42501'});
   await assert.rejects(page(b.id),{code:'42501'});
   await assert.rejects(page(a.id,'','all','x'.repeat(101)),{code:'22023'});
+  const asset=baseline[0].assets[1].id;
+  await db.exec('reset role');
+  await query("insert into public.corporate_asset_assignments(company_id,asset_id,employee_id,assigned_at,assigned_by,returned_at,returned_by) select $1,$2,$3,now()-g*interval '1 day',$4,now()-g*interval '1 day'+interval '1 hour',$4 from generate_series(1,55) g",[a.id,asset,employee.id,owner]);
+  await db.exec('set role authenticated');
+  const history=(company:string,assetId:string)=>query('select * from public.corporate_saas_asset_history($1,$2)',[company,assetId]);
+  const boundedHistory=parseAssignmentHistory(JSON.parse(JSON.stringify(await history(a.id,asset))));
+  assert.equal(boundedHistory.length,50);assert.equal(boundedHistory[0].returned_at,null);
+  assert.ok(boundedHistory.every(e=>e.employee_code==='PRIVATE-CODE'));
+  await assert.rejects(history(b.id,asset),{code:'42501'});
+  assert.deepEqual(await history(a.id,'10000000-0000-4000-8000-000000000099'),[]);
+  await db.exec("set test.aal='aal1'");await assert.rejects(history(a.id,asset),{code:'42501'});
   await db.exec("set test.aal='aal1'");await assert.rejects(page(a.id),{code:'42501'});await assert.rejects(report(a.id),{code:'42501'});
   await db.exec("reset role; set test.aal='aal2'");
   await query("update corporate_private.memberships set role='it_admin' where company_id=$1 and actor_id=$2",[a.id,owner]);
   await db.exec('set role authenticated');
   await assert.rejects(report(a.id),{code:'42501'});
+  await assert.rejects(history(a.id,asset),{code:'42501'});
   const redacted=await page(a.id);
   assert.equal(redacted.assets[1].assigned,true);assert.equal(redacted.assets[1].employee_code,null);
   assert.equal((await page(a.id,'PRIVATE-CODE')).assets.length,0);
-  await db.exec("reset role; set role anon");await assert.rejects(page(a.id),{code:'42501'});await assert.rejects(report(a.id),{code:'42501'});
+  await db.exec("reset role; set role anon");await assert.rejects(page(a.id),{code:'42501'});await assert.rejects(report(a.id),{code:'42501'});await assert.rejects(history(a.id,asset),{code:'42501'});
  }finally{await db.close()}
 });
