@@ -94,7 +94,7 @@ internal fun AdminWorkspace(
     onSignOut: () -> Unit,
 ) {
     val shop = state.selected ?: return
-    val workspace = state.workspace?.takeIf { it.shop.id == shop.id && it.shop.branch == shop.branch && it.shop.role == shop.role }
+    val workspace = state.authorizedWorkspace()
     val tokens = adminTokens()
     val owner = shop.branch == null && shop.role == "owner"
     val retail = shop.branch == null && shop.role in setOf("owner", "cashier")
@@ -180,13 +180,20 @@ internal fun AdminWorkspace(
                     Column(Modifier.weight(1f)) {
                         Text(when { agreement != null -> "Agreement"; selectedCustomer != null -> "Customer"; else -> section.title },
                             style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-                        Text(shop.name + (shop.branch?.let { " · Branch workspace" } ?: ""), style = MaterialTheme.typography.bodySmall,
+                        Text(shop.name, style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(shop.scopeLabel(), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = onRefresh, enabled = !state.busy, modifier = Modifier.size(48.dp)) {
                         Box(Modifier.semantics { contentDescription = "Refresh workspace" }) {
                             AdminIcon(AdminIconKind.REFRESH, MaterialTheme.colorScheme.onSurface, 22.dp)
                         }
+                    }
+                }
+                if (agreement == null && selectedCustomer == null) {
+                    TextButton(onClick = onChangeShop, enabled = !state.busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Switch company or branch")
                     }
                 }
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -247,7 +254,7 @@ internal fun AdminWorkspace(
                     return@LazyColumn
                 }
                 state.updated?.let { stamp ->
-                    item("updated") { Text("Last refreshed: ${stamp.toString()}", style = MaterialTheme.typography.labelSmall,
+                    item("updated") { Text("Last successful refresh: ${stamp.toString()}", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 if (agreement != null && canSeeAgreements) {
@@ -365,7 +372,7 @@ internal fun AdminWorkspace(
                                     .padding(AdminSpacing.xl), verticalArrangement = Arrangement.spacedBy(AdminSpacing.sm)) {
                                     Text("Workspace", color = tokens.commandMuted, style = MaterialTheme.typography.labelLarge)
                                     Text(shop.name, color = tokens.onCommandHeader, style = MaterialTheme.typography.headlineMedium)
-                                    Text("${shop.role.replace('_', ' ')} access", color = tokens.onCommandHeader, style = MaterialTheme.typography.bodyMedium)
+                                    Text(shop.scopeLabel(), color = tokens.onCommandHeader, style = MaterialTheme.typography.bodyMedium)
                                     if (canSeeAgreements) {
                                         Text("Outstanding · loaded records", color = tokens.commandMuted)
                                         Text(money(agreements.filterNot { it.closed }.sumOf { it.balance }), color = tokens.onCommandHeader, style = MaterialTheme.typography.headlineLarge)
@@ -846,7 +853,7 @@ private fun AccountActions(shop: Shop, appearance: AdminAppearance, onAppearance
     WorkspaceCard {
         WorkspaceHeading("Settings & account")
         DetailLine("Workspace", shop.name)
-        DetailLine("Role", shop.role.replace('_', ' '))
+        DetailLine("Access scope", shop.scopeLabel())
         Text("Appearance", style = MaterialTheme.typography.titleSmall)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(AdminSpacing.sm)) {
             AdminAppearance.entries.forEach { option ->
