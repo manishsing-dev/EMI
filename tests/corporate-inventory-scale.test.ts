@@ -6,6 +6,7 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { bootstrap } from '../admin-web/src/modules/data/lib/demo.ts';
 import { parseAssignmentHistory } from '../admin-web/src/modules/corporate/lib/asset-history.ts';
 import {parseFleetArchive} from '../admin-web/src/modules/corporate/lib/fleet-archive.ts';
+import {parseSeatRequests} from '../admin-web/src/modules/corporate/lib/seat-requests.ts';
 import {parseAllocationPage} from '../admin-web/src/modules/corporate/lib/license-allocation.ts';
 
 test('bounded inventory candidates preserve pagination, filtering, and tenant/role isolation',async()=>{
@@ -127,6 +128,20 @@ set test.aal='aal2'; set demo.uid='${owner}';`);
   await assert.rejects(adjust(a.id,alloc[0].id,alloc[0].revision),{code:'40001'});
 
   await db.exec("set test.aal='aal1'");await assert.rejects(allocations(a.id),{code:'42501'});await db.exec("reset role; set role anon");await assert.rejects(allocations(a.id),{code:'42501'});
+
+  // Existing seat request read contract: bounded company history, pending-only platform review.
+  await db.exec("reset role; set test.aal='aal2'");
+  await query("update corporate_private.memberships set role='company_owner' where company_id=$1 and actor_id=$2",[a.id,owner]);
+  await query("insert into corporate_private.seat_requests(company_id,requested_by,seats,reason,state,response,created_at) select $1,$2,20,'Synthetic old request','declined','Synthetic review',now()-g*interval '1 day' from generate_series(1,55) g",[a.id,owner]);
+  await query("insert into corporate_private.seat_requests(company_id,requested_by,seats,reason) values($1,$2,30,'Synthetic pending A'),($3,$4,40,'Synthetic pending B')",[a.id,owner,b.id,other]);
+  const requests=(company:string|null)=>query("select * from public.corporate_seat_requests($1)",[company]);
+  await db.exec(`set demo.uid='${owner}'; set role authenticated`);
+  const reqs=parseSeatRequests(await requests(a.id),a.id);assert.equal(reqs.length,50);assert.equal(reqs[0].state,'pending');
+  await assert.rejects(requests(b.id),{code:'42501'});await assert.rejects(requests(null),{code:'42501'});
+  await db.exec(`reset role; set demo.uid='${platform}'; set role authenticated`);
+  const pending=parseSeatRequests(await requests(null));assert.equal(pending.length,2);assert.ok(pending.every(r=>r.state==='pending'));
+  await db.exec("set test.aal='aal1'");await assert.rejects(requests(null),{code:'42501'});
+  await db.exec("reset role; set role anon");await assert.rejects(requests(null),{code:'42501'});
 
  }finally{await db.close()}
 });
