@@ -1,3 +1,4 @@
+import { loadCorporatePermissionReview } from "../../modules/corporate/lib/fleet-permission-review";
 import { configuredBackend } from "./backend-config";
 import { watchShop } from "./realtime";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -872,6 +873,9 @@ export function hosted(
     deviceFinancing:
       m.role === "owner" || m.role === "cashier"
         ? {
+            permissionReview: m.role === "owner"
+              ? (loan, signal) => loadCorporatePermissionReview(client, shop, loan, signal)
+              : undefined,
             restore:m.role==="owner"?async (loan,reason)=>{
               const {data,error}=await client.rpc("restoration_console",{p_shop:shop,p_loan:loan,p_reason:reason??null});
               if(error)throw new Error(error.message);

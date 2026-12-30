@@ -32,3 +32,16 @@ test("Rust native RPC catalog derives from the current SQL lineage and covers cl
   assert.ok(serviceFunctions.length>0);
   assert.ok(serviceFunctions.every((e: {native_candidate: boolean})=>!e.native_candidate));
 });
+
+test("Rust readiness checks the typed corporate fleet permission projection", () => {
+  const frontend = readFileSync("admin-web/src/modules/corporate/lib/fleet-permission-review.ts", "utf8");
+  const rust = readFileSync("backend-rust/src/database.rs", "utf8");
+  const fields = frontend.match(/const fields = "([^"]+)"/)?.[1].split(",") ?? [];
+  const block = rust.match(/const REQUIRED_CAPABILITY_COLUMNS:[\s\S]*?= &\[([\s\S]*?)\];/)?.[1] ?? "";
+  const typed = [...block.matchAll(/\("([^"]+)", "([^"]+)"\)/g)].map(m=>[m[1],m[2]]);
+  assert.ok(fields.length>10);
+  assert.deepEqual(typed.map(t=>t[0]), fields);
+  assert.deepEqual(typed.slice(0,3).map(t=>t[1]), ["uuid","uuid","timestamp with time zone"]);
+  assert.ok(typed.slice(3).every(t=>t[1]==="boolean"));
+  assert.ok(rust.includes("public.corporate_enterprise_recovery_status(uuid,uuid)"));
+});

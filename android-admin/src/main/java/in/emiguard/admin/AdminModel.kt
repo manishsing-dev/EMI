@@ -31,6 +31,7 @@ internal data class AdminState(
     val events: Pair<String, List<DeviceEvent>>? = null,
     val release: Pair<String, ReleaseState>? = null,
     val invite: AdminInvite? = null,
+    val corporateOverview: AdminCorporateEvidence? = null,
 )
 
 internal class AdminModel(application: Application) : AndroidViewModel(application) {
@@ -99,33 +100,60 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     private suspend fun loadShops() {
         quotedSale = null
         clearInvite()
-        mutable.update { it.copy(selected = null, workspace = null, updated = null, shops = emptyList(), receipt = null, quote = null, created = null, staff = null, checkIn = null, events = null, release = null) }
+        mutable.update { it.withoutWorkspace(shops = emptyList()) }
         val shops = withActive { current -> withContext(Dispatchers.IO) { api.shops(current) } }
         mutable.update { it.copy(shops = shops) }
     }
 
     fun select(shop: Shop) = run {
-        check(state.value.shops.any { it == shop })
+        check(adminWorkspaceChoices(state.value.shops).choices.any { it == shop })
         quotedSale = null
         clearInvite()
-        mutable.update { it.copy(selected = shop, workspace = null, updated = null, receipt = null, quote = null, created = null, staff = null, checkIn = null, events = null, release = null) }
+        mutable.update { it.withoutWorkspace(selected = shop) }
         refreshWorkspace(shop, 0)
     }
 
     fun refresh(page: Int? = null) = run {
         val current = state.value
-        refreshWorkspace(checkNotNull(current.selected), page ?: current.workspace?.page ?: 0)
+        refreshWorkspace(checkNotNull(current.selected), page ?: current.authorizedWorkspace()?.page ?: 0)
     }
 
     private suspend fun refreshWorkspace(shop: Shop, page: Int) {
-        val workspace = withActive { current -> withContext(Dispatchers.IO) { api.workspace(current, shop, page) } }
-        mutable.update { it.copy(workspace = workspace, updated = Instant.now()) }
+        mutable.update { it.copy(corporateOverview = null) }
+        val workspace = try {
+            withActive { current -> withContext(Dispatchers.IO) { api.workspace(current, shop, page) } }
+        } catch (error: BackendError) {
+            // A denied workspace refresh must not leave the prior company snapshot on screen.
+            if (isWorkspaceAccessDenied(error) && state.value.selected?.scope == shop.scope) {
+                quotedSale = null
+                clearInvite()
+                mutable.update { current ->
+                    if (current.selected?.scope == shop.scope) current.withoutWorkspace(shops = emptyList()) else current
+                }
+            }
+            throw error
+        }
+        check(workspace.shop.scope == shop.scope)
+        mutable.update { current ->
+            if (current.selected?.scope == shop.scope) current.copy(workspace = workspace, updated = Instant.now()) else current
+        }
+    }
+
+    fun loadCorporateOverview() = run {
+        val shop = checkNotNull(state.value.authorizedWorkspace()?.shop)
+        check(shop.canReviewCorporateOverview())
+        mutable.update { it.copy(corporateOverview = null) }
+        val overview = withActive { session -> withContext(Dispatchers.IO) { api.corporateOverview(session, shop) } }
+        mutable.update { current ->
+            if (current.selected == shop && current.authorizedWorkspace() != null && overview.scope == shop.scope)
+                current.copy(corporateOverview = AdminCorporateEvidence(overview, Instant.now())) else current
+        }
     }
 
     fun cash(agreement: Agreement, amount: Long, reference: String) = payment(agreement, amount, "cash", reference)
 
     fun payment(agreement: Agreement, amount: Long, mode: String, reference: String) = run {
-        val workspace = checkNotNull(state.value.workspace)
+        val workspace = checkNotNull(state.value.authorizedWorkspace())
         val target = workspace.agreements.singleOrNull { it.id == agreement.id }
         check(workspace.collect && target != null && !target.onHold && !target.closed &&
             amount > 0 && amount <= target.balance && reference.trim().length >= 3)
@@ -146,14 +174,14 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun retailPayment(sale: RetailSale, amount: Long, mode: String, reference: String) = run {
-        val workspace = checkNotNull(state.value.workspace)
+        val workspace = checkNotNull(state.value.authorizedWorkspace())
         val target = checkNotNull(workspace.retailSales.singleOrNull { it.id == sale.id })
         check(canPostRetailPayment(workspace.shop, target, amount, mode, reference))
         recordRetailPayment(workspace, target, amount, mode, reference)
     }
 
     fun reverseRetailPayment(sale: RetailSale, receipt: RetailReceipt, reference: String, reason: String) = run {
-        val workspace = checkNotNull(state.value.workspace)
+        val workspace = checkNotNull(state.value.authorizedWorkspace())
         val target = checkNotNull(workspace.retailSales.singleOrNull { it.id == sale.id })
         check(canReverseRetailPayment(workspace.shop, target, receipt, workspace.retailReceipts))
         check(reference.trim().length in 3..100 && reason.trim().length in 3..500)
@@ -204,7 +232,7 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
 
     fun createSale(sale: Sale) = run {
         val shop = checkNotNull(state.value.selected)
-        val workspace = checkNotNull(state.value.workspace)
+        val workspace = checkNotNull(state.value.authorizedWorkspace())
         check(shop.branch == null && shop.role == "owner" && shop.inventoryEnabled && state.value.quote?.isNotEmpty() == true)
         check(quotedSale == sale)
         check(workspace.devices.any { it.id == sale.device.id && !it.sold && !it.archived })
@@ -231,7 +259,7 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
 
     fun registerInventory(item: InventoryRegistration) = run {
         val shop = checkNotNull(state.value.selected)
-        val workspace = checkNotNull(state.value.workspace)
+        val workspace = checkNotNull(state.value.authorizedWorkspace())
         check(shop.branch == null && shop.role in setOf("owner", "clerk") && shop.inventoryEnabled && workspace.canSeeInventory)
         check(item.branch in shop.branches)
         withActive { current -> withContext(Dispatchers.IO) { api.registerInventory(current, shop, item) } }
@@ -252,7 +280,7 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     fun archive(customer: Customer, reason: String) = run {
         val shop = checkNotNull(state.value.selected)
         check(shop.branch == null && shop.role == "owner")
-        check(reason.trim().length >= 3 && state.value.workspace?.customers?.any { it.id == customer.id && it.archived == customer.archived } == true)
+        check(reason.trim().length >= 3 && state.value.authorizedWorkspace()?.customers?.any { it.id == customer.id && it.archived == customer.archived } == true)
         withActive { current -> withContext(Dispatchers.IO) { api.archive(current, shop, customer, reason.trim()) } }
         mutable.update { it.copy(notice = if (customer.archived) "Customer restored." else "Customer archived.") }
         refreshWorkspace(shop, 0)
@@ -277,7 +305,7 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun openDispute(agreement: Agreement, reason: String) = run {
-        val workspace = checkNotNull(state.value.workspace)
+        val workspace = checkNotNull(state.value.authorizedWorkspace())
         val shop = workspace.shop
         val target = workspace.agreements.singleOrNull { it.id == agreement.id }
         check(shop.branch == null && shop.role == "owner" && target != null && reason.trim().length in 1..2000)
@@ -287,7 +315,7 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun resolveDispute(dispute: AdminDispute, resolution: String) = run {
-        val workspace = checkNotNull(state.value.workspace)
+        val workspace = checkNotNull(state.value.authorizedWorkspace())
         val shop = workspace.shop
         val target = workspace.disputes.singleOrNull { it.id == dispute.id && it.resolution.isBlank() }
         check(shop.branch == null && shop.role == "owner" && target != null && resolution.trim().length in 1..2000)
@@ -299,7 +327,7 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     fun events(agreement: Agreement) = run {
         val shop = checkNotNull(state.value.selected)
         check(shop.branch == null && shop.role in setOf("owner", "cashier"))
-        check(state.value.workspace?.agreements?.any { it.id == agreement.id } == true)
+        check(state.value.authorizedWorkspace()?.agreements?.any { it.id == agreement.id } == true)
         mutable.update { it.copy(checkIn = null, events = null, release = null) }
         val rows = withActive { current -> withContext(Dispatchers.IO) { api.deviceEvents(current, shop, agreement) } }
         mutable.update { if (it.selected == shop) it.copy(events = agreement.id to rows) else it }
@@ -327,7 +355,7 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
 
     fun issueInvite(agreement: Agreement, kind: AdminInviteKind) = run {
         val shop = checkNotNull(state.value.selected)
-        val current = state.value.workspace?.agreements?.singleOrNull { it.id == agreement.id }
+        val current = state.value.authorizedWorkspace()?.agreements?.singleOrNull { it.id == agreement.id }
         check(shop.branch == null && shop.role == "owner" && current != null && !current.closed)
         check(kind != AdminInviteKind.DEVICE || current.release != "confirmed")
         clearInvite()
@@ -343,7 +371,7 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
         if (inviteEpoch == epoch && state.value.selected == shop) {
             mutable.update { it.copy(invite = issued) }
         }
-        refreshWorkspace(shop, state.value.workspace?.page ?: 0)
+        refreshWorkspace(shop, state.value.authorizedWorkspace()?.page ?: 0)
     }
 
     fun logout() = run {

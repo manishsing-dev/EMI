@@ -632,6 +632,7 @@ export type Workspace = {
     ) => Promise<{ session_id: string; loan_id: string; device_id: string; note: string }>;
   };
   deviceFinancing?: {
+    permissionReview?: import("../../modules/corporate/lib/fleet-permission-review").LoadCorporatePermissionReview;
     restore?: import("../../modules/devices/pages/restoration").RestoreApi;
     commandHistory: (loan: string) => Promise<import("../../modules/devices/pages/command-history").Delivery[]>;
     overview: () => Promise<DeviceFinancingRow[]>;

@@ -812,3 +812,16 @@
 .mdm-tab-toolbar .ds-tabs::-webkit-scrollbar {
   display: none;
 }
+
+/* Read-only permission evidence: compact, responsive, and token driven. */
+.permission-center { display: grid; gap: var(--space-4); min-width: 0; }
+.permission-center .mdm-card-head { flex-wrap: wrap; }
+.permission-group { min-width: 0; }
+.permission-group h4 { margin: 0 0 var(--space-1); color: var(--text-primary); }
+.permission-group > p { margin: 0 0 var(--space-2); }
+.permission-list { list-style: none; padding: 0; margin: 0; border: var(--border-width) solid var(--border-default); border-radius: var(--radius-md); }
+.permission-row { display: flex; align-items: flex-start; justify-content: space-between; padding: var(--space-3); gap: var(--space-3); flex-wrap: wrap; }
+.permission-row + .permission-row { border-block-start: var(--border-width) solid var(--border-default); }
+.permission-row > div { flex: 1 1 16rem; min-width: 0; }
+.permission-row p { margin: var(--space-1) 0 0; color: var(--text-muted); font-size: var(--type-label); overflow-wrap: anywhere; }
+.permission-row strong { color: var(--text-primary); overflow-wrap: anywhere; }

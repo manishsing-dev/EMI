@@ -83,13 +83,14 @@ internal class AdminApi {
     }
 
     fun shops(session: Session): List<Shop> {
-        val members = JSONArray(request("/rest/v1/members?select=shop,role,shops(name,inventory_integration_enabled,branches)&order=shop", session.access))
+        val members = JSONArray(request("/rest/v1/members?select=shop,role,shops(name,inventory_integration_enabled,branches,management_mode)&order=shop", session.access))
             .objects().map {
                 val details = it.getJSONObject("shops")
                 val branches = details.getJSONArray("branches")
                 Shop(it.getString("shop"), details.getString("name"), it.getString("role"),
                     inventoryEnabled = details.getBoolean("inventory_integration_enabled"),
-                    branches = (0 until branches.length()).map { index -> branches.getString(index) })
+                    branches = (0 until branches.length()).map { index -> branches.getString(index) },
+                    managementMode = details.opt("management_mode") as? String)
             }
         val branches = JSONArray(rpc(session, "my_branches", JSONObject())).objects().map {
             Shop(it.getString("shop"), it.getString("name"), it.getString("job"), it.getString("branch"))
@@ -104,6 +105,12 @@ internal class AdminApi {
             Workspace.branch(JSONObject(rpc(session, "branch_workspace", json("p_shop" to shop.id,
                 "p_action" to "read", "p_data" to json("page" to page)))), shop, page)
         }
+
+    fun corporateOverview(session: Session, shop: Shop): AdminCorporateOverview {
+        require(shop.canReviewCorporateOverview())
+        val data = JSONObject(rpc(session, "corporate_workspace_summary", json("p_company" to shop.id)))
+        return corporateOverviewFromFields(shop.scope, corporateOverviewFieldNames.associateWith { data.opt(it) })
+    }
 
     fun cash(session: Session, shop: Shop, agreement: Agreement, amount: Long, reference: String): String =
         payment(session, shop, agreement, amount, "cash", reference)

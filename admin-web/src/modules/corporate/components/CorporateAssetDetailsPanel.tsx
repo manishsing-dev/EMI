@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { CorporateRecoveryPolicyPanel } from "./CorporateRecoveryPolicyPanel";
+import { CorporatePermissionCenter } from "./CorporatePermissionCenter";
 import {
   AlertTriangle,
   ExternalLink,
@@ -234,77 +235,6 @@ export function CorporateAssetDetailsPanel({
     locateStatus === "verified" &&
     location.is_fresh;
 
-  const capabilityRows: Array<[string, string, Tone, string]> = caps
-    ? [
-      [
-        "Device Owner enrollment",
-        caps.device_owner_active ? "Reported active" : "Inactive",
-        caps.device_owner_active ? "success" : "danger",
-        "Reported by the device",
-      ],
-      [
-        "Full Lock Task",
-        caps.lock_task_permitted
-          ? "Permitted by Android"
-          : "Permission unconfirmed",
-        caps.lock_task_permitted ? "success" : "warning",
-        "Check command history for execution",
-      ],
-      [
-        "Remote factory wipe",
-        caps.wipe_supported ? "Device capability reported" : "Unavailable",
-        caps.wipe_supported ? "info" : "neutral",
-        "Requires separate authorization and hardware acceptance",
-      ],
-      [
-        "Lost-device alert ring",
-        caps.ring_notifications_enabled && caps.ring_alarm_channel_ready
-          ? "Notifications available"
-          : "Notification access required",
-        caps.ring_notifications_enabled && caps.ring_alarm_channel_ready
-          ? "success"
-          : "warning",
-        "Check command history for playback",
-      ],
-      [
-        "On-demand recovery location",
-        caps.location_permission_granted
-          ? caps.location_gps_enabled || caps.location_network_enabled
-            ? "Provider enabled"
-            : "Location services disabled"
-          : "Permission required",
-        caps.location_permission_granted &&
-          (caps.location_gps_enabled || caps.location_network_enabled)
-          ? "success"
-          : "warning",
-        "Requires device user approval",
-      ],
-      [
-        "Push wake",
-        caps.fcm_token_registered
-          ? "Device token registered"
-          : "Token unavailable",
-        caps.fcm_token_registered ? "success" : "warning",
-        "Confirm delivery with a background device check",
-      ],
-      [
-        "Managed Google Play / AMAPI",
-        caps.amapi_linked
-          ? "Connection reported"
-          : "Provider authorization required",
-        caps.amapi_linked ? "success" : "neutral",
-        "Managed app installs require an EMM link",
-      ],
-    ]
-    : [
-      [
-        "Device capabilities",
-        "Awaiting device report",
-        "neutral",
-        "Enroll the device and wait for its first check-in",
-      ],
-    ];
-
   async function requestRecovery(sync = false) {
     if (!client || commandBusy || !owner || released) return;
     setCommandBusy(true);
@@ -477,7 +407,7 @@ export function CorporateAssetDetailsPanel({
             label: "Assignments",
             count: data.assignments.length,
           },
-          { key: "capabilities", label: "Capabilities" },
+          { key: "capabilities", label: "Permissions & policy" },
           { key: "commands", label: "Commands", count: data.commands.length },
           { key: "audit", label: "Audit", count: data.audit_history.length },
         ]}
@@ -768,6 +698,7 @@ export function CorporateAssetDetailsPanel({
 
         {tab === "capabilities" && (
           <>
+          <CorporatePermissionCenter capabilities={data.capabilities} released={released} refreshFailed={Boolean(error)} />
           {owner && data.management_mode === "corporate_mdm" &&
             <CorporateRecoveryPolicyPanel shop={shop} loanId={loanId} released={released} />}
           {!released && avail.state !== "online" && (
@@ -775,32 +706,6 @@ export function CorporateAssetDetailsPanel({
                 ? "Offline – manual review due. " : "Management is not currently verified. "}
               A missing heartbeat does not prove a reset or tampering, and does not release this asset.</AlertBanner>
           )}
-          <div className="mdm-table-wrap">
-            <table className="mdm-table">
-              <thead>
-                <tr>
-                  <th>Capability</th>
-                  <th>Status</th>
-                  <th>Detail</th>
-                </tr>
-              </thead>
-              <tbody>
-                {capabilityRows.map(([name, status, tone, note]) => (
-                  <tr key={name}>
-                    <td>
-                      <strong>{name}</strong>
-                    </td>
-                    <td>
-                      <Badge tone={tone} dot>
-                        {status}
-                      </Badge>
-                    </td>
-                    <td>{note}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
           </>
         )}
 

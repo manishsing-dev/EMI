@@ -17,7 +17,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,18 +59,15 @@ private fun AdminAppRoot(
     appearance: AdminAppearance,
     onAppearanceChange: (AdminAppearance) -> Unit,
 ) {
-    var route by rememberSaveable { mutableStateOf(AdminRoute.WORKSPACE) }
-
-    LaunchedEffect(state.selected?.id, state.selected?.branch, state.verified) {
-        if (!state.verified || state.selected == null) route = AdminRoute.WORKSPACE
-    }
+    // Never restore a sale route under a different company, branch or role.
+    var route by remember(state.selected?.scope, state.verified) { mutableStateOf(AdminRoute.WORKSPACE) }
 
     if (!state.verified || state.selected == null) {
         AdminEntryScreen(state, model)
         return
     }
 
-    val workspace = state.workspace
+    val workspace = state.authorizedWorkspace()
     val shop = checkNotNull(state.selected)
     val today = workspace?.today
     when (route) {
@@ -81,6 +77,7 @@ private fun AdminAppRoot(
                 appearance = appearance,
                 onAppearanceChange = onAppearanceChange,
                 onRefresh = { model.refresh() },
+                onLoadCorporateOverview = model::loadCorporateOverview,
                 onChangeShop = { route = AdminRoute.WORKSPACE; model.shops() },
                 onNewSale = {
                     if (workspace != null && today != null && shop.branch == null &&
@@ -109,7 +106,7 @@ private fun AdminAppRoot(
             )
         }
 
-        AdminRoute.NEW_SALE -> if (workspace != null && today != null && shop.branch == null && shop.role == "owner" && shop.inventoryEnabled) {
+        AdminRoute.NEW_SALE -> if (workspace != null && today != null && shop.branch == null && shop.role == "owner" && shop.inventoryEnabled && workspace.canSeeInventory) {
             AdminSaleWizard(
                 workspace = workspace,
                 today = today,
@@ -169,13 +166,13 @@ private fun AdminEntryScreen(state: AdminState, model: AdminModel) {
                         AdminIcon(AdminIconKind.SHIELD, tokens.onCommandHeader, 24.dp)
                     }
                     Text(
-                        if (state.verified) "Choose a workspace" else "EMIGuard Admin",
+                        if (state.verified) "Choose a workspace" else "FleetAegis Admin",
                         style = MaterialTheme.typography.headlineMedium,
                         color = tokens.onCommandHeader,
                     )
                     Text(
-                        if (state.verified) "Select a shop or branch to open your dealer console."
-                        else "Sign in with your dealer or IT admin credentials to manage financed devices and collections.",
+                        if (state.verified) "Select a company or branch to open your authorized workspace."
+                        else "Sign in with your authorized administrator or staff account.",
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.commandMuted,
                     )
@@ -216,35 +213,7 @@ private fun AdminEntryScreen(state: AdminState, model: AdminModel) {
                             color = tokens.danger,
                         )
 
-                        state.verified -> {
-                            state.shops.forEach { shop ->
-                                Surface(
-                                    shape = RoundedCornerShape(AdminRadius.md),
-                                    color = tokens.subtleSurface,
-                                    border = BorderStroke(1.dp, tokens.border),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(AdminRadius.md))
-                                        .clickable(enabled = !state.busy) { model.select(shop) },
-                                ) {
-                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(shop.name, style = MaterialTheme.typography.titleMedium)
-                                        Text(
-                                            listOfNotNull(shop.branch, shop.role.replaceFirstChar(Char::uppercase)).joinToString(" · "),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                            if (state.shops.isEmpty() && !state.busy) {
-                                Text("No active staff workspaces are available.", style = MaterialTheme.typography.bodySmall)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(model::shops, enabled = !state.busy) { Text("Reload") }
-                                TextButton(model::logout, enabled = !state.busy) { Text("Sign out") }
-                            }
-                        }
+                        state.verified -> AdminCompanyPicker(state.shops, state.busy, model::select, model::shops, model::logout)
 
                         state.factors.isNotEmpty() -> {
                             Text("Authenticator verification", style = MaterialTheme.typography.titleLarge)
@@ -276,7 +245,7 @@ private fun AdminEntryScreen(state: AdminState, model: AdminModel) {
                         }
 
                         else -> {
-                            Text("Dealer Sign In", style = MaterialTheme.typography.titleLarge)
+                            Text("Staff sign in", style = MaterialTheme.typography.titleLarge)
                             OutlinedTextField(
                                 value = email,
                                 onValueChange = { email = it },

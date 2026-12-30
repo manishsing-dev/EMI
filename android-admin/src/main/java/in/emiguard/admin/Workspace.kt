@@ -6,7 +6,7 @@ import java.text.NumberFormat
 import java.time.LocalDate
 import java.util.Locale
 
-internal data class Shop(val id: String, val name: String, val role: String, val branch: String? = null, val inventoryEnabled: Boolean = true, val branches: List<String> = emptyList())
+internal data class Shop(val id: String, val name: String, val role: String, val branch: String? = null, val inventoryEnabled: Boolean = true, val branches: List<String> = emptyList(), val managementMode: String? = null)
 
 internal data class Instalment(val date: LocalDate, val amount: Long, val remaining: Long)
 internal data class Receipt(val id: String, val loan: String, val date: LocalDate, val amount: Long,

@@ -39,3 +39,13 @@ The second additive migration `20261226044000_corporate_dynamic_policy.sql` intr
 | Real handset review | Not yet run. Firmware reset, post-reset activation, and release behaviour cannot be confirmed by simulation or compile success. Company recovery accounts and independent owner approval are required. |
 
 The application uses `build.gradle` (Groovy), not Gradle Kotlin DSL. GitHub workflows build artifacts, while `EnterprisePolicyManager.kt`, `CorporateRecoveryPolicy.kt` and the RPCs implement the policy boundary. No company policy is seeded or enabled by either SQL migration. All production endpoints still require explicitly supplied, different project configuration.
+
+## Broad Android compatibility and readiness evidence
+
+Treat **every manufacturer** by observed capabilities rather than brand-specific activation assumptions. The existing 14-manufacturer [device matrix](../../DEVICE_COMPATIBILITY_MATRIX.md) is an OEM classification and financing simulation matrix, not evidence for enterprise factory reset recovery. Enterprise acceptance is a separate per-model, per-firmware record: Samsung, Pixel, Motorola, OnePlus, OPPO, realme, vivo, iQOO, Nothing, Xiaomi, Redmi, POCO, Infinix, Tecno and other brands all start unverified for physical post-reset protection.
+
+- Android 11/API 30+ and Google Play services are necessary for the current enterprise FRP path; an Android version or brand alone is insufficient. Older Android and devices without GMS are unavailable in this workflow. A custom ROM or unlocked bootloader is not acceptable as evidence of release-grade hardware reset resistance.
+- The company recovery panel now expires the capability report locally as well as honoring the server freshness flag. Missing/invalid/future evidence, failed refresh, a released assignment or unsupported capability cannot be shown as current evidence. Approval confirmation is scoped to a specific revision, and independent review and existing server authorization remain in place. Disable remains available on the existing authorized path.
+- A reported OS policy is explicitly labeled **reset untested**; physical acceptance requires a separately authorized company-owned spare stock-ROM handset and verified corporate recovery account access, not a simulation or normal lock check. Record OS/build, manufacturer/model, enrollment mode, OS policy observation and safe release outcome independently. Do not use this as proof for retail financed devices.
+
+Verification uses strict synthetic report cases and Chromium against a mocked read-only API; no actual prepare/approve/disable command is exercised and no production device or database is contacted.

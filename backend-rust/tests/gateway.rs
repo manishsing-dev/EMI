@@ -275,6 +275,60 @@ async fn real_postgres_readiness_recognizes_missing_and_present_contracts() {
     ] {
         sqlx::query(ddl).execute(&pool).await.unwrap();
     }
+    // The new review contract needs a distinct authenticated status RPC and an
+    // RLS-protected typed capability projection, not merely the legacy functions.
+    assert!(!database::ready(&pool).await);
+    for ddl in [
+        "do $$ begin if not exists(select from pg_roles where rolname='authenticated') then create role authenticated nologin; end if; if not exists(select from pg_roles where rolname='anon') then create role anon nologin; end if; end $$",
+        "create function public.corporate_enterprise_recovery_status(uuid,uuid) returns jsonb language sql as 'select ''{}''::jsonb'",
+        "revoke all on function public.corporate_enterprise_recovery_status(uuid,uuid) from public,anon",
+        "grant execute on function public.corporate_enterprise_recovery_status(uuid,uuid) to authenticated",
+        "create table public.device_capabilities(shop uuid, loan uuid, verified_at timestamptz, device_owner_active boolean, lock_task_permitted boolean, wipe_supported boolean, ring_notifications_enabled boolean, ring_alarm_channel_ready boolean, location_permission_granted boolean, location_gps_enabled boolean, location_network_enabled boolean, fcm_token_registered boolean, background_sync_ready boolean, battery_optimization_exempt boolean)",
+    ] {
+        sqlx::query(ddl).execute(&pool).await.unwrap();
+    }
+    // Missing column and disabled RLS each prevent readiness.
+    assert!(!database::ready(&pool).await);
+    sqlx::query("alter table public.device_capabilities add column amapi_linked boolean")
+        .execute(&pool).await.unwrap();
+    sqlx::query("grant select(shop,loan,verified_at,device_owner_active,lock_task_permitted,wipe_supported,ring_notifications_enabled,ring_alarm_channel_ready,location_permission_granted,location_gps_enabled,location_network_enabled,fcm_token_registered,background_sync_ready,battery_optimization_exempt,amapi_linked) on public.device_capabilities to authenticated")
+        .execute(&pool).await.unwrap();
+    assert!(!database::ready(&pool).await);
+    sqlx::query("alter table public.device_capabilities enable row level security")
+        .execute(&pool).await.unwrap();
     assert!(database::ready(&pool).await);
+
+    for (remove, restore) in [
+        ("revoke select(verified_at) on public.device_capabilities from authenticated",
+         "grant select(verified_at) on public.device_capabilities to authenticated"),
+        ("grant select(device_owner_active) on public.device_capabilities to anon",
+         "revoke select(device_owner_active) on public.device_capabilities from anon"),
+        ("alter table public.device_capabilities alter column verified_at type text",
+         "alter table public.device_capabilities alter column verified_at type timestamptz using verified_at::timestamptz"),
+        ("grant execute on function public.corporate_enterprise_recovery_status(uuid,uuid) to anon",
+         "revoke execute on function public.corporate_enterprise_recovery_status(uuid,uuid) from anon"),
+    ] {
+        sqlx::query(remove).execute(&pool).await.unwrap();
+        assert!(!database::ready(&pool).await);
+        sqlx::query(restore).execute(&pool).await.unwrap();
+        assert!(database::ready(&pool).await);
+    }
+    sqlx::query("create role rust_readiness_fixture login noinherit nosuperuser nobypassrls password 'fixture_readiness_only'")
+        .execute(&pool).await.unwrap();
+    let ready_options = PgConnectOptions::from_str(&url)
+        .unwrap()
+        .username("rust_readiness_fixture")
+        .password("fixture_readiness_only")
+        .ssl_mode(sqlx::postgres::PgSslMode::Disable);
+    let ready_pool = database::pool(ready_options, 1).await.unwrap();
+    assert!(database::readiness_role_safe(&ready_pool).await);
+    // No SELECT grant on business data, but metadata validation still works.
+    let denied = sqlx::query_scalar::<_, bool>(
+        "select has_column_privilege(current_user,'public.device_capabilities','shop','SELECT')",
+    )
+    .fetch_one(&ready_pool).await.unwrap();
+    assert!(!denied);
+    assert!(database::ready(&ready_pool).await);
+    ready_pool.close().await;
     pool.close().await;
 }
