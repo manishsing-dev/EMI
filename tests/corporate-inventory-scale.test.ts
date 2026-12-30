@@ -7,6 +7,7 @@ import { bootstrap } from '../admin-web/src/modules/data/lib/demo.ts';
 import { parseAssignmentHistory } from '../admin-web/src/modules/corporate/lib/asset-history.ts';
 import {parseFleetArchive} from '../admin-web/src/modules/corporate/lib/fleet-archive.ts';
 import {parseSeatRequests} from '../admin-web/src/modules/corporate/lib/seat-requests.ts';
+import {parsePlatformCompanies,parsePlatformMetrics} from '../admin-web/src/modules/corporate/lib/platform-overview.ts';
 import {parseAllocationPage} from '../admin-web/src/modules/corporate/lib/license-allocation.ts';
 
 test('bounded inventory candidates preserve pagination, filtering, and tenant/role isolation',async()=>{
@@ -142,6 +143,21 @@ set test.aal='aal2'; set demo.uid='${owner}';`);
   const pending=parseSeatRequests(await requests(null));assert.equal(pending.length,2);assert.ok(pending.every(r=>r.state==='pending'));
   await db.exec("set test.aal='aal1'");await assert.rejects(requests(null),{code:'42501'});
   await db.exec("reset role; set role anon");await assert.rejects(requests(null),{code:'42501'});
+  // Existing platform directory/overview: no extra fields or permissions.
+  await db.exec("reset role; set test.aal='aal2'");
+  await query("with new_shops as (insert into public.shops(name,branches,management_mode) select 'Synthetic platform '||g,array['HQ'],'corporate_mdm' from generate_series(1,53) g returning id) insert into corporate_private.companies(company_id,state) select id,'pending' from new_shops");
+  await db.exec(`set demo.uid='${platform}'; set role authenticated`);
+  const overview=async()=>parsePlatformMetrics((await query("select public.corporate_platform_overview() as data"))[0].data);
+  const directory=async(cursor:string|null)=>parsePlatformCompanies(await query("select * from public.corporate_platform_companies($1)",[cursor]),cursor);
+  const totals=await overview();assert.equal(totals.registered_companies,55);assert.equal(totals.active_companies,2);assert.equal(totals.suspended_companies,0);
+  const first=await directory(null);assert.equal(first.length,50);
+  const second=await directory(first.at(-1)!.company_id);assert.equal(second.length,5);
+  assert.equal((await directory(second.at(-1)!.company_id)).length,0);
+  assert.equal(new Set([...first,...second].map(x=>x.company_id)).size,55);
+  await db.exec("set test.aal='aal1'");await assert.rejects(overview(),{code:'42501'});await assert.rejects(directory(null),{code:'42501'});
+  await db.exec(`reset role; set test.aal='aal2'; set demo.uid='${owner}'; set role authenticated`);
+  await assert.rejects(overview(),{code:'42501'});await assert.rejects(directory(null),{code:'42501'});
+  await db.exec("reset role; set role anon");await assert.rejects(overview(),{code:'42501'});await assert.rejects(directory(null),{code:'42501'});
 
  }finally{await db.close()}
 });
