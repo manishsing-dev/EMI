@@ -77,6 +77,7 @@ private fun AdminAppRoot(
                 appearance = appearance,
                 onAppearanceChange = onAppearanceChange,
                 onRefresh = { model.refresh() },
+                onLoadCorporateOverview = model::loadCorporateOverview,
                 onChangeShop = { route = AdminRoute.WORKSPACE; model.shops() },
                 onNewSale = {
                     if (workspace != null && today != null && shop.branch == null &&

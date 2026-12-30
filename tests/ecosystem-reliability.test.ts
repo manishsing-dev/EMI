@@ -66,6 +66,37 @@ set demo.uid='${platformAdmin}';`,
       [shopA, corpOwnerA, shopB, corpOwnerB],
     );
 
+    await t.test("Corporate aggregate summary enforces enterprise membership, role, tenant and AAL", async () => {
+      await q(`insert into corporate_private.memberships(company_id,actor_id,role)
+        values ($1,$2,'company_owner'),($3,$4,'company_owner')`, [shopA, corpOwnerA, shopB, corpOwnerB]);
+      await q(`insert into public.corporate_assets(company_id,asset_tag,display_name)
+        values ($1,'TEST-A1','Synthetic A1'),($1,'TEST-A2','Synthetic A2'),($2,'TEST-B1','Synthetic B1')`, [shopA,shopB]);
+      const overview = async (id: string) => (await q("select public.corporate_workspace_summary($1) as result",[id]))[0].result;
+      try {
+        await db.exec(`set demo.uid='${corpOwnerA}'; set role authenticated;`);
+        const result = await overview(shopA);
+        assert.equal(result.asset_read,true);
+        assert.equal(result.assets,2);
+        assert.equal(result.employees,0);
+        await assert.rejects(overview(shopB), {code:"42501"});
+        await db.exec("set test.aal='aal1'");
+        await assert.rejects(overview(shopA), {code:"42501"});
+        await db.exec("reset role; set test.aal='aal2'");
+        await q("update corporate_private.memberships set role='viewer' where company_id=$1 and actor_id=$2",[shopA,corpOwnerA]);
+        await db.exec("set role authenticated");
+        const limited = await overview(shopA);
+        assert.equal(limited.asset_read,false);
+        assert.equal(limited.employee_read,false);
+        assert.equal(Object.hasOwn(limited,"assets"),false);
+        assert.equal(Object.hasOwn(limited,"employees"),false);
+        await db.exec("reset role; set role anon");
+        await assert.rejects(overview(shopA),{code:"42501"});
+      } finally {
+        await db.exec("reset role; set test.aal='aal2'");
+        await q("update corporate_private.memberships set role='company_owner' where company_id=$1 and actor_id=$2",[shopA,corpOwnerA]);
+      }
+    });
+
     await t.test("1. Super Admin product entitlements keep Family Guard deferred and block non-admins", async () => {
       await db.exec(`set demo.uid='${corpOwnerA}'`);
       await assert.rejects(

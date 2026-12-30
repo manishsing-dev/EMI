@@ -73,6 +73,7 @@ internal fun AdminWorkspace(
     appearance: AdminAppearance,
     onAppearanceChange: (AdminAppearance) -> Unit,
     onRefresh: () -> Unit,
+    onLoadCorporateOverview: () -> Unit,
     onChangeShop: () -> Unit,
     onNewSale: () -> Unit,
     onRecordPayment: (Agreement, Long, String, String) -> Unit,
@@ -380,6 +381,9 @@ internal fun AdminWorkspace(
                                     if (canCreateSale) Button(onClick = onNewSale, enabled = !state.busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("New sale") }
                                 }
                             }
+                        }
+                        if (shop.canReviewCorporateOverview()) item("corporate-overview") {
+                            AdminCorporateOverviewCard(state.currentCorporateOverview(), state.busy, onLoadCorporateOverview)
                         }
                         item("overview-metrics") { MetricRail(metrics(workspace, canSeeAgreements, canSeeStock, canSeeCustomers, canSeePayments, tokens), tokens) }
                         if (canSeeAgreements) {

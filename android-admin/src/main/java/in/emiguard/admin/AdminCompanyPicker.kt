@@ -55,7 +55,7 @@ internal fun AdminCompanyPicker(
                     .clickable(enabled = !busy, role = Role.Button) { onSelect(shop) }) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(shop.name, style = MaterialTheme.typography.titleMedium)
-                    Text(shop.scopeLabel(), style = MaterialTheme.typography.bodySmall,
+                    Text(shop.scopeLabel() + if (shop.managementMode == "corporate_mdm") " · Enterprise" else "", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (shop.name.trim().lowercase() in duplicateNames) {
                         Text("Company ID: ${shop.id}", style = MaterialTheme.typography.labelSmall,

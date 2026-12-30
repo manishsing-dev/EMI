@@ -31,6 +31,7 @@ internal data class AdminState(
     val events: Pair<String, List<DeviceEvent>>? = null,
     val release: Pair<String, ReleaseState>? = null,
     val invite: AdminInvite? = null,
+    val corporateOverview: AdminCorporateEvidence? = null,
 )
 
 internal class AdminModel(application: Application) : AndroidViewModel(application) {
@@ -118,6 +119,7 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     }
 
     private suspend fun refreshWorkspace(shop: Shop, page: Int) {
+        mutable.update { it.copy(corporateOverview = null) }
         val workspace = try {
             withActive { current -> withContext(Dispatchers.IO) { api.workspace(current, shop, page) } }
         } catch (error: BackendError) {
@@ -134,6 +136,17 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
         check(workspace.shop.scope == shop.scope)
         mutable.update { current ->
             if (current.selected?.scope == shop.scope) current.copy(workspace = workspace, updated = Instant.now()) else current
+        }
+    }
+
+    fun loadCorporateOverview() = run {
+        val shop = checkNotNull(state.value.authorizedWorkspace()?.shop)
+        check(shop.canReviewCorporateOverview())
+        mutable.update { it.copy(corporateOverview = null) }
+        val overview = withActive { session -> withContext(Dispatchers.IO) { api.corporateOverview(session, shop) } }
+        mutable.update { current ->
+            if (current.selected == shop && current.authorizedWorkspace() != null && overview.scope == shop.scope)
+                current.copy(corporateOverview = AdminCorporateEvidence(overview, Instant.now())) else current
         }
     }
 
