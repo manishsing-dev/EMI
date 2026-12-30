@@ -6,6 +6,7 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { bootstrap } from '../admin-web/src/modules/data/lib/demo.ts';
 import { parseAssignmentHistory } from '../admin-web/src/modules/corporate/lib/asset-history.ts';
 import {parseFleetArchive} from '../admin-web/src/modules/corporate/lib/fleet-archive.ts';
+import {parseAllocationPage} from '../admin-web/src/modules/corporate/lib/license-allocation.ts';
 
 test('bounded inventory candidates preserve pagination, filtering, and tenant/role isolation',async()=>{
  const db=new PGlite({extensions:{pgcrypto}});
@@ -108,5 +109,24 @@ set test.aal='aal2'; set demo.uid='${owner}';`);
   assert.equal(redacted.assets[1].assigned,true);assert.equal(redacted.assets[1].employee_code,null);
   assert.equal((await page(a.id,'PRIVATE-CODE')).assets.length,0);
   await db.exec("reset role; set role anon");await assert.rejects(page(a.id),{code:'42501'});await assert.rejects(report(a.id),{code:'42501'});await assert.rejects(history(a.id,asset),{code:'42501'});await assert.rejects(archive(a.id),{code:'42501'});
+  await db.exec("reset role; set test.aal='aal2'");
+  await query("insert into corporate_private.license_allocations(company_id,allocated_by,seats,expires_at,reason,term) select $1,$2,111,now()+interval '1 year','Synthetic company A license','annual' from generate_series(1,25)",[a.id,platform]);
+  await query("insert into corporate_private.license_allocations(company_id,allocated_by,seats,expires_at,reason,term) values($1,$2,222,now()+interval '1 year','Synthetic company B license','annual')",[b.id,platform]);
+  const allocations=(company:string,after:string|null=null)=>query("select * from public.corporate_allocation_page($1,$2)",[company,after]);
+  await db.exec(`set demo.uid='${owner}'; set role authenticated`);await assert.rejects(allocations(a.id),{code:'42501'});
+  await db.exec(`reset role; set demo.uid='${platform}'; set role authenticated`);
+  const alloc=parseAllocationPage(JSON.parse(JSON.stringify(await allocations(a.id))),null);assert.ok(alloc.length===21&&alloc.every(r=>r.seats===111));const after=alloc[19].id;
+  assert.equal(parseAllocationPage(JSON.parse(JSON.stringify(await allocations(a.id,after))),after).length,5);
+  const bAlloc=parseAllocationPage(JSON.parse(JSON.stringify(await allocations(b.id))),null);assert.equal(bAlloc.length,1);assert.equal(bAlloc[0].seats,222);
+  // Existing licensed platform workflow remains transactional in disposable SQL.
+  const adjust=(company:string,id:string,revision:number)=>query("select public.corporate_update_allocation($1,$2,$3,$4,$5,$6)",[company,id,revision,112,0,'Synthetic adjustment test']);
+  await assert.rejects(adjust(b.id,alloc[0].id,alloc[0].revision),{code:'40001'});
+  await adjust(a.id,alloc[0].id,alloc[0].revision);
+  const adjusted=parseAllocationPage(JSON.parse(JSON.stringify(await allocations(a.id))),null)[0];
+  assert.equal(adjusted.revision,alloc[0].revision+1);assert.equal(adjusted.seats,112);
+  await assert.rejects(adjust(a.id,alloc[0].id,alloc[0].revision),{code:'40001'});
+
+  await db.exec("set test.aal='aal1'");await assert.rejects(allocations(a.id),{code:'42501'});await db.exec("reset role; set role anon");await assert.rejects(allocations(a.id),{code:'42501'});
+
  }finally{await db.close()}
 });
