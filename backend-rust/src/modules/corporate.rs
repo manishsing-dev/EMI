@@ -79,6 +79,11 @@ pub async fn corporate_change_company_member(backend: &NativeDomain, credentials
 }
 
 #[rustfmt::skip]
+pub async fn corporate_clear_company_recovery_accounts(backend: &NativeDomain, credentials: RpcCredentials<'_>, input: Value) -> Result<RpcOutput, DomainError> {
+    backend.call_rpc(Some("corporate"), "corporate_clear_company_recovery_accounts", credentials.api_key, credentials.bearer, input).await
+}
+
+#[rustfmt::skip]
 pub async fn corporate_company_branding(backend: &NativeDomain, credentials: RpcCredentials<'_>, input: Value) -> Result<RpcOutput, DomainError> {
     backend.call_rpc(Some("corporate"), "corporate_company_branding", credentials.api_key, credentials.bearer, input).await
 }
@@ -161,6 +166,11 @@ pub async fn corporate_enterprise_recovery_by_token(backend: &NativeDomain, cred
 #[rustfmt::skip]
 pub async fn corporate_enterprise_recovery_status(backend: &NativeDomain, credentials: RpcCredentials<'_>, input: Value) -> Result<RpcOutput, DomainError> {
     backend.call_rpc(Some("corporate"), "corporate_enterprise_recovery_status", credentials.api_key, credentials.bearer, input).await
+}
+
+#[rustfmt::skip]
+pub async fn corporate_get_company_recovery_accounts(backend: &NativeDomain, credentials: RpcCredentials<'_>, input: Value) -> Result<RpcOutput, DomainError> {
+    backend.call_rpc(Some("corporate"), "corporate_get_company_recovery_accounts", credentials.api_key, credentials.bearer, input).await
 }
 
 #[rustfmt::skip]
@@ -264,6 +274,11 @@ pub async fn corporate_prepare_enterprise_recovery(backend: &NativeDomain, crede
 }
 
 #[rustfmt::skip]
+pub async fn corporate_prepare_enterprise_recovery_from_defaults(backend: &NativeDomain, credentials: RpcCredentials<'_>, input: Value) -> Result<RpcOutput, DomainError> {
+    backend.call_rpc(Some("corporate"), "corporate_prepare_enterprise_recovery_from_defaults", credentials.api_key, credentials.bearer, input).await
+}
+
+#[rustfmt::skip]
 pub async fn corporate_publish_consent_version(backend: &NativeDomain, credentials: RpcCredentials<'_>, input: Value) -> Result<RpcOutput, DomainError> {
     backend.call_rpc(Some("corporate"), "corporate_publish_consent_version", credentials.api_key, credentials.bearer, input).await
 }
@@ -281,6 +296,11 @@ pub async fn corporate_publish_disclosure(backend: &NativeDomain, credentials: R
 #[rustfmt::skip]
 pub async fn corporate_recent_activity(backend: &NativeDomain, credentials: RpcCredentials<'_>, input: Value) -> Result<RpcOutput, DomainError> {
     backend.call_rpc(Some("corporate"), "corporate_recent_activity", credentials.api_key, credentials.bearer, input).await
+}
+
+#[rustfmt::skip]
+pub async fn corporate_record_recovery_reset_test(backend: &NativeDomain, credentials: RpcCredentials<'_>, input: Value) -> Result<RpcOutput, DomainError> {
+    backend.call_rpc(Some("corporate"), "corporate_record_recovery_reset_test", credentials.api_key, credentials.bearer, input).await
 }
 
 #[rustfmt::skip]
@@ -351,6 +371,11 @@ pub async fn corporate_saas_asset_history(backend: &NativeDomain, credentials: R
 #[rustfmt::skip]
 pub async fn corporate_save_branding(backend: &NativeDomain, credentials: RpcCredentials<'_>, input: Value) -> Result<RpcOutput, DomainError> {
     backend.call_rpc(Some("corporate"), "corporate_save_branding", credentials.api_key, credentials.bearer, input).await
+}
+
+#[rustfmt::skip]
+pub async fn corporate_save_company_recovery_accounts(backend: &NativeDomain, credentials: RpcCredentials<'_>, input: Value) -> Result<RpcOutput, DomainError> {
+    backend.call_rpc(Some("corporate"), "corporate_save_company_recovery_accounts", credentials.api_key, credentials.bearer, input).await
 }
 
 #[rustfmt::skip]
@@ -486,6 +511,7 @@ pub async fn dispatch(backend: &NativeDomain, name: &str, credentials: RpcCreden
         "corporate_case_diagnostics" => corporate_case_diagnostics(backend, credentials, input).await,
         "corporate_change_asset_assignment" => corporate_change_asset_assignment(backend, credentials, input).await,
         "corporate_change_company_member" => corporate_change_company_member(backend, credentials, input).await,
+        "corporate_clear_company_recovery_accounts" => corporate_clear_company_recovery_accounts(backend, credentials, input).await,
         "corporate_company_branding" => corporate_company_branding(backend, credentials, input).await,
         "corporate_company_support" => corporate_company_support(backend, credentials, input).await,
         "corporate_compliance_page" => corporate_compliance_page(backend, credentials, input).await,
@@ -503,6 +529,7 @@ pub async fn dispatch(backend: &NativeDomain, name: &str, credentials: RpcCreden
         "corporate_employee_directory" => corporate_employee_directory(backend, credentials, input).await,
         "corporate_enterprise_recovery_by_token" => corporate_enterprise_recovery_by_token(backend, credentials, input).await,
         "corporate_enterprise_recovery_status" => corporate_enterprise_recovery_status(backend, credentials, input).await,
+        "corporate_get_company_recovery_accounts" => corporate_get_company_recovery_accounts(backend, credentials, input).await,
         "corporate_import_employees" => corporate_import_employees(backend, credentials, input).await,
         "corporate_inventory_page" => corporate_inventory_page(backend, credentials, input).await,
         "corporate_invite_member" => corporate_invite_member(backend, credentials, input).await,
@@ -523,10 +550,12 @@ pub async fn dispatch(backend: &NativeDomain, name: &str, credentials: RpcCreden
         "corporate_platform_companies" => corporate_platform_companies(backend, credentials, input).await,
         "corporate_platform_overview" => corporate_platform_overview(backend, credentials, input).await,
         "corporate_prepare_enterprise_recovery" => corporate_prepare_enterprise_recovery(backend, credentials, input).await,
+        "corporate_prepare_enterprise_recovery_from_defaults" => corporate_prepare_enterprise_recovery_from_defaults(backend, credentials, input).await,
         "corporate_publish_consent_version" => corporate_publish_consent_version(backend, credentials, input).await,
         "corporate_publish_device_policy" => corporate_publish_device_policy(backend, credentials, input).await,
         "corporate_publish_disclosure" => corporate_publish_disclosure(backend, credentials, input).await,
         "corporate_recent_activity" => corporate_recent_activity(backend, credentials, input).await,
+        "corporate_record_recovery_reset_test" => corporate_record_recovery_reset_test(backend, credentials, input).await,
         "corporate_registration_documents" => corporate_registration_documents(backend, credentials, input).await,
         "corporate_reply_support_case" => corporate_reply_support_case(backend, credentials, input).await,
         "corporate_report_archive" => corporate_report_archive(backend, credentials, input).await,
@@ -541,6 +570,7 @@ pub async fn dispatch(backend: &NativeDomain, name: &str, credentials: RpcCreden
         "corporate_review_seats" => corporate_review_seats(backend, credentials, input).await,
         "corporate_saas_asset_history" => corporate_saas_asset_history(backend, credentials, input).await,
         "corporate_save_branding" => corporate_save_branding(backend, credentials, input).await,
+        "corporate_save_company_recovery_accounts" => corporate_save_company_recovery_accounts(backend, credentials, input).await,
         "corporate_save_employee" => corporate_save_employee(backend, credentials, input).await,
         "corporate_save_managed_policy" => corporate_save_managed_policy(backend, credentials, input).await,
         "corporate_save_onboarding" => corporate_save_onboarding(backend, credentials, input).await,

@@ -284,6 +284,68 @@ set demo.uid='${platformAdmin}';`,
         await db.exec(`set demo.uid='${corpOwnerA}'`);
       });
 
+      await phase.test("Company recovery defaults mask IDs, prepare with email labels, and log reset tests", async () => {
+        const secondOwner = "30000000-0000-4000-8000-000000000010";
+        const pId = "300000000000000000111";
+        const bId = "400000000000000000222";
+        const saveDefaults = (pe = "frp-primary@example.invalid", pid = pId, be = "frp-backup@example.invalid", bid = bId, over72 = false, confirm = true) =>
+          q(`select public.corporate_save_company_recovery_accounts($1,$2,$3,$4,$5,$6,$7) as result`, [shopA, pe, pid, be, bid, over72, confirm]);
+        const getDefaults = () => q(`select public.corporate_get_company_recovery_accounts($1) as result`, [shopA]);
+        await assert.rejects(saveDefaults("not-an-email"), { code: "22023" });
+        await assert.rejects(saveDefaults("a@example.invalid", "abc"), { code: "22023" });
+        await assert.rejects(saveDefaults("same@example.invalid", pId, "same@example.invalid", bId), { code: "22023" });
+        await assert.rejects(saveDefaults("p@example.invalid", pId, "b@example.invalid", pId), { code: "22023" });
+        await assert.rejects(saveDefaults("p@example.invalid", pId, "b@example.invalid", bId, true, false), { code: "22023" });
+        const [{ result: saved72Pending }] = await saveDefaults();
+        assert.equal(saved72Pending.configured, true);
+        assert.equal(saved72Pending.primary_label, "frp-primary@example.invalid");
+        assert.equal(saved72Pending.primary_id_tail, "0111");
+        assert.equal(saved72Pending.backup_id_tail, "0222");
+        assert.equal(saved72Pending.eligible_72h, false);
+        assert.equal("primary_account_id" in saved72Pending, false);
+        assert.equal("backup_account_id" in saved72Pending, false);
+        const [{ result: savedReady }] = await saveDefaults("frp-primary@example.invalid", pId, "frp-backup@example.invalid", bId, true, true);
+        assert.equal(savedReady.eligible_72h, true);
+        await db.exec("set test.aal='aal1'");
+        await assert.rejects(getDefaults(), { code: "42501" });
+        await db.exec(`set demo.uid='${corpOwnerB}'; set test.aal='aal2'`);
+        await assert.rejects(getDefaults(), { code: "42501" });
+        await db.exec("set role authenticated");
+        await assert.rejects(q(`select primary_account_id from corporate_private.company_recovery_accounts`), { code: "42501" });
+        await assert.rejects(q(`select id from corporate_private.enterprise_recovery_reset_tests`), { code: "42501" });
+        await db.exec("reset role; set role anon");
+        await assert.rejects(getDefaults(), { code: "42501" });
+        await db.exec(`reset role; set demo.uid='${corpOwnerA}'; set test.aal='aal2'`);
+        // Latest notice acceptance and cleared device report before preparing a new revision.
+        const [{ version: latestNotice }] = await q(`select version from public.corporate_consent_versions where shop=$1 order by version desc limit 1`, [shopA]);
+        await q(`select public.corporate_accept_consent_by_token($1,$2,$3)`, [loanId, latestNotice, deviceToken]);
+        await q(`update public.device_capabilities set verified_at = now() + interval '1 second', capability_matrix = coalesce(capability_matrix,'{}'::jsonb) || '{"corporate_recovery_result":"CLEARED","frp_policy_active":"false"}'::jsonb where shop=$1 and loan=$2`, [shopA, loanId]);
+        const [{ result: prep }] = await q(`select public.corporate_prepare_enterprise_recovery_from_defaults($1,$2,true) as result`, [shopA, loanId]);
+        assert.equal(prep.state, "pending");
+        const [{ result: pendingStatus }] = await q(`select public.corporate_enterprise_recovery_status($1,$2) as result`, [shopA, loanId]);
+        assert.deepEqual(pendingStatus.account_labels, ["frp-primary@example.invalid", "frp-backup@example.invalid"]);
+        assert.deepEqual(pendingStatus.account_id_tails, ["0111", "0222"]);
+        assert.equal(pendingStatus.company_defaults.configured, true);
+        assert.equal("account_ids" in pendingStatus, false);
+        assert.equal(pendingStatus.latest_reset_test, null);
+        await db.exec(`set demo.uid='${secondOwner}'`);
+        await q(`select public.corporate_decide_enterprise_recovery($1,$2,$3,true)`, [shopA, loanId, prep.revision]);
+        await db.exec(`set demo.uid='${corpOwnerA}'`);
+        await q(`select public.corporate_record_recovery_reset_test($1,$2,'passed','settings_reset','Android 14','Pixel 8','Settings reset check')`, [shopA, loanId]);
+        const [{ result: settingsStatus }] = await q(`select public.corporate_enterprise_recovery_status($1,$2) as result`, [shopA, loanId]);
+        assert.equal(settingsStatus.latest_reset_test.untrusted_reset, false);
+        assert.equal(settingsStatus.latest_reset_test.matches_revision, true);
+        await q(`select public.corporate_record_recovery_reset_test($1,$2,'passed','recovery_menu','Android 14','Pixel 8','Recovery wipe required primary Google account')`, [shopA, loanId]);
+        const [{ result: verifiedStatus }] = await q(`select public.corporate_enterprise_recovery_status($1,$2) as result`, [shopA, loanId]);
+        assert.equal(verifiedStatus.latest_reset_test.untrusted_reset, true);
+        assert.equal(verifiedStatus.latest_reset_test.outcome, "passed");
+        const [{ result: cleared }] = await q(`select public.corporate_clear_company_recovery_accounts($1) as result`, [shopA]);
+        assert.equal(cleared.configured, false);
+        const [{ result: afterClear }] = await q(`select public.corporate_enterprise_recovery_status($1,$2) as result`, [shopA, loanId]);
+        assert.equal(afterClear.state, "approved");
+        assert.equal(afterClear.company_defaults.configured, false);
+      });
+
       // Queue FULL_RESTRICT & RING_PHONE commands as owner A
       const [{ cmd1 }] = await q(
         `select public.issue_device_control_command($1, $2, 'request_full_restriction', 'Lost field unit lock') as cmd1`,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { recoveryEvidence } from "../admin-web/src/modules/corporate/lib/recovery-evidence.ts";
+import { recoveryEvidence, resetVerificationSummary } from "../admin-web/src/modules/corporate/lib/recovery-evidence.ts";
 const now = Date.parse("2026-12-29T17:00:00Z");
 const status = { fresh: true, evidence_at: new Date(now - 1000).toISOString(), assignment_eligible: true, frp_reported: true, capability_inspector: { sdk_int: 30, gms_available: true, efrp_prerequisites_present: true }, probe_status: {frp_policy_active:"ACTIVE"} };
 test("recent matching corporate evidence is a reported policy, not post-reset proof", () => {
@@ -27,4 +27,19 @@ test("recovery readiness is independent of brand and never implies hardware acce
     assert.equal(recoveryEvidence({...status,capability_inspector},{now}).supported,true,manufacturer);
     assert.equal(recoveryEvidence({...status,capability_inspector:{...capability_inspector,gms_available:false}},{now}).supported,false,manufacturer);
   }
+});
+test("hardware reset verification requires a matching untrusted reset pass", () => {
+  assert.equal(resetVerificationSummary(null).verified, false);
+  assert.equal(resetVerificationSummary({ outcome: "passed", reset_method: "settings_reset", matches_revision: true }).verified, false);
+  assert.equal(resetVerificationSummary({ outcome: "passed", reset_method: "recovery_menu", matches_revision: false }).verified, false);
+  assert.equal(resetVerificationSummary({ outcome: "failed", reset_method: "recovery_menu", matches_revision: true }).verified, false);
+  assert.equal(resetVerificationSummary({ outcome: "passed", reset_method: "recovery_menu", matches_revision: true }, { released: true }).verified, false);
+  assert.deepEqual(
+    resetVerificationSummary({ outcome: "passed", reset_method: "recovery_menu", untrusted_reset: true, matches_revision: true }),
+    { verified: true, tone: "success", label: "Hardware reset verified" },
+  );
+  assert.equal(
+    resetVerificationSummary({ outcome: "passed", reset_method: "fastboot_wipe", matches_revision: true }).verified,
+    true,
+  );
 });

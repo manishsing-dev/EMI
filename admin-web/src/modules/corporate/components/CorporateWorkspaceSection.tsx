@@ -5,6 +5,11 @@ import { connect as connectHosted } from "../../../shared/lib/hosted";
 const CorporateSetupLazy = lazy(() =>
   import("../pages/corporate-setup").then((m) => ({ default: m.CompanySetup })),
 );
+const CorporateRecoverySetupLazy = lazy(() =>
+  import("./CorporateRecoverySetupCard").then((m) => ({
+    default: m.CorporateRecoverySetupCard,
+  })),
+);
 const CorporateBrandingLazy = lazy(() =>
   import("../pages/corporate-branding").then((m) => ({
     default: m.CorporateBranding,
@@ -70,12 +75,19 @@ export function CorporateWorkspaceSection({
         <CorporateBrandingLazy client={sb} company={company} canManage={owner} />
       )}
       {activeTab === "setup" && (
-        <CorporateSetupLazy
-          client={sb}
-          company={company}
-          revision={0}
-          canManage={owner}
-        />
+        <>
+          <CorporateSetupLazy
+            client={sb}
+            company={company}
+            revision={0}
+            canManage={owner}
+          />
+          <CorporateRecoverySetupLazy
+            client={sb}
+            company={company}
+            canManage={owner}
+          />
+        </>
       )}
       {activeTab === "team" && (
         <CorporateManagementLazy client={sb} company={company} />
