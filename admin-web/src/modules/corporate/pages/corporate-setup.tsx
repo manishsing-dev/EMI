@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Check,
   CheckCircle2,
   Copy,
   Download,
+  RefreshCw,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -15,12 +16,8 @@ import {
 } from "../../../design-system";
 import type { connect } from "../../../shared/lib/hosted";
 
-const noticeLabels: Record<string, string> = {
-  licenses_expiring: "License allocations expiring in 30 days",
-  credential_attention: "Device credentials expired or due in 7 days",
-  reservations: "Active enrollment reservations",
-  support_open: "Open support cases",
-};
+import { COMPANY_ROLES as roles, NOTICE_LABELS as noticeLabels, parseCompanyMembers, parseCompanyNotices,
+  parseSetupProgress, parseInventoryExport, type SetupStep as Step, type SetupProgress as Progress, type CompanyNotice, type CompanyMember as Member } from "../lib/company-setup";
 
 const steps = [
   { id: "profile", label: "IT support profile", target: "#company-support" },
@@ -37,29 +34,6 @@ const steps = [
     target: "#company-organization",
   },
 ] as const;
-
-type Step = (typeof steps)[number]["id"];
-type Progress = Record<Step, boolean> & {
-  step: Step | "review";
-  completed_at: string | null;
-  membership_manage: boolean;
-};
-
-const roles = [
-  ["company_admin", "Company administrator"],
-  ["it_admin", "IT administrator"],
-  ["hr_manager", "HR manager"],
-  ["asset_manager", "Asset manager"],
-  ["auditor", "Auditor"],
-  ["viewer", "Viewer"],
-];
-
-type Member = {
-  actor_id: string;
-  email: string;
-  role: string;
-  revoked: boolean;
-};
 
 function csvCell(value: unknown) {
   const raw = String(value ?? "");
@@ -82,71 +56,84 @@ export function downloadCorporateCsv(rows: unknown[][], filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function CompanySetup({
-  client,
-  company,
-  revision,
-  canManage,
-}: {
+type Props = {
   client: NonNullable<ReturnType<typeof connect>>;
   company: string;
   revision: number;
   canManage: boolean;
-}) {
-  const [progress, setProgress] = useState<Progress | null>(null);
-  const [notices, setNotices] = useState<
-    { kind: string; item_count: number; earliest: string }[]
-  >([]);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [inviteLink, setInviteLink] = useState("");
-  const [copiedInvite, setCopiedInvite] = useState(false);
-  const [members, setMembers] = useState<Member[]>([]);
+};
 
-  useEffect(() => {
-    let current = true;
-    void (async () => {
-      const [setup, alerts] = await Promise.all([
-        canManage
-          ? client.rpc("corporate_onboarding", { p_company: company })
-          : { error: null, data: null },
-        client.rpc("corporate_workspace_notices", { p_company: company }),
-      ]);
-      if (!current) return;
-      if (!setup.error) setProgress(setup.data);
-      if (!alerts.error) setNotices(alerts.data);
+const setupClients = new WeakMap<object, number>();
+let nextSetupClient = 0;
+export function CompanySetup(props: Props) {
+  const [refresh, setRefresh] = useState(0);
+  let clientKey=setupClients.get(props.client);
+  if(clientKey===undefined){clientKey=++nextSetupClient;setupClients.set(props.client,clientKey);}
+  // All old invitations, drafts, directory entries and operation outcomes
+  // belong to the old scope and are discarded on any scope/revision change.
+  return <ScopedCompanySetup key={JSON.stringify([clientKey,props.company,props.canManage,props.revision,refresh])}
+    {...props} refresh={()=>setRefresh(n=>n+1)}/>;
+}
+
+function ScopedCompanySetup({client,company,canManage,refresh}: Props & {refresh:()=>void}) {
+  const active=useRef(false);
+  const inFlight=useRef(false);
+  useLayoutEffect(()=>{active.current=true;return()=>{active.current=false;}},[]);
+  const [progress,setProgress]=useState<Progress|null>(null);
+  const [notices,setNotices]=useState<CompanyNotice[]|null>(null);
+  const [setupFailed,setSetupFailed]=useState(false);
+  const [noticesFailed,setNoticesFailed]=useState(false);
+  const [membersFailed,setMembersFailed]=useState(false);
+  const [error,setError]=useState("");
+  const [message,setMessage]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [inviteLink,setInviteLink]=useState("");
+  const [copiedInvite,setCopiedInvite]=useState(false);
+  const [members,setMembers]=useState<Member[]|null>(null);
+
+  useEffect(()=>{
+    const controller=new AbortController();
+    let current=true;
+    if(canManage)void(async()=>{
+      try{
+        const res=await client.rpc("corporate_onboarding",{p_company:company}).abortSignal(controller.signal);
+        if(res.error)throw new Error("Unavailable");
+        const data=parseSetupProgress(res.data);
+        if(current)setProgress(data);
+      }catch{if(current)setSetupFailed(true);}
     })();
-    return () => {
-      current = false;
-    };
-  }, [client, company, revision, canManage]);
-
-  useEffect(() => {
-    if (!progress?.membership_manage) return;
-    let current = true;
-    void (async () => {
-      const result = await client.rpc("corporate_list_company_members", {
-        p_company: company,
-      });
-      if (current && !result.error) setMembers(result.data);
+    void(async()=>{
+      try{
+        const res=await client.rpc("corporate_workspace_notices",{p_company:company}).abortSignal(controller.signal);
+        if(res.error)throw new Error("Unavailable");
+        const data=parseCompanyNotices(res.data);
+        if(current)setNotices(data);
+      }catch{if(current)setNoticesFailed(true);}
     })();
-    return () => {
-      current = false;
-    };
-  }, [client, company, progress?.membership_manage]);
+    return()=>{current=false;controller.abort();};
+  },[client,company,canManage]);
 
-  async function perform(operation: () => Promise<void>, failure: string) {
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      await operation();
-    } catch {
-      setError(failure);
-    } finally {
-      setBusy(false);
-    }
+  useEffect(()=>{
+    if(!progress?.membership_manage){setMembers(null);setInviteLink("");setMembersFailed(false);return;}
+    const controller=new AbortController();
+    let current=true;
+    void(async()=>{
+      try{
+        const result=await client.rpc("corporate_list_company_members",{p_company:company}).abortSignal(controller.signal);
+        if(result.error)throw new Error("Unavailable");
+        const data=parseCompanyMembers(result.data);
+        if(current)setMembers(data);
+      }catch{if(current){setMembersFailed(true);setMembers(null);}}
+    })();
+    return()=>{current=false;controller.abort();};
+  },[client,company,progress?.membership_manage]);
+
+  async function perform(operation:()=>Promise<void>,failure:string){
+    if(!active.current||inFlight.current||!canManage)return;
+    inFlight.current=true;setBusy(true);setError("");setMessage("");
+    try{await operation();}
+    catch{if(active.current)setError(failure);}
+    finally{inFlight.current=false;if(active.current)setBusy(false);}
   }
 
   function saveStep(step: Step | "review", complete = false) {
@@ -157,7 +144,8 @@ export function CompanySetup({
         p_complete: complete,
       });
       if (result.error) throw result.error;
-      setProgress(result.data);
+      if(!active.current)return;
+      setProgress(parseSetupProgress(result.data));
       if (complete) {
         setMessage("Company setup completed.");
       } else {
@@ -175,32 +163,22 @@ export function CompanySetup({
         p_company: company,
       });
       if (result.error) throw result.error;
+      if (!active.current) return;
+      const entries=parseInventoryExport(result.data);
       const rows = [
         ["Asset tag", "Device", "Branch", "Assigned", "Enrollment"],
-        ...result.data.map(
-          (asset: {
-            asset_tag: string;
-            device_name: string;
-            branch_name: string;
-            assigned: boolean;
-            enrollment_state: string;
-          }) => [
-              asset.asset_tag,
-              asset.device_name,
-              asset.branch_name,
-              asset.assigned,
-              asset.enrollment_state,
-            ],
-        ),
+        ...entries,
       ];
       downloadCorporateCsv(rows, "safety-guard-device-inventory.csv");
+      if(entries.length===1000)setMessage("Export contains the first 1,000 assets; additional assets may exist.");
     }, "Could not export the asset report. Check your permissions.");
   }
 
   async function copyInvite() {
-    if (!inviteLink) return;
+    if (!active.current || !progress?.membership_manage || !members || !inviteLink) return;
     try {
       await navigator.clipboard.writeText(inviteLink);
+      if(!active.current)return;
       setCopiedInvite(true);
       setMessage("Invitation link copied to clipboard.");
       window.setTimeout(() => setCopiedInvite(false), 1800);
@@ -209,7 +187,7 @@ export function CompanySetup({
     }
   }
 
-  if (!canManage && !notices.length) return null;
+  if (!canManage && notices?.length === 0) return null;
 
   const completedCount = progress
     ? steps.filter((s) => progress[s.id]).length
@@ -224,7 +202,8 @@ export function CompanySetup({
             Onboarding checklist, operational alerts, administrator roles, and inventory exports.
           </p>
         </div>
-        {canManage && (
+        <Button variant="outline" size="sm" disabled={busy} leftIcon={<RefreshCw size={14} />} onClick={refresh}>Refresh setup</Button>
+        {canManage && progress && (
           <Button
             variant="outline"
             size="sm"
@@ -232,7 +211,7 @@ export function CompanySetup({
             leftIcon={<Download size={14} />}
             onClick={() => void downloadReport()}
           >
-            Export inventory CSV
+            Export inventory CSV (up to 1,000 assets)
           </Button>
         )}
       </div>
@@ -240,7 +219,9 @@ export function CompanySetup({
       {error && <AlertBanner tone="danger">{error}</AlertBanner>}
       {message && <AlertBanner tone="success">{message}</AlertBanner>}
 
-      {notices.length > 0 && (
+      {noticesFailed ? <AlertBanner tone="danger">Operational notices unavailable. Refresh to retry.</AlertBanner> : notices===null ? <p role="status" className="ds-caption">Loading operational notices…</p> : notices.length===0 ? <p className="ds-caption">No current operational notices.</p> : null}
+      {canManage && (setupFailed ? <AlertBanner tone="danger">Company setup unavailable. Refresh to retry.</AlertBanner> : progress===null ? <p role="status" className="ds-caption">Loading setup checklist…</p> : null)}
+      {notices && notices.length > 0 && (
         <div className="u-stack-sm">
           {notices.map((notice) => (
             <AlertBanner
@@ -320,7 +301,9 @@ export function CompanySetup({
         </div>
       )}
 
-      {progress?.membership_manage && (
+      {progress?.membership_manage && membersFailed && <AlertBanner tone="danger">Company member directory unavailable. Refresh to retry.</AlertBanner>}
+      {progress?.membership_manage && !membersFailed && members===null && <p role="status" className="ds-caption">Loading company administrators…</p>}
+      {progress?.membership_manage && members!==null && (
         <>
           <form
             className="corp-subcard"
@@ -335,6 +318,8 @@ export function CompanySetup({
                   p_role: data.get("role"),
                 });
                 if (result.error) throw result.error;
+                if (!active.current) return;
+                if (typeof result.data !== "string" || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(result.data)) throw new Error("Invalid invitation response");
                 const invitation = new URL(location.pathname, location.origin);
                 invitation.searchParams.set("company", "workspace");
                 invitation.searchParams.set("invite", result.data);
@@ -398,6 +383,8 @@ export function CompanySetup({
             )}
           </form>
 
+          <p className="ds-caption">Showing up to 100 company administrators.</p>
+          {members.length === 0 && <p className="ds-caption">No company administrators returned.</p>}
           {members.length > 0 && (
             <div className="corp-subcard">
               <h3>
@@ -433,19 +420,18 @@ export function CompanySetup({
                             },
                           );
                           if (result.error) throw result.error;
-                          setMembers((prev) =>
-                            prev.map((item) =>
-                              item.actor_id === member.actor_id
-                                ? {
-                                  ...item,
-                                  role: revoke
-                                    ? item.role
-                                    : String(fields.get("role")),
-                                  revoked: revoke,
-                                }
-                                : item,
-                            ),
-                          );
+                          if(!active.current)return;
+                          // Confirm the authoritative directory rather than assuming a role change.
+                          setMembers(null);setInviteLink("");setMembersFailed(false);
+                          try{
+                            const refreshed=await client.rpc("corporate_list_company_members",{p_company:company});
+                            if(!active.current)return;
+                            if(refreshed.error)throw refreshed.error;
+                            setMembers(parseCompanyMembers(refreshed.data));
+                          }catch{
+                            if(active.current){setMembersFailed(true);setError("Role saved, but directory refresh failed. Refresh setup to verify.");}
+                            return;
+                          }
                           setMessage(
                             revoke
                               ? "Company access revoked."

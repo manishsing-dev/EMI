@@ -22,6 +22,10 @@ npm run demo
 # Run all unit + embedded PostgreSQL RLS/RBI-2026 integration tests
 npm test
 
+# Optional: run nine isolated corporate admin UI browser fixtures
+# Uses a locally installed Playwright Chromium; alternatively set EMI_CHROMIUM_PATH.
+npm run test:corporate:browser
+
 # Type-check and build web apps
 npm run build
 

@@ -507,8 +507,17 @@ export function DataManagement({
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          <button type="button" className="outline dm-export-button" aria-label="Export backup JSON" onClick={exportSelected}>
-            <Download size={14} aria-hidden="true" /><span>Export</span><span className="dm-export-detail" aria-hidden="true">backup JSON</span>
+          <button
+            type="button"
+            className="outline dm-export-button"
+            aria-label="Export backup JSON"
+            onClick={exportSelected}
+          >
+            <Download size={14} aria-hidden="true" />
+            <span>Export</span>
+            <span className="dm-export-detail" aria-hidden="true">
+              backup JSON
+            </span>
           </button>
         </div>
 

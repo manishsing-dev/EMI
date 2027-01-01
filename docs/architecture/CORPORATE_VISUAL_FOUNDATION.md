@@ -1,0 +1,8 @@
+# FleetAegis corporate Android visual foundation
+This is a presentation-only patch atop review branch 98a17d209b7f9fa9f249118fa603dbf4d7291898 and the prior local launcher, QA, formatting patches.
+- Corporate profile alone selects FleetAegis logo and adaptive launcher artwork; the mark follows the native admin shield identity. Shared merchant resources, non-corporate launcher branding, and Android admin launcher remain untouched.
+- Corporate device home, pre-enrollment and privacy presentation now use FleetAegis. Company support and recovery wording remains company-specific; functionality is unchanged.
+- Corporate theme consumes all four generated native admin palettes. Existing retail light/dark and optional palette behavior remains intact. Corporate defaults to system appearance; stored choices are retained. Core typography and radii follow admin tokens.
+- Small status labels use shared semantic foreground/background combinations; sampled success text improves from 3.58 to 5.21:1 in light mode. All 16 generated status pairs across the four themes meet 4.5:1. Corporate accent text falls back to a more readable generated token when necessary.
+- No permission, device behavior, identity, signing, backend, enrollment or control policy changed. Native SDK unavailable; merged APK manifest, runtime theme/rendering, font scale, locale, accessibility, and physical-device acceptance remain unverified.
+- Test: `node --test tests/corporate-visual-foundation.test.ts tests/corporate-launcher-label.test.ts tests/safety-guard-android-fix.test.ts`. These are source checks, not packaged APK tests.

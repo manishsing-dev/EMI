@@ -578,7 +578,7 @@ class CustomerActivity : ComponentActivity() {
         }
         android.app.AlertDialog.Builder(this)
             .setTitle("Share location with your company?")
-            .setMessage("Safety Guard will request one location fix for company device recovery.")
+            .setMessage("FleetAegis will request one location fix for company device recovery.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Share location") { _, _ ->
                 if (locationShare?.isActive == true) return@setPositiveButton
@@ -605,7 +605,8 @@ class CustomerActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val uiPrefs = getSharedPreferences("emiguard_ui_prefs", MODE_PRIVATE)
-        val initialMode = EmiThemeMode.entries.firstOrNull { it.wire == uiPrefs.getString("theme_mode", "light") } ?: EmiThemeMode.LIGHT
+        val defaultMode = if (BuildConfig.IS_CORPORATE_MDM) EmiThemeMode.SYSTEM else EmiThemeMode.LIGHT
+        val initialMode = EmiThemeMode.entries.firstOrNull { it.wire == uiPrefs.getString("theme_mode", defaultMode.wire) } ?: defaultMode
         setContent {
             var themeMode by remember { mutableStateOf(initialMode) }
             EmiguardTheme(mode = themeMode) {

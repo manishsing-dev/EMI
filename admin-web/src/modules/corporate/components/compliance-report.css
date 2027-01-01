@@ -1,0 +1,20 @@
+#company-compliance,
+#company-compliance .compliance-report-content {
+  min-inline-size: 0;
+}
+
+#company-compliance .compliance-report-content {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#company-compliance .guard-table {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+#company-compliance .mdm-row,
+#company-compliance .provider-actions {
+  min-inline-size: 0;
+  flex-wrap: wrap;
+}

@@ -167,6 +167,9 @@ android {
   if (!(restrictionProfile in ['staging', 'production', 'corporate_mdm'])) {
     throw new GradleException("Invalid EMIGUARD_PROFILE '${restrictionProfile}'. Must be staging, production, or corporate_mdm.")
   }
+  // Corporate brand only; retail/staging retain their existing localized name.
+  manifestPlaceholders = [launcherAppLabel: restrictionProfile == 'corporate_mdm' ? 'FleetAegis' : '@string/app_name']
+  manifestPlaceholders['launcherAppIcon'] = restrictionProfile == 'corporate_mdm' ? '@mipmap/ic_fleet_aegis' : '@mipmap/ic_shivam'
   def profileFlags = restrictionConfig.profiles[restrictionProfile]
   def envOverride = providers.environmentVariable('EMIGUARD_ENABLE_REAL_RESTRICTIONS').orNull
   def realRestrictions = ((restrictionProfile == 'staging' || restrictionProfile == 'corporate_mdm') && envOverride != 'false') ? profileFlags.realRestrictionsEnabled : false

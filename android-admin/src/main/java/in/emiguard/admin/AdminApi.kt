@@ -112,6 +112,40 @@ internal class AdminApi {
         return corporateOverviewFromFields(shop.scope, corporateOverviewFieldNames.associateWith { data.opt(it) })
     }
 
+    fun corporateRead(session: Session, shop: Shop, read: CorporateReadRequest): CorporateReadPage {
+        require(session.aal2 && shop.canReviewCorporateOverview() && read.scope == shop.scope)
+        fun rows(array: JSONArray): List<Map<String, Any?>> {
+            require(array.length() <= read.section.limit + if (read.section.paginated) 1 else 0)
+            return (0 until array.length()).map { i ->
+                val row = array.getJSONObject(i)
+                val fields = when (read.section) {
+                    CorporateReadSection.FLEET -> listOf("asset_tag", "display_name", "assigned", "enrollment")
+                    CorporateReadSection.ASSIGNMENTS -> listOf("id", "asset_tag", "display_name", "assigned", "employee_code", "enrollment")
+                    CorporateReadSection.EMPLOYEES -> listOf("employee_code", "name", "active")
+                    CorporateReadSection.COMPLIANCE -> listOf("asset_tag", "device_name", "enrollment", "acknowledgement", "provider_status")
+                    CorporateReadSection.SUPPORT -> listOf("company_id", "id", "state", "updated_at")
+                    CorporateReadSection.ACTIVITY -> listOf("id", "action", "occurred_at")
+                    CorporateReadSection.HISTORY -> listOf("employee_code", "assigned_at", "returned_at")
+                }
+                fields.filter(row::has).associateWith { name -> row.opt(name).takeUnless { it == JSONObject.NULL } }
+            }
+        }
+        val payload = when (read.section) {
+            CorporateReadSection.FLEET, CorporateReadSection.ASSIGNMENTS -> JSONObject(rpc(session, "corporate_inventory_page",
+                json("p_company" to shop.id, "p_query" to "", "p_state" to read.filter, "p_after" to (read.after ?: JSONObject.NULL)))).getJSONArray("assets")
+            CorporateReadSection.COMPLIANCE -> JSONArray(rpc(session, "corporate_compliance_page",
+                json("p_company" to shop.id, "p_after" to (read.after ?: JSONObject.NULL), "p_exceptions" to (read.filter == "exceptions"))))
+            CorporateReadSection.SUPPORT -> JSONArray(rpc(session, "corporate_support_cases",
+                json("p_company" to shop.id, "p_platform" to false)))
+            CorporateReadSection.EMPLOYEES -> JSONArray(rpc(session, "corporate_search_employees",
+                json("p_company" to shop.id, "p_query" to "", "p_after" to (read.after ?: JSONObject.NULL), "p_status" to read.filter)))
+            CorporateReadSection.ACTIVITY -> JSONArray(rpc(session, "corporate_recent_activity", json("p_company" to shop.id)))
+            CorporateReadSection.HISTORY -> JSONArray(rpc(session, "corporate_saas_asset_history",
+                json("p_company" to shop.id, "p_asset" to checkNotNull(read.assetId))))
+        }
+        return projectCorporateReadPage(read, rows(payload))
+    }
+
     fun cash(session: Session, shop: Shop, agreement: Agreement, amount: Long, reference: String): String =
         payment(session, shop, agreement, amount, "cash", reference)
 

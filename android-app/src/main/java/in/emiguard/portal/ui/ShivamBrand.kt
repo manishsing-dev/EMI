@@ -29,12 +29,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import `in`.emiguard.portal.R
+import `in`.emiguard.portal.BuildConfig
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +45,14 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ShopLogo(size: Dp) {
+    if (BuildConfig.IS_CORPORATE_MDM) {
+        Surface(shape = RoundedCornerShape(EmiRadius.md), color = colorResource(R.color.fleet_launcher_background),
+            modifier = Modifier.size(size)) {
+            Image(painter = painterResource(R.drawable.fleet_aegis_mark), contentDescription = "FleetAegis",
+                modifier = Modifier.fillMaxSize())
+        }
+        return
+    }
     Surface(
         shape = RoundedCornerShape(EmiRadius.md),
         color = Color.White,
@@ -80,7 +90,7 @@ internal fun ShopHeader() {
             ShopLogo(56.dp)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Shivam Electronics",
+                    text = if (BuildConfig.IS_CORPORATE_MDM) "FleetAegis" else "Shivam Electronics",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -90,7 +100,7 @@ internal fun ShopHeader() {
                 ) {
                     EmiIcon(EmiIconKind.SHIELD, MaterialTheme.colorScheme.primary, 13.dp, filled = true)
                     Text(
-                        text = "EMIGuard · Customer portal",
+                        text = if (BuildConfig.IS_CORPORATE_MDM) "Company device portal" else "EMIGuard · Customer portal",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -175,12 +185,12 @@ internal fun AppPrivacyGate(content: @Composable (() -> Unit) -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
-                            "EMIGuard is locked",
+                            if (BuildConfig.IS_CORPORATE_MDM) "FleetAegis is locked" else "EMIGuard is locked",
                             style = MaterialTheme.typography.headlineSmall,
                             textAlign = TextAlign.Center,
                         )
                         Text(
-                            "Verify with your phone’s PIN, pattern, or fingerprint to view your EMI account.",
+                            if (BuildConfig.IS_CORPORATE_MDM) "Verify with your phone’s PIN, pattern, or fingerprint to view your company device portal." else "Verify with your phone’s PIN, pattern, or fingerprint to view your EMI account.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -190,8 +200,8 @@ internal fun AppPrivacyGate(content: @Composable (() -> Unit) -> Unit) {
                     Button(
                         onClick = {
                             val intent = keyguard.createConfirmDeviceCredentialIntent(
-                                "Shivam Electronics",
-                                "Unlock EMIGuard",
+                                if (BuildConfig.IS_CORPORATE_MDM) "FleetAegis" else "Shivam Electronics",
+                                if (BuildConfig.IS_CORPORATE_MDM) "Unlock FleetAegis" else "Unlock EMIGuard",
                             )
                             if (intent == null) {
                                 message = "Set up screen security in Android Settings, then try again."
@@ -205,7 +215,7 @@ internal fun AppPrivacyGate(content: @Composable (() -> Unit) -> Unit) {
                     ) {
                         EmiIcon(EmiIconKind.LOCK, MaterialTheme.colorScheme.onPrimary, 17.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Unlock EMIGuard", style = MaterialTheme.typography.labelLarge)
+                        Text(if (BuildConfig.IS_CORPORATE_MDM) "Unlock FleetAegis" else "Unlock EMIGuard", style = MaterialTheme.typography.labelLarge)
                     }
 
                     if (message.isNotEmpty()) {
@@ -373,7 +383,7 @@ private fun LostDevicePreview() {
                         )
                     }
                     Text(
-                        "If you found this phone, contact Shivam Electronics for help returning it.",
+                        if (BuildConfig.IS_CORPORATE_MDM) "If you found this phone, contact the company for help returning it." else "If you found this phone, contact Shivam Electronics for help returning it.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(

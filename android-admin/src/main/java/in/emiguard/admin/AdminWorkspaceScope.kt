@@ -30,7 +30,7 @@ internal fun adminWorkspaceChoices(shops: List<Shop>, query: String = ""): Admin
 internal fun AdminState.withoutWorkspace(selected: Shop? = null, shops: List<Shop> = this.shops): AdminState =
     copy(selected = selected, workspace = null, updated = null, shops = shops, receipt = null,
         quote = null, created = null, staff = null, checkIn = null, events = null, release = null, invite = null,
-        notice = null, corporateOverview = null)
+        notice = null, corporateOverview = null, corporatePage = null, corporateHistory = null)
 
 internal fun AdminState.authorizedWorkspace(): Workspace? =
     selected?.takeIf { verified }?.let { current -> workspace?.takeIf { it.shop.scope == current.scope && it.shop.managementMode == current.managementMode } }

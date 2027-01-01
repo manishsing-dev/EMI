@@ -69,6 +69,13 @@ private fun AdminAppRoot(
 
     val workspace = state.authorizedWorkspace()
     val shop = checkNotNull(state.selected)
+    if (shop.managementMode == "corporate_mdm") {
+        key(shop.scope) {
+            AdminCorporateWorkspace(state, appearance, onAppearanceChange, model::refreshCorporateWorkspace,
+                model::loadCorporateOverview, model::loadCorporatePage, model::shops, model::logout)
+        }
+        return
+    }
     val today = workspace?.today
     when (route) {
         AdminRoute.WORKSPACE -> key(shop.id, shop.branch, shop.role) {

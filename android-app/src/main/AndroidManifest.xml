@@ -32,8 +32,8 @@
         </intent>
     </queries>
     <application
-        android:label="@string/app_name"
-        android:icon="@mipmap/ic_shivam"
+        android:label="${launcherAppLabel}"
+        android:icon="${launcherAppIcon}"
         android:usesCleartextTraffic="false"
         android:allowBackup="false"
         android:fullBackupContent="@xml/backup_rules"

@@ -1,5 +1,6 @@
 package `in`.emiguard.portal.ui
 
+import `in`.emiguard.portal.BuildConfig
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -60,12 +61,12 @@ internal object EmiSpacing {
 }
 
 internal object EmiRadius {
-    val xs = 6.dp
-    val sm = 8.dp
-    val md = 12.dp
-    val lg = 20.dp
-    val xl = 24.dp
-    val pill = 999.dp
+    val xs = if (BuildConfig.IS_CORPORATE_MDM) EmiGeneratedTokens.Radius.rxs else 6.dp
+    val sm = if (BuildConfig.IS_CORPORATE_MDM) EmiGeneratedTokens.Radius.rmd else 8.dp
+    val md = if (BuildConfig.IS_CORPORATE_MDM) EmiGeneratedTokens.Radius.rlg else 12.dp
+    val lg = if (BuildConfig.IS_CORPORATE_MDM) EmiGeneratedTokens.Radius.rxl else 20.dp
+    val xl = if (BuildConfig.IS_CORPORATE_MDM) EmiGeneratedTokens.Radius.r2Xl else 24.dp
+    val pill = if (BuildConfig.IS_CORPORATE_MDM) EmiGeneratedTokens.Radius.rfull else 999.dp
 }
 
 @Immutable
@@ -278,7 +279,7 @@ internal fun isDarkEffective(mode: EmiThemeMode): Boolean = when (mode) {
 
 @Composable
 internal fun emiTokens(mode: EmiThemeMode): EmiSemanticColors =
-    when(mode) {
+    if (BuildConfig.IS_CORPORATE_MDM) corporateTokens(mode, isDarkEffective(mode)) else when(mode) {
         EmiThemeMode.OCEAN -> OceanTokens
         EmiThemeMode.EDITORIAL -> EditorialTokens
         else -> if (isDarkEffective(mode)) DarkTokens else LightTokens
@@ -288,12 +289,12 @@ internal fun emiTokens(mode: EmiThemeMode): EmiSemanticColors =
 internal fun EmiguardTheme(mode: EmiThemeMode = EmiThemeMode.SYSTEM, content: @Composable () -> Unit) {
     val dark = isDarkEffective(mode)
     MaterialTheme(
-        colorScheme = when(mode) {
+        colorScheme = if (BuildConfig.IS_CORPORATE_MDM) corporateScheme(mode, dark) else when(mode) {
             EmiThemeMode.OCEAN -> OceanScheme
             EmiThemeMode.EDITORIAL -> EditorialScheme
             else -> if (dark) DarkScheme else LightScheme
         },
-        typography = EmiTypography,
+        typography = if (BuildConfig.IS_CORPORATE_MDM) CorporateTypography else EmiTypography,
         shapes = EmiShapes,
         content = content,
     )

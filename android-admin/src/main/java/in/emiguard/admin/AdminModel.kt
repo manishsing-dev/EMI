@@ -32,6 +32,8 @@ internal data class AdminState(
     val release: Pair<String, ReleaseState>? = null,
     val invite: AdminInvite? = null,
     val corporateOverview: AdminCorporateEvidence? = null,
+    val corporatePage: CorporateReadEvidence? = null,
+    val corporateHistory: CorporateReadEvidence? = null,
 )
 
 internal class AdminModel(application: Application) : AndroidViewModel(application) {
@@ -119,7 +121,7 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     }
 
     private suspend fun refreshWorkspace(shop: Shop, page: Int) {
-        mutable.update { it.copy(corporateOverview = null) }
+        mutable.update { it.copy(corporateOverview = null, corporatePage = null, corporateHistory = null) }
         val workspace = try {
             withActive { current -> withContext(Dispatchers.IO) { api.workspace(current, shop, page) } }
         } catch (error: BackendError) {
@@ -142,11 +144,41 @@ internal class AdminModel(application: Application) : AndroidViewModel(applicati
     fun loadCorporateOverview() = run {
         val shop = checkNotNull(state.value.authorizedWorkspace()?.shop)
         check(shop.canReviewCorporateOverview())
-        mutable.update { it.copy(corporateOverview = null) }
+        mutable.update { it.copy(corporateOverview = null, corporatePage = null, corporateHistory = null) }
         val overview = withActive { session -> withContext(Dispatchers.IO) { api.corporateOverview(session, shop) } }
         mutable.update { current ->
             if (current.selected == shop && current.authorizedWorkspace() != null && overview.scope == shop.scope)
                 current.copy(corporateOverview = AdminCorporateEvidence(overview, Instant.now())) else current
+        }
+    }
+
+    fun refreshCorporateWorkspace() = refresh()
+
+    fun loadCorporatePage(request: CorporateReadRequest) = run {
+        val shop = checkNotNull(state.value.authorizedWorkspace()?.shop)
+        check(shop.canReviewCorporateOverview() && request.scope == shop.scope)
+        if (request.section == CorporateReadSection.HISTORY) {
+            check(state.value.canReadCorporateHistory(request))
+            mutable.update { it.copy(corporateHistory = null) }
+            val result = withActive { session -> withContext(Dispatchers.IO) { api.corporateRead(session, shop, request) } }
+            mutable.update { current ->
+                if (current.selected == shop && current.canReadCorporateHistory(request))
+                    current.copy(corporateHistory = CorporateReadEvidence(request, result, Instant.now())) else current
+            }
+            return@run
+        }
+        mutable.update { it.copy(corporatePage = null, corporateHistory = null) }
+        val result = try {
+            withActive { session -> withContext(Dispatchers.IO) { api.corporateRead(session, shop, request) } }
+        } catch (error: BackendError) {
+            if (isWorkspaceAccessDenied(error)) mutable.update { current ->
+                if (current.selected?.scope == shop.scope) current.copy(corporatePage = null, corporateOverview = null, corporateHistory = null) else current
+            }
+            throw error
+        }
+        mutable.update { current ->
+            if (current.selected == shop && current.authorizedWorkspace()?.shop == shop)
+                current.copy(corporatePage = CorporateReadEvidence(request, result, Instant.now())) else current
         }
     }
 

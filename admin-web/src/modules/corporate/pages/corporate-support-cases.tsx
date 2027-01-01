@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Headphones, MessageSquare, Send, ShieldCheck, X } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Headphones, MessageSquare, RefreshCw, Send, X } from "lucide-react";
 import {
   AlertBanner,
   Badge,
@@ -9,71 +9,93 @@ import {
   StatusBadge,
 } from "../../../design-system";
 import type { connect } from "../../../shared/lib/hosted";
+import { CaseDiagnostics } from "../components/CaseDiagnostics";
 
-type Case = {
-  company_id: string;
-  id: string;
-  subject: string;
-  state: string;
-  updated_at: string;
-};
+import {
+  parseSupportCases, parseSupportMessages, supportCaseKey,
+  SUPPORT_CASE_LIMIT, SUPPORT_MESSAGE_LIMIT, type SupportCase as Case, type SupportMessage as Message,
+} from "../lib/support-inbox";
 
-type Message = { author_scope: string; body: string; sent_at: string };
-
-export function CorporateSupportCases({
-  client,
-  company,
-  platform = false,
-}: {
+type Props = {
   client: NonNullable<ReturnType<typeof connect>>;
   company?: string;
   platform?: boolean;
-}) {
-  const [cases, setCases] = useState<Case[] | null>(null);
-  const [selected, setSelected] = useState<Case | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+};
+
+// Remount all case selections, drafts and local results on company/platform
+// changes. Client identity is also part of the key so a replacement session
+// cannot inherit the previous session's conversation.
+const clientKeys = new WeakMap<object, number>();
+let nextClientKey = 0;
+export function CorporateSupportCases(props: Props) {
+  let clientKey = clientKeys.get(props.client);
+  if (clientKey === undefined) {
+    clientKey = ++nextClientKey;
+    clientKeys.set(props.client, clientKey);
+  }
+  return <ScopedSupportCases key={JSON.stringify([clientKey, props.company, !!props.platform])} {...props} />;
+}
+
+function ScopedSupportCases({ client, company, platform = false }: Props) {
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const [threadRevision, setThreadRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const listRequest = useMemo(() => ({client, company, platform, revision}), [client, company, platform, revision]);
+  const [listResult, setListResult] = useState<{request: typeof listRequest; rows: Case[] | null} | null>(null);
+  const listSettled = listResult?.request === listRequest;
+  const cases = listSettled ? listResult.rows : null;
+  const selected = cases?.find(item => supportCaseKey(item) === selectedKey) ?? null;
 
   useEffect(() => {
+    const controller = new AbortController();
     let current = true;
     void (async () => {
-      const result = await client.rpc("corporate_support_cases", {
-        p_company: company ?? null,
-        p_platform: platform,
-      });
-      if (!current) return;
-      if (result.error) { setCases(null); setError("Could not load support cases. Check connection and access."); }
-      else setCases(result.data);
-    })();
-    return () => {
-      current = false;
-    };
-  }, [client, company, platform, revision]);
-
-  useEffect(() => {
-    let current = true;
-    if (selected) {
-      void (async () => {
-        const result = await client.rpc("corporate_support_messages", {
-          p_company: selected.company_id,
-          p_case: selected.id,
-          p_platform: platform,
-        });
+      try {
+        const result = await client.rpc("corporate_support_cases", {
+          p_company: company ?? null, p_platform: platform,
+        }).abortSignal(controller.signal);
+        if (result.error) throw new Error("Unavailable");
+        const rows = parseSupportCases(result.data, company, platform);
         if (current) {
-          if (result.error) setError("Could not load the support conversation.");
-          else setMessages(result.data);
+          setListResult({request: listRequest, rows});
+          setSelectedKey(old => rows.some(r => supportCaseKey(r) === old) ? old : null);
         }
-      })();
-    }
-    return () => {
-      current = false;
-    };
-  }, [client, selected, platform, revision]);
+      } catch {
+        if (current) { setListResult({request: listRequest, rows: null}); setSelectedKey(null); }
+      }
+    })();
+    return () => { current = false; controller.abort(); };
+  }, [listRequest, client, company, platform]);
+
+  const threadRequest = useMemo(() => ({ client, selected, platform, revision, threadRevision }),
+    [client, selected, platform, revision, threadRevision]);
+  const [threadResult, setThreadResult] = useState<{request: typeof threadRequest; rows: Message[] | null} | null>(null);
+  const threadSettled = !!selected && threadResult?.request === threadRequest;
+  const messages = threadSettled ? threadResult.rows : null;
+  useEffect(() => {
+    if (!selected) return;
+    const controller = new AbortController();
+    let current = true;
+    void (async () => {
+      try {
+        const result = await client.rpc("corporate_support_messages", {
+          p_company: selected.company_id, p_case: selected.id, p_platform: platform,
+        }).abortSignal(controller.signal);
+        if (result.error) throw new Error("Unavailable");
+        const rows = parseSupportMessages(result.data);
+        if (current) setThreadResult({request: threadRequest, rows});
+      } catch {
+        if (current) setThreadResult({request: threadRequest, rows: null});
+      }
+    })();
+    return () => { current = false; controller.abort(); };
+  }, [threadRequest, client, selected, platform]);
 
   async function submit(event: FormEvent<HTMLFormElement>, existing?: Case) {
     event.preventDefault();
+    if (busy || !cases || (existing && (!selected || supportCaseKey(existing) !== supportCaseKey(selected) || !messages))) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     setBusy(true);
@@ -93,9 +115,6 @@ export function CorporateSupportCases({
           p_body: fields.get("body"),
         });
       if (result.error) throw result.error;
-      if (existing && fields.has("resolve")) {
-        setSelected({ ...existing, state: "resolved" });
-      }
       form.reset();
       setRevision((value) => value + 1);
     } catch {
@@ -105,7 +124,12 @@ export function CorporateSupportCases({
     }
   }
 
-  if (!cases) return <section className="panel corp-card" aria-label="Support cases">{error ? <AlertBanner tone="danger">{error}</AlertBanner> : <LoadingIndicator label="Loading support cases…" />}</section>;
+  if (!cases) return <section className="panel corp-card" aria-label="Support cases">
+    {listSettled ? <>
+      <AlertBanner tone="danger">Could not load support cases. Check connection and access.</AlertBanner>
+      <Button variant="outline" size="sm" onClick={() => setRevision(n => n + 1)}>Retry support cases</Button>
+    </> : <LoadingIndicator label="Loading support cases…" />}
+  </section>;
 
   return (
     <section className="panel corp-card corp-support-cases">
@@ -121,9 +145,14 @@ export function CorporateSupportCases({
               : "Open a support case without sharing passwords, device tokens, or private employee data."}
           </p>
         </div>
-        <Badge tone="neutral">{cases.length} cases</Badge>
+        <div className="u-stack-sm">
+          <Badge tone="neutral">{cases.length} recent cases</Badge>
+          <Button variant="outline" size="sm" disabled={busy} leftIcon={<RefreshCw size={14} />}
+            onClick={() => { setError(""); setRevision(n => n + 1); }}>Refresh cases</Button>
+        </div>
       </div>
 
+      <p className="ds-caption">Showing up to {SUPPORT_CASE_LIMIT} most recently updated cases.</p>
       {error && <AlertBanner tone="danger">{error}</AlertBanner>}
 
       {!platform && (
@@ -183,19 +212,20 @@ export function CorporateSupportCases({
       ) : (
         <div className="corp-case-list">
           {cases.map((item) => {
-            const isSelected = selected?.id === item.id;
+            const key = supportCaseKey(item);
+            const isSelected = selectedKey === key;
             return (
               <button
-                key={item.id}
+                key={key}
                 type="button"
                 aria-pressed={isSelected}
                 className={
                   isSelected ? "corp-case-item is-selected" : "corp-case-item"
                 }
                 onClick={() => {
-                  setMessages([]);
                   setError("");
-                  setSelected(item);
+                  setThreadRevision(n => n + 1);
+                  setSelectedKey(key);
                 }}
               >
                 <span className="corp-case-icon"><MessageSquare size={18} aria-hidden="true" /></span>
@@ -217,7 +247,7 @@ export function CorporateSupportCases({
       )}
 
       {selected && (
-        <article key={selected.id} className="corp-thread">
+        <article key={supportCaseKey(selected)} className="corp-thread">
           <div className="corp-card-head">
             <div>
               <h3>{selected.subject}</h3>
@@ -230,13 +260,13 @@ export function CorporateSupportCases({
               variant="outline"
               size="sm"
               leftIcon={<X size={14} />}
-              onClick={() => setSelected(null)}
+              onClick={() => setSelectedKey(null)}
             >
               Close conversation
             </Button>
           </div>
 
-          {selected.state === "open" && (
+          {selected.state === "open" && messages !== null && (
             <CaseDiagnostics
               client={client}
               ticket={selected}
@@ -246,7 +276,12 @@ export function CorporateSupportCases({
           )}
 
           <div className="corp-thread-messages">
-            {messages.map((message, index) => {
+            {!threadSettled ? <LoadingIndicator label="Loading conversation…" /> : messages === null ? <>
+              <AlertBanner tone="danger">Could not load the support conversation.</AlertBanner>
+              <Button variant="outline" size="sm" onClick={() => setThreadRevision(n => n + 1)}>Retry conversation</Button>
+            </> : messages.length === 0 ? <EmptyState title="No messages" description="There are no messages available for this case." /> : <>
+            <p className="ds-caption">Showing {messages.length} recent messages (up to {SUPPORT_MESSAGE_LIMIT}).</p>
+            {messages.slice().reverse().map((message, index) => {
               const isPlatform = message.author_scope === "platform";
               return (
                 <div
@@ -272,9 +307,10 @@ export function CorporateSupportCases({
                 </div>
               );
             })}
+            </>}
           </div>
 
-          {selected.state === "open" && (
+          {selected.state === "open" && messages !== null && (
             <form
               className="u-stack-sm"
               onSubmit={(event) => void submit(event, selected)}
@@ -310,107 +346,5 @@ export function CorporateSupportCases({
         </article>
       )}
     </section>
-  );
-}
-
-function CaseDiagnostics({
-  client,
-  ticket,
-  platform,
-  refresh,
-}: {
-  client: NonNullable<ReturnType<typeof connect>>;
-  ticket: Case;
-  platform: boolean;
-  refresh: () => void;
-}) {
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!message) return;
-    const timeout = setTimeout(() => setMessage(""), 30000);
-    return () => clearTimeout(timeout);
-  }, [message]);
-
-  async function run(action: "request" | "read" | "grant" | "revoke") {
-    setBusy(true);
-    setMessage("");
-    try {
-      const { data, error } = await client.rpc("corporate_case_diagnostics", {
-        p_company: ticket.company_id,
-        p_case: ticket.id,
-        p_action: action,
-      });
-      if (error) throw error;
-      setMessage(
-        action === "read"
-          ? `Assets: ${data.assets} · Assigned: ${data.assigned} · Expired device credentials: ${data.expired}`
-          : "Diagnostic access updated. See the conversation for details.",
-      );
-      refresh();
-    } catch {
-      setMessage(
-        "Action unavailable. Check for an open case, a pending request, or an unexpired approval.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <details className="corp-subcard">
-      <summary>
-        <ShieldCheck size={14} aria-hidden="true" /> Time-limited fleet
-        diagnostics
-      </summary>
-      <p className="ds-caption">
-        The requesting platform reviewer can read asset, assignment, and expired
-        credential counts for 15 minutes after company approval. Each read is
-        logged and resolving the case revokes access immediately.
-      </p>
-      <div className="mdm-row">
-        {platform ? (
-          <>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => void run("request")}
-            >
-              Request diagnostics
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={busy}
-              onClick={() => void run("read")}
-            >
-              View approved counts
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={busy}
-              onClick={() => void run("grant")}
-            >
-              Approve for 15 minutes
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              disabled={busy}
-              onClick={() => void run("revoke")}
-            >
-              Deny or revoke access
-            </Button>
-          </>
-        )}
-      </div>
-      {message && <AlertBanner tone="info">{message}</AlertBanner>}
-    </details>
   );
 }

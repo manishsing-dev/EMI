@@ -33,7 +33,7 @@ test("TheftModeScreen preserves emergency access and excludes employee PII or pa
   assert.ok(existsSync(path));
   const kt = readFileSync(path, "utf8");
   for (const required of [
-    "Safety Guard",
+    "FleetAegis · Asset Recovery",
     "Asset ID:",
     "Emergency Call (112 / 100 / 108)",
     "reported lost or stolen",

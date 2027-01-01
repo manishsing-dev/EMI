@@ -1,8 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Building2, ChevronLeft, ChevronRight, Settings2 } from "lucide-react";
 import {
   AlertBanner,
-  Badge,
   Button,
   DataView,
   Dialog,
@@ -13,18 +12,13 @@ import {
 } from "../../../design-system";
 import type { connect } from "../../../shared/lib/hosted";
 
-const METRICS = [
-  ["registered_companies", "Registered companies"],
-  ["active_companies", "Active companies"],
-  ["suspended_companies", "Suspended companies"],
-  ["pending_applications", "Pending applications"],
-  ["allocated_seats", "Allocated seats"],
-  ["enrolled_devices", "Enrolled devices"],
-  ["reserved_seats", "Reserved seats"],
-  ["upcoming_expirations", "Expiring allocations"],
-] as const;
-
-type Company = { company_id: string; name: string; state: string };
+import {
+  PLATFORM_METRICS as METRICS,
+  PLATFORM_COMPANY_PAGE_SIZE,
+  type PlatformCompany as Company,
+} from "../lib/platform-overview";
+import { usePlatformOverview } from "../lib/use-platform-overview";
+import { CompanyManagementForms } from "../components/CompanyManagementForms";
 
 function metricTone(key: string, value: number): string | undefined {
   if (key === "suspended_companies" && value > 0) return "danger";
@@ -38,50 +32,62 @@ function metricTone(key: string, value: number): string | undefined {
   return undefined;
 }
 
-export function CorporatePlatform({
+const clientKeys = new WeakMap<object, number>();
+let nextClientKey = 0;
+export function CorporatePlatform(props: {
+  client: NonNullable<ReturnType<typeof connect>>;
+  revision: string;
+}) {
+  let key = clientKeys.get(props.client);
+  if (key === undefined) {
+    key = ++nextClientKey;
+    clientKeys.set(props.client, key);
+  }
+  return <PlatformOverview key={key + ":" + props.revision} {...props} />;
+}
+
+function PlatformOverview({
   client,
   revision,
 }: {
   client: NonNullable<ReturnType<typeof connect>>;
   revision: string;
 }) {
-  const [totals, setTotals] = useState<Record<string, number> | null>(null);
-  const [companies, setCompanies] = useState<Company[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [cursorStack, setCursorStack] = useState<(string | null)[]>([null]);
+  const cursor = cursorStack.at(-1) ?? null;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [readError, setReadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
-  const selectedCompany = companies.find((company) => company.company_id === selectedCompanyId);
-  const openCompany = (company: Company) => { setError(""); setNotice(""); setSelectedCompanyId(company.company_id); };
-  const closeCompany = () => { if (!busy) setSelectedCompanyId(null); };
-  const companyStatus = (company: Company) => company.state === "active" ? "Active" : company.state === "suspended" ? "Suspended" : "Pending";
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void (async () => {
-      setReadError(false);
-      try {
-        const [summary, rows] = await Promise.all([
-          client.rpc("corporate_platform_overview").abortSignal(controller.signal),
-          client
-            .rpc("corporate_platform_companies", { p_after: cursor })
-            .abortSignal(controller.signal),
-        ]);
-        if (controller.signal.aborted) return;
-        if (summary.error || rows.error) {
-          throw Error("Platform data unavailable");
-        }
-        setTotals(summary.data);
-        setCompanies(rows.data ?? []);
-      } catch {
-        if (!controller.signal.aborted) setReadError(true);
-      }
-    })();
-    return () => controller.abort();
-  }, [client, revision, cursor, refresh]);
+  const read = usePlatformOverview(client, revision, cursor, refresh);
+  const companies = read.status === "ready" ? read.companies : [];
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(
+    null,
+  );
+  const selectedCompany = companies.find(
+    (company) => company.company_id === selectedCompanyId,
+  );
+  const openCompany = (company: Company) => {
+    setError("");
+    setNotice("");
+    setSelectedCompanyId(company.company_id);
+  };
+  const closeCompany = () => {
+    if (!busy) setSelectedCompanyId(null);
+  };
+  const companyStatus = (company: Company) =>
+    company.state === "active"
+      ? "Active"
+      : company.state === "suspended"
+        ? "Suspended"
+        : "Pending";
+  const navigatePage = (next: (string | null)[]) => {
+    if (busy) return;
+    setSelectedCompanyId(null);
+    setError("");
+    setNotice("");
+    setCursorStack(next);
+  };
 
   async function change(event: FormEvent<HTMLFormElement>, company: Company) {
     event.preventDefault();
@@ -130,7 +136,9 @@ export function CorporatePlatform({
         p_reason: String(fields.get("reason") || "Platform seat allocation"),
       });
       if (result.error) throw result.error;
-      setNotice(`Allocated ${seats} seats to ${company.name} for ${days} days.`);
+      setNotice(
+        `Allocated ${seats} seats to ${company.name} for ${days} days.`,
+      );
       setRefresh((value) => value + 1);
     } catch {
       setError("Could not allocate license seats.");
@@ -167,127 +175,7 @@ export function CorporatePlatform({
     }
   }
 
-  function renderCompanyForms(company: Company) {
-    return (
-      <div className="sa-company-card-forms">
-        {company.state === "active" && (
-          <>
-            <form
-              className="sa-inline-form"
-              onSubmit={(event) => void allocateSeats(event, company)}
-            >
-              <div className="sa-manage-section-heading">
-                <h3>License allocation</h3>
-                <p>Add seats with an expiry date and an audit reason.</p>
-              </div>
-              <label className="sa-field-compact">
-                Seats
-                <input
-                  className="ds-input ds-numeric"
-                  name="seats"
-                  type="number"
-                  min={1}
-                  max={100000}
-                  defaultValue={10}
-                  required
-                />
-              </label>
-              <label className="sa-field-compact">
-                Days
-                <input
-                  className="ds-input ds-numeric"
-                  name="days"
-                  type="number"
-                  min={1}
-                  max={3650}
-                  defaultValue={365}
-                  required
-                />
-              </label>
-              <label className="sa-field-reason">
-                Reason
-                <input
-                  className="ds-input"
-                  name="reason"
-                  minLength={5}
-                  maxLength={500}
-                  defaultValue="Initial license allocation"
-                  required
-                />
-              </label>
-              <Button type="submit" variant="primary" size="sm" loading={busy}>
-                Allocate seats
-              </Button>
-            </form>
-
-            <form
-              className="sa-inline-form"
-              onSubmit={(event) => void updateProducts(event, company)}
-            >
-              <div className="sa-manage-section-heading">
-                <h3>Product access</h3>
-                <p>Choose the desired entitlements before saving. Current per-product values are not shown.</p>
-              </div>
-              <div className="sa-product-toggles">
-                <label className="ds-chip-option sa-product-toggle">
-                  <input name="salesteam" type="checkbox" defaultChecked />
-                  <span>SalesTeam</span>
-                </label>
-                <label className="ds-chip-option sa-product-toggle">
-                  <input name="safety_guard" type="checkbox" defaultChecked />
-                  <span>Safety Guard</span>
-                </label>
-                <Badge tone="neutral">Family Guard: Deferred</Badge>
-              </div>
-              <input
-                name="reason"
-                type="hidden"
-                value="Platform product update"
-              />
-              <Button type="submit" variant="outline" size="sm" disabled={busy}>
-                Save products
-              </Button>
-            </form>
-          </>
-        )}
-
-        {company.state !== "pending" && (
-          <form
-            className="sa-inline-form"
-            onSubmit={(event) => void change(event, company)}
-          >
-            <div className="sa-manage-section-heading">
-              <h3>Company access</h3>
-              <p>Suspension blocks workspace access and new enrollments. Existing device access stays in place.</p>
-            </div>
-            <label className="sa-field-reason">
-              Access change reason
-              <input
-                className="ds-input"
-                name="reason"
-                minLength={5}
-                maxLength={500}
-                placeholder="Audit reason (min 5 characters)"
-                required
-              />
-            </label>
-            <Button
-              type="submit"
-              variant={company.state === "active" ? "danger" : "outline"}
-              size="sm"
-              disabled={busy}
-            >
-              {company.state === "active"
-                ? "Suspend access"
-                : "Reactivate access"}
-            </Button>
-          </form>
-        )}
-      </div>
-    );
-  }
-
-  if (readError) {
+  if (read.status === "error") {
     return (
       <ErrorState
         title="Could not load platform data"
@@ -297,7 +185,7 @@ export function CorporatePlatform({
     );
   }
 
-  if (!totals) {
+  if (read.status !== "ready") {
     return <LoadingIndicator label="Loading platform overview…" />;
   }
 
@@ -305,10 +193,29 @@ export function CorporatePlatform({
     <section className="u-stack-md">
       <div className="u-stack-sm">
         <SectionHeader title="Platform overview" />
+        <div className="provider-actions">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setSelectedCompanyId(null);
+              setError("");
+              setNotice("");
+              setRefresh((value) => value + 1);
+            }}
+          >
+            Refresh platform data
+          </Button>
+        </div>
         <div className="platform-overview">
-          <dl className="sa-metrics-grid" aria-label="Platform metrics" tabIndex={0}>
+          <dl
+            className="sa-metrics-grid"
+            aria-label="Platform metrics"
+            tabIndex={0}
+          >
             {METRICS.map(([key, label]) => {
-              const val = Number(totals[key] ?? 0);
+              const val = read.totals[key];
               return (
                 <div
                   className="platform-metric"
@@ -324,8 +231,12 @@ export function CorporatePlatform({
         </div>
       </div>
 
-      {!selectedCompany && error && <AlertBanner tone="danger">{error}</AlertBanner>}
-      {!selectedCompany && notice && <AlertBanner tone="success">{notice}</AlertBanner>}
+      {!selectedCompany && error && (
+        <AlertBanner tone="danger">{error}</AlertBanner>
+      )}
+      {!selectedCompany && notice && (
+        <AlertBanner tone="success">{notice}</AlertBanner>
+      )}
 
       <div className="u-stack-sm">
         <SectionHeader
@@ -338,32 +249,57 @@ export function CorporatePlatform({
           storageKey="super-admin-companies"
           defaultView="grid"
           keyExtractor={(company) => company.company_id + company.state}
-          emptyTitle="No registered companies"
+          emptyTitle={
+            cursor
+              ? "No more companies on this page"
+              : "No registered companies"
+          }
           toolbar={
             <span className="ds-caption ds-numeric">
               {companies.length}{" "}
-              {companies.length === 1 ? "company" : "companies"}
+              {companies.length === 1 ? "company" : "companies"} on this page
             </span>
           }
           renderCard={(company) => (
-            <button type="button" className="sa-company-tile" data-state={company.state}
-              onClick={() => openCompany(company)} aria-label={`Manage company ${company.name}`}>
+            <button
+              type="button"
+              className="sa-company-tile"
+              data-state={company.state}
+              onClick={() => openCompany(company)}
+              aria-label={`Manage company ${company.name}`}
+            >
               <span className="sa-company-gradient">
-                <span className="sa-company-gradient-label">Company access</span>
+                <span className="sa-company-gradient-label">
+                  Company access
+                </span>
                 <StatusBadge status={companyStatus(company)} />
               </span>
               <span className="sa-company-inset">
-                <span className="sa-company-avatar"><Building2 size={22} aria-hidden="true" /></span>
+                <span className="sa-company-avatar">
+                  <Building2 size={22} aria-hidden="true" />
+                </span>
                 <span className="sa-company-identity">
                   <strong>{company.name}</strong>
-                  <small className="ds-mono">ID · {company.company_id.slice(0, 8)}</small>
+                  <small className="ds-mono">
+                    ID · {company.company_id.slice(0, 8)}
+                  </small>
                   <span className="sa-company-capabilities">
-                    {company.state === "active" ? "Licenses · Products · Access" : company.state === "pending" ? "Pending registration" : "Access management"}
+                    {company.state === "active"
+                      ? "Licenses · Products · Access"
+                      : company.state === "pending"
+                        ? "Pending registration"
+                        : "Access management"}
                   </span>
                 </span>
-                <ChevronRight size={16} aria-hidden="true" className="sa-company-arrow" />
+                <ChevronRight
+                  size={16}
+                  aria-hidden="true"
+                  className="sa-company-arrow"
+                />
               </span>
-              <span className="sa-company-manage"><Settings2 size={15} aria-hidden="true" /> Manage company</span>
+              <span className="sa-company-manage">
+                <Settings2 size={15} aria-hidden="true" /> Manage company
+              </span>
             </button>
           )}
           renderTable={(rows) => (
@@ -397,7 +333,16 @@ export function CorporatePlatform({
                           label={company.state}
                         />
                       </td>
-                      <td><Button variant="outline" size="sm" onClick={() => openCompany(company)} aria-label={`Manage company ${company.name}`}>Manage company</Button></td>
+                      <td>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openCompany(company)}
+                          aria-label={`Manage company ${company.name}`}
+                        >
+                          Manage company
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -408,35 +353,70 @@ export function CorporatePlatform({
       </div>
 
       {selectedCompany && (
-        <Dialog open={true} onClose={closeCompany} busy={busy} size="lg"
+        <Dialog
+          open={true}
+          onClose={closeCompany}
+          busy={busy}
+          size="lg"
           className="sa-company-management-dialog"
           title={`Manage ${selectedCompany.name}`}
-          subtitle={`Company ID · ${selectedCompany.company_id.slice(0, 8)}`}>
-          <div className="sa-manage-status"><StatusBadge status={companyStatus(selectedCompany)} /></div>
+          subtitle={`Company ID · ${selectedCompany.company_id.slice(0, 8)}`}
+        >
+          <div className="sa-manage-status">
+            <StatusBadge status={companyStatus(selectedCompany)} />
+          </div>
           {error && <AlertBanner tone="danger">{error}</AlertBanner>}
           {notice && <AlertBanner tone="success">{notice}</AlertBanner>}
-          {selectedCompany.state === "pending" ? <p className="ds-caption">Registration must be approved before management options become available.</p> : renderCompanyForms(selectedCompany)}
+          {selectedCompany.state === "pending" ? (
+            <p className="ds-caption">
+              Registration must be approved before management options become
+              available.
+            </p>
+          ) : (
+            <CompanyManagementForms
+              key={selectedCompany.company_id + selectedCompany.state}
+              company={selectedCompany}
+              busy={busy}
+              allocateSeats={allocateSeats}
+              updateProducts={updateProducts}
+              change={change}
+            />
+          )}
         </Dialog>
       )}
 
-      {(cursor || companies.length === 50) && (
+      {(cursor || companies.length === PLATFORM_COMPANY_PAGE_SIZE) && (
         <div className="provider-actions">
           {cursor && (
             <Button
               variant="outline"
               size="sm"
               leftIcon={<ChevronLeft size={14} />}
-              onClick={() => setCursor(null)}
+              disabled={busy}
+              onClick={() => navigatePage([null])}
             >
               First page
             </Button>
           )}
-          {companies.length === 50 && (
+          {cursor && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => navigatePage(cursorStack.slice(0, -1))}
+            >
+              Previous page
+            </Button>
+          )}
+          {companies.length === PLATFORM_COMPANY_PAGE_SIZE && (
             <Button
               variant="outline"
               size="sm"
               rightIcon={<ChevronRight size={14} />}
-              onClick={() => setCursor(companies.at(-1)!.company_id)}
+              disabled={busy}
+              onClick={() =>
+                navigatePage([...cursorStack, companies.at(-1)!.company_id])
+              }
             >
               Next page
             </Button>

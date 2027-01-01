@@ -158,7 +158,7 @@ internal fun EmiCustomerApp(
                     "restrictions disabled (safe mode)"
                 }
                 val bannerText = when {
-                    BuildConfig.IS_CORPORATE_MDM -> "SAFETY GUARD · COMPANY-OWNED ASSET · $mode"
+                    BuildConfig.IS_CORPORATE_MDM -> "FLEETAEGIS · COMPANY-OWNED ASSET · $mode"
                     BuildConfig.IS_DPC_QA_BUILD -> "SPARE-HANDSET DPC QA · NOT FOR CUSTOMER DEVICES · profile=${EmiguardFeatureFlags.PROFILE} · $mode"
                     else -> "${BuildConfig.DISTRIBUTION} · profile=${EmiguardFeatureFlags.PROFILE} · $mode"
                 }

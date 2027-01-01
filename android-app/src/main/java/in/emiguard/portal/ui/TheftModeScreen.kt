@@ -49,13 +49,13 @@ internal fun TheftModeScreen(
         label = "pulse-alpha",
     )
 
-    val canvasBg = Color(0xFFF4F5F7)
-    val cardBg = Color.White
-    val cardBorder = Color(0xFFE5E7EB)
-    val ink = Color(0xFF111827)
-    val crimson = Color(0xFFDC2626)
-    val crimsonSoft = Color(0xFFFEF2F2)
-    val mutedText = Color(0xFF6B7280)
+    val canvasBg = MaterialTheme.colorScheme.background
+    val cardBg = MaterialTheme.colorScheme.surface
+    val cardBorder = MaterialTheme.colorScheme.outlineVariant
+    val ink = MaterialTheme.colorScheme.onSurface
+    val crimson = MaterialTheme.colorScheme.error
+    val crimsonSoft = MaterialTheme.colorScheme.errorContainer
+    val mutedText = MaterialTheme.colorScheme.onSurfaceVariant
 
     Surface(color = canvasBg, modifier = Modifier.fillMaxSize()) {
         Column(
@@ -88,7 +88,7 @@ internal fun TheftModeScreen(
                             color = ink,
                         )
                         Text(
-                            "Safety Guard · Asset Recovery",
+                            "FleetAegis · Asset Recovery",
                             style = MaterialTheme.typography.labelSmall,
                             color = mutedText,
                             fontWeight = FontWeight.Bold,

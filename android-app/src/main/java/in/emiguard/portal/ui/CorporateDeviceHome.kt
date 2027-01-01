@@ -87,7 +87,7 @@ internal fun CorporateDeviceHome(
                 horizontalArrangement = Arrangement.spacedBy(EmiSpacing.md)) {
                 ShopLogo(EmiSpacing.minTouchTarget)
                 Column(Modifier.weight(1f)) {
-                    Text("Safety Guard", style = MaterialTheme.typography.labelMedium, color = tokens.brandAccent)
+                    Text("FleetAegis", style = MaterialTheme.typography.labelMedium, color = tokens.brandAccent)
                     Text("Device workspace", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 }
             }
