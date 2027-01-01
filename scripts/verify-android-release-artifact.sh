@@ -18,8 +18,22 @@ done < <(find "${ANDROID_HOME:?}/build-tools" -mindepth 1 -maxdepth 1 -type d | 
 [[ -n "$build_tools" ]] || fail "No SDK build-tools version has apksigner and aapt2."
 # Capture complete producer output before filtering; early exits can SIGPIPE.
 certs="$("$build_tools/apksigner" verify --print-certs "$apk")" || fail "APK signature verification failed."
-signer="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/{ if (!seen++) print $2 }' <<<"$certs")"
-[[ "$signer" =~ ^[0-9A-Fa-f]{64}$ ]] || fail "APK signing certificate fingerprint missing or invalid."
+# Android apksigner reports either numbered signers or API-range signers.
+# Reject multiple different signing identities (key rotation is not approved here),
+# and ignore source-stamp certificates which do not identify the APK signer.
+mapfile -t signer_digests < <(awk '
+  /^(Signer( #[0-9]+)?|V[1-4](\.[0-9]+)?( Hybrid (Classical|PQC))? Signer( #[0-9]+)?):?( \(minSdkVersion=[0-9]+( \(dev release=true\))?, maxSdkVersion=[0-9]+\))? certificate SHA-256 digest:/ {
+    sub(/^.* certificate SHA-256 digest:[[:space:]]*/, "")
+    sub(/[[:space:]]*$/, "")
+    print
+  }
+' <<<"$certs")
+(( ${#signer_digests[@]} > 0 )) || fail "APK signing certificate fingerprint missing or invalid."
+signer="${signer_digests[0],,}"
+for digest in "${signer_digests[@]}"; do
+  [[ "$digest" =~ ^[0-9A-Fa-f]{64}$ ]] || fail "APK signing certificate fingerprint missing or invalid."
+  [[ "${digest,,}" == "$signer" ]] || fail "APK contains different signing identities across supported API versions."
+done
 if [[ -n "$expected_signer" && "${signer,,}" != "${expected_signer,,}" ]]; then
   fail "APK signer differs from the configured release certificate."
 fi

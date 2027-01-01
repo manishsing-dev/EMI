@@ -17,7 +17,19 @@ test("Android verifier retains all fail-closed checks despite verbose tools", ()
     const bin = join(dir, "bin");
     mkdirSync(bin);
     const script = (path: string, body: string) => writeFileSync(path, "#!/bin/bash\nset -euo pipefail\n" + body, { mode: 0o700 });
-    script(join(tools, "apksigner"), '[[ "$CASE" != bad-apk ]] || exit 1\nprintf "Signer #1 certificate SHA-256 digest: %s\\n" '+signer+'\nprintf "%0100000d\\n" 1');
+    script(join(tools, "apksigner"), `[[ "$CASE" != bad-apk ]] || exit 1
+case "$CASE" in
+modern|mixed|malformed)
+  printf 'Signer (minSdkVersion=24, maxSdkVersion=32) certificate SHA-256 digest: %s\\n' ${signer}
+  if [[ "$CASE" == mixed ]]; then printf 'Signer (minSdkVersion=33 (dev release=true), maxSdkVersion=2147483647) certificate SHA-256 digest: %s\\n' ${"b".repeat(64)};
+  elif [[ "$CASE" == malformed ]]; then echo 'Signer (minSdkVersion=33, maxSdkVersion=2147483647) certificate SHA-256 digest: bad';
+  else printf 'Signer (minSdkVersion=33 (dev release=true), maxSdkVersion=2147483647) certificate SHA-256 digest: %s\\n' ${signer}; fi;;
+scheme) printf 'V2 Signer: certificate SHA-256 digest: %s\\n' ${signer}; printf 'V3.0 Signer: (minSdkVersion=28, maxSdkVersion=2147483647) certificate SHA-256 digest: %s\\n' ${signer};;
+source-stamp-only) :;;
+*) printf 'Signer #1 certificate SHA-256 digest: %s\\n' ${signer};;
+esac
+printf 'Source Stamp Signer certificate SHA-256 digest: %s\\n' ${"c".repeat(64)}
+printf '%0100000d\\n' 1`);
     script(join(tools, "aapt2"), 'if [[ "$CASE" == wrong-package ]]; then echo "package: name=\'other\'"; else echo "package: name=\'in.emiguard.portal\'"; fi\nif [[ "$CASE" == debug ]]; then echo application-debuggable; fi\nexit 0');
     script(join(bin, "jarsigner"), '[[ "$CASE" != bad-aab ]] || exit 1\nif [[ "$CASE" == unsigned ]]; then echo "jar is unsigned."; else echo "jar verified."; fi\nprintf "%0100000d\\n" 1');
     const apk = join(dir, "test.apk");
@@ -30,8 +42,17 @@ test("Android verifier retains all fail-closed checks despite verbose tools", ()
     const good = run("valid");
     assert.equal(good.status, 0, good.stderr);
     assert.match(good.stdout, /Non-debuggable: yes/);
+    const modern = run("modern");
+    assert.equal(modern.status, 0, modern.stderr);
+    assert.match(modern.stdout, new RegExp(signer));
+    const scheme = run("scheme");
+    assert.equal(scheme.status, 0, scheme.stderr);
+    assert.match(scheme.stdout, new RegExp(signer));
     for (const [kind, diagnostic] of [
       ["bad-apk", /APK signature verification failed/],
+      ["mixed", /different signing identities/],
+      ["malformed", /fingerprint missing or invalid/],
+      ["source-stamp-only", /fingerprint missing or invalid/],
       ["wrong-package", /APK package differs/],
       ["debug", /unexpectedly debuggable/],
       ["bad-aab", /AAB signature verification command failed/],
