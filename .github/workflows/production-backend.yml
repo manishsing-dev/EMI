@@ -1,0 +1,62 @@
+name: FleetAegis production backend
+run-name: Production backend ${{ inputs.mode }} ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Plan only or apply pending migrations and deploy production Edge Functions
+        type: choice
+        options: [plan, apply]
+        default: plan
+        required: true
+      project_ref:
+        description: Enter the approved FleetAegis-Prod Supabase project ref
+        type: string
+        required: true
+      confirmation:
+        description: For apply only, enter APPLY followed by the exact production project ref
+        type: string
+        default: ""
+        required: false
+
+permissions:
+  contents: read
+concurrency:
+  group: fleet-production-backend
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    if: github.ref == 'refs/heads/main' && github.repository == 'manishsing-dev/EMI'
+    name: ${{ inputs.mode == 'apply' && 'Apply and verify production backend' || 'Plan production backend' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Configure required reviewers and main-only deployment branch policy.
+    # Keep these two deployment credentials exclusive to this environment.
+    environment: fleet-production-backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install pinned local CLI and test production deployment guard
+        run: |
+          npm ci --no-fund --no-audit
+          test "$(cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/node_modules/.bin/supabase" --version)" = "3.7.0"
+          node --test tests/production-backend-release.test.mjs
+          node scripts/check-secrets.mjs
+      - name: Apply and verify production backend
+        env:
+          BACKEND_MODE: ${{ inputs.mode }}
+          BACKEND_PROJECT_REF: ${{ inputs.project_ref }}
+          BACKEND_CONFIRMATION: ${{ inputs.confirmation }}
+          EMIGUARD_PRODUCTION_ORIGIN: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+          EMIGUARD_STAGING_BACKEND_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
+          EMIGUARD_PRODUCTION_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_PRODUCTION_PUBLISHABLE_KEY || secrets.EMIGUARD_PRODUCTION_PUBLISHABLE_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.FLEET_PRODUCTION_SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.FLEET_PRODUCTION_SUPABASE_DB_PASSWORD }}
+        run: node scripts/production-backend-release.mjs
