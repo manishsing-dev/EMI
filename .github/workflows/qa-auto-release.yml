@@ -24,10 +24,14 @@ jobs:
       EMIGUARD_ANDROID_ENV: staging
       EMIGUARD_BACKEND_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
       EMIGUARD_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_STAGING_PUBLISHABLE_KEY || secrets.EMIGUARD_STAGING_PUBLISHABLE_KEY }}
-      EMIGUARD_FIREBASE_APP_ID: ${{ vars.EMIGUARD_FIREBASE_APP_ID }}
-      EMIGUARD_FIREBASE_API_KEY: ${{ vars.EMIGUARD_FIREBASE_API_KEY }}
-      EMIGUARD_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_FIREBASE_PROJECT_ID }}
-      EMIGUARD_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_FIREBASE_SENDER_ID }}
+      EMIGUARD_FIREBASE_APP_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_APP_ID || secrets.EMIGUARD_STAGING_FIREBASE_APP_ID }}
+      EMIGUARD_FIREBASE_API_KEY: ${{ vars.EMIGUARD_STAGING_FIREBASE_API_KEY || secrets.EMIGUARD_STAGING_FIREBASE_API_KEY }}
+      EMIGUARD_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_PROJECT_ID || secrets.EMIGUARD_STAGING_FIREBASE_PROJECT_ID }}
+      EMIGUARD_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_SENDER_ID || secrets.EMIGUARD_STAGING_FIREBASE_SENDER_ID }}
+      EMIGUARD_PRODUCTION_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_PRODUCTION_FIREBASE_PROJECT_ID || secrets.EMIGUARD_PRODUCTION_FIREBASE_PROJECT_ID }}
+      EMIGUARD_PRODUCTION_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_PRODUCTION_FIREBASE_SENDER_ID || secrets.EMIGUARD_PRODUCTION_FIREBASE_SENDER_ID }}
+      EMIGUARD_STAGING_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_PROJECT_ID || secrets.EMIGUARD_STAGING_FIREBASE_PROJECT_ID }}
+      EMIGUARD_STAGING_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_SENDER_ID || secrets.EMIGUARD_STAGING_FIREBASE_SENDER_ID }}
       VITE_SUPABASE_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_STAGING_PUBLISHABLE_KEY || secrets.EMIGUARD_STAGING_PUBLISHABLE_KEY }}
       VITE_EMIGUARD_PROFILE: staging
@@ -62,10 +66,7 @@ jobs:
           test -n "$EMIGUARD_STAGING_BACKEND_URL" || { echo "::error::Set EMIGUARD_STAGING_BACKEND_URL as a repository variable or secret."; exit 1; }
           test -n "$EMIGUARD_STAGING_PUBLISHABLE_KEY" || { echo "::error::Set EMIGUARD_STAGING_PUBLISHABLE_KEY as a repository variable or secret."; exit 1; }
           test -n "$EMIGUARD_PRODUCTION_ORIGIN" || { echo "::error::Set EMIGUARD_PRODUCTION_ORIGIN so staging can be kept separate."; exit 1; }
-          test -n "$EMIGUARD_FIREBASE_APP_ID" || { echo "::error::Set the staging Firebase app ID as EMIGUARD_FIREBASE_APP_ID."; exit 1; }
-          test -n "$EMIGUARD_FIREBASE_API_KEY" || { echo "::error::Set the staging Firebase API key as EMIGUARD_FIREBASE_API_KEY."; exit 1; }
-          test -n "$EMIGUARD_FIREBASE_PROJECT_ID" || { echo "::error::Set the staging Firebase project ID as EMIGUARD_FIREBASE_PROJECT_ID."; exit 1; }
-          test -n "$EMIGUARD_FIREBASE_SENDER_ID" || { echo "::error::Set the staging Firebase sender ID as EMIGUARD_FIREBASE_SENDER_ID."; exit 1; }
+          node scripts/validate-firebase-profile-env.ts staging
           node --input-type=module -e '
             const origin = (value, name) => {
               const parsed = new URL(value);
@@ -81,16 +82,6 @@ jobs:
             }
             if (!process.env.EMIGUARD_STAGING_PUBLISHABLE_KEY.startsWith("sb_publishable_")) {
               throw new Error("Only a Supabase publishable key is accepted.");
-            }
-            if (!/^[A-Za-z0-9_:-]+$/.test(process.env.EMIGUARD_FIREBASE_APP_ID) ||
-                !/^[A-Za-z0-9_:-]+$/.test(process.env.EMIGUARD_FIREBASE_API_KEY) ||
-                !/^[A-Za-z0-9_:-]+$/.test(process.env.EMIGUARD_FIREBASE_PROJECT_ID) ||
-                !/^[A-Za-z0-9_:-]+$/.test(process.env.EMIGUARD_FIREBASE_SENDER_ID)) {
-              throw new Error("Firebase Android configuration contains invalid characters.");
-            }
-            if (!process.env.EMIGUARD_FIREBASE_APP_ID.startsWith(
-              `1:${process.env.EMIGUARD_FIREBASE_SENDER_ID}:android:`)) {
-              throw new Error("Firebase Android app and sender ID must belong to the same project.");
             }
           '
           curl --fail --silent --show-error --max-time 20 \

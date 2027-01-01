@@ -1,4 +1,5 @@
 // Checks only presence and safe public configuration; never print credentials.
+import { assertFirebaseProfileEnv } from "./validate-firebase-profile-env.ts";
 const kind = process.argv[2];
 if (!["customer", "admin"].includes(kind)) throw new Error("Use customer or admin.");
 const env = process.env;
@@ -26,8 +27,5 @@ if (approved !== target || /ci-fixture|placeholder|zemqoiraiiuchmfukirf/i.test(t
 if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(env[keyName]) || env[keyName] === "sb_publishable_ci_fixture_key") {
     throw new Error("Only the production publishable client key is accepted.");
 }
-if (kind === "customer" && (/staging/i.test(env.EMIGUARD_FIREBASE_PROJECT_ID) ||
-    (env.EMIGUARD_STAGING_FIREBASE_PROJECT_ID && env.EMIGUARD_FIREBASE_PROJECT_ID === env.EMIGUARD_STAGING_FIREBASE_PROJECT_ID))) {
-    throw new Error("Production Firebase must be distinct from staging.");
-}
+if (kind === "customer") assertFirebaseProfileEnv(env, "production");
 console.log("Protected release inputs present; approved production origin selected.");

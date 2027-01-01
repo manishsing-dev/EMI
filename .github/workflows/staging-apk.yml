@@ -20,10 +20,14 @@ jobs:
       EMIGUARD_PRODUCTION_ORIGIN: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
       EMIGUARD_PROFILE: staging
       EMIGUARD_ANDROID_ENV: staging
-      EMIGUARD_FIREBASE_APP_ID: ${{ vars.EMIGUARD_FIREBASE_APP_ID }}
-      EMIGUARD_FIREBASE_API_KEY: ${{ vars.EMIGUARD_FIREBASE_API_KEY }}
-      EMIGUARD_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_FIREBASE_PROJECT_ID }}
-      EMIGUARD_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_FIREBASE_SENDER_ID }}
+      EMIGUARD_FIREBASE_APP_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_APP_ID || secrets.EMIGUARD_STAGING_FIREBASE_APP_ID }}
+      EMIGUARD_FIREBASE_API_KEY: ${{ vars.EMIGUARD_STAGING_FIREBASE_API_KEY || secrets.EMIGUARD_STAGING_FIREBASE_API_KEY }}
+      EMIGUARD_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_PROJECT_ID || secrets.EMIGUARD_STAGING_FIREBASE_PROJECT_ID }}
+      EMIGUARD_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_SENDER_ID || secrets.EMIGUARD_STAGING_FIREBASE_SENDER_ID }}
+      EMIGUARD_PRODUCTION_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_PRODUCTION_FIREBASE_PROJECT_ID || secrets.EMIGUARD_PRODUCTION_FIREBASE_PROJECT_ID }}
+      EMIGUARD_PRODUCTION_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_PRODUCTION_FIREBASE_SENDER_ID || secrets.EMIGUARD_PRODUCTION_FIREBASE_SENDER_ID }}
+      EMIGUARD_STAGING_FIREBASE_PROJECT_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_PROJECT_ID || secrets.EMIGUARD_STAGING_FIREBASE_PROJECT_ID }}
+      EMIGUARD_STAGING_FIREBASE_SENDER_ID: ${{ vars.EMIGUARD_STAGING_FIREBASE_SENDER_ID || secrets.EMIGUARD_STAGING_FIREBASE_SENDER_ID }}
       VITE_SUPABASE_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EMIGUARD_STAGING_PUBLISHABLE_KEY || secrets.EMIGUARD_STAGING_PUBLISHABLE_KEY }}
       VITE_EMIGUARD_PROFILE: staging
@@ -41,10 +45,7 @@ jobs:
           test -n "$EMIGUARD_BACKEND_URL" || { echo "::error::Configure EMIGUARD_STAGING_BACKEND_URL."; exit 1; }
           test -n "$EMIGUARD_PUBLISHABLE_KEY" || { echo "::error::Configure EMIGUARD_STAGING_PUBLISHABLE_KEY."; exit 1; }
           test -n "$EMIGUARD_PRODUCTION_ORIGIN" || { echo "::error::Configure EMIGUARD_PRODUCTION_ORIGIN."; exit 1; }
-          test -n "$EMIGUARD_FIREBASE_APP_ID" || { echo "::error::Configure the staging Firebase app ID."; exit 1; }
-          test -n "$EMIGUARD_FIREBASE_API_KEY" || { echo "::error::Configure the staging Firebase API key."; exit 1; }
-          test -n "$EMIGUARD_FIREBASE_PROJECT_ID" || { echo "::error::Configure the staging Firebase project ID."; exit 1; }
-          test -n "$EMIGUARD_FIREBASE_SENDER_ID" || { echo "::error::Configure the staging Firebase sender ID."; exit 1; }
+          node scripts/validate-firebase-profile-env.ts staging
           node --input-type=module -e '
             const origin = (value, name) => {
               const parsed = new URL(value);
@@ -60,10 +61,6 @@ jobs:
             }
             if (!process.env.EMIGUARD_PUBLISHABLE_KEY.startsWith("sb_publishable_")) {
               throw new Error("Only a Supabase publishable key is accepted.");
-            }
-            if (!process.env.EMIGUARD_FIREBASE_APP_ID.startsWith(
-              `1:${process.env.EMIGUARD_FIREBASE_SENDER_ID}:android:`)) {
-              throw new Error("Firebase Android app and sender ID must belong to the same project.");
             }
           '
           curl --fail --silent --show-error --max-time 20 \
