@@ -1,11 +1,17 @@
-# EMIGuard Development Progress
+# FleetAegis / EMIGuard development progress
 
-- **Baseline (`daae6f3`):** 4-step New Sale wizard, ad-hoc devices, returning customer lookup, QR SVG encoder (v1–v10).
-- **Phase 1 Stabilization (`be44b06`, merged to `main`):** Persisted QR enrollment + shop provisioning defaults + token-auth DPC sync (#16), shop support info (#17), DPC safety hardening (`applyPlanVerified`, deferred release ACK, `ENABLE_REAL_RESTRICTIONS=false`), live `customer-web`, CI workflow.
-- **Phase 2 Final Stabilization (`014f84f`, merged to `main`):** Android Keystore AES-256-GCM credential storage (`SecureDpcStore.kt`), URL hash-fragment borrower link + scrubbing, clean blank-DB §11 acceptance test (`tests/acceptance.test.ts`), CI `lintDebug` + `main` trigger.
-- **Phase 3 Android Compatibility (`dev/phase-3-android-compatibility`):**
-  - Fixed `./gradlew: Permission denied` (exit 126): committed mode `100755`, added `.gitattributes` LF rule, defensive `chmod +x`, `workflow_dispatch`, and artifact uploads for `EMIGuard-Customer-debug.apk`, JUnit reports, and lint reports.
-  - Added `DeviceCompatibilityEngine.kt` (14 target OEMs, Android 14–16+ API detection, honest limitations).
-  - Added `FinancingProvider.kt` (5 cleanly separated provider contracts preventing silent substitution).
-  - Added Migration #18 (`device_compatibility_registry`) + `admin-web/src/modules/devices/pages/compatibility.tsx` dashboard + `tests/compatibility.test.ts` + `DeviceCompatibilityTest.kt`.
-  - Expanded `ANDROID_DEVICE_QA_MATRIX.md` to all 14 manufacturers.
+## Audited main baseline — 2027-01-01
+
+- Main commit `251e86d0cd72cdee60ef94b91221a0c8d24d3cae` merges the approved corporate source candidate and recovery updates.
+- Local baseline: 190/190 Node unit and synthetic PostgreSQL tests passed, together with lint, typecheck, token checks and fixture/demo build. These checks are not hosted or physical-device acceptance.
+- All 100 repository migration names were matched to 102 hosted EmiLock migration-history rows, including two extra split records. This comparison was read-only; exact SQL bodies, live RPC behavior, RLS and customer records were not independently verified by that check.
+- Current architecture covers scoped, paged corporate web inventory and support, assignment history, compliance, employee directory, permission evidence and corporate native admin views. See [corporate architecture](docs/architecture/).
+- Separate follow-up local candidates address repeated web-client initialization, responsive CI reliability, deployment origin separation and a bounded read-only projection of the latest recorded reset-test result. Local candidates are not proof of merge or deployment; the new drawer uses the existing scoped read API and introduces no database or device-control operations.
+- Native current-source APKs, hosted environment and backup/restore validation, employee/company onboarding, physical stock-ROM device testing and production authorization remain gates.
+
+## Historical foundations (not current release evidence)
+
+- Earlier commits introduced persisted enrollment QR, token-authenticated sync, encrypted session storage, borrower links and the 14-OEM compatibility matrix. Older migration/test counts and APK build results apply only to those historical revisions and do not establish the current release's behavior.
+- Keep consumer financing and corporate device management separate; neither a merged feature nor a reported capability authorizes exercising real restrictions.
+
+See [Project status](PROJECT_STATUS.md) and [Production readiness](PRODUCTION_READINESS.md).

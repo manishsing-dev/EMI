@@ -1,23 +1,20 @@
-# EMIGuard Production Readiness Report
+# FleetAegis / EMIGuard production readiness
 
-**Main branch baseline:** `eaf5d46` (Phases 1, 2, and 3 **merged to `main` and pushed**: `be44b06`, `014f84f`, `eaf5d46`).  
-**Phase 4 branch:** `dev/phase-4-enrollment-validation` (not merged to `main` pending explicit owner approval).  
-**Device restriction gate:** `BuildConfig.ENABLE_REAL_RESTRICTIONS = false` (real consumer financing restrictions disabled by default in all dev/staging builds).  
-**Official Google DLC partner track:** Preserved for future authorized integration with **Globetek** and **Trustonic**.
+**Audited source:** `main` @ `251e86d0cd72cdee60ef94b91221a0c8d24d3cae` (2027-01-01).
 
-## Automated Verification Status (Phase 4)
-- **Web & PostgreSQL suite (`npm test`):** **49/49 passed** (0 failed, 0 skipped, ~10.0s) across all **19 SQL migrations** (includes Migration #19 QR sessions + requested/verified overview, clean blank-DB §11 acceptance test, zero `42725` overload check, and Migration #18 compatibility registry evidence guard + RBAC).
-- **Web production build (`npm run build`):** **PASS** (`tsc --noEmit && vite build`, zero demo fallbacks).
-- **Browser E2E (`npm run test:browser`):** **PASS** (`tests/auth.mjs` & `tests/browser.mjs`).
-- **Android (`gradlew.bat testDebugUnitTest assembleDebug lintDebug`):** **PASS** (`BUILD SUCCESSFUL in 1m 15s`; **12/12 JUnit tests** — `DevicePolicyEngineTest` 7/7 + `DeviceCompatibilityTest` 5/5; **0 lint errors**, 25 warnings; APK: `android-app/build/outputs/apk/debug/EMIGuard-debug.apk`, `10,056,229` bytes).
+**Verdict: not ready for live corporate rollout.** A source merge, automated tests and migration history are necessary evidence, but do not establish a fully deployed, operational or hardware-verified product.
 
-## Readiness Summary
-| Category | Status | Notes |
+| Area | Verified / observed | Remaining acceptance |
 | --- | --- | --- |
-| **Android CI & downloadable APK artifacts** | Merged (`eaf5d46`) + Phase 4 staging workflow | `.github/workflows/ci.yml` (`EMIGuard-Customer-debug.apk`) + new `.github/workflows/staging-apk.yml` (`EMIGuard-Staging-debug.apk`). |
-| **Universal 14-OEM Compatibility Engine & Providers** | Implemented & Unit Tested | `DeviceCompatibilityEngine.kt` + `FinancingProvider.kt` (5 separated contracts + `OfficialDlcPartner` for Globetek / Trustonic; zero silent substitution). |
-| **QR Enrollment Sessions & Requested/Verified Overview** | Implemented & PGlite Tested | Migration #19 (`enrollment_qr_sessions`, `list_registered_devices_overview`) + `admin-web/src/modules/devices/pages/compatibility.tsx` + `tests/phase4-enrollment.test.ts`. |
-| **Compatibility Registry & Admin Dashboard** | Merged (`eaf5d46`) + Phase 4 extended | Migration #18 (`device_compatibility_registry`) + `admin-web/src/modules/devices/pages/compatibility.tsx` (filters, search, pagination, evidence rule). |
-| **Live Supabase staging (`EMIA-011`, `EMIA-023`)** | Pending Manual Apply (#19) | Migrations #15–#18 reported applied by owner; apply **#19** + `notify pgrst, 'reload schema';` and run fictional live staging regression. |
-| **Physical OEM QA (`EMIA-006`, `EMIA-007`, `EMIA-021`, `EMIA-031`)** | Pending Hardware | 14-manufacturer matrix ready in `DEVICE_COMPATIBILITY_MATRIX.md` & `PHYSICAL_DEVICE_QA_GUIDE.md`. |
-| **Official financing & RBI-2026 legal signoff (`EMIA-010`, `EMIA-025`)** | Externally Blocked | Real restrictions remain disabled by default pending Globetek/Trustonic onboarding and legal review. |
+| Local tests | 190/190 Node tests passed at audited baseline; lint, typecheck, design token checks and demo build passed. | Re-run the exact final combined source candidate; browser checks must complete with bounded teardown. |
+| Native apps | Corporate branding and read-only corporate admin views present in source. | Build/lint/test both current Android APKs with supported SDK and appropriate isolated profile; verify actual rendered UI, package and device behavior. |
+| Supabase | 100/100 repository migration names matched across 102 hosted EmiLock history rows, including two split records. | Verify SQL bodies as needed, actual scoped RPC authorization and tenant isolation, isolated hosted integrations, backup/restore. No customer records or live writes verified by migration-history comparison. |
+| Production/staging separation | Audit found the static Pages workflow can fall back to a staging origin; source-only remediation is in progress. | Explicit separate approved production/staging environments and configuration, fail-closed pipeline, safe staging artifact checks. No production rollout is implied. |
+| Company operations | Read-only corporate workspace and recovery-policy screens implemented. | Owner-authorized enrollment, documented employee notice, independently verified owner approvals, company preferences and operational readiness. Do not infer consent or current OS state from old telemetry. |
+| Physical reset record | Existing scoped recovery-status API supplies the latest owner-entered reset record. The local drawer candidate separates recorded result, policy-revision match, timestamp and stale/unknown readiness without adding commands or grants. | Actual controlled, authorized spare stock-ROM device acceptance, independently reviewed results and recovery/release verification. A recorded pass is not proof of resistance to every reset or model. |
+| Production services | No production activation asserted. | Confirm separate approved backend and hosting, notification delivery, secret configuration, observability, recovery, support ownership and privacy/legal readiness. |
+| Separate retail financing | Corporate feature verification does not confer retail financing approval. | Keep existing financing restrictions gated until qualified legal and official provider acceptance. |
+
+Any source-only patch needs review before merge. Any live rollout, real data migration, company-user changes or physical reset tests need their own authorization and acceptance evidence.
+
+See [Remaining blockers](REMAINING_BLOCKERS.md).

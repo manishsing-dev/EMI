@@ -1,4 +1,4 @@
-# Build and deploy the real EMIGuard web app (zero demo/fake data) to GitHub Pages.
+# Production deployment and explicitly non-deploying staging preview.
 name: Deploy EMIGuard to Pages
 
 on:
@@ -13,64 +13,100 @@ on:
   workflow_dispatch:
     inputs:
       staging_profile:
-        description: "Enable VITE_EMIGUARD_PROFILE=staging (QA staging build only; false for production)"
+        description: "Build an isolated staging preview artifact only (never deploy to Pages)"
         required: false
         type: boolean
         default: false
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
-  build:
+  build_production:
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.staging_profile)) }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    env:
+      VITE_EMIGUARD_API_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+      VITE_EMIGUARD_API_PUBLIC_KEY: ${{ vars.EMIGUARD_PRODUCTION_PUBLISHABLE_KEY || secrets.EMIGUARD_PRODUCTION_PUBLISHABLE_KEY }}
+      VITE_EMIGUARD_PROFILE: production
+      VITE_EMIGUARD_PRODUCTION_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+      EMIGUARD_STAGING_BACKEND_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build app for GitHub Pages (/EMI/)
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || vars.EMIGUARD_PUBLISHABLE_KEY || secrets.EMIGUARD_PUBLISHABLE_KEY }}
-          VITE_EMIGUARD_PROFILE: ${{ inputs.staging_profile && 'staging' || 'production' }}
-          VITE_EMIGUARD_PRODUCTION_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN || vars.EMIGUARD_BACKEND_URL || secrets.EMIGUARD_BACKEND_URL || 'https://zemqoiraiiuchmfukirf.supabase.co' }}
+      - name: Reject missing or mixed production configuration
+        run: node scripts/check-pages-release-env.ts --production
+      - run: npm ci
+      - name: Build production app for GitHub Pages (/EMI/)
         run: |
-          test -n "$VITE_SUPABASE_URL" || { echo "::error::Configure the selected Supabase project URL before deployment."; exit 1; }
-          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "::error::Configure the selected Supabase publishable key before deployment."; exit 1; }
-          test -n "$VITE_EMIGUARD_PRODUCTION_URL" || { echo "::error::Configure EMIGUARD_PRODUCTION_ORIGIN before deployment."; exit 1; }
+          node scripts/check-pages-release-env.ts --production
           npx tsc --noEmit
           npx vite build --base=/EMI/
-
       - name: Configure Pages
         uses: actions/configure-pages@v5
-
-      - name: Upload built site artifact
+      - name: Upload production Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: "./dist"
 
+  build_staging_preview:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.staging_profile }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VITE_EMIGUARD_API_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
+      VITE_EMIGUARD_API_PUBLIC_KEY: ${{ vars.EMIGUARD_STAGING_PUBLISHABLE_KEY || secrets.EMIGUARD_STAGING_PUBLISHABLE_KEY }}
+      VITE_EMIGUARD_PROFILE: staging
+      VITE_EMIGUARD_PRODUCTION_URL: ${{ vars.EMIGUARD_PRODUCTION_ORIGIN || secrets.EMIGUARD_PRODUCTION_ORIGIN }}
+      EMIGUARD_STAGING_BACKEND_URL: ${{ vars.EMIGUARD_STAGING_BACKEND_URL || secrets.EMIGUARD_STAGING_BACKEND_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+      - name: Reject missing or mixed staging configuration
+        run: node scripts/check-pages-release-env.ts --staging
+      - run: npm ci
+      - name: Build staging preview artifact (never deploy)
+        run: |
+          node scripts/check-pages-release-env.ts --staging
+          npx tsc --noEmit
+          npx vite build --outDir dist-staging-preview --base=/
+          printf '%s\n' 'STAGING PREVIEW ONLY - DO NOT DEPLOY TO PRODUCTION PAGES.' 'Use an isolated authorized staging environment for review.' > dist-staging-preview/STAGING-PREVIEW-NOTICE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EMIGuard-staging-preview-not-for-production
+          path: dist-staging-preview/
+          if-no-files-found: error
+          retention-days: 7
+
   deploy:
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.staging_profile)) }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
+    needs: build_production
+    permissions:
+      pages: write
+      id-token: write
     steps:
-      - name: Deploy to GitHub Pages
+      - name: Deploy production to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

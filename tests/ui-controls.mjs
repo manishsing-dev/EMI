@@ -45,7 +45,7 @@ export async function checkWorkspaceControls(page) {
     for (const mode of ["light", "dark", "ocean", "editorial", "system"]) {
       await theme.selectOption(mode);
       await page.mouse.move(0, 0);
-      await page.evaluate(() => document.fonts.ready);
+      await page.waitForFunction(() => document.fonts.status === "loaded", undefined, {timeout: 15_000});
       assert.equal(await theme.inputValue(), mode);
       const name = `appearance-${viewport.width}-${mode}`;
       await capture(page, name + "-closed");
@@ -250,7 +250,7 @@ export async function checkOwnerSales(page) {
   const tabs = page.getByRole("group", { name: "Sales view" });
   for (const width of [1440, 360, 390, 768, 320]) {
     await page.setViewportSize({ width, height: width >= 768 ? 900 : 820 });
-    await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(() => document.fonts.status === "loaded", undefined, {timeout: 15_000});
     await page.locator(width <= 768 ? ".ds-datagrid-grid-view" : ".ds-datagrid-list-view").waitFor();
     const layout = await tabs.evaluate((el) => {
       const box = (selector) => document.querySelector(selector).getBoundingClientRect();

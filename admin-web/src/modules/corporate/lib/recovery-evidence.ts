@@ -66,3 +66,45 @@ export function resetVerificationSummary(test: ResetTestRecord | null | undefine
   }
   return { verified: true, tone: "success" as const, label: "Hardware reset verified" };
 }
+
+/** The fleet drawer deliberately retains only the latest recorded test status.
+ * A missing or malformed projection differs from an explicit "no test" (null).
+ * The response contains owner-entered evidence, not an observed handset reset.
+ */
+export function projectFleetResetTest(value: unknown): ResetTestRecord | null | undefined {
+  if (value === null) return null;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const test = value as ResetTestRecord;
+  if ((test.outcome !== "passed" && test.outcome !== "failed") ||
+      typeof test.matches_revision !== "boolean" ||
+      typeof test.reset_method !== "string" ||
+      !["recovery_menu", "fastboot_wipe", "settings_reset", "other"].includes(test.reset_method) ||
+      typeof test.untrusted_reset !== "boolean" ||
+      test.untrusted_reset !== ["recovery_menu", "fastboot_wipe"].includes(test.reset_method) ||
+      typeof test.tested_at !== "string" || !Number.isFinite(Date.parse(test.tested_at))) return undefined;
+  const { outcome, matches_revision, reset_method, untrusted_reset, tested_at } = test;
+  return { outcome, matches_revision, reset_method, untrusted_reset, tested_at };
+}
+
+/** Keep manually recorded historical results distinct from fresh OS readiness.
+ * Never claim the current device is proven reset-resistant from a record alone.
+ */
+export function fleetResetRecordSummary(status: RecoveryEvidence | null, options: { failed?: boolean; released?: boolean; now?: number } = {}) {
+  const now = options.now ?? Date.now();
+  const unknown = { tone: "warning" as const, label: "Reset test record unavailable", testedAt: null };
+  if (options.released) return { tone: "neutral" as const, label: "Not applicable (released)", testedAt: null };
+  if (options.failed || !status) return unknown;
+  const test = projectFleetResetTest(status.latest_reset_test);
+  if (test === null) return { tone: "warning" as const, label: "No reset test recorded", testedAt: null };
+  if (!test || typeof test.tested_at !== "string" || !Number.isFinite(now) || Date.parse(test.tested_at) > now) return unknown;
+
+  const testedAt = test.tested_at;
+  const summary = resetVerificationSummary(test);
+  if (test.outcome === "failed") return { tone: summary.tone, label: test.matches_revision ? "Recorded reset test failed" : "Previous revision reset test failed", testedAt };
+  if (!test.matches_revision) return { tone: summary.tone, label: "Prior revision passed — retest current policy", testedAt };
+  if (!summary.verified) return { tone: "info" as const, label: test.reset_method === "settings_reset" ? "Recorded settings reset only" : "Recorded pass — reset method not verified", testedAt };
+  const current = recoveryEvidence(status, options).supported && status.frp_reported === true;
+  return current
+    ? { tone: "info" as const, label: "Recorded physical reset pass (matching revision)", testedAt }
+    : { tone: "warning" as const, label: "Recorded pass — current readiness unverified", testedAt };
+}

@@ -45,7 +45,10 @@ try{
       calls.push([p_shop,"reset"]);
       if(delayA&&p_shop.endsWith("A"))await new Promise(r=>setTimeout(r,700));
       if(kind==="failure")return respond({message:"Fixture unavailable"},503);
-      return respond({fresh:true,evidence_at:new Date(Date.now()-1000).toISOString(),assignment_eligible:true,frp_reported:p_shop.endsWith("A"),capability_inspector:{sdk_int:34,gms_available:true,efrp_prerequisites_present:true},probe_status:{frp_policy_active:"ACTIVE"},account_id_tails:["DO_NOT_DISPLAY"]});
+      return respond({fresh:kind!=="stale",evidence_at:new Date(Date.now()-1000).toISOString(),assignment_eligible:true,frp_reported:p_shop.endsWith("A"),capability_inspector:{sdk_int:34,gms_available:true,efrp_prerequisites_present:true},probe_status:{frp_policy_active:"ACTIVE"},account_id_tails:["DO_NOT_DISPLAY"],...(kind==="missing-record"?{}:{latest_reset_test:kind==="no-record"?null:{
+        matches_revision:p_shop.endsWith("A"),outcome:kind==="failed-record"?"failed":"passed",reset_method:"recovery_menu",untrusted_reset:true,tested_at:new Date(Date.now()-3000).toISOString(),
+        notes:"PRIVATE_TEST_NOTE",id:"PRIVATE_TEST_ID",policy_revision:"PRIVATE_REVISION",device_model:"PRIVATE_MODEL",android_version:"PRIVATE_ANDROID"
+      }})});
     }
     unexpected.push(req.url());return route.abort();
   });
@@ -56,7 +59,24 @@ try{
   assert.equal(calls.length,0,"read only after explicit opening");
   await wrap.getByRole("button",{name:"Review permissions",exact:true}).click();
   await center.getByText("Reported active",{exact:true}).waitFor();
-  await wrap.getByText("Policy reported (reset untested)",{exact:true}).waitFor();
+  await wrap.getByText("Policy reported active",{exact:true}).waitFor();
+  await wrap.getByText("Recorded physical reset pass (matching revision)",{exact:true}).waitFor();
+  for(const privateValue of ["PRIVATE_TEST_NOTE","PRIVATE_TEST_ID","PRIVATE_REVISION","PRIVATE_MODEL","PRIVATE_ANDROID"]){
+    assert.equal(await wrap.getByText(privateValue).count(),0);
+  }
+  kind="stale";
+  await wrap.getByRole("button",{name:"Refresh permission report"}).click();
+  await wrap.getByText("Recorded pass — current readiness unverified",{exact:true}).waitFor();
+  kind="failed-record";
+  await wrap.getByRole("button",{name:"Refresh permission report"}).click();
+  await wrap.getByText("Recorded reset test failed",{exact:true}).waitFor();
+  kind="no-record";
+  await wrap.getByRole("button",{name:"Refresh permission report"}).click();
+  await wrap.getByText("No reset test recorded",{exact:true}).waitFor();
+  kind="missing-record";
+  await wrap.getByRole("button",{name:"Refresh permission report"}).click();
+  await wrap.getByText("Reset test record unavailable",{exact:true}).waitFor();
+  kind="fresh";
   assert.equal(await wrap.getByText("DO_NOT_DISPLAY").count(),0);
   assert.equal(await wrap.getByRole("button",{name:/prepare|approve|disable|wipe|ring/i}).count(),0);
   // Start a slow A refresh, then switch to B. A results must not appear after the switch.
@@ -68,6 +88,8 @@ try{
   await wrap.getByRole("button",{name:"Review permissions",exact:true}).click();
   await center.getByText("Reported inactive",{exact:true}).waitFor();
   await wrap.getByText("Not reported active",{exact:true}).waitFor();
+  await wrap.getByText("Prior revision passed — retest current policy",{exact:true}).waitFor();
+  assert.equal(await wrap.getByText("Recorded physical reset pass (matching revision)",{exact:true}).count(),0);
   await page.waitForTimeout(800);
   assert.equal(await center.getByText("Reported active",{exact:true}).count(),0);
   kind="mismatch";
@@ -82,6 +104,7 @@ try{
   await wrap.getByRole("button",{name:"Refresh permission report"}).click();
   await center.getByText("Refresh failed.",{exact:false}).waitFor();
   await wrap.getByText("Recovery evidence is unavailable.",{exact:false}).waitFor();
+  await wrap.getByText("Reset test record unavailable",{exact:true}).waitFor();
   assert.equal(await center.getByText("Reported inactive",{exact:true}).count(),0);
   const before=calls.length;
   await page.getByRole("button",{name:"Retail",exact:true}).click();
@@ -100,9 +123,11 @@ try{
   await wrap.getByRole("button",{name:"Review permissions",exact:true}).click();
   await center.getByText("Reported active",{exact:true}).waitFor();
   assert.equal(await center.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+  await wrap.getByText("Recorded physical reset pass (matching revision)",{exact:true}).waitFor();
+  assert.equal(await wrap.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
   await wrap.getByRole("button",{name:"Close review",exact:true}).click();
   await center.waitFor({state:"detached"});
   assert.deepEqual(unexpected,[]);
   assert.deepEqual(errors,[]);
-  console.log("Actual DeviceFinancing route: desktop/mobile opt-in read-only review, changed company and role, limited field projection, denied/stale results; no mutation RPC.");
+  console.log("Actual DeviceFinancing route: desktop/mobile opt-in read-only review, changed company and role, limited field projection, recorded reset evidence, denied/stale results; no mutation RPC.");
 } finally{await browser.close();await server.close();}

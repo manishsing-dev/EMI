@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CapabilityReport } from "./permission-evidence";
-import type { RecoveryEvidence } from "./recovery-evidence";
+import { projectFleetResetTest, type RecoveryEvidence } from "./recovery-evidence";
 
 // Explicit projection: never retrieve coordinates, employee details or a full capability matrix.
 const fields = "shop,loan,verified_at,device_owner_active,lock_task_permitted,wipe_supported,ring_notifications_enabled,ring_alarm_channel_ready,location_permission_granted,location_gps_enabled,location_network_enabled,fcm_token_registered,background_sync_ready,battery_optimization_exempt,amapi_linked";
@@ -23,7 +23,7 @@ export async function loadCorporatePermissionReview(client: SupabaseClient, shop
   const raw = reset?.data;
   const recovery: RecoveryEvidence | null = raw && !reset?.error ? {
     fresh: raw.fresh, evidence_at: raw.evidence_at, assignment_eligible: raw.assignment_eligible,
-    frp_reported: raw.frp_reported, capability_inspector: raw.capability_inspector ? {
+    frp_reported: raw.frp_reported, latest_reset_test: projectFleetResetTest(raw.latest_reset_test), capability_inspector: raw.capability_inspector ? {
       sdk_int: raw.capability_inspector.sdk_int, gms_available: raw.capability_inspector.gms_available,
       efrp_prerequisites_present: raw.capability_inspector.efrp_prerequisites_present,
     } : null,

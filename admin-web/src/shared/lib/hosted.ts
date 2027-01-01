@@ -19,18 +19,29 @@ import {
   type QrKind,
 } from "../types/model";
 
+// A Vite build has one backend identity and one staff session per browser tab.
+// Sharing that client avoids duplicate GoTrue listeners/token refresh and unstable
+// React dependencies. The fixed auth storage key must never be reused across a
+// changed backend identity within this runtime; require a fresh page instead.
+let staffConnection: { origin: string; publicKey: string; client: SupabaseClient } | null = null;
+
 export function connect() {
-  if (import.meta.env.MODE === "demo") return null;
+  if (import.meta.env.MODE === "demo" || typeof window === "undefined") return null;
   const config = configuredBackend();
   if (!config) return null;
   const { origin: url, publicKey: key } = config;
+  if (staffConnection) {
+    return staffConnection.origin === url && staffConnection.publicKey === key
+      ? staffConnection.client
+      : null;
+  }
   // Persist verified staff session for up to 60h across reloads/tabs (Supabase server settings still apply).
   const storage = {
     getItem: (k: string) => localStorage.getItem(k),
     setItem: (k: string, v: string) => localStorage.setItem(k, v),
     removeItem: (k: string) => localStorage.removeItem(k),
   };
-  return createClient(url, key, {
+  const client = createClient(url, key, {
     realtime: { reconnectAfterMs: attempt => Math.min(30000, 500 * 2 ** Math.min(6, attempt)) + Math.random() * 400 },
     auth: {
       flowType: "pkce",
@@ -41,6 +52,8 @@ export function connect() {
       persistSession: true,
     },
   });
+  staffConnection = { origin: url, publicKey: key, client };
+  return client;
 }
 export type Membership = {
   shop: string;

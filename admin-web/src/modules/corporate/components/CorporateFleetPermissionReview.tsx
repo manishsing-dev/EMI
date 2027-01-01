@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertBanner, Badge, Button, LoadingIndicator } from "../../../design-system";
 import { formatDateTimeIST } from "../../../design-system/utilities/format";
 import { CorporatePermissionCenter } from "./CorporatePermissionCenter";
-import { recoveryEvidence } from "../lib/recovery-evidence";
+import { fleetResetRecordSummary, recoveryEvidence } from "../lib/recovery-evidence";
 import type { CorporatePermissionReview, LoadCorporatePermissionReview } from "../lib/fleet-permission-review";
 import "../corporate-mdm.css";
 
@@ -46,7 +46,10 @@ function ScopedReview({ shop, loan, released, load }: { shop: string; loan: stri
     return () => { controller.abort(); window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, [load, open, shop, loan, revision]);
 
-  const status = recoveryEvidence(review.recovery, {failed:review.recoveryError || loading, released, now});
+  const options = {failed:review.recoveryError || loading, released, now};
+  const status = recoveryEvidence(review.recovery, options);
+  const resetRecord = fleetResetRecordSummary(review.recovery, options);
+  const policyLabel = status.current && review.recovery?.frp_reported === true ? "Policy reported active" : status.label;
   return <section className="mdm-card" aria-label="Company device permission review">
     <div className="mdm-card-head">
       <div><h3>Permissions & reset readiness</h3><p className="mdm-muted">Review the selected company asset's reported evidence. No policy or permission is changed here.</p></div>
@@ -56,10 +59,14 @@ function ScopedReview({ shop, loan, released, load }: { shop: string; loan: stri
       <Button variant="outline" size="sm" disabled={loading} loading={loading} onClick={() => {setReview(empty);setLoading(true);setRevision(r=>r+1);}}>Refresh permission report</Button>
       {loading ? <LoadingIndicator label="Checking permission evidence…" /> : <>
       <section aria-label="Reset recovery evidence">
-        <h4>Enterprise reset recovery <Badge tone={status.current ? "info" : "warning"}>{status.label}</Badge></h4>
+        <h4>Enterprise reset recovery <Badge tone={status.current ? "info" : "warning"}>{policyLabel}</Badge></h4>
         {review.recoveryError && <AlertBanner tone="warning">Recovery evidence is unavailable. Verify authorized company access and try again.</AlertBanner>}
         {typeof review.recovery?.evidence_at === "string" && Number.isFinite(Date.parse(review.recovery.evidence_at)) && <p className="mdm-muted">Last recovery report: {formatDateTimeIST(review.recovery.evidence_at)}</p>}
         <p className="mdm-muted">A policy report is not proof that this model or firmware blocks reuse after a physical reset. Android 11+ and Google services are prerequisites; actual recovery must be tested on supported company-owned hardware.</p>
+        <p>Latest recorded reset test: <Badge tone={resetRecord.tone}>{resetRecord.label}</Badge>
+          {resetRecord.testedAt && <> · {formatDateTimeIST(resetRecord.testedAt)}</>}
+        </p>
+        <p className="mdm-muted">A recorded result is owner-entered historical evidence, not independent confirmation of this device's current reset protection.</p>
         {status.current && !status.supported && <p className="mdm-muted">Current prerequisites or assignment eligibility are not verified.</p>}
       </section>
       <CorporatePermissionCenter capabilities={review.capabilities} released={released} refreshFailed={review.capError} now={now}/>

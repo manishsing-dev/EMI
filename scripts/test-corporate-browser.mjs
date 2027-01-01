@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const suites = [
-  "asset-history", "branding", "compliance-report", "fleet-archive",
+  "asset-history", "branding", "compliance-report", "fleet-archive", "hosted-client",
   "license-allocation", "platform-overview", "seat-requests", "setup",
   "support-inbox",
 ];

@@ -1,9 +1,11 @@
 import { checkActionMenu, checkDirectoryControls, checkSalesControls, checkWorkspaceControls } from "./ui-controls.mjs";
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdirSync, mkdtempSync, readdirSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { chromium } from "playwright";
-import { createServer } from "vite";
+import { build, preview } from "vite";
 import { SUPER_ADMIN_EMAIL } from "../admin-web/src/shell/constants.ts";
 
 const widths = [
@@ -14,40 +16,101 @@ const outputDir = process.env.EMIGUARD_UI_SCREENSHOTS;
 if (outputDir) mkdirSync(outputDir, { recursive: true });
 
 const fixtureOrigin = "https://emiguard-ui-fixture.invalid";
-const serverOptions = { host: "127.0.0.1", port: 0, watch: null, hmr: false };
-const hosted = await createServer({
-  mode: "ui-test",
-  cacheDir: "node_modules/.vite-ui-hosted",
-  define: {
-    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(fixtureOrigin),
-    "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
-      "sb_publishable_ui_fixture",
-    ),
-  },
-  server: serverOptions,
+// This is synthetic QA. Never read a configured local environment or let its
+// backend variables leak into either build. The hosted fixture uses only an
+// intercepted .invalid origin, not the CI or production database.
+if (readdirSync(process.cwd()).some(name => name.startsWith(".env") && name !== ".env.example")) {
+  throw new Error("Responsive checks require a clean checkout without configured .env files.");
+}
+for (const key of Object.keys(process.env)) {
+  if (/^(VITE_|SUPABASE_|EMIGUARD_)/i.test(key) && key !== "EMIGUARD_UI_SCREENSHOTS") {
+    delete process.env[key];
+  }
+}
+Object.assign(process.env, {
+  VITE_EMIGUARD_API_URL: fixtureOrigin,
+  VITE_EMIGUARD_API_PUBLIC_KEY: "sb_publishable_ui_fixture",
+  VITE_EMIGUARD_PRODUCTION_URL: fixtureOrigin,
+  VITE_EMIGUARD_PROFILE: "production",
 });
-const demo = await createServer({
-  mode: "demo",
-  cacheDir: "node_modules/.vite-ui-demo",
-  server: serverOptions,
-});
-await hosted.listen();
-await demo.listen();
 
-const browser = await chromium.launch(
-  process.env.TEST_BROWSER_PATH
-    ? { executablePath: process.env.TEST_BROWSER_PATH }
-    : { channel: "msedge" },
-);
+const outputRoot = mkdtempSync(join(tmpdir(), "emiguard-responsive-"));
+let hosted, demo, browser, closing;
+let stage = "initialization";
+const unexpectedOrigins = new Set();
+const timeoutMs = 10 * 60_000;
+function progress(label) {
+  stage = label;
+  console.log(`[responsive] ${label}`);
+}
+function closeFixtures() {
+  return closing ??= (async () => {
+    const results = await Promise.allSettled([
+      browser?.close(),
+      hosted?.close(),
+      demo?.close(),
+    ]);
+    await rm(outputRoot, { recursive: true, force: true });
+    const failures = results.filter(result => result.status === "rejected");
+    if (failures.length) throw new AggregateError(failures.map(result => result.reason), "Responsive fixture teardown failed.");
+  })();
+}
+// Last-resort protection for startup, an unresponsive renderer, or a close
+// operation that never completes. The CI step also has an external deadline.
+const watchdog = setTimeout(() => {
+  console.error(`[responsive] timed out after ${timeoutMs / 60_000} minutes during ${stage}`);
+  process.exitCode = 1;
+  const forceExit = setTimeout(() => process.exit(1), 10_000);
+  void closeFixtures().catch(error => console.error(error)).finally(() => {
+    clearTimeout(forceExit);
+    process.exit(1);
+  });
+}, timeoutMs);
+
+async function buildFixture(mode) {
+  const outDir = join(outputRoot, mode);
+  progress(`build ${mode} fixture`);
+  // Use production bundles instead of two dev dependency optimizers. This
+  // removes dev-mode re-optimization/reloads from the layout test.
+  await build({
+    mode,
+    // The existing responsive suite also covers the dev-only design-system
+    // route. Preserve that route only in the disposable bundled demo fixture.
+    ...(mode === "demo" ? {define: {"import.meta.env.DEV": "true"}} : {}),
+    build: {outDir, emptyOutDir: true, reportCompressedSize: false},
+    logLevel: "warn",
+  });
+  progress(`serve ${mode} fixture on loopback`);
+  return preview({
+    mode,
+    build: {outDir},
+    preview: {host: "127.0.0.1", port: 0, strictPort: true, open: false},
+  });
+}
+async function newFixturePage(browser, theme) {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    colorScheme: theme,
+    serviceWorkers: "block",
+  });
+  page.setDefaultTimeout(30_000);
+  page.setDefaultNavigationTimeout(60_000);
+  const origins = new Set([hosted, demo].map(server => new URL(server.resolvedUrls.local[0]).origin));
+  // The route-specific synthetic auth handlers below are installed after this
+  // catch-all. Nothing outside the two local preview servers may reach the net.
+  await page.route("**/*", (route) => {
+    const origin = new URL(route.request().url()).origin;
+    if (origins.has(origin)) return route.continue();
+    unexpectedOrigins.add(origin);
+    return route.abort();
+  });
+  return page;
+}
 let checks = 0;
 
 async function openHostedFixture(browser, theme, surface) {
   const platform = surface === "platform";
-  const page = await browser.newPage({
-    viewport: { width: 1440, height: 900 },
-    colorScheme: theme,
-  });
-  page.setDefaultNavigationTimeout(90_000);
+  const page = await newFixturePage(browser, theme);
   const user = {
     id: "10000000-0000-4000-8000-000000000001",
     email: platform ? SUPER_ADMIN_EMAIL : "owner@example.invalid",
@@ -191,9 +254,11 @@ async function checkMobileTools(page, theme) {
 }
 
 async function checkView(page, name, theme) {
+  progress(`view ${name} / ${theme} (${checks} checks completed)`);
   for (const width of widths) {
+    stage = `view ${name} / ${theme} at ${width}px`;
     await page.setViewportSize({ width, height: width < 500 ? 820 : 900 });
-    await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(() => document.fonts.status === "loaded", undefined, {timeout: 15_000});
     const layout = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - innerWidth,
       theme: document.documentElement.dataset.theme,
@@ -239,12 +304,17 @@ async function checkView(page, name, theme) {
 }
 
 try {
+  hosted = await buildFixture("ui-test");
+  demo = await buildFixture("demo");
+  progress("launch browser");
+  browser = await chromium.launch(
+    process.env.TEST_BROWSER_PATH
+      ? { executablePath: process.env.TEST_BROWSER_PATH, timeout: 30_000 }
+      : { channel: "msedge", timeout: 30_000 },
+  );
   for (const theme of ["light", "dark"]) {
-    const page = await browser.newPage({
-      viewport: { width: 1440, height: 900 },
-      colorScheme: theme,
-    });
-    page.setDefaultNavigationTimeout(90_000);
+    progress(`start ${theme} theme`);
+    const page = await newFixturePage(browser, theme);
     await page.addInitScript(() => {
       if (!localStorage.getItem("theme"))
         localStorage.setItem("theme", "system");
@@ -321,7 +391,10 @@ try {
         await checkView(page, "dashboard-" + mode, mode === "system" ? theme : mode);
       }
     }
-    if (theme === "light") await checkWorkspaceControls(page);
+    if (theme === "light") {
+      progress("workspace controls / light");
+      await checkWorkspaceControls(page);
+    }
     await page.setViewportSize({width:390,height:820});
     const homeSale = page.getByRole("button",{name:"New sale",exact:true});
     assert.equal(await homeSale.evaluate(el => getComputedStyle(el).position),"fixed");
@@ -345,12 +418,16 @@ try {
       exact: true,
     });
     for (const [label, id] of [["Disputes", 5], ["Compatibility", 10], ["Learning Center", 11], ["Design system", 16]]) {
+      progress(`navigate ${label} / ${theme}`);
       const tools = nav.locator("details.secondary-nav");
       if (!(await tools.evaluate(el => el.open))) await tools.locator("summary").click();
       await nav.getByRole("button", { name: label, exact: true }).click();
       await page.locator(`[data-page="${id}"]`).waitFor();
       await checkView(page, label.toLowerCase().replaceAll(" ", "-"), theme);
-      if (label === "Design system") await checkActionMenu(page);
+      if (label === "Design system") {
+        progress(`action menu / ${theme}`);
+        await checkActionMenu(page);
+      }
     }
     for (const [label, name, selector] of [
       ["Device Users", "device-users", '[data-page="1"]'],
@@ -361,11 +438,18 @@ try {
       ["All Devices", "devices", '[data-page="8"]'],
       ["Settings", "settings", '[data-page="7"]'],
     ]) {
+      progress(`navigate ${label} / ${theme}`);
       await nav.getByRole("button", { name: label, exact: true }).click();
       await page.locator(selector).waitFor();
       await checkView(page, name, theme);
-      if (name === "device-users") await checkDirectoryControls(page);
-      if (name === "sales") await checkSalesControls(page);
+      if (name === "device-users") {
+        progress(`directory controls / ${theme}`);
+        await checkDirectoryControls(page);
+      }
+      if (name === "sales") {
+        progress(`sales controls / ${theme}`);
+        await checkSalesControls(page);
+      }
       if (name === "devices") {
         await page.setViewportSize({width:390,height:820});
         const deviceTabs = page.getByRole("tablist",{name:"Device workspace sections"});
@@ -565,8 +649,16 @@ try {
       .waitFor();
     await guarantor.close();
   }
+  assert.deepEqual([...unexpectedOrigins], [], "Responsive fixture attempted an external request");
   console.log(`${checks} responsive route, theme and viewport checks passed`);
+} catch (error) {
+  console.error(`[responsive] failed during ${stage}`);
+  throw error;
 } finally {
-  await browser.close();
-  await Promise.all([hosted.close(), demo.close()]);
+  progress("close browser and loopback fixture servers");
+  try {
+    await closeFixtures();
+  } finally {
+    clearTimeout(watchdog);
+  }
 }
